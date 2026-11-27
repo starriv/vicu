@@ -142,6 +142,9 @@ private struct RootView: View {
         .onChange(of: app.pendingOrderDetailRequest) { _, request in
             openPendingOrderDetail(request)
         }
+        .onChange(of: app.environment) { _, _ in
+            ordersNavigationPath = []
+        }
     }
 
     /// Tuned by eye against the iOS 26.0 tab bar selection morph; revisit if the system animation changes.

@@ -995,6 +995,8 @@ enum L10n {
         static var saveToKeychainHint: LocalizedStringKey { "alpaca.save_to_keychain_hint" }
         static var removeCredentials: LocalizedStringKey { "alpaca.remove_credentials" }
         static var removeCredentialsHint: LocalizedStringKey { "alpaca.remove_credentials_hint" }
+        static var removeCredentialsConfirmTitle: LocalizedStringKey { "alpaca.remove_credentials.confirm_title" }
+        static var removeCredentialsConfirmMessage: LocalizedStringKey { "alpaca.remove_credentials.confirm_message" }
         static var apiKeyFooter: LocalizedStringKey { "alpaca.api_key_footer" }
         static var apiKeyVerifiedFooter: LocalizedStringKey { "alpaca.api_key_verified_footer" }
         static var savedCredentials: LocalizedStringKey { "alpaca.saved_credentials" }
@@ -1010,6 +1012,18 @@ enum L10n {
         static var result: LocalizedStringKey { "alpaca.result" }
         static var success: LocalizedStringKey { "alpaca.success" }
         static var failed: LocalizedStringKey { "alpaca.failed" }
+        static var accountsSection: LocalizedStringKey { "alpaca.accounts_section" }
+        static var accountsFooter: LocalizedStringKey { "alpaca.accounts_footer" }
+        static func accountStatusActive(locale: Locale) -> String { L10n.string("alpaca.account_status.active", locale: locale) }
+        static func accountStatusSaved(locale: Locale) -> String { L10n.string("alpaca.account_status.saved", locale: locale) }
+        static func accountStatusNotConfigured(locale: Locale) -> String { L10n.string("alpaca.account_status.not_configured", locale: locale) }
+        static func switchConfirmTitle(_ environmentTitle: String, locale: Locale) -> String {
+            L10n.format("alpaca.switch_confirm.title", locale: locale, environmentTitle)
+        }
+        static func switchConfirmMessage(_ environmentTitle: String, locale: Locale) -> String {
+            L10n.format("alpaca.switch_confirm.message", locale: locale, environmentTitle)
+        }
+        static func switchConfirmAction(locale: Locale) -> String { L10n.string("alpaca.switch_confirm.action", locale: locale) }
     }
 
     enum More {

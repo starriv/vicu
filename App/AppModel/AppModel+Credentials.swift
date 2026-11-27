@@ -146,17 +146,92 @@ extension AppModel {
         }
     }
 
+    func storedMaskedKeyID(for targetEnvironment: TradeEnvironment) -> String? {
+        if let credentials, credentials.environment == targetEnvironment {
+            return credentials.maskedKeyID
+        }
+        return (try? services.credentialStore.load(environment: targetEnvironment))?.maskedKeyID
+    }
+
+    @discardableResult
+    func connectAndSwitchEnvironment(
+        _ targetEnvironment: TradeEnvironment,
+        keyID: String,
+        secretKey: String
+    ) async -> CredentialConnectResult {
+        let trimmedKeyID = keyID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedSecret = secretKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedKeyID.isEmpty, !trimmedSecret.isEmpty else {
+            return .failure(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+        }
+
+        let newCredentials = AlpacaCredentials(
+            keyID: trimmedKeyID,
+            secretKey: trimmedSecret,
+            environment: targetEnvironment
+        )
+
+        do {
+            try await services.credentialConnection.testConnection(credentials: newCredentials)
+        } catch where error.isRequestCancellation {
+            return .cancelled
+        } catch {
+            return .failure(credentialErrorMessage(for: error))
+        }
+
+        let generation = nextCredentialOperationGeneration()
+        let previousCredentials = credentials
+        do {
+            try services.credentialStore.save(newCredentials)
+            await resetActiveSessionState(clearingStockStreamFor: previousCredentials)
+            environment = targetEnvironment
+            setCredentials(newCredentials)
+            isCredentialBootstrapComplete = true
+            selectedTab = .home
+            credentialsStatus = .connected(targetEnvironment)
+            startAccountEventListeners(credentials: newCredentials)
+            portfolio.prepareForRefresh()
+            clearCredentialMessage()
+            Task { @MainActor [weak self] in
+                guard let self, self.isCurrentCredentialOperation(generation, environment: targetEnvironment) else {
+                    return
+                }
+                await self.refresh()
+                self.prewarmMarketsIfNeeded()
+            }
+            return .success(targetEnvironment)
+        } catch {
+            return .failure(credentialErrorMessage(for: error))
+        }
+    }
+
     func updateEnvironment(_ newEnvironment: TradeEnvironment) async {
         let generation = nextCredentialOperationGeneration()
+        let previousCredentials = credentials
         environment = newEnvironment
+        await resetActiveSessionState(clearingStockStreamFor: previousCredentials)
+        await loadCredentials(for: newEnvironment, generation: generation)
+    }
+
+    private func resetActiveSessionState(clearingStockStreamFor oldCredentials: AlpacaCredentials?) async {
+        portfolioHistoryTask?.cancel()
+        portfolioHistoryTask = nil
+        if let oldCredentials {
+            services.stockStream.reset(credentials: oldCredentials)
+        }
         stopAccountEventListeners()
         await liveActivities.stop()
+        realtimeCoordinator.clearDeduplicationState()
+        pendingOrdersListRequest = nil
+        pendingOrderDetailRequest = nil
+        pendingCancellationOrderID = nil
         connectionDiagnostics = nil
         verifiedCredentialFingerprint = nil
         clearCredentialMessage()
+        portfolio.clear()
         resetMarketOverviewCache()
         resetFavoriteMarketSymbols()
-        await loadCredentials(for: newEnvironment, generation: generation)
+        resetMarketSearchCaches()
     }
 
     func invalidateCredentialInput() {
@@ -185,19 +260,9 @@ extension AppModel {
         let credentialsToClear = credentials
         do {
             try services.credentialStore.delete(environment: environment)
-            if let credentialsToClear {
-                services.stockStream.reset(credentials: credentialsToClear)
-            }
-            stopAccountEventListeners()
-            await liveActivities.stop()
+            await resetActiveSessionState(clearingStockStreamFor: credentialsToClear)
             setCredentials(nil)
-            connectionDiagnostics = nil
-            verifiedCredentialFingerprint = nil
-            resetMarketOverviewCache()
             credentialsStatus = .missing
-            portfolio.clear()
-            resetFavoriteMarketSymbols()
-            clearCredentialMessage()
         } catch {
             guard isCurrentCredentialOperation(generation, environment: environment) else {
                 return
