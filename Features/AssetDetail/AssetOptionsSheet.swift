@@ -191,7 +191,7 @@ private struct AssetOptionExpirationMaterialChip: View {
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.78)
-                .foregroundStyle(isSelected ? AppTheme.ColorToken.brand : Color.secondary)
+                .foregroundStyle(isSelected ? AppTheme.ColorToken.brandText : Color.secondary)
                 .frame(width: 42, height: 30)
                 .contentShape(Capsule())
         }
@@ -199,7 +199,7 @@ private struct AssetOptionExpirationMaterialChip: View {
         .background(.ultraThinMaterial, in: Capsule())
         .overlay {
             Capsule()
-                .fill(isSelected ? AppTheme.ColorToken.brand.opacity(0.14) : Color.clear)
+                .fill(isSelected ? AppTheme.ColorToken.brandText.opacity(0.14) : Color.clear)
         }
         .overlay {
             Capsule()
@@ -217,8 +217,9 @@ private struct AssetOptionsContent: View {
     var body: some View {
         if !hasCredentials {
             ContentUnavailableView(
-                L10n.Common.noData,
-                systemImage: AppIcon.More.alpaca
+                L10n.PortfolioEmpty.connectAlpaca,
+                systemImage: AppIcon.More.alpaca,
+                description: Text(L10n.PortfolioEmpty.connectDescription)
             )
         } else if store.isLoading && store.rows.isEmpty {
             AssetOptionsLoadingView()
@@ -246,9 +247,9 @@ private struct AssetOptionsContent: View {
         ) {
             if store.rows.isEmpty {
                 ContentUnavailableView(
-                    "No options",
+                    L10n.AssetDetailEmpty.optionsTitle,
                     systemImage: AppIcon.Position.option,
-                    description: Text("No \(store.selectedFilter.emptyStateName) contracts were returned for \(store.selectedExpiration.emptyStateSuffix(symbol: store.symbol)).")
+                    description: Text(L10n.AssetDetailEmpty.optionsDescription)
                 )
                 .frame(maxWidth: .infinity, minHeight: 360)
             } else {

@@ -22,8 +22,9 @@ struct OptionDetailView: View {
         ) {
             if !app.hasCredentials {
                 ContentUnavailableView(
-                    L10n.Common.noData,
-                    systemImage: AppIcon.More.alpaca
+                    L10n.PortfolioEmpty.connectAlpaca,
+                    systemImage: AppIcon.More.alpaca,
+                    description: Text(L10n.PortfolioEmpty.connectDescription)
                 )
                 .frame(maxWidth: .infinity, minHeight: 420)
             } else if !store.hasInitialContent && store.isLoadingSnapshot {
@@ -423,9 +424,9 @@ private struct OptionTradesSection: View {
                     OptionTradesSkeleton(rowCount: 5)
                 } else if store.tradeRows.isEmpty {
                     ContentUnavailableView(
-                        "No trades",
+                        L10n.AssetDetailEmpty.optionTradesTitle,
                         systemImage: "clock.arrow.circlepath",
-                        description: Text("No recent delayed option trades were returned for this range.")
+                        description: Text(L10n.AssetDetailEmpty.optionTradesDescription)
                     )
                     .frame(maxWidth: .infinity, minHeight: 220)
                 } else {

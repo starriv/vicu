@@ -894,6 +894,24 @@ enum L10n {
         }
     }
 
+    enum AssetDetailEmpty {
+        static var newsTitle: LocalizedStringKey { "asset_detail.empty.news.title" }
+        static func newsDescription(symbol: String, locale: Locale) -> String {
+            L10n.format("asset_detail.empty.news.description_format", locale: locale, symbol)
+        }
+        static var optionsTitle: LocalizedStringKey { "asset_detail.empty.options.title" }
+        static var optionsDescription: LocalizedStringKey { "asset_detail.empty.options.description" }
+        static var optionTradesTitle: LocalizedStringKey { "asset_detail.empty.option_trades.title" }
+        static var optionTradesDescription: LocalizedStringKey { "asset_detail.empty.option_trades.description" }
+        static var assetUnavailableTitle: LocalizedStringKey { "asset_detail.empty.asset_unavailable.title" }
+        static var assetUnavailableDescription: LocalizedStringKey { "asset_detail.empty.asset_unavailable.description" }
+    }
+
+    enum AssetDetailMore {
+        static func news(locale: Locale) -> String { L10n.string("asset_detail.more.news", locale: locale) }
+        static func actions(locale: Locale) -> String { L10n.string("asset_detail.more.actions", locale: locale) }
+    }
+
     enum AssetPositionShare {
         static var title: LocalizedStringKey { "asset_position_share.title" }
         static var done: LocalizedStringKey { "asset_position_share.done" }

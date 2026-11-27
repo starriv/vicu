@@ -53,8 +53,9 @@ struct AssetNewsSheet: View {
     private var content: some View {
         if !app.hasCredentials {
             ContentUnavailableView(
-                L10n.Common.noData,
-                systemImage: AppIcon.More.alpaca
+                L10n.PortfolioEmpty.connectAlpaca,
+                systemImage: AppIcon.More.alpaca,
+                description: Text(L10n.PortfolioEmpty.connectDescription)
             )
         } else if isLoading && rows.isEmpty {
             AssetNewsLoadingView()
@@ -82,9 +83,9 @@ struct AssetNewsSheet: View {
         ) {
             if rows.isEmpty {
                 ContentUnavailableView(
-                    "No news",
+                    L10n.AssetDetailEmpty.newsTitle,
                     systemImage: "newspaper",
-                    description: Text("No recent \(symbol) headlines.")
+                    description: Text(L10n.AssetDetailEmpty.newsDescription(symbol: symbol, locale: app.appLanguage.locale))
                 )
                 .frame(maxWidth: .infinity, minHeight: 360)
             } else {
@@ -495,7 +496,7 @@ private struct AssetNewsRow: View {
             if let symbolsText = row.symbolsText {
                 Text(symbolsText)
                     .font(.caption2.monospaced().weight(.semibold))
-                    .foregroundStyle(AppTheme.ColorToken.brand)
+                    .foregroundStyle(AppTheme.ColorToken.brandText)
                     .lineLimit(1)
             }
         }

@@ -19,17 +19,6 @@ enum AssetOptionTypeFilter: String, CaseIterable, Identifiable {
         }
     }
 
-    var emptyStateName: String {
-        switch self {
-        case .all:
-            "option"
-        case .calls:
-            "call"
-        case .puts:
-            "put"
-        }
-    }
-
     var contractType: AlpacaOptionContractType? {
         switch self {
         case .all:
@@ -70,15 +59,6 @@ enum AssetOptionExpirationFilter: Hashable, Identifiable {
             nil
         case .exact(let expiration):
             expiration.id
-        }
-    }
-
-    func emptyStateSuffix(symbol: String) -> String {
-        switch self {
-        case .all:
-            symbol
-        case .exact(let expiration):
-            "\(symbol) expiring \(expiration.menuTitle)"
         }
     }
 }

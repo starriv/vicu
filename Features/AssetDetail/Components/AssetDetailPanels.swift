@@ -9,8 +9,9 @@ struct AssetDetailMarketDataContent: View {
     var body: some View {
         if store.errorMessage != nil, store.asset == nil {
             ContentUnavailableView(
-                "Asset data unavailable",
-                systemImage: "chart.line.uptrend.xyaxis"
+                L10n.AssetDetailEmpty.assetUnavailableTitle,
+                systemImage: "exclamationmark.triangle",
+                description: Text(L10n.AssetDetailEmpty.assetUnavailableDescription)
             )
             .frame(maxWidth: .infinity, minHeight: 320)
         } else {
@@ -183,7 +184,7 @@ private struct AssetCapabilitiesEntryRow: View {
             HStack(spacing: 12) {
                 Image(systemName: "checklist")
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(AppTheme.ColorToken.brand)
+                    .foregroundStyle(AppTheme.ColorToken.brandText)
                     .frame(width: 24, height: 24)
 
                 VStack(alignment: .leading, spacing: 2) {

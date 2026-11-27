@@ -2855,6 +2855,166 @@
         }
       }
     },
+    "asset_detail.empty.asset_unavailable.description": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pull down to try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下拉即可重新加载。"
+          }
+        }
+      }
+    },
+    "asset_detail.empty.asset_unavailable.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Asset Data Unavailable"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法加载标的数据"
+          }
+        }
+      }
+    },
+    "asset_detail.empty.news.description_format": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There are no recent headlines for %@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 近期暂无相关资讯。"
+          }
+        }
+      }
+    },
+    "asset_detail.empty.news.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No News"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无资讯"
+          }
+        }
+      }
+    },
+    "asset_detail.empty.option_trades.description": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There are no delayed trades for this contract in the selected range."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所选时间范围内暂无该合约的延迟成交记录。"
+          }
+        }
+      }
+    },
+    "asset_detail.empty.option_trades.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Trades"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无成交"
+          }
+        }
+      }
+    },
+    "asset_detail.empty.options.description": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No contracts match the selected type and expiration. Try another expiration or type."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前类型和到期日下没有可用合约，请尝试其他到期日或类型。"
+          }
+        }
+      }
+    },
+    "asset_detail.empty.options.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Contracts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无期权合约"
+          }
+        }
+      }
+    },
+    "asset_detail.more.actions": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More actions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多操作"
+          }
+        }
+      }
+    },
+    "asset_detail.more.news": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "News"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "资讯"
+          }
+        }
+      }
+    },
     "asset_position_share.done": {
       "localizations": {
         "en": {

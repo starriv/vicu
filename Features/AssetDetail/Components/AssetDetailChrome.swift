@@ -280,11 +280,12 @@ private struct AssetDetailHeaderTrailingGroup: View {
             Button(action: toggleFavorite) {
                 Image(systemName: isFavorite ? "heart.fill" : "heart")
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(isFavorite ? AppTheme.ColorToken.brand : .primary)
+                    .foregroundStyle(isFavorite ? AppTheme.ColorToken.brandText : .primary)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .sensoryFeedback(.selection, trigger: isFavorite)
             .accessibilityLabel(L10n.Markets.favorites)
             .accessibilityAddTraits(isFavorite ? .isSelected : [])
         }
@@ -416,13 +417,21 @@ private struct AssetTradePrimaryGroup: View {
     let openTrade: (OrderSide) -> Void
 
     var body: some View {
-        HStack(spacing: 8) {
-            AssetTradeSideButton(side: .buy, usesGlass: usesGlass, openTrade: openTrade)
-            AssetTradeSideButton(side: .sell, usesGlass: usesGlass, openTrade: openTrade)
+        if usesGlass, #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing: 10) {
+                HStack(spacing: 10) {
+                    AssetTradeSideButton(side: .buy, usesGlass: true, openTrade: openTrade)
+                    AssetTradeSideButton(side: .sell, usesGlass: true, openTrade: openTrade)
+                }
+            }
+            .frame(height: 54)
+        } else {
+            HStack(spacing: 10) {
+                AssetTradeSideButton(side: .buy, usesGlass: false, openTrade: openTrade)
+                AssetTradeSideButton(side: .sell, usesGlass: false, openTrade: openTrade)
+            }
+            .frame(height: 54)
         }
-        .padding(4)
-        .frame(height: 60)
-        .modifier(AssetTradeGlassPillModifier(usesGlass: usesGlass))
     }
 }
 
@@ -441,7 +450,7 @@ private struct AssetTradeSideButton: View {
                 .font(.subheadline.weight(.bold))
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
-                .frame(height: 52)
+                .frame(height: 54)
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -456,33 +465,18 @@ private struct AssetTradeSideButtonGlassModifier: ViewModifier {
     func body(content: Content) -> some View {
         if usesGlass, #available(iOS 26.0, *) {
             content
-                .background {
-                    Capsule()
-                        .fill(tint.opacity(0.18))
-                }
-                .glassEffect(.regular.tint(tint.opacity(0.68)).interactive(), in: .capsule)
-                .overlay {
-                    Capsule()
-                        .strokeBorder(tint.opacity(0.46), lineWidth: 0.75)
-                }
-                .shadow(color: tint.opacity(0.18), radius: 10, y: 4)
+                .glassEffect(.regular.tint(tint.opacity(0.84)).interactive(), in: .capsule)
         } else {
             content
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay {
-                    Capsule()
-                        .fill(tint.opacity(0.40))
-                }
-                .overlay {
-                    Capsule()
-                        .strokeBorder(tint.opacity(0.36), lineWidth: 0.75)
-                }
-                .shadow(color: tint.opacity(0.14), radius: 10, y: 4)
+                .background(tint, in: Capsule())
+                .shadow(color: tint.opacity(0.18), radius: 10, y: 4)
         }
     }
 }
 
 private struct AssetTradeMoreButton: View {
+    @Environment(\.locale) private var locale
+
     let supportsOptions: Bool
     let usesGlass: Bool
     let showOrders: () -> Void
@@ -492,32 +486,30 @@ private struct AssetTradeMoreButton: View {
     var body: some View {
         Menu {
             Button(action: showNews) {
-                Label("News", systemImage: "newspaper")
+                Label(L10n.AssetDetailMore.news(locale: locale), systemImage: "newspaper")
             }
 
             Button(action: showOrders) {
-                Label("Orders", systemImage: "doc.text.magnifyingglass")
+                Label(L10n.Orders.title, systemImage: "doc.text.magnifyingglass")
             }
 
-            Button(action: showOptions) {
-                Label("Options", systemImage: "chart.line.uptrend.xyaxis")
+            if supportsOptions {
+                Button(action: showOptions) {
+                    Label(
+                        L10n.PositionCategory.title(.option, locale: locale),
+                        systemImage: "chart.line.uptrend.xyaxis"
+                    )
+                }
             }
-            .disabled(!supportsOptions)
-
-            Button {
-            } label: {
-                Label("Add alert", systemImage: "bell")
-            }
-            .disabled(true)
         } label: {
             AssetMoreActionsIcon()
                 .foregroundStyle(.primary)
-                .frame(width: 60, height: 60)
+                .frame(width: 54, height: 54)
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .modifier(AssetTradeGlassPillModifier(usesGlass: usesGlass))
-        .accessibilityLabel("More actions")
+        .accessibilityLabel(L10n.AssetDetailMore.actions(locale: locale))
     }
 }
 
