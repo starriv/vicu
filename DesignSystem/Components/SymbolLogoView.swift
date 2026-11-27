@@ -4,7 +4,7 @@ import SwiftUI
 struct SymbolLogoView: View {
     let symbol: String
     let size: CGFloat
-    var usesGlass: Bool = true
+    var usesGlass: Bool = false
 
     @Environment(AppModel.self) private var app
     @Environment(\.colorScheme) private var colorScheme
@@ -28,6 +28,7 @@ struct SymbolLogoView: View {
             }
         }
         .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
 
     private func logoContainer<Content: View>(@ViewBuilder content: () -> Content) -> some View {

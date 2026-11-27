@@ -1,7 +1,13 @@
 import SwiftUI
 
+/// Where an empty state sits, which decides its container (Apple HIG: the empty state
+/// replaces the missing content in place and matches that content's container).
 enum AppEmptyStateStyle {
+    /// Replaces a grouped card (e.g. a Home section); keeps the card surface.
     case card
+    /// Replaces a whole screen or list area; no container, sits on the page background.
+    case page
+    /// Compact row inside an existing card or list.
     case inline
 }
 
@@ -9,13 +15,16 @@ enum AppEmptyStateMetrics {
     static let cardMinHeight: CGFloat = 320
 }
 
+/// App-wide empty / unavailable state built on the system `ContentUnavailableView`.
+///
+/// Always give a `message` that says why the content is missing and what to do next, and pass
+/// actions as plain `Button`s (they get the system bordered style here).
 struct AppEmptyStateView<Action: View>: View {
     let title: LocalizedStringKey
     let message: LocalizedStringKey?
     let systemImage: String
     var style: AppEmptyStateStyle = .card
     var minHeight: CGFloat = AppEmptyStateMetrics.cardMinHeight
-    var iconTint: Color = AppTheme.ColorToken.icon
     @ViewBuilder let action: Action
 
     init(
@@ -24,7 +33,6 @@ struct AppEmptyStateView<Action: View>: View {
         systemImage: String,
         style: AppEmptyStateStyle = .card,
         minHeight: CGFloat = AppEmptyStateMetrics.cardMinHeight,
-        iconTint: Color = AppTheme.ColorToken.icon,
         @ViewBuilder action: () -> Action
     ) {
         self.title = title
@@ -32,101 +40,71 @@ struct AppEmptyStateView<Action: View>: View {
         self.systemImage = systemImage
         self.style = style
         self.minHeight = minHeight
-        self.iconTint = iconTint
         self.action = action()
     }
 
     var body: some View {
-        content
-            .padding(.horizontal, horizontalPadding)
-            .padding(.vertical, verticalPadding)
-            .frame(maxWidth: .infinity)
-            .frame(minHeight: style == .card ? minHeight : nil)
-            .background {
-                if style == .card {
-                    RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
-                        .fill(AppTheme.ColorToken.groupedSurface)
-                }
-            }
-            .accessibilityElement(children: .combine)
+        switch style {
+        case .card:
+            unavailableView
+                .frame(maxWidth: .infinity, minHeight: minHeight)
+                .background(
+                    AppTheme.ColorToken.groupedSurface,
+                    in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
+                )
+        case .page:
+            unavailableView
+                .frame(maxWidth: .infinity, minHeight: minHeight)
+        case .inline:
+            inlineView
+        }
     }
 
-    private var content: some View {
-        VStack(spacing: 12) {
-            icon
+    private var unavailableView: some View {
+        ContentUnavailableView {
+            Label(title, systemImage: systemImage)
+        } description: {
+            if let message {
+                Text(message)
+            }
+        } actions: {
+            action
+                .buttonStyle(.bordered)
+        }
+    }
 
-            VStack(spacing: 5) {
+    /// `ContentUnavailableView` is sized for whole regions; inside a populated card a
+    /// compact, left-aligned row reads as part of the list instead.
+    private var inlineView: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: systemImage)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.headline.weight(.semibold))
+                    .font(.subheadline.weight(.medium))
                     .foregroundStyle(.primary)
-                    .multilineTextAlignment(.center)
 
                 if let message {
                     Text(message)
-                        .font(AppTypography.description)
+                        .font(.footnote)
                         .foregroundStyle(.secondary)
-                        .lineSpacing(AppTypography.secondaryLineSpacing)
-                        .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+
+                action
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .padding(.top, 4)
             }
 
-            action
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: 330)
-    }
-
-    private var icon: some View {
-        Image(systemName: systemImage)
-            .font(.system(size: iconSize, weight: .semibold))
-            .foregroundStyle(iconTint)
-            .frame(width: iconFrame, height: iconFrame)
-            .background(iconBackground, in: Circle())
-    }
-
-    private var iconBackground: Color {
-        switch style {
-        case .card:
-            iconTint.opacity(0.14)
-        case .inline:
-            Color.clear
-        }
-    }
-
-    private var iconSize: CGFloat {
-        switch style {
-        case .card:
-            24
-        case .inline:
-            20
-        }
-    }
-
-    private var iconFrame: CGFloat {
-        switch style {
-        case .card:
-            48
-        case .inline:
-            28
-        }
-    }
-
-    private var horizontalPadding: CGFloat {
-        switch style {
-        case .card:
-            24
-        case .inline:
-            18
-        }
-    }
-
-    private var verticalPadding: CGFloat {
-        switch style {
-        case .card:
-            26
-        case .inline:
-            18
-        }
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -136,22 +114,22 @@ extension AppEmptyStateView where Action == EmptyView {
         message: LocalizedStringKey? = nil,
         systemImage: String,
         style: AppEmptyStateStyle = .card,
-        minHeight: CGFloat = AppEmptyStateMetrics.cardMinHeight,
-        iconTint: Color = AppTheme.ColorToken.icon
+        minHeight: CGFloat = AppEmptyStateMetrics.cardMinHeight
     ) {
         self.init(
             title: title,
             message: message,
             systemImage: systemImage,
             style: style,
-            minHeight: minHeight,
-            iconTint: iconTint
+            minHeight: minHeight
         ) {
             EmptyView()
         }
     }
 }
 
+/// Label for an empty-state action. Wrap it in a plain `Button` (no custom button style);
+/// `AppEmptyStateView` applies the system bordered style.
 struct AppEmptyStateActionButton: View {
     let title: LocalizedStringKey
     let systemImage: String?
@@ -162,18 +140,10 @@ struct AppEmptyStateActionButton: View {
     }
 
     var body: some View {
-        Label {
+        if let systemImage {
+            Label(title, systemImage: systemImage)
+        } else {
             Text(title)
-        } icon: {
-            if let systemImage {
-                Image(systemName: systemImage)
-            }
         }
-        .font(AppTypography.control)
-        .foregroundStyle(AppTheme.ColorToken.actionPrimaryForeground)
-        .padding(.horizontal, 16)
-        .frame(height: 40)
-        .background(AppTheme.ColorToken.actionPrimary, in: Capsule())
-        .padding(.top, 2)
     }
 }

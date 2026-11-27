@@ -66,6 +66,11 @@ final class AppToastCenter {
 struct AppToastOverlay: View {
     @Environment(AppToastCenter.self) private var toastCenter
 
+    /// The overlay sits at the app root under the status bar; push the toast below the
+    /// standard 44pt navigation bar so it never covers toolbar buttons.
+    private static let navigationBarHeight: CGFloat = 44
+    private static let gapBelowNavigationBar: CGFloat = 8
+
     var body: some View {
         VStack {
             if let toast = toastCenter.toast {
@@ -75,7 +80,7 @@ struct AppToastOverlay: View {
         }
         .animation(.spring(response: 0.28, dampingFraction: 0.82), value: toastCenter.toast)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .padding(.top, 12)
+        .padding(.top, Self.navigationBarHeight + Self.gapBelowNavigationBar)
         .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
         .allowsHitTesting(false)
     }

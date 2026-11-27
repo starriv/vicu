@@ -3,6 +3,8 @@ import SwiftUI
 enum AppTheme {
     enum ColorToken {
         static let brand = Color(red: 0.988, green: 0.843, blue: 0.169)
+        /// WCAG-compliant adaptive brand foreground (deep amber `#9A6B00` in Light Mode, bright `#FCD72B` in Dark Mode).
+        static let brandText = Color.accentColor
         static let brandForeground = Color(red: 0.220, green: 0.259, blue: 0.282)
         static let brandAlt = Color(red: 0.855, green: 0.706, blue: 0.000)
         static let brandDark = Color(red: 0.945, green: 0.780, blue: 0.012)
