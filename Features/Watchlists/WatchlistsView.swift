@@ -33,29 +33,27 @@ struct WatchlistsView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            WatchlistsHeader(
-                title: L10n.Watchlists.title,
-                selectedWatchlist: selectedWatchlist,
-                isEditingAssets: editMode.isEditing,
-                canReorderAssets: canReorderSelectedAssets,
-                back: { dismiss() },
-                add: presentPrimaryAdd,
-                toggleReorder: toggleAssetEditing,
-                create: { presentedSheet = .create },
-                edit: presentSelectedWatchlistEditor,
-                delete: presentSelectedWatchlistDelete,
-                refresh: { Task { await store.load(app: app, forceReload: true) } }
-            )
-
-            content
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(AppTheme.ColorToken.pageBackground.ignoresSafeArea())
-        .navigationTitle("")
-        .navigationBarBackButtonHidden(true)
-        .toolbar(.hidden, for: .navigationBar)
-        .environment(\.editMode, $editMode)
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(AppTheme.ColorToken.pageBackground.ignoresSafeArea())
+            .navigationTitle(L10n.Watchlists.title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    WatchlistsMenuButton(
+                        selectedWatchlist: selectedWatchlist,
+                        isEditingAssets: editMode.isEditing,
+                        canReorderAssets: canReorderSelectedAssets,
+                        add: presentPrimaryAdd,
+                        toggleReorder: toggleAssetEditing,
+                        create: { presentedSheet = .create },
+                        edit: presentSelectedWatchlistEditor,
+                        delete: presentSelectedWatchlistDelete,
+                        refresh: { Task { await store.load(app: app, forceReload: true) } }
+                    )
+                }
+            }
+            .environment(\.editMode, $editMode)
         .task {
             await store.load(app: app)
         }
@@ -93,7 +91,8 @@ struct WatchlistsView: View {
                 AppEmptyStateView(
                     title: L10n.Markets.apiNotConnected,
                     message: L10n.Markets.apiNotConnectedDescription,
-                    systemImage: AppIcon.More.alpaca
+                    systemImage: AppIcon.More.alpaca,
+                    style: .page
                 )
             }
         } else if store.isLoading && store.watchlists.isEmpty {
@@ -106,14 +105,14 @@ struct WatchlistsView: View {
                 AppEmptyStateView(
                     title: L10n.Markets.dataUnavailable,
                     message: LocalizedStringKey(loadError),
-                    systemImage: AppIcon.Market.watchlists
+                    systemImage: AppIcon.Market.watchlists,
+                    style: .page
                 ) {
                     Button {
                         Task { await store.load(app: app, forceReload: true) }
                     } label: {
                         AppEmptyStateActionButton(L10n.Common.retry, systemImage: "arrow.clockwise")
                     }
-                    .buttonStyle(.plain)
                 }
             }
         } else if store.watchlists.isEmpty {
@@ -121,14 +120,14 @@ struct WatchlistsView: View {
                 AppEmptyStateView(
                     title: L10n.Watchlists.emptyTitle,
                     message: L10n.Watchlists.emptyDescription,
-                    systemImage: AppIcon.Market.watchlists
+                    systemImage: AppIcon.Market.watchlists,
+                    style: .page
                 ) {
                     Button {
                         presentedSheet = .create
                     } label: {
                         AppEmptyStateActionButton(L10n.Watchlists.createAction, systemImage: "plus")
                     }
-                    .buttonStyle(.plain)
                 }
             }
         } else {
@@ -256,48 +255,6 @@ struct WatchlistsView: View {
     }
 }
 
-private struct WatchlistsHeader: View {
-    let title: LocalizedStringKey
-    let selectedWatchlist: AlpacaWatchlist?
-    let isEditingAssets: Bool
-    let canReorderAssets: Bool
-    let back: () -> Void
-    let add: () -> Void
-    let toggleReorder: () -> Void
-    let create: () -> Void
-    let edit: () -> Void
-    let delete: () -> Void
-    let refresh: () -> Void
-
-    var body: some View {
-        AppScreenHeader(background: AppTheme.ColorToken.pageBackground) {
-            AppGlassIconButton(
-                systemImage: "chevron.left",
-                accessibilityLabel: L10n.Common.back,
-                action: back
-            )
-        } center: {
-            Text(title)
-                .font(.headline.weight(.semibold))
-                .foregroundStyle(.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.82)
-        } trailing: {
-            WatchlistsMenuButton(
-                selectedWatchlist: selectedWatchlist,
-                isEditingAssets: isEditingAssets,
-                canReorderAssets: canReorderAssets,
-                add: add,
-                toggleReorder: toggleReorder,
-                create: create,
-                edit: edit,
-                delete: delete,
-                refresh: refresh
-            )
-        }
-    }
-}
-
 private struct WatchlistsMenuButton: View {
     let selectedWatchlist: AlpacaWatchlist?
     let isEditingAssets: Bool
@@ -350,14 +307,9 @@ private struct WatchlistsMenuButton: View {
             }
         } label: {
             Image(systemName: AppIcon.Market.more)
-                .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(isEditingAssets ? AppTheme.ColorToken.brand : .primary)
-                .frame(width: 44, height: 44)
-                .contentShape(Circle())
+                .foregroundStyle(isEditingAssets ? AppTheme.ColorToken.brandText : .primary)
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(L10n.Watchlists.actionsTitle)
-        .modifier(AppGlassCircleModifier())
     }
 }
 
@@ -384,6 +336,7 @@ private struct WatchlistTabBar: View {
                 .padding(.bottom, 4)
             }
             .scrollClipDisabled()
+            .sensoryFeedback(.selection, trigger: selectedWatchlistID)
             .onChange(of: selectedWatchlistID) { _, watchlistID in
                 guard let watchlistID else {
                     return
@@ -404,48 +357,40 @@ private struct WatchlistTabButton: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
-        let button = Button(action: select) {
-            HStack(spacing: isFavoritesTab ? 8 : 0) {
+        Button {
+            withAnimation(.snappy(duration: 0.18)) {
+                select()
+            }
+        } label: {
+            HStack(spacing: isFavoritesTab ? 7 : 0) {
                 if isFavoritesTab {
                     Image(systemName: "heart.fill")
-                        .font(.callout.weight(.semibold))
-                        .foregroundStyle(isSelected ? .primary : .secondary)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(isSelected ? Color(.systemBackground) : .secondary)
                 }
 
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 1) {
                     Text(verbatim: watchlist.name)
-                        .font(.callout.weight(.semibold))
+                        .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
 
                     Text(L10n.Watchlists.assetCount(watchlist.symbols.count, locale: locale))
                         .font(.caption2.weight(.medium))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(isSelected ? Color(.systemBackground).opacity(0.76) : .secondary)
                         .lineLimit(1)
                 }
             }
-            .foregroundStyle(.primary)
+            .foregroundStyle(isSelected ? Color(.systemBackground) : .primary)
             .padding(.horizontal, 14)
-            .frame(height: 48)
+            .frame(height: 46)
+            .background(
+                isSelected ? Color.primary : AppTheme.ColorToken.groupedSurface,
+                in: Capsule()
+            )
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-
-        if #available(iOS 26.0, *) {
-            button
-                .glassEffect(.regular.interactive(), in: .capsule)
-                .overlay {
-                    Capsule()
-                        .strokeBorder(Color(.separator).opacity(isSelected ? 0.18 : 0.08))
-                }
-        } else {
-            button
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay {
-                    Capsule()
-                        .strokeBorder(Color(.separator).opacity(isSelected ? 0.20 : 0.10))
-                }
-                .shadow(color: .black.opacity(isSelected ? 0.10 : 0.05), radius: 8, y: 3)
-        }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private var isFavoritesTab: Bool {
@@ -476,12 +421,12 @@ private struct WatchlistAssetsPage: View {
                 AppEmptyStateView(
                     title: L10n.Watchlists.noAssetsTitle,
                     message: L10n.Watchlists.noAssetsDescription,
-                    systemImage: AppIcon.Market.watchlists
+                    systemImage: AppIcon.Market.watchlists,
+                    style: .page
                 ) {
                     Button(action: addAsset) {
                         AppEmptyStateActionButton(L10n.Watchlists.addSymbolTitle, systemImage: "plus")
                     }
-                    .buttonStyle(.plain)
                 }
                 .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
                 .padding(.top, AppTheme.Spacing.pageTop)
@@ -607,7 +552,7 @@ private struct WatchlistEditorSheet: View {
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     } else if visibleSelectedAssets.isEmpty {
-                        Text(L10n.Common.noData)
+                        Text(L10n.Markets.searchNoResults)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     } else {
@@ -667,7 +612,7 @@ private struct WatchlistEditorSheet: View {
                     }
                 }
             }
-            .tint(AppTheme.ColorToken.brand)
+            .tint(.accentColor)
             .onAppear {
                 if case .create = mode {
                     isNameFocused = true
@@ -746,7 +691,8 @@ private struct WatchlistEditorSheet: View {
         guard !selectedSymbolSet.contains(editorAsset.symbol) else {
             toastCenter.show(
                 L10n.Watchlists.duplicateSymbol(symbol: editorAsset.symbol, locale: locale),
-                systemImage: "exclamationmark.triangle.fill"
+                systemImage: "exclamationmark.triangle.fill",
+                tone: .warning
             )
             return
         }
@@ -873,7 +819,7 @@ private struct WatchlistEditorAssetSearchRow: View {
 
             Image(systemName: "plus.circle.fill")
                 .font(.title3.weight(.semibold))
-                .foregroundStyle(AppTheme.ColorToken.brand)
+                .foregroundStyle(AppTheme.ColorToken.brandText)
         }
         .frame(minHeight: 56)
         .padding(.vertical, 6)
@@ -947,7 +893,7 @@ private struct WatchlistSymbolSheet: View {
                     AppSheetCloseButton(isDisabled: isSaving)
                 }
             }
-            .tint(AppTheme.ColorToken.brand)
+            .tint(.accentColor)
             .task(id: normalizedAssetSearchQuery) {
                 await searchAssets()
             }
@@ -990,7 +936,8 @@ private struct WatchlistSymbolSheet: View {
         guard !currentSymbolSet.contains(normalizedSymbol) else {
             toastCenter.show(
                 L10n.Watchlists.duplicateSymbol(symbol: normalizedSymbol, locale: locale),
-                systemImage: "exclamationmark.triangle.fill"
+                systemImage: "exclamationmark.triangle.fill",
+                tone: .warning
             )
             return
         }
@@ -1036,7 +983,7 @@ private struct WatchlistAssetSearchResultsSection: View {
                     .font(.subheadline)
                     .foregroundStyle(AppTheme.ColorToken.negative)
             } else if results.isEmpty {
-                Text(L10n.Common.noData)
+                Text(L10n.Markets.searchNoResults)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             } else {

@@ -6452,6 +6452,38 @@
         }
       }
     },
+    "markets.favorites.empty.description": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap the heart on a symbol's page to add it here."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在标的详情页点按爱心，即可加入收藏。"
+          }
+        }
+      }
+    },
+    "markets.favorites.empty.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Favorites"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无收藏"
+          }
+        }
+      }
+    },
     "markets.index_proxy_description": {
       "localizations": {
         "en": {

@@ -86,6 +86,7 @@ struct MarketSearchResultsView: View {
                         title: L10n.Markets.searchNoResults,
                         message: L10n.Markets.searchNoResultsDescription,
                         systemImage: "magnifyingglass",
+                        style: .page,
                         minHeight: 190
                     ) {
                         if store.scope != .all {
@@ -94,7 +95,6 @@ struct MarketSearchResultsView: View {
                             } label: {
                                 AppEmptyStateActionButton(L10n.Search.resetScope)
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                 }

@@ -39,10 +39,10 @@ private struct WatchlistTabSkeleton: View {
     let index: Int
 
     var body: some View {
-        HStack(spacing: index == 0 ? 8 : 0) {
+        HStack(spacing: index == 0 ? 7 : 0) {
             if index == 0 {
                 Image(systemName: "heart.fill")
-                    .font(.callout.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color(.tertiaryLabel))
             }
 
@@ -52,8 +52,8 @@ private struct WatchlistTabSkeleton: View {
             }
         }
         .padding(.horizontal, 14)
-        .frame(height: 48)
-        .watchlistTabSkeletonBackground(isSelected: index == 0)
+        .frame(height: 46)
+        .background(AppTheme.ColorToken.groupedSurface, in: Capsule())
     }
 
     private var titleWidth: CGFloat {
@@ -138,28 +138,6 @@ private struct WatchlistsSkeletonBlock: View {
             .fill(fill)
             .frame(width: width, height: height)
             .frame(maxWidth: width == nil ? .infinity : nil)
-    }
-}
-
-private extension View {
-    @ViewBuilder
-    func watchlistTabSkeletonBackground(isSelected: Bool) -> some View {
-        if #available(iOS 26.0, *) {
-            self
-                .glassEffect(.regular, in: .capsule)
-                .overlay {
-                    Capsule()
-                        .strokeBorder(Color(.separator).opacity(isSelected ? 0.18 : 0.08))
-                }
-        } else {
-            self
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay {
-                    Capsule()
-                        .strokeBorder(Color(.separator).opacity(isSelected ? 0.20 : 0.10))
-                }
-                .shadow(color: .black.opacity(isSelected ? 0.10 : 0.05), radius: 8, y: 3)
-        }
     }
 }
 

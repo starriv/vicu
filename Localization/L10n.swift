@@ -1231,6 +1231,8 @@ enum L10n {
         static var volume: LocalizedStringKey { "markets.volume" }
         static var retry: LocalizedStringKey { "markets.retry" }
         static var apiNotConnected: LocalizedStringKey { "markets.api_not_connected" }
+        static var favoritesEmptyTitle: LocalizedStringKey { "markets.favorites.empty.title" }
+        static var favoritesEmptyDescription: LocalizedStringKey { "markets.favorites.empty.description" }
         static var apiNotConnectedDescription: LocalizedStringKey { "markets.api_not_connected_description" }
     }
 

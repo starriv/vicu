@@ -480,11 +480,13 @@ struct SearchFavoriteIconButton: View {
         Button(action: action) {
             Image(systemName: isFavorite ? "heart.fill" : "heart")
                 .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(isFavorite ? AppTheme.ColorToken.brand : AppTheme.ColorToken.icon.opacity(0.75))
-                .frame(width: 32, height: 32)
+                .foregroundStyle(isFavorite ? AppTheme.ColorToken.brandText : AppTheme.ColorToken.icon.opacity(0.75))
+                .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .sensoryFeedback(.selection, trigger: isFavorite)
         .accessibilityLabel(L10n.Markets.favorites)
+        .accessibilityAddTraits(isFavorite ? .isSelected : [])
     }
 }

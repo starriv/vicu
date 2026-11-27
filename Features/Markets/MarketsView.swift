@@ -31,8 +31,10 @@ struct MarketsView: View {
         BasicLayout(L10n.Markets.title, style: .scroll(spacing: 18)) {
             if !app.hasCredentials {
                 AppEmptyStateView(
-                    title: L10n.Common.noData,
-                    systemImage: AppIcon.More.alpaca
+                    title: L10n.PortfolioEmpty.connectAlpaca,
+                    message: L10n.PortfolioEmpty.connectDescription,
+                    systemImage: AppIcon.More.alpaca,
+                    style: .page
                 )
             } else if isShowingSearchResults {
                 MarketSearchResultsView(
@@ -100,6 +102,7 @@ struct MarketsView: View {
                 } label: {
                     Image(systemName: AppIcon.Market.more)
                 }
+                .accessibilityLabel(L10n.Watchlists.actionsTitle)
             }
         }
         .task(id: marketContextID) {
@@ -187,10 +190,17 @@ struct MarketsView: View {
         } else if isLoading || !hasLoadError {
             MarketOverviewSkeleton()
         } else {
-            AppEmptyStateView(
-                title: L10n.Common.noData,
-                systemImage: AppIcon.Market.overviewEmpty
-            )
+            ContentUnavailableView {
+                Label(L10n.Markets.dataUnavailable, systemImage: AppIcon.Market.overviewEmpty)
+            } description: {
+                Text(L10n.Markets.pullToRefresh)
+            } actions: {
+                Button(L10n.Markets.retry) {
+                    Task { await refreshAll(forceRefresh: true) }
+                }
+                .buttonStyle(.bordered)
+            }
+            .frame(maxWidth: .infinity, minHeight: 260)
         }
     }
 
@@ -359,77 +369,45 @@ struct MarketListModePicker: View {
     @Binding var selection: MarketListMode
 
     var body: some View {
-        if #available(iOS 26.0, *) {
-            GlassEffectContainer(spacing: 10) {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    pickerButtons(usesGlass: true)
-                        .padding(.vertical, 2)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(MarketListMode.allCases) { mode in
+                    pickerButton(mode)
                 }
-                .scrollClipDisabled()
             }
-        } else {
-            ScrollView(.horizontal, showsIndicators: false) {
-                pickerButtons(usesGlass: false)
-                    .padding(.vertical, 2)
-            }
-            .scrollClipDisabled()
+            .padding(.vertical, 2)
         }
+        .scrollClipDisabled()
+        .sensoryFeedback(.selection, trigger: selection)
     }
 
-    private func pickerButtons(usesGlass: Bool) -> some View {
-        HStack(spacing: 10) {
-            ForEach(MarketListMode.allCases) { mode in
-                pickerButton(mode, usesGlass: usesGlass)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func pickerButton(_ mode: MarketListMode, usesGlass: Bool) -> some View {
+    private func pickerButton(_ mode: MarketListMode) -> some View {
         let isSelected = selection == mode
-        let button = Button {
-            selection = mode
+        return Button {
+            withAnimation(.snappy(duration: 0.18)) {
+                selection = mode
+            }
         } label: {
             Label {
                 Text(mode.title)
-                    .font(.callout.weight(.semibold))
+                    .font(.subheadline.weight(.semibold))
                     .lineLimit(1)
             } icon: {
                 Image(systemName: mode.icon)
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(isSelected ? AppTheme.ColorToken.brand : AppTheme.ColorToken.icon)
-                    .frame(width: 18, height: 18)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(isSelected ? Color(.systemBackground) : AppTheme.ColorToken.icon)
             }
-            .foregroundStyle(.primary)
+            .foregroundStyle(isSelected ? Color(.systemBackground) : .primary)
             .padding(.horizontal, 14)
-            .frame(height: 42)
+            .frame(height: 38)
+            .background(
+                isSelected ? Color.primary : AppTheme.ColorToken.groupedSurface,
+                in: Capsule()
+            )
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-
-        if usesGlass {
-            if #available(iOS 26.0, *) {
-                button
-                    .glassEffect(
-                        .regular.tint(glassTint(isSelected: isSelected)).interactive(),
-                        in: .capsule
-                    )
-            } else {
-                button
-            }
-        } else {
-            button
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay {
-                    Capsule()
-                        .strokeBorder(Color(.separator).opacity(isSelected ? 0.18 : 0.10))
-                }
-                .shadow(color: .black.opacity(isSelected ? 0.10 : 0.05), radius: 8, y: 3)
-        }
-    }
-
-    private func glassTint(isSelected: Bool) -> Color {
-        isSelected ? AppTheme.ColorToken.brand.opacity(0.18) : Color.white.opacity(0.08)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
@@ -736,16 +714,24 @@ private struct MarketSymbolSection: View {
                 } else if items.isEmpty {
                     EmptyFavoriteView()
                 } else {
-                    ForEach(items) { item in
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                         MarketSymbolRow(item: item)
+                        if index != items.count - 1 {
+                            Divider()
+                                .padding(.leading, 52)
+                        }
                     }
                 }
             case .leaders:
                 if items.isEmpty {
                     EmptyMarketRow(text: L10n.Markets.noActivityData)
                 } else {
-                    ForEach(items) { item in
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                         MarketSymbolRow(item: item)
+                        if index != items.count - 1 {
+                            Divider()
+                                .padding(.leading, 52)
+                        }
                     }
                 }
             case .trending:
@@ -753,7 +739,7 @@ private struct MarketSymbolSection: View {
             }
         }
         .padding(.horizontal, 14)
-        .background(AppTheme.ColorToken.groupedSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(AppTheme.ColorToken.groupedSurface, in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous))
     }
 
     private var displayedItems: [MarketSymbolItem] {
@@ -914,7 +900,8 @@ private struct EmptyMarketRow: View {
 private struct EmptyFavoriteView: View {
     var body: some View {
         AppEmptyStateView(
-            title: L10n.Common.noData,
+            title: L10n.Markets.favoritesEmptyTitle,
+            message: L10n.Markets.favoritesEmptyDescription,
             systemImage: AppIcon.Market.favorites,
             style: .inline
         )
