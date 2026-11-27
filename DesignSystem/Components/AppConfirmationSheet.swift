@@ -11,6 +11,7 @@ struct AppSheetCloseButton: View {
             Button(role: .close) {
                 performDismiss()
             }
+            .tint(.primary)
             .disabled(isDisabled)
         } else {
             Button {
@@ -198,6 +199,7 @@ struct AppSheetActionButton: View {
     var accessibilityTitle: Text? = nil
     var submittingTitle: Text? = nil
     let tint: Color
+    var foreground: Color? = nil
     var isEnabled: Bool = true
     var isSubmitting: Bool = false
     let action: () async -> Void
@@ -206,7 +208,8 @@ struct AppSheetActionButton: View {
         title: String,
         accessibilityTitle: String? = nil,
         submittingTitle: String? = nil,
-        tint: Color,
+        tint: Color = AppTheme.ColorToken.actionPrimary,
+        foreground: Color? = nil,
         isEnabled: Bool = true,
         isSubmitting: Bool = false,
         action: @escaping () async -> Void
@@ -215,6 +218,7 @@ struct AppSheetActionButton: View {
         self.accessibilityTitle = accessibilityTitle.map { Text($0) }
         self.submittingTitle = submittingTitle.map { Text($0) }
         self.tint = tint
+        self.foreground = foreground
         self.isEnabled = isEnabled
         self.isSubmitting = isSubmitting
         self.action = action
@@ -224,7 +228,8 @@ struct AppSheetActionButton: View {
         title: LocalizedStringKey,
         accessibilityTitle: LocalizedStringKey? = nil,
         submittingTitle: String? = nil,
-        tint: Color,
+        tint: Color = AppTheme.ColorToken.actionPrimary,
+        foreground: Color? = nil,
         isEnabled: Bool = true,
         isSubmitting: Bool = false,
         action: @escaping () async -> Void
@@ -233,6 +238,7 @@ struct AppSheetActionButton: View {
         self.accessibilityTitle = accessibilityTitle.map { Text($0) }
         self.submittingTitle = submittingTitle.map { Text($0) }
         self.tint = tint
+        self.foreground = foreground
         self.isEnabled = isEnabled
         self.isSubmitting = isSubmitting
         self.action = action
@@ -242,6 +248,19 @@ struct AppSheetActionButton: View {
         isEnabled && !isSubmitting
     }
 
+    private var resolvedForeground: Color {
+        if !isEnabled {
+            return Color(.tertiaryLabel)
+        }
+        if let foreground {
+            return foreground
+        }
+        if tint == AppTheme.ColorToken.actionPrimary {
+            return AppTheme.ColorToken.actionPrimaryForeground
+        }
+        return .white
+    }
+
     var body: some View {
         Button {
             guard canInteract else { return }
@@ -249,7 +268,7 @@ struct AppSheetActionButton: View {
         } label: {
             ZStack {
                 titleText
-                    .font(.headline.weight(.bold))
+                    .font(.headline.weight(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.82)
                     .opacity(isSubmitting ? 0 : 1)
@@ -257,11 +276,11 @@ struct AppSheetActionButton: View {
                 if isSubmitting {
                     ProgressView()
                         .controlSize(.regular)
-                        .tint(.white)
+                        .tint(resolvedForeground)
                         .frame(maxWidth: .infinity, alignment: .center)
                 }
             }
-            .foregroundStyle(isEnabled ? Color.white : Color(.tertiaryLabel))
+            .foregroundStyle(resolvedForeground)
             .frame(maxWidth: .infinity)
             .frame(height: 52)
             .background(

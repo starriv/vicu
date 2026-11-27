@@ -35,22 +35,6 @@ private struct OnboardingHeader: View {
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
 
-                if environment == .paper {
-                    HStack(spacing: 6) {
-                        Circle()
-                            .fill(AppTheme.ColorToken.brandDark)
-                            .frame(width: 6, height: 6)
-
-                        Text(L10n.Environment.paper)
-                            .font(AppTypography.caption.weight(.semibold))
-                            .foregroundStyle(.primary)
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(AppTheme.ColorToken.brand.opacity(0.2), in: Capsule())
-                    .transition(.opacity.combined(with: .scale(scale: 0.92)))
-                }
-
                 Text(environment == .paper ? L10n.Alpaca.onboardingPaperDescription : L10n.Alpaca.onboardingDescription)
                     .font(AppTypography.detail)
                     .foregroundStyle(.secondary)
@@ -290,7 +274,7 @@ private struct AlpacaCredentialConfigurationView: View {
 
     private var connectButtonForeground: Color {
         if canConnectCredentials || isConnectInProgress {
-            return AppTheme.ColorToken.brandForeground
+            return AppTheme.ColorToken.actionPrimaryForeground
         }
 
         return Color(.tertiaryLabel)
@@ -298,7 +282,7 @@ private struct AlpacaCredentialConfigurationView: View {
 
     private var connectButtonBackground: Color {
         if canConnectCredentials || isConnectInProgress {
-            return AppTheme.ColorToken.brand
+            return AppTheme.ColorToken.actionPrimary
         }
 
         return Color(.tertiarySystemFill)

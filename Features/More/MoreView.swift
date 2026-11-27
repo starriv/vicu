@@ -23,8 +23,7 @@ struct MoreView: View {
                     AccountView()
                 } label: {
                     MoreAccountProfileRow(
-                        accountNumber: app.portfolio.account?.accountNumber,
-                        environment: app.environment
+                        accountNumber: app.portfolio.account?.accountNumber
                     )
                 }
                 .accessibilityHint(L10n.More.accountHint)
@@ -78,7 +77,6 @@ struct MoreView: View {
 
 private struct MoreAccountProfileRow: View {
     let accountNumber: String?
-    let environment: TradeEnvironment
 
     private var cleanAccountNumber: String? {
         guard let accountNumber else { return nil }
@@ -91,51 +89,24 @@ private struct MoreAccountProfileRow: View {
             AppAccountAvatar(size: 54, iconSize: 52)
                 .modifier(MoreAvatarGlassRingModifier())
 
-            VStack(alignment: .leading, spacing: 6) {
-                if let cleanAccountNumber {
-                    Text(cleanAccountNumber)
-                        .font(.headline.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                } else {
-                    Text(L10n.More.accountDefaultTitle)
-                        .font(.headline.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                }
-
-                MoreEnvironmentPill(environment: environment)
+            if let cleanAccountNumber {
+                Text(cleanAccountNumber)
+                    .font(.headline.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            } else {
+                Text(L10n.More.accountDefaultTitle)
+                    .font(.headline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
 
             Spacer(minLength: 0)
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
-    }
-}
-
-private struct MoreEnvironmentPill: View {
-    let environment: TradeEnvironment
-
-    private var foregroundColor: Color {
-        environment == .paper ? AppTheme.ColorToken.brandForeground : AppTheme.ColorToken.positive
-    }
-
-    private var backgroundColor: Color {
-        environment == .paper ? AppTheme.ColorToken.brand : AppTheme.ColorToken.positive.opacity(0.16)
-    }
-
-    var body: some View {
-        Text(environment.title)
-            .font(AppTypography.caption.weight(.semibold))
-            .foregroundStyle(foregroundColor)
-            .lineLimit(1)
-            .fixedSize(horizontal: true, vertical: false)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(backgroundColor, in: Capsule())
     }
 }
 

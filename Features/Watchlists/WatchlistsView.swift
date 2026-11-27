@@ -1180,8 +1180,8 @@ private struct WatchlistDeleteConfirmationSheet: View {
                 ) {
                     await submit()
                 }
-                .padding(.top, 22)
-                .padding(.bottom, 12)
+                .padding(.top, 20)
+                .padding(.bottom, 4)
             }
         }
     }

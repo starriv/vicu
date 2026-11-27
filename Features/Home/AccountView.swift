@@ -233,8 +233,7 @@ private struct AccountInfoRow: View {
             AppCopyableIdentifier(
                 value: copyValue,
                 displayValue: row.value,
-                accessibilityLabel: row.title,
-                style: .plain
+                accessibilityLabel: row.title
             )
         } else {
             Text(row.value)

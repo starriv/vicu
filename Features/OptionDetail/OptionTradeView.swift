@@ -73,8 +73,8 @@ struct OptionTradeView: View {
                     review: reviewOrder
                 )
                 .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
-                .padding(.top, 10)
-                .padding(.bottom, 12)
+                .padding(.top, 8)
+                .padding(.bottom, 4)
                 .background(
                     AppTheme.ColorToken.pageBackground
                         .ignoresSafeArea(edges: .bottom)
@@ -1717,8 +1717,8 @@ private struct OptionTradeConfirmationSheet: View {
                 ) {
                     await submit()
                 }
-                .padding(.top, 22)
-                .padding(.bottom, 12)
+                .padding(.top, 20)
+                .padding(.bottom, 4)
             }
         }
     }

@@ -170,10 +170,10 @@ struct AppEmptyStateActionButton: View {
             }
         }
         .font(AppTypography.control)
-        .foregroundStyle(AppTheme.ColorToken.brandForeground)
-        .padding(.horizontal, 14)
-        .frame(height: 36)
-        .background(AppTheme.ColorToken.brand, in: Capsule())
+        .foregroundStyle(AppTheme.ColorToken.actionPrimaryForeground)
+        .padding(.horizontal, 16)
+        .frame(height: 40)
+        .background(AppTheme.ColorToken.actionPrimary, in: Capsule())
         .padding(.top, 2)
     }
 }

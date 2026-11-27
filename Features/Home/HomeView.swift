@@ -41,7 +41,6 @@ struct HomeView: View {
 
             RecentOrdersSummaryView(showsInitialSkeleton: loadingState.orders)
         }
-        .modifier(HomePaperNavigationSubtitleModifier(isPaper: app.environment == .paper))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -200,19 +199,6 @@ private struct HomeInitialLoadingState: Equatable {
         positions = !portfolio.hasLoadedPositions && isInitialPortfolioRefresh
         orders = !portfolio.hasLoadedOrders && isInitialPortfolioRefresh
         history = !portfolio.hasLoadedHistory && (isInitialPortfolioRefresh || portfolio.isLoadingHistory)
-    }
-}
-
-private struct HomePaperNavigationSubtitleModifier: ViewModifier {
-    let isPaper: Bool
-
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *), isPaper {
-            content.navigationSubtitle(L10n.AccountDetail.paperBadge)
-        } else {
-            content
-        }
     }
 }
 

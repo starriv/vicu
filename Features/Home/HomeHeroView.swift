@@ -112,21 +112,6 @@ struct HomeHeroView: View {
 
         return VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 6) {
-                if #unavailable(iOS 26.0), app.environment == .paper {
-                    HStack(spacing: 5) {
-                        Circle()
-                            .fill(AppTheme.ColorToken.brandDark)
-                            .frame(width: 6, height: 6)
-
-                        Text(L10n.AccountDetail.paperBadge)
-                            .font(AppTypography.caption.weight(.medium))
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 3)
-                    .background(Color(.tertiarySystemFill), in: Capsule())
-                }
-
                 switch chartMode {
                 case .value:
                     let heroValue = displayedPortfolioValue(from: normalized)
