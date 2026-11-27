@@ -16,6 +16,10 @@ struct SessionActivityCardModel: Hashable, Sendable {
     var summaryText: String?
     var summaryIsNegative: Bool
     var trailingText: String?
+
+    var shortPhaseTitle: String {
+        segments.first(where: \.isActive)?.title ?? phaseTitle
+    }
 }
 
 // MARK: - Lock screen & Smart Stack
@@ -260,10 +264,18 @@ struct SessionActivityCompactLeading: View {
     let model: SessionActivityCardModel
 
     var body: some View {
-        Image(systemName: model.phaseSymbol)
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(ActivityDesign.brand)
-            .widgetAccentable()
+        HStack(spacing: 4) {
+            Image(systemName: model.phaseSymbol)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(ActivityDesign.brand)
+                .widgetAccentable()
+
+            Text(model.shortPhaseTitle)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
     }
 }
 
@@ -271,9 +283,13 @@ struct SessionActivityCompactTrailing: View {
     let model: SessionActivityCardModel
 
     var body: some View {
-        ActivityCountdownText(target: model.transitionAt, showsHours: false)
+        ActivityCountdownText(target: model.transitionAt, showsHours: true)
             .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(.primary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .multilineTextAlignment(.trailing)
+            .frame(width: 52, alignment: .trailing)
     }
 }
 
