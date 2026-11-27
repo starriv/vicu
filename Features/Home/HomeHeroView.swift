@@ -2,6 +2,7 @@ import SwiftUI
 
 struct HomeHeroView: View {
     @Environment(AppModel.self) private var app
+    @Environment(AppToastCenter.self) private var toastCenter
     var showsInitialSkeleton = false
 
     @State private var chartMode: PortfolioChartMode = .value
@@ -102,6 +103,11 @@ struct HomeHeroView: View {
         .onChange(of: app.portfolio.historyRange) { _, _ in
             clearChartSelection()
         }
+        .onChange(of: app.portfolio.historyServerErrorNoticeID) { _, _ in
+            toastCenter.showErrorMessage(
+                L10n.Home.portfolioHistoryServiceUnavailableToast(locale: app.appLanguage.locale)
+            )
+        }
     }
 
     private var content: some View {
@@ -165,7 +171,6 @@ struct HomeHeroView: View {
                 selection: $chartSelection,
                 isScrubbing: $isChartScrubbing
             )
-            .frame(height: 216)
 
             ZStack {
                 HStack(spacing: 8) {
@@ -273,13 +278,12 @@ private struct PortfolioChartView: View {
 
         Group {
             if points.count < 2 && !isLoadingPortfolioChart {
-                AppEmptyStateView(
-                    title: L10n.Common.noData,
-                    systemImage: AppIcon.Portfolio.history,
-                    minHeight: 216
-                )
+                unavailableContent(range: range)
+                    // Same footprint as the chart; grows only if Dynamic Type needs more room.
+                    .frame(maxWidth: .infinity, minHeight: Self.chartHeight)
             } else {
                 chart(prepared: prepared, range: range, isLoading: isLoadingPortfolioChart)
+                    .frame(height: Self.chartHeight)
             }
         }
         .onChange(of: chartSelection) { _, next in
@@ -307,6 +311,34 @@ private struct PortfolioChartView: View {
         }
         .onChange(of: app.portfolio.historyRange) { _, _ in
             clearSelection()
+        }
+    }
+
+    private static let chartHeight: CGFloat = 216
+
+    /// HIG empty/error state: system `ContentUnavailableView` placed directly where the chart
+    /// would be (no extra card), with a description of what happened and the next step.
+    @ViewBuilder
+    private func unavailableContent(range: PortfolioHistoryRange) -> some View {
+        if let historyError = app.portfolio.historyError(for: range) {
+            ContentUnavailableView {
+                Label(L10n.Home.portfolioHistoryErrorTitle, systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(historyError)
+            } actions: {
+                Button(L10n.Common.retry) {
+                    Task {
+                        await app.refreshPortfolioHistory(for: range, forceRefresh: true, isUserInitiated: true)
+                    }
+                }
+                .buttonStyle(.bordered)
+            }
+        } else {
+            ContentUnavailableView(
+                L10n.Home.portfolioHistoryEmptyTitle,
+                systemImage: AppIcon.Portfolio.history,
+                description: Text(L10n.Home.portfolioHistoryEmptyDescription)
+            )
         }
     }
 

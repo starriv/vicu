@@ -1,5 +1,6 @@
 import ActivityKit
 import SwiftUI
+import UIKit
 import UserNotifications
 
 struct NotificationSettingsView: View {
@@ -58,16 +59,26 @@ struct NotificationSettingsView: View {
                     Text(L10n.NotificationSettings.footer)
 
                     if notificationAuthStatus == .denied {
-                        Label {
-                            Text(
-                                app.appLanguage.locale.identifier.hasPrefix("zh")
-                                    ? "系统通知权限已关闭，请前往「设置」开启。"
-                                    : "Notifications are turned off in iOS Settings."
-                            )
-                        } icon: {
-                            Image(systemName: "exclamationmark.triangle.fill")
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label {
+                                Text(
+                                    app.appLanguage.locale.identifier.hasPrefix("zh")
+                                        ? "系统通知权限已关闭，请前往「设置」开启。"
+                                        : "Notifications are turned off in iOS Settings."
+                                )
+                            } icon: {
+                                Image(systemName: "exclamationmark.triangle.fill")
+                            }
+                            .foregroundStyle(AppTheme.ColorToken.warning)
+
+                            Button(L10n.AssetPositionShare.openSettings(locale: app.appLanguage.locale)) {
+                                if let settingsURL = URL(string: UIApplication.openSettingsURLString) {
+                                    UIApplication.shared.open(settingsURL)
+                                }
+                            }
+                            .font(.footnote.weight(.semibold))
+                            .tint(AppTheme.ColorToken.brandText)
                         }
-                        .foregroundStyle(AppTheme.ColorToken.warning)
                     }
                 }
             }
@@ -122,7 +133,7 @@ struct NotificationSettingsView: View {
                 }
             }
         }
-        .tint(AppTheme.ColorToken.brand)
+        .tint(.green)
         .task {
             notificationAuthStatus = await app.services.appNotifier.authorizationStatus()
             liveActivitiesAvailable = ActivityAuthorizationInfo().areActivitiesEnabled

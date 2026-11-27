@@ -14,10 +14,10 @@ struct RecentOrdersSummaryView: View {
         if showsInitialSkeleton {
             HomeRecentOrdersSummarySkeleton()
         } else {
-            NavigationLink {
-                OrdersView()
-            } label: {
-                VStack(alignment: .leading, spacing: AppTheme.Spacing.group) {
+            VStack(alignment: .leading, spacing: AppTheme.Spacing.group) {
+                NavigationLink {
+                    OrdersView()
+                } label: {
                     AppSectionHeader(L10n.Orders.recentTitle) {
                         HStack(spacing: 6) {
                             if !orders.isEmpty {
@@ -27,25 +27,31 @@ struct RecentOrdersSummaryView: View {
                             }
 
                             Image(systemName: "chevron.right")
-                                .font(.system(size: 13, weight: .semibold))
+                                .font(.caption.weight(.semibold))
                                 .foregroundStyle(.tertiary)
                                 .accessibilityHidden(true)
                         }
                     }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
 
-                    if orders.isEmpty {
+                if orders.isEmpty {
+                    NavigationLink {
+                        OrdersView()
+                    } label: {
                         AppEmptyStateView(
-                            title: L10n.Common.noData,
+                            title: L10n.Orders.recentEmptyTitle,
+                            message: L10n.Orders.recentEmptyDescription,
                             systemImage: AppIcon.More.orders,
                             minHeight: 150
                         )
-                    } else {
-                        orderList(orders)
                     }
+                    .buttonStyle(.plain)
+                } else {
+                    orderList(orders)
                 }
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
         }
     }
 

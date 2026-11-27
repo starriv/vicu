@@ -112,17 +112,11 @@ private struct MoreAccountProfileRow: View {
 
 private struct MoreAvatarGlassRingModifier: ViewModifier {
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content
-                .padding(2)
-                .glassEffect(.regular, in: .circle)
-        } else {
-            content
-                .overlay {
-                    Circle()
-                        .strokeBorder(Color(.separator).opacity(0.2), lineWidth: 0.75)
-                }
-        }
+        content
+            .overlay {
+                Circle()
+                    .strokeBorder(Color(.separator).opacity(0.22), lineWidth: 0.75)
+            }
     }
 }
 

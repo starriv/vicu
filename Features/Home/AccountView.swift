@@ -141,17 +141,11 @@ private struct AccountHeroHeader: View {
 
 private struct AccountAvatarRingModifier: ViewModifier {
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content
-                .padding(3)
-                .glassEffect(.regular, in: .circle)
-        } else {
-            content
-                .overlay {
-                    Circle()
-                        .strokeBorder(Color(.separator).opacity(0.22), lineWidth: 1)
-                }
-        }
+        content
+            .overlay {
+                Circle()
+                    .strokeBorder(Color(.separator).opacity(0.22), lineWidth: 0.75)
+            }
     }
 }
 

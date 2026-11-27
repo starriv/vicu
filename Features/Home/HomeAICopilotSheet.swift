@@ -52,6 +52,7 @@ struct HomeAICopilotSheet: View {
                         .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
                         .padding(.vertical, 16)
                     }
+                    .scrollDismissesKeyboard(.interactively)
                     .onChange(of: messages.count) { _, _ in
                         if let lastID = messages.last?.id {
                             withAnimation(.snappy) {
@@ -202,7 +203,7 @@ struct HomeAICopilotSheet: View {
             } label: {
                 Image(systemName: AppIcon.Intelligence.send)
                     .font(.system(size: 32, weight: .semibold))
-                    .foregroundStyle(canSend ? AppTheme.ColorToken.brand : Color(.tertiaryLabel))
+                    .foregroundStyle(canSend ? AppTheme.ColorToken.brandText : Color(.tertiaryLabel))
             }
             .buttonStyle(.plain)
             .disabled(!canSend)

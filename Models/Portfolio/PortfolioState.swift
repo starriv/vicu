@@ -15,6 +15,15 @@ struct PortfolioState: Sendable {
     var hasLoadedPositions = false
     var hasLoadedOrders = false
     var hasLoadedHistory = false
+    /// Display message for the last failed history fetch per range; cleared on the next success.
+    var historyErrorByRange: [PortfolioHistoryRange: String] = [:]
+    /// Bumped when a history fetch hits a server-side (5xx) error that should surface a toast.
+    /// Never reset, so observers only fire on genuine new failures.
+    var historyServerErrorNoticeID = 0
+
+    func historyError(for range: PortfolioHistoryRange) -> String? {
+        historyErrorByRange[range]
+    }
 
     func displayedHistory(for range: PortfolioHistoryRange) -> [PortfolioHistoryPoint] {
         if let cached = historyByRange[range] {
@@ -70,12 +79,29 @@ struct PortfolioState: Sendable {
         at timestamp: Date = Date()
     ) {
         let targetRange = range ?? historyRange
+        historyErrorByRange[targetRange] = nil
         historyByRange[targetRange] = history
         historyUpdatedAtByRange[targetRange] = timestamp
         if historyRange == targetRange {
             self.history = history
             self.historyLoadedRange = targetRange
             self.hasLoadedHistory = true
+        }
+    }
+
+    /// Records a failed history fetch. A server error notifies once per failure streak for the
+    /// range (so background refreshes don't repeat it), or every time when `forceNotice` is set
+    /// for user-initiated retries.
+    mutating func markHistoryFailed(
+        _ range: PortfolioHistoryRange,
+        message: String,
+        isServerError: Bool = false,
+        forceNotice: Bool = false
+    ) {
+        let wasFailed = historyErrorByRange[range] != nil
+        historyErrorByRange[range] = message
+        if isServerError, !wasFailed || forceNotice {
+            historyServerErrorNoticeID &+= 1
         }
     }
 
@@ -105,6 +131,7 @@ struct PortfolioState: Sendable {
         historyLoadedRange = nil
         historyByRange = [:]
         historyUpdatedAtByRange = [:]
+        historyErrorByRange = [:]
         hasLoadedAccount = false
         hasLoadedPositions = false
         hasLoadedOrders = false

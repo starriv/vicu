@@ -3972,6 +3972,70 @@
         }
       }
     },
+    "home.portfolio_history.empty_description": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There's no portfolio data for this period. Try another time range."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所选时间范围内没有投资组合数据，可切换其他时间范围查看。"
+          }
+        }
+      }
+    },
+    "home.portfolio_history.empty_title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No portfolio history"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无投资组合走势"
+          }
+        }
+      }
+    },
+    "home.portfolio_history.error_title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load portfolio history"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法加载投资组合走势"
+          }
+        }
+      }
+    },
+    "home.portfolio_history.service_unavailable_toast": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portfolio history unavailable"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "投资组合走势暂不可用"
+          }
+        }
+      }
+    },
     "home_ai.action.balanced.detail_format": {
       "localizations": {
         "en": {
@@ -11646,13 +11710,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connect Alpaca or refresh your account."
+            "value": "Positions you open will appear here."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "连接 Alpaca 或刷新账户。"
+            "value": "买入股票、ETF 或期权后，持仓会显示在这里。"
           }
         }
       }

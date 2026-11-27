@@ -14,6 +14,7 @@ extension AppModel {
         let ordersService = services.orders
         let historyRange = portfolio.historyRange
         let accountCreatedAt = portfolio.account?.createdAt
+        let displayLocale = appLanguage.locale
         var didReceiveValue = false
         var firstFailure: PortfolioRefreshFailure?
         var authenticationFailure: PortfolioRefreshFailure?
@@ -62,7 +63,11 @@ extension AppModel {
                         )
                     )
                 } catch {
-                    return .failure(.init(segment: .history, error: error))
+                    return .failure(.init(
+                        segment: .history,
+                        error: error,
+                        displayMessage: APIErrorDisplayMessage.message(for: error, locale: displayLocale)
+                    ))
                 }
             }
 
@@ -93,6 +98,13 @@ extension AppModel {
                         continue
                     }
 
+                    if failure.segment == .history, let displayMessage = failure.displayMessage {
+                        portfolio.markHistoryFailed(
+                            historyRange,
+                            message: displayMessage,
+                            isServerError: failure.isServerError
+                        )
+                    }
                     firstFailure = firstFailure ?? failure
                     if failure.isAuthenticationFailure {
                         authenticationFailure = failure
@@ -176,9 +188,11 @@ extension AppModel {
         await refreshPortfolioHistory(for: range, forceRefresh: false)
     }
 
+    /// - Parameter isUserInitiated: when true, a server error toasts even if this range already failed.
     func refreshPortfolioHistory(
         for targetRange: PortfolioHistoryRange? = nil,
-        forceRefresh: Bool = true
+        forceRefresh: Bool = true,
+        isUserInitiated: Bool = false
     ) async {
         let requestedRange = targetRange ?? portfolio.historyRange
         guard let activeCredentials = credentials else {
@@ -234,6 +248,12 @@ extension AppModel {
                     return
                 }
 
+                self.portfolio.markHistoryFailed(
+                    requestedRange,
+                    message: APIErrorDisplayMessage.message(for: error, locale: self.appLanguage.locale),
+                    isServerError: error.isServerError,
+                    forceNotice: isUserInitiated
+                )
                 if self.portfolio.historyRange == requestedRange {
                     if !hasCachedSeriesForRange {
                         self.portfolio.history = []
@@ -558,9 +578,14 @@ private struct PortfolioRefreshFailure: Sendable {
     let message: String
     let isAuthenticationFailure: Bool
     let isCancellation: Bool
+    /// User-facing message, set only for segments that surface their own error state (history).
+    let displayMessage: String?
+    let isServerError: Bool
 
-    init(segment: PortfolioRefreshSegment, error: Error) {
+    init(segment: PortfolioRefreshSegment, error: Error, displayMessage: String? = nil) {
         self.segment = segment
+        self.displayMessage = displayMessage
+        isServerError = error.isServerError
         message = error.localizedDescription
         isAuthenticationFailure = error.isAuthenticationFailure
         isCancellation = error.isRequestCancellation
@@ -573,4 +598,14 @@ private enum PortfolioRefreshResult: Sendable {
     case orders([AlpacaOrder])
     case history(range: PortfolioHistoryRange, [PortfolioHistoryPoint])
     case failure(PortfolioRefreshFailure)
+}
+
+private extension Error {
+    /// HTTP 5xx from the API: the request was valid but the server failed to serve it.
+    var isServerError: Bool {
+        guard let statusCode = (self as? APIClientError)?.statusCode else {
+            return false
+        }
+        return (500...599).contains(statusCode)
+    }
 }

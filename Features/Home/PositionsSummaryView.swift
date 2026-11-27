@@ -45,7 +45,8 @@ struct PositionsSummaryView: View {
 
                 if snapshot.isEmpty {
                     AppEmptyStateView(
-                        title: L10n.Common.noData,
+                        title: L10n.Positions.emptyTitle,
+                        message: L10n.Positions.emptyDescription,
                         systemImage: AppIcon.Position.empty,
                         minHeight: 160
                     )

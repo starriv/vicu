@@ -9,6 +9,7 @@ struct AccountActivityView: View {
     @State private var hasLoaded = false
     @State private var isLoading = false
     @State private var isLoadingMore = false
+    @State private var loadErrorMessage: String?
 
     private let pageSize = 100
 
@@ -38,6 +39,18 @@ struct AccountActivityView: View {
         if isLoading && activityRows.isEmpty {
             ProgressView(L10n.AccountActivity.loading)
                 .frame(maxWidth: .infinity, minHeight: 280)
+        } else if activityRows.isEmpty, let loadErrorMessage {
+            ContentUnavailableView {
+                Label(L10n.AccountActivity.errorTitle, systemImage: "exclamationmark.triangle")
+            } description: {
+                Text(loadErrorMessage)
+            } actions: {
+                Button(L10n.Markets.retry) {
+                    Task { await loadActivities(reset: true) }
+                }
+                .buttonStyle(.bordered)
+            }
+            .frame(maxWidth: .infinity, minHeight: 320)
         } else if activityRows.isEmpty {
             emptyState
         } else {
@@ -99,11 +112,16 @@ struct AccountActivityView: View {
             } else {
                 appendActivities(page.activities.map { AccountActivityRowModel(activity: $0, locale: locale) })
             }
+            loadErrorMessage = nil
             nextPageToken = page.nextPageToken
         } catch where error.isRequestCancellation {
             return
         } catch {
-            toastCenter.showError(error, locale: locale)
+            if activityRows.isEmpty {
+                loadErrorMessage = APIErrorDisplayMessage.message(for: error, locale: locale)
+            } else {
+                toastCenter.showError(error, locale: locale)
+            }
         }
     }
 
@@ -142,7 +160,7 @@ private struct AccountActivityList: View {
                 }
             }
             .padding(.horizontal, 14)
-            .background(AppTheme.ColorToken.groupedSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background(AppTheme.ColorToken.groupedSurface, in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous))
         }
     }
 }
@@ -281,10 +299,10 @@ private struct AccountActivityRow: View, Equatable {
                 ForEach(row.tags, id: \.self) { tag in
                     Text(tag)
                         .font(AppTypography.badge.monospaced())
-                        .foregroundStyle(AppTheme.ColorToken.brand)
+                        .foregroundStyle(AppTheme.ColorToken.brandText)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 4)
-                        .background(AppTheme.ColorToken.brand.opacity(0.12), in: Capsule())
+                        .background(AppTheme.ColorToken.brandText.opacity(0.12), in: Capsule())
                 }
             }
         }

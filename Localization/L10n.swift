@@ -190,6 +190,15 @@ enum L10n {
         static var performanceChartAccessibility: LocalizedStringKey { "portfolio.chart_performance_accessibility" }
     }
 
+    enum Home {
+        static var portfolioHistoryErrorTitle: LocalizedStringKey { "home.portfolio_history.error_title" }
+        static var portfolioHistoryEmptyTitle: LocalizedStringKey { "home.portfolio_history.empty_title" }
+        static var portfolioHistoryEmptyDescription: LocalizedStringKey { "home.portfolio_history.empty_description" }
+        static func portfolioHistoryServiceUnavailableToast(locale: Locale) -> String {
+            L10n.string("home.portfolio_history.service_unavailable_toast", locale: locale)
+        }
+    }
+
     enum HomeAI {
         static var cockpitTitle: LocalizedStringKey { "home_ai.cockpit_title" }
         static var askAIButton: LocalizedStringKey { "home_ai.ask_ai_button" }
