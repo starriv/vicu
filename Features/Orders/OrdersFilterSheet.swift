@@ -54,7 +54,7 @@ struct OrdersFilterSheet: View {
                         }
                     }
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(draft.isDefault ? Color(.tertiaryLabel) : AppTheme.ColorToken.brand)
+                    .foregroundStyle(draft.isDefault ? Color(.tertiaryLabel) : Color.primary)
                     .disabled(draft.isDefault)
                 }
 
@@ -70,15 +70,15 @@ struct OrdersFilterSheet: View {
     private var applyFooter: some View {
         AppSheetActionButton(
             title: "\(L10n.Orders.filterApply(locale: locale)) (\(draftResultCount))",
-            tint: AppTheme.ColorToken.brand
+            tint: AppTheme.ColorToken.actionPrimary
         ) {
             criteria = draft.normalized()
             dismiss()
         }
         .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
-        .padding(.top, 10)
-        .padding(.bottom, 12)
-        .background(AppTheme.ColorToken.pageBackground)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
+        .background(AppTheme.ColorToken.pageBackground.ignoresSafeArea(edges: .bottom))
     }
 
     private var statusSection: some View {

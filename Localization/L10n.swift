@@ -1436,6 +1436,32 @@ enum L10n {
             static var fillPrice: LocalizedStringKey { "orders.detail.fill_price" }
             static var noFillDetails: LocalizedStringKey { "orders.detail.no_fill_details" }
             static var additionalDetails: LocalizedStringKey { "orders.detail.additional_details" }
+            static var orderPL: LocalizedStringKey { "orders.detail.order_pl" }
+            static var realizedPL: LocalizedStringKey { "orders.detail.realized_pl" }
+            static var unrealizedPL: LocalizedStringKey { "orders.detail.unrealized_pl" }
+            static var avgBuyPrice: LocalizedStringKey { "orders.detail.avg_buy_price" }
+            static var avgSellPrice: LocalizedStringKey { "orders.detail.avg_sell_price" }
+            static var avgEntryPrice: LocalizedStringKey { "orders.detail.avg_entry_price" }
+            static var avgExitPrice: LocalizedStringKey { "orders.detail.avg_exit_price" }
+            static var marketValue: LocalizedStringKey { "orders.detail.market_value" }
+            static var livePrice: LocalizedStringKey { "orders.detail.live_price" }
+            static var priceGap: LocalizedStringKey { "orders.detail.price_gap" }
+            static func closedQuantity(_ quantity: String, locale: Locale) -> String {
+                L10n.format("orders.detail.closed_quantity_format", locale: locale, quantity)
+            }
+            static func openQuantity(_ quantity: String, locale: Locale) -> String {
+                L10n.format("orders.detail.open_quantity_format", locale: locale, quantity)
+            }
+            static func matchedQuantity(_ quantity: String, locale: Locale) -> String {
+                L10n.format("orders.detail.matched_quantity_format", locale: locale, quantity)
+            }
+            static func positionIntentBuyToOpen(locale: Locale) -> String { L10n.string("orders.detail.position_intent.buy_to_open", locale: locale) }
+            static func positionIntentBuyToClose(locale: Locale) -> String { L10n.string("orders.detail.position_intent.buy_to_close", locale: locale) }
+            static func positionIntentSellToOpen(locale: Locale) -> String { L10n.string("orders.detail.position_intent.sell_to_open", locale: locale) }
+            static func positionIntentSellToClose(locale: Locale) -> String { L10n.string("orders.detail.position_intent.sell_to_close", locale: locale) }
+            static func assetClassEquity(locale: Locale) -> String { L10n.string("orders.detail.asset_class.us_equity", locale: locale) }
+            static func assetClassOption(locale: Locale) -> String { L10n.string("orders.detail.asset_class.us_option", locale: locale) }
+            static func assetClassCrypto(locale: Locale) -> String { L10n.string("orders.detail.asset_class.crypto", locale: locale) }
             static func yes(locale: Locale) -> String { L10n.string("orders.detail.yes", locale: locale) }
             static func no(locale: Locale) -> String { L10n.string("orders.detail.no", locale: locale) }
             static func sideBuy(locale: Locale) -> String { L10n.string("orders.detail.side.buy", locale: locale) }

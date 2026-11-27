@@ -7668,17 +7668,18 @@
       }
     },
     "orders.detail.additional_details": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Additional Details"
+            "value": "More Details"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "其他信息"
+            "value": "更多信息"
           }
         }
       }
@@ -7715,6 +7716,57 @@
         }
       }
     },
+    "orders.detail.asset_class.crypto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crypto"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加密货币"
+          }
+        }
+      }
+    },
+    "orders.detail.asset_class.us_equity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "US Equity"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "美股"
+          }
+        }
+      }
+    },
+    "orders.detail.asset_class.us_option": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "US Option"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "美股期权"
+          }
+        }
+      }
+    },
     "orders.detail.asset_id": {
       "localizations": {
         "en": {
@@ -7747,18 +7799,87 @@
         }
       }
     },
-    "orders.detail.canceled_at": {
+    "orders.detail.avg_buy_price": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Canceled"
+            "value": "Avg. Buy Price"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "取消时间"
+            "value": "买入均价"
+          }
+        }
+      }
+    },
+    "orders.detail.avg_entry_price": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avg. Entry"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开仓均价"
+          }
+        }
+      }
+    },
+    "orders.detail.avg_exit_price": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avg. Exit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "平仓均价"
+          }
+        }
+      }
+    },
+    "orders.detail.avg_sell_price": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Avg. Sell Price"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卖出均价"
+          }
+        }
+      }
+    },
+    "orders.detail.canceled_at": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canceled At"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤单时间"
           }
         }
       }
@@ -7775,6 +7896,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "客户端订单 ID"
+          }
+        }
+      }
+    },
+    "orders.detail.closed_quantity_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Closed %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已平仓 %@"
           }
         }
       }
@@ -7956,11 +8094,12 @@
       }
     },
     "orders.detail.filled_amount": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Filled Amount"
+            "value": "Filled Value"
           }
         },
         "zh-Hans": {
@@ -8021,17 +8160,18 @@
       }
     },
     "orders.detail.filled_quantity": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Filled Quantity"
+            "value": "Filled Qty"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已成交数量"
+            "value": "成交数量"
           }
         }
       }
@@ -8085,6 +8225,7 @@
       }
     },
     "orders.detail.limit_price": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8095,7 +8236,58 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "限价"
+            "value": "委托限价"
+          }
+        }
+      }
+    },
+    "orders.detail.live_price": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last Price"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最新价"
+          }
+        }
+      }
+    },
+    "orders.detail.market_value": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Market Value"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "持仓市值"
+          }
+        }
+      }
+    },
+    "orders.detail.matched_quantity_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matched %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已匹配 %@"
           }
         }
       }
@@ -8133,17 +8325,18 @@
       }
     },
     "orders.detail.navigation_title": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Trade Details"
+            "value": "Order Details"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "交易详情"
+            "value": "订单详情"
           }
         }
       }
@@ -8182,33 +8375,52 @@
       }
     },
     "orders.detail.notional": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Notional"
+            "value": "Order Value"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "名义金额"
+            "value": "委托金额"
+          }
+        }
+      }
+    },
+    "orders.detail.open_quantity_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "持仓中 %@"
           }
         }
       }
     },
     "orders.detail.order_amount": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Order Amount"
+            "value": "Order Value"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "订单金额"
+            "value": "委托金额"
           }
         }
       }
@@ -8241,6 +8453,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "订单 ID"
+          }
+        }
+      }
+    },
+    "orders.detail.order_pl": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "P&L"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "盈亏"
           }
         }
       }
@@ -8395,6 +8624,7 @@
       }
     },
     "orders.detail.position_intent": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8405,7 +8635,75 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "持仓意图"
+            "value": "开平仓方向"
+          }
+        }
+      }
+    },
+    "orders.detail.position_intent.buy_to_close": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buy to Close"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "买入平仓"
+          }
+        }
+      }
+    },
+    "orders.detail.position_intent.buy_to_open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buy to Open"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "买入开仓"
+          }
+        }
+      }
+    },
+    "orders.detail.position_intent.sell_to_close": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sell to Close"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卖出平仓"
+          }
+        }
+      }
+    },
+    "orders.detail.position_intent.sell_to_open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sell to Open"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卖出开仓"
           }
         }
       }
@@ -8426,18 +8724,53 @@
         }
       }
     },
-    "orders.detail.quantity": {
+    "orders.detail.price_gap": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quantity"
+            "value": "vs. Market"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "数量"
+            "value": "偏离市价"
+          }
+        }
+      }
+    },
+    "orders.detail.quantity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Order Qty"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "委托数量"
+          }
+        }
+      }
+    },
+    "orders.detail.realized_pl": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Realized P&L"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已实现盈亏"
           }
         }
       }
@@ -8507,17 +8840,18 @@
       }
     },
     "orders.detail.session": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Session"
+            "value": "Trading Session"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "时段"
+            "value": "交易时段"
           }
         }
       }
@@ -8741,6 +9075,7 @@
       }
     },
     "orders.detail.stop_price": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8751,7 +9086,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "止损价"
+            "value": "止损触发价"
           }
         }
       }
@@ -8789,6 +9124,7 @@
       }
     },
     "orders.detail.time_in_force": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8799,7 +9135,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有效期类型"
+            "value": "有效期限"
           }
         }
       }
@@ -8999,6 +9335,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "跟踪价格"
+          }
+        }
+      }
+    },
+    "orders.detail.unrealized_pl": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unrealized P&L"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未实现盈亏"
           }
         }
       }

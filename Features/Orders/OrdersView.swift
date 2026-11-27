@@ -31,16 +31,24 @@ struct OrdersView: View {
             .joined(separator: "\n")
     }
 
-    private var layoutStyle: BasicLayoutStyle {
-        app.portfolio.orders.isEmpty || displayedOrders.isEmpty ? .scroll(spacing: AppTheme.Spacing.group) : .list
-    }
-
     var body: some View {
-        BasicLayout(L10n.Orders.title, style: layoutStyle) {
+        BasicLayout(L10n.Orders.title, style: .scroll(spacing: 14)) {
             content
         }
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Menu {
+                    Picker(L10n.Orders.filterSide(locale: locale), selection: $filterState.side) {
+                        ForEach(OrderSideFilter.allCases) { side in
+                            Text(side.title(locale: locale)).tag(side)
+                        }
+                    }
+                } label: {
+                    Image(systemName: "arrow.up.arrow.down")
+                        .foregroundStyle(sideToolbarTint)
+                }
+                .accessibilityLabel(L10n.Orders.filterSide(locale: locale))
+
                 OrdersFilterButton(criteria: filterState) {
                     presentedSheet = .filters
                 }
@@ -96,18 +104,68 @@ struct OrdersView: View {
     private var content: some View {
         if app.portfolio.orders.isEmpty {
             emptyState(systemImage: AppIcon.More.orders)
-        } else if displayedOrders.isEmpty {
-            emptyState(systemImage: "line.3.horizontal.decrease.circle")
         } else {
-            OrderActionList(
-                orders: displayedOrders,
-                onCancelRequested: { order in
-                    presentCancellationSheet(for: order)
-                },
-                onReplacePrice: { order, field in
-                    presentedSheet = .replacePrice(OrderPriceReplacementDraft(order: order, field: field))
-                }
+            OrdersQuickStatusControl(
+                selection: $filterState.status,
+                locale: locale
             )
+
+            if hasExtraActiveFilters {
+                OrdersActiveFiltersStrip(
+                    criteria: $filterState,
+                    locale: locale
+                )
+            }
+
+            if displayedOrders.isEmpty {
+                AppEmptyStateView(
+                    title: L10n.Common.noData,
+                    systemImage: "line.3.horizontal.decrease.circle"
+                ) {
+                    if !filterState.isDefault {
+                        Button {
+                            withAnimation(.snappy) {
+                                filterState = OrdersFilterCriteria()
+                            }
+                        } label: {
+                            AppEmptyStateActionButton(
+                                LocalizedStringKey(L10n.Orders.filterReset(locale: locale)),
+                                systemImage: "arrow.counterclockwise"
+                            )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.top, 20)
+            } else {
+                OrderActionList(
+                    orders: displayedOrders,
+                    onCancelRequested: { order in
+                        presentCancellationSheet(for: order)
+                    },
+                    onReplacePrice: { order, field in
+                        presentedSheet = .replacePrice(OrderPriceReplacementDraft(order: order, field: field))
+                    }
+                )
+            }
+        }
+    }
+
+    private var hasExtraActiveFilters: Bool {
+        filterState.side != .all
+            || filterState.timeRange != .lastWeek
+            || !filterState.symbols.isEmpty
+            || filterState.status == .other
+    }
+
+    private var sideToolbarTint: Color {
+        switch filterState.side {
+        case .all:
+            .primary
+        case .buy:
+            AppTheme.ColorToken.positive
+        case .sell:
+            AppTheme.ColorToken.negative
         }
     }
 
@@ -285,8 +343,8 @@ private struct OrderCancellationConfirmationSheet: View {
                 ) {
                     await submit()
                 }
-                .padding(.top, 22)
-                .padding(.bottom, 12)
+                .padding(.top, 20)
+                .padding(.bottom, 4)
             }
         }
     }
@@ -475,14 +533,14 @@ private struct OrderPriceReplacementSheet: View {
                 AppSheetActionButton(
                     title: L10n.Orders.savePrice(locale: locale),
                     submittingTitle: L10n.Trade.simpleSubmitting(locale: locale),
-                    tint: AppTheme.ColorToken.brand,
+                    tint: AppTheme.ColorToken.actionPrimary,
                     isEnabled: canSubmit,
                     isSubmitting: isSubmitting
                 ) {
                     await submit()
                 }
-                .padding(.top, 22)
-                .padding(.bottom, 12)
+                .padding(.top, 20)
+                .padding(.bottom, 4)
             }
         }
         .task {
@@ -626,6 +684,103 @@ private struct OrderPriceReplacementSheet: View {
     }
 }
 
+private struct OrdersQuickStatusControl: View {
+    @Binding var selection: OrderStatusFilter
+    let locale: Locale
+
+    private let primaryStatuses: [OrderStatusFilter] = [.all, .open, .filled, .canceled]
+
+    var body: some View {
+        Picker(L10n.Orders.filterStatus(locale: locale), selection: $selection) {
+            ForEach(primaryStatuses) { status in
+                Text(status.title(locale: locale))
+                    .tag(status)
+            }
+        }
+        .pickerStyle(.segmented)
+        .controlSize(.large)
+    }
+}
+
+private struct OrdersActiveFiltersStrip: View {
+    @Binding var criteria: OrdersFilterCriteria
+    let locale: Locale
+
+    private var sortedSymbols: [String] {
+        criteria.symbols.sorted()
+    }
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                if criteria.status == .other {
+                    removablePill(criteria.status.title(locale: locale)) {
+                        withAnimation(.snappy) {
+                            criteria.status = .all
+                        }
+                    }
+                }
+
+                if criteria.side != .all {
+                    removablePill(criteria.side.title(locale: locale)) {
+                        withAnimation(.snappy) {
+                            criteria.side = .all
+                        }
+                    }
+                }
+
+                if criteria.timeRange != .lastWeek {
+                    removablePill(criteria.timeRange.title(locale: locale)) {
+                        withAnimation(.snappy) {
+                            criteria.timeRange = .lastWeek
+                        }
+                    }
+                }
+
+                ForEach(sortedSymbols, id: \.self) { symbol in
+                    removablePill(symbol) {
+                        withAnimation(.snappy) {
+                            criteria.symbols.remove(symbol)
+                        }
+                    }
+                }
+
+                Button {
+                    withAnimation(.snappy) {
+                        criteria = OrdersFilterCriteria()
+                    }
+                } label: {
+                    Text(L10n.Orders.filterReset(locale: locale))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                        .frame(height: 28)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func removablePill(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Text(title)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 28)
+            .background(Color(.tertiarySystemFill), in: Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 private struct OrderActionList: View {
     let orders: [AlpacaOrder]
     let onCancelRequested: (AlpacaOrder) -> Void
@@ -633,41 +788,258 @@ private struct OrderActionList: View {
     @State private var selectedOrder: SelectedActionOrder?
 
     var body: some View {
-        List {
-            Section {
-                ForEach(orders) { order in
-                    HStack(spacing: 10) {
-                        Button {
-                            selectedOrder = SelectedActionOrder(order: order)
-                        } label: {
-                            OrderSummaryRow(order: order)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
+        LazyVStack(spacing: 0) {
+            let lastID = orders.last?.id
 
-                        if order.hasRowActions {
-                            OrderRowActionMenu(
-                                order: order,
-                                onCancelRequested: onCancelRequested,
-                                onReplacePrice: onReplacePrice
-                            )
-                        }
+            ForEach(orders) { order in
+                OrderListRow(
+                    order: order,
+                    onSelect: {
+                        selectedOrder = SelectedActionOrder(order: order)
+                    },
+                    onCancelRequested: {
+                        onCancelRequested(order)
+                    },
+                    onReplacePrice: { field in
+                        onReplacePrice(order, field)
                     }
-                    .listRowInsets(rowInsets)
+                )
+
+                if order.id != lastID {
+                    AppSheetDivider()
+                        .padding(.leading, 66)
                 }
             }
         }
-        .listStyle(.insetGrouped)
-        .environment(\.defaultMinListRowHeight, 0)
+        .background(
+            AppTheme.ColorToken.groupedSurface,
+            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+        )
         .navigationDestination(item: $selectedOrder) { selectedOrder in
             OrderDetailView(order: selectedOrder.order)
         }
     }
+}
 
-    private var rowInsets: EdgeInsets {
-        EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 16)
+private struct OrderListRow: View {
+    @Environment(\.locale) private var locale
+
+    let order: AlpacaOrder
+    let onSelect: () -> Void
+    let onCancelRequested: () -> Void
+    let onReplacePrice: (AlpacaOrderPriceField) -> Void
+
+    private var isOpenOrder: Bool {
+        OrderStatusFilter.open.matches(order)
     }
+
+    private var isCanceledOrder: Bool {
+        OrderStatusFilter.canceled.matches(order)
+    }
+
+    private var sideTint: Color {
+        OrderDisplay.sideTint(order.side)
+    }
+
+    private var sessionKind: OrderSessionKind? {
+        OrderSessionKind.resolve(for: order)
+    }
+
+    private var logoSymbol: String {
+        if order.assetClass?.lowercased() == "us_option" || order.symbol.count > 10 {
+            let descriptor = OptionContractDescriptor(symbol: order.symbol)
+            if !descriptor.underlyingSymbol.isEmpty {
+                return descriptor.underlyingSymbol
+            }
+        }
+        return order.symbol
+    }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 12) {
+            Button(action: onSelect) {
+                rowSummary
+            }
+            .buttonStyle(AppSheetPressButtonStyle())
+
+            if order.hasRowActions {
+                OrderRowActionMenu(
+                    order: order,
+                    onCancelRequested: { _ in onCancelRequested() },
+                    onReplacePrice: { _, field in onReplacePrice(field) }
+                )
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
+    }
+
+    private var rowSummary: some View {
+        HStack(alignment: .center, spacing: 12) {
+            SymbolLogoView(symbol: logoSymbol, size: 38)
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(order.symbol)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.76)
+
+                    Text(OrderDisplay.sideText(order.side, locale: locale))
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(sideTint)
+                        .lineLimit(1)
+
+                    if let sessionKind {
+                        OrderSessionBadgeView(session: sessionKind, locale: locale)
+                    }
+
+                    Spacer(minLength: 6)
+
+                    Text(primaryValueText)
+                        .font(.body.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(isCanceledOrder ? .secondary : .primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.78)
+                }
+
+                HStack(alignment: .center, spacing: 8) {
+                    Text(secondaryDetailText)
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+
+                    Spacer(minLength: 6)
+
+                    HStack(spacing: 5) {
+                        if isOpenOrder {
+                            Circle()
+                                .fill(AppTheme.ColorToken.warning)
+                                .frame(width: 6, height: 6)
+                        }
+
+                        Text(statusAndTimeText)
+                            .font(.footnote.monospacedDigit())
+                            .foregroundStyle(isOpenOrder ? Color.primary.opacity(0.78) : Color.secondary)
+                            .lineLimit(1)
+                    }
+                    .fixedSize(horizontal: true, vertical: false)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            if !order.hasRowActions {
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .contentShape(Rectangle())
+    }
+
+    private var primaryValueText: String {
+        let assetClass = order.assetClass ?? "us_equity"
+
+        if let qty = NumberParser.decimal(from: order.quantity), qty > 0,
+           let compactQty = OrderQuantityFormatter.compactNumeric(order.quantity) {
+            if let filled = NumberParser.decimal(from: order.filledQuantity),
+               filled > 0,
+               filled < qty,
+               let compactFilled = OrderQuantityFormatter.compactNumeric(order.filledQuantity) {
+                let totalWithUnit = PositionDisplay.quantityText(
+                    compactQty,
+                    assetClass: assetClass,
+                    symbol: order.symbol,
+                    locale: locale
+                )
+                return "\(AppFormatter.numberText(compactFilled))/\(totalWithUnit)"
+            }
+
+            return PositionDisplay.quantityText(
+                compactQty,
+                assetClass: assetClass,
+                symbol: order.symbol,
+                locale: locale
+            )
+        }
+
+        if let filled = NumberParser.decimal(from: order.filledQuantity),
+           filled > 0,
+           let compactFilled = OrderQuantityFormatter.compactNumeric(order.filledQuantity) {
+            return PositionDisplay.quantityText(
+                compactFilled,
+                assetClass: assetClass,
+                symbol: order.symbol,
+                locale: locale
+            )
+        }
+
+        if let notional = NumberParser.decimal(from: order.notional), notional > 0 {
+            return AppFormatter.money(notional)
+        }
+
+        return AppFormatter.placeholder
+    }
+
+    private var secondaryDetailText: String {
+        let typeText = OrderDisplay.orderTypeText(order.type ?? order.orderType, locale: locale)
+        let priceText = OrderDisplay.moneyIfPresent(order.filledAveragePrice)
+            ?? OrderDisplay.moneyIfPresent(order.limitPrice)
+            ?? OrderDisplay.moneyIfPresent(order.stopPrice)
+
+        if let priceText {
+            return "\(typeText) · \(priceText)"
+        }
+        return typeText
+    }
+
+    private var statusAndTimeText: String {
+        let status = OrderDisplay.statusText(order.status, locale: locale)
+        guard let time = orderTimeText else {
+            return status
+        }
+        return "\(status) · \(time)"
+    }
+
+    private var orderTimeText: String? {
+        guard let date = AlpacaDateParser.date(order.filledAt ?? order.submittedAt ?? order.createdAt) else {
+            return nil
+        }
+
+        // Match the order detail page, which shows every timestamp in US Eastern time.
+        if Self.easternCalendar.isDateInToday(date) {
+            return Self.todayTimeFormatter.string(from: date)
+        }
+
+        return Self.monthDayTimeFormatter.string(from: date)
+    }
+
+    private static let easternCalendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = OrderDisplay.easternTimeZone
+        return calendar
+    }()
+
+    private static let todayTimeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.calendar = easternCalendar
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = OrderDisplay.easternTimeZone
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
+
+    private static let monthDayTimeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.calendar = easternCalendar
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = OrderDisplay.easternTimeZone
+        formatter.dateFormat = "MM/dd HH:mm"
+        return formatter
+    }()
 }
 
 private struct OrderRowActionMenu: View {

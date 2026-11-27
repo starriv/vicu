@@ -305,6 +305,18 @@ extension AppModel {
         return order
     }
 
+    func cachedSymbolOrders(for symbol: String, after: Date? = nil) -> [AlpacaOrder]? {
+        let normalizedSymbol = symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !normalizedSymbol.isEmpty else { return nil }
+        let afterDayKey = after.map { String(Int($0.timeIntervalSince1970 / 86_400)) } ?? "all"
+        let cacheKey = "\(normalizedSymbol)|\(afterDayKey)"
+        guard let cached = symbolOrdersCache[cacheKey],
+              Date().timeIntervalSince(cached.cachedAt) < symbolOrdersCacheTTL else {
+            return nil
+        }
+        return mergedWithPortfolioOrders(cached.value, symbol: normalizedSymbol)
+    }
+
     func fetchSymbolOrders(
         symbol: String,
         after: Date? = nil,
@@ -333,7 +345,7 @@ extension AppModel {
         let fetched = try await services.orders.fetchSymbolOrders(
             symbol: normalizedSymbol,
             after: after,
-            limit: 500,
+            limit: AppModel.symbolOrdersFetchLimit,
             credentials: activeCredentials
         )
         guard isCurrentCredentialContext(activeCredentials) else {

@@ -134,6 +134,40 @@ extension AppModel {
         return nil
     }
 
+    func cachedCompanyName(for symbol: String) -> String? {
+        let normalized = normalizedMarketSymbol(symbol)
+        guard !normalized.isEmpty else { return nil }
+
+        func clean(_ candidate: String?) -> String? {
+            guard let trimmed = candidate?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !trimmed.isEmpty,
+                  trimmed != AppFormatter.placeholder else {
+                return nil
+            }
+            return trimmed
+        }
+
+        if let cached = clean(resolvedCompanyNameCache[normalized]) {
+            return cached
+        }
+        if let searchName = clean(lookupSearchAsset(symbol: normalized)?.displayName) {
+            return searchName
+        }
+        if let activeName = clean(cachedMarketOverview?.mostActive.first(where: {
+            normalizedMarketSymbol($0.symbol) == normalized
+        })?.companyName) {
+            return activeName
+        }
+        for list in searchCache.popularSymbolsCache.values {
+            if let popularName = clean(list.first(where: {
+                normalizedMarketSymbol($0.symbol) == normalized
+            })?.companyName) {
+                return popularName
+            }
+        }
+        return nil
+    }
+
     func localFallbackSearchRecords() -> [SearchableAssetRecord] {
         var seen = Set<String>()
         var records: [SearchableAssetRecord] = []
@@ -731,6 +765,30 @@ extension AppModel {
         }
 
         return try await services.markets.fetchMarketIndexQuotes(feed: feed, credentials: credentials)
+    }
+
+    func fetchAsset(symbolOrAssetID: String) async throws -> AlpacaAsset {
+        guard let credentials else {
+            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+        }
+
+        let asset = try await services.markets.fetchAsset(
+            symbolOrAssetID: symbolOrAssetID,
+            credentials: credentials
+        )
+        if let name = asset.name?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !name.isEmpty,
+           name != AppFormatter.placeholder {
+            let normalizedQuery = normalizedMarketSymbol(symbolOrAssetID)
+            let normalizedAsset = normalizedMarketSymbol(asset.symbol)
+            if !normalizedQuery.isEmpty {
+                resolvedCompanyNameCache[normalizedQuery] = name
+            }
+            if !normalizedAsset.isEmpty {
+                resolvedCompanyNameCache[normalizedAsset] = name
+            }
+        }
+        return asset
     }
 
     func fetchAssetDetailSnapshot(

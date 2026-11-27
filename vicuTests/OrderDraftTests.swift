@@ -626,6 +626,108 @@ final class TradeStoreEstimationTests: XCTestCase {
         XCTAssertNil(regularWire.extended_hours)
     }
 
+    func testOrderSessionKindDistinguishesPreMarketAfterHoursAndOvernight() throws {
+        // EST (UTC-5) in November 2026:
+        // 2026-11-26 is Thursday:
+        // 05:30 ET = 10:30 UTC -> Pre-Market
+        let preMarketDate = try XCTUnwrap(AlpacaDateParser.date("2026-11-26T10:30:00Z"))
+        XCTAssertEqual(OrderSessionKind.resolve(at: preMarketDate, isFilled: true), .preMarket)
+        XCTAssertEqual(OrderSessionKind.resolve(at: preMarketDate, isFilled: false), .preMarket)
+
+        // 11:00 ET = 16:00 UTC -> Regular (nil when filled, .extended when still open)
+        let regularDate = try XCTUnwrap(AlpacaDateParser.date("2026-11-26T16:00:00Z"))
+        XCTAssertNil(OrderSessionKind.resolve(at: regularDate, isFilled: true))
+        XCTAssertEqual(OrderSessionKind.resolve(at: regularDate, isFilled: false), .extended)
+
+        // 17:30 ET = 22:30 UTC -> After-Hours
+        let afterHoursDate = try XCTUnwrap(AlpacaDateParser.date("2026-11-26T22:30:00Z"))
+        XCTAssertEqual(OrderSessionKind.resolve(at: afterHoursDate, isFilled: true), .afterHours)
+
+        // 22:55 ET = 03:55 UTC next day (Beijing 11:55) -> Overnight
+        let overnightDate = try XCTUnwrap(AlpacaDateParser.date("2026-11-27T03:55:35Z"))
+        XCTAssertEqual(OrderSessionKind.resolve(at: overnightDate, isFilled: true), .overnight)
+    }
+
+    func testOrderPerformanceSnapshotCalculatesFilledPLAndOpenPriceGap() {
+        func makeOrder(
+            side: String,
+            status: String,
+            qty: String = "10",
+            filledQty: String = "0",
+            filledAvg: String? = nil,
+            limitPrice: String? = nil
+        ) -> AlpacaOrder {
+            AlpacaOrder(
+                id: "ord-1",
+                clientOrderID: nil,
+                createdAt: nil,
+                updatedAt: nil,
+                submittedAt: nil,
+                filledAt: nil,
+                expiredAt: nil,
+                canceledAt: nil,
+                failedAt: nil,
+                replacedAt: nil,
+                replacedBy: nil,
+                replaces: nil,
+                assetID: nil,
+                symbol: "QQQ",
+                assetClass: "us_equity",
+                quantity: qty,
+                filledQuantity: filledQty,
+                filledAveragePrice: filledAvg,
+                notional: nil,
+                orderClass: nil,
+                orderType: limitPrice == nil ? "market" : "limit",
+                side: side,
+                type: limitPrice == nil ? "market" : "limit",
+                positionIntent: nil,
+                timeInForce: "day",
+                limitPrice: limitPrice,
+                stopPrice: nil,
+                status: status,
+                extendedHours: true,
+                legs: nil,
+                trailPercent: nil,
+                trailPrice: nil,
+                highWaterMark: nil,
+                subtag: nil,
+                source: nil,
+                expiresAt: nil
+            )
+        }
+
+        // Filled buy still open: 10 @ $100, live $110 -> Unrealized +$100 (+10%)
+        let filledBuy = makeOrder(side: "buy", status: "filled", filledQty: "10", filledAvg: "100")
+        if case let .unrealized(metrics) = OrderPerformanceSnapshot.resolve(order: filledBuy, currentPrice: 110) {
+            XCTAssertFalse(metrics.isShort)
+            XCTAssertEqual(metrics.pnlAmount, Decimal(100))
+            XCTAssertEqual(metrics.pnlPercent, 0.10, accuracy: 0.0001)
+            XCTAssertEqual(metrics.marketValue, Decimal(1100))
+        } else {
+            XCTFail("Expected unrealized P&L for open filled buy order")
+        }
+
+        // Filled sell with no prior buy in history -> nil (never compare closed sell against live price)
+        let filledSell = makeOrder(side: "sell", status: "filled", filledQty: "10", filledAvg: "100")
+        XCTAssertNil(OrderPerformanceSnapshot.resolve(order: filledSell, currentPrice: 95))
+
+        // Open limit order: limit $100, live $102 -> +2% price gap
+        let openLimit = makeOrder(side: "buy", status: "accepted", limitPrice: "100")
+        if case let .openPriceGap(isLimit, target, current, gap) = OrderPerformanceSnapshot.resolve(order: openLimit, currentPrice: 102) {
+            XCTAssertTrue(isLimit)
+            XCTAssertEqual(target, Decimal(100))
+            XCTAssertEqual(current, Decimal(102))
+            XCTAssertEqual(gap, 0.02, accuracy: 0.0001)
+        } else {
+            XCTFail("Expected openPriceGap for open limit order")
+        }
+
+        // Canceled order with 0 filled -> nil (no fake P&L)
+        let canceled = makeOrder(side: "buy", status: "canceled", limitPrice: "100")
+        XCTAssertNil(OrderPerformanceSnapshot.resolve(order: canceled, currentPrice: 102))
+    }
+
     func testNonFractionableAssetQuickFillFloorsToWholeShares() {
         let seed = TradeSeedContext(
             account: makeAccount(buyingPower: "100.00"),
@@ -1244,5 +1346,397 @@ final class TradeStoreEstimationTests: XCTestCase {
         let vertices = OptionPayoffEngine.exactVertices(spec: longCall, metrics: lcMetrics)
         XCTAssertTrue(vertices.contains { abs($0.price - 210) < 1e-4 && abs($0.pnl) < 1e-4 })
         XCTAssertTrue(vertices.contains { abs($0.price - 200) < 1e-4 })
+    }
+}
+
+final class OrderPerformanceLedgerTests: XCTestCase {
+    private func makeOrder(
+        id: String,
+        symbol: String = "AAPL",
+        assetClass: String = "us_equity",
+        side: String,
+        positionIntent: String? = nil,
+        status: String = "filled",
+        quantity: String? = nil,
+        filledQuantity: String,
+        filledAveragePrice: String?,
+        limitPrice: String? = nil,
+        filledAt: String?
+    ) -> AlpacaOrder {
+        AlpacaOrder(
+            id: id,
+            clientOrderID: nil,
+            createdAt: filledAt,
+            updatedAt: filledAt,
+            submittedAt: filledAt,
+            filledAt: filledAt,
+            expiredAt: nil,
+            canceledAt: nil,
+            failedAt: nil,
+            replacedAt: nil,
+            replacedBy: nil,
+            replaces: nil,
+            assetID: nil,
+            symbol: symbol,
+            assetClass: assetClass,
+            quantity: quantity ?? filledQuantity,
+            filledQuantity: filledQuantity,
+            filledAveragePrice: filledAveragePrice,
+            notional: nil,
+            orderClass: nil,
+            orderType: limitPrice == nil ? "market" : "limit",
+            side: side,
+            type: limitPrice == nil ? "market" : "limit",
+            positionIntent: positionIntent,
+            timeInForce: "day",
+            limitPrice: limitPrice,
+            stopPrice: nil,
+            status: status,
+            extendedHours: false,
+            legs: nil,
+            trailPercent: nil,
+            trailPrice: nil,
+            highWaterMark: nil,
+            subtag: nil,
+            source: nil,
+            expiresAt: nil
+        )
+    }
+
+    func testFIFORealizedPLAcrossMultipleBuyLotsIgnoresLivePrice() {
+        let buy1 = makeOrder(
+            id: "buy-1",
+            side: "buy",
+            positionIntent: "buy_to_open",
+            filledQuantity: "5",
+            filledAveragePrice: "180.00",
+            filledAt: "2026-10-01T14:30:00Z"
+        )
+        let buy2 = makeOrder(
+            id: "buy-2",
+            side: "buy",
+            positionIntent: "buy_to_open",
+            filledQuantity: "5",
+            filledAveragePrice: "190.00",
+            filledAt: "2026-10-02T14:30:00Z"
+        )
+        let sell = makeOrder(
+            id: "sell-1",
+            side: "sell",
+            positionIntent: "sell_to_close",
+            filledQuantity: "8",
+            filledAveragePrice: "200.00",
+            filledAt: "2026-10-05T15:00:00Z"
+        )
+        let history = [sell, buy2, buy1] // Unsorted intentionally
+
+        // Closing Sell: matches 5 @ $180 + 3 @ $190 -> cost $1,470, avgBuy $183.75, proceeds $1,600 -> +$130.00
+        // Live price $999 must NOT affect realized P&L!
+        let sellSnap = OrderPerformanceSnapshot.resolve(
+            order: sell,
+            symbolOrders: history,
+            currentPrice: Decimal(999),
+            currentPositionQuantity: Decimal(2)
+        )
+        guard case .realized(let sellMetrics) = sellSnap else {
+            return XCTFail("Expected .realized for closing sell, got \(String(describing: sellSnap))")
+        }
+        XCTAssertFalse(sellMetrics.isShort)
+        XCTAssertEqual(sellMetrics.matchedQuantity, Decimal(8))
+        XCTAssertEqual(sellMetrics.avgEntryPrice, Decimal(string: "183.75"))
+        XCTAssertEqual(sellMetrics.avgExitPrice, Decimal(200))
+        XCTAssertEqual(sellMetrics.pnlAmount, Decimal(130))
+        XCTAssertEqual(sellMetrics.pnlPercent, 130.0 / 1470.0, accuracy: 0.0001)
+
+        // Buy #1 was fully closed by Sell -> Realized P&L (NOT unrealized vs live $999!)
+        let buy1Snap = OrderPerformanceSnapshot.resolve(
+            order: buy1,
+            symbolOrders: history,
+            currentPrice: Decimal(999),
+            currentPositionQuantity: Decimal(2)
+        )
+        guard case .realized(let buy1Metrics) = buy1Snap else {
+            return XCTFail("Expected .realized for fully-closed buy, got \(String(describing: buy1Snap))")
+        }
+        XCTAssertEqual(buy1Metrics.avgEntryPrice, Decimal(180))
+        XCTAssertEqual(buy1Metrics.avgExitPrice, Decimal(200))
+        XCTAssertEqual(buy1Metrics.pnlAmount, Decimal(100))
+        XCTAssertEqual(buy1Metrics.pnlPercent, 100.0 / 900.0, accuracy: 0.0001)
+
+        // Buy #2 was partially closed: 3 closed @ $200 (+$30 realized), 2 still open @ live $205 (+$30 unrealized)
+        let buy2Snap = OrderPerformanceSnapshot.resolve(
+            order: buy2,
+            symbolOrders: history,
+            currentPrice: Decimal(205),
+            currentPositionQuantity: Decimal(2)
+        )
+        guard case let .mixed(realized, unrealized) = buy2Snap else {
+            return XCTFail("Expected .mixed for partially-closed buy, got \(String(describing: buy2Snap))")
+        }
+        XCTAssertEqual(realized.matchedQuantity, Decimal(3))
+        XCTAssertEqual(realized.pnlAmount, Decimal(30))
+        XCTAssertEqual(unrealized?.openQuantity, Decimal(2))
+        XCTAssertEqual(unrealized?.pnlAmount, Decimal(30))
+        XCTAssertEqual(unrealized?.marketValue, Decimal(410))
+    }
+
+    func testOpenBuyOrderShowsUnrealizedPL() {
+        let buy = makeOrder(
+            id: "buy-open",
+            side: "buy",
+            positionIntent: "buy_to_open",
+            filledQuantity: "10",
+            filledAveragePrice: "100.00",
+            filledAt: "2026-10-10T15:00:00Z"
+        )
+        let snap = OrderPerformanceSnapshot.resolve(
+            order: buy,
+            symbolOrders: [buy],
+            currentPrice: Decimal(112),
+            currentPositionQuantity: Decimal(10)
+        )
+        guard case .unrealized(let metrics) = snap else {
+            return XCTFail("Expected .unrealized for open buy, got \(String(describing: snap))")
+        }
+        XCTAssertFalse(metrics.isShort)
+        XCTAssertEqual(metrics.openQuantity, Decimal(10))
+        XCTAssertEqual(metrics.entryPrice, Decimal(100))
+        XCTAssertEqual(metrics.currentPrice, Decimal(112))
+        XCTAssertEqual(metrics.pnlAmount, Decimal(120))
+        XCTAssertEqual(metrics.pnlPercent, 0.12, accuracy: 0.0001)
+        XCTAssertEqual(metrics.marketValue, Decimal(1120))
+    }
+
+    func testShortOpenAndBuyToCoverRealizedPL() {
+        let shortOpen = makeOrder(
+            id: "short-1",
+            side: "sell",
+            positionIntent: "sell_to_open",
+            filledQuantity: "10",
+            filledAveragePrice: "100.00",
+            filledAt: "2026-10-01T15:00:00Z"
+        )
+
+        // Before covering: unrealized P&L at live $92 -> +$80 (+8%)
+        let openShortSnap = OrderPerformanceSnapshot.resolve(
+            order: shortOpen,
+            symbolOrders: [shortOpen],
+            currentPrice: Decimal(92),
+            currentPositionQuantity: Decimal(-10)
+        )
+        guard case .unrealized(let openMetrics) = openShortSnap else {
+            return XCTFail("Expected .unrealized for open short")
+        }
+        XCTAssertTrue(openMetrics.isShort)
+        XCTAssertEqual(openMetrics.pnlAmount, Decimal(80))
+
+        // After covering @ $90: realized P&L +$100 (+10%) on both orders
+        let cover = makeOrder(
+            id: "cover-1",
+            side: "buy",
+            positionIntent: "buy_to_close",
+            filledQuantity: "10",
+            filledAveragePrice: "90.00",
+            filledAt: "2026-10-02T15:00:00Z"
+        )
+        let coverSnap = OrderPerformanceSnapshot.resolve(
+            order: cover,
+            symbolOrders: [shortOpen, cover],
+            currentPrice: Decimal(150),
+            currentPositionQuantity: Decimal(0)
+        )
+        guard case .realized(let coverMetrics) = coverSnap else {
+            return XCTFail("Expected .realized for short cover")
+        }
+        XCTAssertTrue(coverMetrics.isShort)
+        XCTAssertEqual(coverMetrics.avgEntryPrice, Decimal(100))
+        XCTAssertEqual(coverMetrics.avgExitPrice, Decimal(90))
+        XCTAssertEqual(coverMetrics.pnlAmount, Decimal(100))
+        XCTAssertEqual(coverMetrics.pnlPercent, 0.10, accuracy: 0.0001)
+    }
+
+    func testOptionContractMultiplierAppliedToRealizedPL() {
+        let buyOpt = makeOrder(
+            id: "opt-buy",
+            symbol: "NVDA261218C00140000",
+            assetClass: "us_option",
+            side: "buy",
+            positionIntent: "buy_to_open",
+            filledQuantity: "2",
+            filledAveragePrice: "4.00",
+            filledAt: "2026-10-01T15:00:00Z"
+        )
+        let sellOpt = makeOrder(
+            id: "opt-sell",
+            symbol: "NVDA261218C00140000",
+            assetClass: "us_option",
+            side: "sell",
+            positionIntent: "sell_to_close",
+            filledQuantity: "2",
+            filledAveragePrice: "5.50",
+            filledAt: "2026-10-03T15:00:00Z"
+        )
+
+        let snap = OrderPerformanceSnapshot.resolve(
+            order: sellOpt,
+            symbolOrders: [buyOpt, sellOpt],
+            currentPrice: Decimal(2),
+            currentPositionQuantity: Decimal(0)
+        )
+        guard case .realized(let metrics) = snap else {
+            return XCTFail("Expected .realized for closed option trade")
+        }
+        // (5.50 - 4.00) * 2 contracts * 100 = +$300, cost = $800 -> +37.5%
+        XCTAssertEqual(metrics.pnlAmount, Decimal(300))
+        XCTAssertEqual(metrics.pnlPercent, 0.375, accuracy: 0.0001)
+        XCTAssertEqual(metrics.filledNotional, Decimal(1100))
+    }
+
+    func testTruncatedHistorySeedsUnknownLotSoEarlySellsDoNotMatchLaterBuys() {
+        // Window starts mid-position: 10 shares were bought before the fetched page (cost unknown).
+        // In the window: buy 5 @ 200, then sell 12 @ 210. Live position: 3 shares.
+        // True FIFO: the sell closes the 10 unknown shares first, then 2 of the 200 lot.
+        let windowBuy = makeOrder(
+            id: "window-buy",
+            side: "buy",
+            positionIntent: "buy_to_open",
+            filledQuantity: "5",
+            filledAveragePrice: "200.00",
+            filledAt: "2026-10-01T15:00:00Z"
+        )
+        let windowSell = makeOrder(
+            id: "window-sell",
+            side: "sell",
+            positionIntent: "sell_to_close",
+            filledQuantity: "12",
+            filledAveragePrice: "210.00",
+            filledAt: "2026-10-02T15:00:00Z"
+        )
+        let history = [windowBuy, windowSell]
+
+        let sellSnap = OrderPerformanceSnapshot.resolve(
+            order: windowSell,
+            symbolOrders: history,
+            currentPrice: Decimal(220),
+            currentPositionQuantity: Decimal(3),
+            historyMayBeTruncated: true
+        )
+        guard case .realized(let sellMetrics) = sellSnap else {
+            return XCTFail("Expected .realized for sell, got \(String(describing: sellSnap))")
+        }
+        // Only the 2 shares with a known cost report P&L: (210 - 200) * 2.
+        XCTAssertEqual(sellMetrics.matchedQuantity, Decimal(2))
+        XCTAssertEqual(sellMetrics.pnlAmount, Decimal(20))
+        XCTAssertEqual(sellMetrics.avgEntryPrice, Decimal(200))
+
+        // The window buy keeps 3 open shares -> unrealized (220 - 200) * 3 alongside its realized 2 shares.
+        let buySnap = OrderPerformanceSnapshot.resolve(
+            order: windowBuy,
+            symbolOrders: history,
+            currentPrice: Decimal(220),
+            currentPositionQuantity: Decimal(3),
+            historyMayBeTruncated: true
+        )
+        guard case .mixed(let realized, let unrealized) = buySnap else {
+            return XCTFail("Expected .mixed for buy, got \(String(describing: buySnap))")
+        }
+        XCTAssertEqual(realized.matchedQuantity, Decimal(2))
+        XCTAssertEqual(realized.pnlAmount, Decimal(20))
+        XCTAssertEqual(unrealized?.openQuantity, Decimal(3))
+        XCTAssertEqual(unrealized?.pnlAmount, Decimal(60))
+
+        // Without a known live position the window cannot be anchored, so nothing is shown.
+        XCTAssertNil(OrderPerformanceSnapshot.resolve(
+            order: windowSell,
+            symbolOrders: history,
+            currentPrice: Decimal(220),
+            currentPositionQuantity: nil,
+            historyMayBeTruncated: true
+        ))
+    }
+
+    func testTruncatedHistoryUnmatchedSellDoesNotFabricatePLOrCorruptLaterBuy() {
+        // Account sold 10 shares whose original buy predates the 500-order window, then later bought 10 shares
+        let orphanSell = makeOrder(
+            id: "old-sell",
+            side: "sell",
+            positionIntent: "sell_to_close",
+            filledQuantity: "10",
+            filledAveragePrice: "150.00",
+            filledAt: "2026-09-01T15:00:00Z"
+        )
+        let laterBuy = makeOrder(
+            id: "new-buy",
+            side: "buy",
+            positionIntent: "buy_to_open",
+            filledQuantity: "10",
+            filledAveragePrice: "200.00",
+            filledAt: "2026-10-01T15:00:00Z"
+        )
+
+        // Unmatched sell must NOT fabricate P&L against live price
+        let sellSnap = OrderPerformanceSnapshot.resolve(
+            order: orphanSell,
+            symbolOrders: [orphanSell, laterBuy],
+            currentPrice: Decimal(210),
+            currentPositionQuantity: Decimal(10)
+        )
+        XCTAssertNil(sellSnap)
+
+        // Later buy must NOT mistakenly cover the orphan sell; it is an open long position -> +$100 unrealized
+        let buySnap = OrderPerformanceSnapshot.resolve(
+            order: laterBuy,
+            symbolOrders: [orphanSell, laterBuy],
+            currentPrice: Decimal(210),
+            currentPositionQuantity: Decimal(10)
+        )
+        guard case .unrealized(let buyMetrics) = buySnap else {
+            return XCTFail("Expected .unrealized for later buy, got \(String(describing: buySnap))")
+        }
+        XCTAssertFalse(buyMetrics.isShort)
+        XCTAssertEqual(buyMetrics.pnlAmount, Decimal(100))
+    }
+
+    func testOldBuyWithZeroLivePositionDoesNotShowPhantomUnrealizedPL() {
+        let oldBuy = makeOrder(
+            id: "stale-buy",
+            side: "buy",
+            positionIntent: "buy_to_open",
+            filledQuantity: "10",
+            filledAveragePrice: "100.00",
+            filledAt: "2025-01-10T15:00:00Z"
+        )
+        let snap = OrderPerformanceSnapshot.resolve(
+            order: oldBuy,
+            symbolOrders: [oldBuy],
+            currentPrice: Decimal(150),
+            currentPositionQuantity: Decimal(0)
+        )
+        XCTAssertNil(snap)
+    }
+
+    func testWorkingLimitOrderShowsOpenPriceGap() {
+        let limitBuy = makeOrder(
+            id: "open-limit",
+            side: "buy",
+            status: "accepted",
+            quantity: "5",
+            filledQuantity: "0",
+            filledAveragePrice: nil,
+            limitPrice: "100.00",
+            filledAt: nil
+        )
+        let snap = OrderPerformanceSnapshot.resolve(
+            order: limitBuy,
+            symbolOrders: [limitBuy],
+            currentPrice: Decimal(105)
+        )
+        guard case let .openPriceGap(isLimit, targetPrice, currentPrice, gapPercent) = snap else {
+            return XCTFail("Expected .openPriceGap")
+        }
+        XCTAssertTrue(isLimit)
+        XCTAssertEqual(targetPrice, Decimal(100))
+        XCTAssertEqual(currentPrice, Decimal(105))
+        XCTAssertEqual(gapPercent, 0.05, accuracy: 0.0001)
     }
 }

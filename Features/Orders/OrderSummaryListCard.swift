@@ -99,7 +99,7 @@ struct OrderSummaryRow: View {
                         .foregroundStyle(.primary)
                         .lineLimit(1)
 
-                    Text(order.side?.uppercased() ?? AppFormatter.placeholder)
+                    Text(OrderDisplay.sideText(order.side, locale: locale))
                         .font(AppTypography.badge)
                         .foregroundStyle(sideColor)
                         .lineLimit(1)
@@ -112,15 +112,15 @@ struct OrderSummaryRow: View {
                         .lineLimit(1)
                         .truncationMode(.tail)
 
-                    if order.extendedHours == true {
-                        OrderExtendedHoursTag(title: L10n.Orders.extendedHoursTag(locale: locale))
+                    if let session = OrderSessionKind.resolve(for: order) {
+                        OrderSessionBadgeView(session: session, locale: locale)
                     }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
             VStack(alignment: .trailing, spacing: 7) {
-                Text(order.status?.uppercased() ?? AppFormatter.placeholder)
+                Text(OrderDisplay.statusText(order.status, locale: locale))
                     .font(AppTypography.badge)
                     .foregroundStyle(statusColor)
                     .lineLimit(1)
@@ -143,33 +143,167 @@ struct OrderSummaryRow: View {
     }
 
     private var orderDetailText: String {
-        let size = order.quantity.map { "\(L10n.Orders.quantityPrefix(locale: locale)) \(AppFormatter.numberText($0))" }
+        let size = order.quantity.map { "\(L10n.Orders.quantityPrefix(locale: locale)) \(OrderQuantityFormatter.compactDisplay($0))" }
+            ?? order.filledQuantity.flatMap { qty in
+                guard let value = NumberParser.decimal(from: qty), value > 0 else { return nil }
+                return "\(L10n.Orders.quantityPrefix(locale: locale)) \(OrderQuantityFormatter.compactDisplay(qty))"
+            }
             ?? order.notional.map { "\(L10n.Orders.notionalPrefix(locale: locale)) \(AppFormatter.money($0))" }
             ?? AppFormatter.placeholder
-        let type = order.type?.uppercased() ?? AppFormatter.placeholder
+        let type = OrderDisplay.orderTypeText(order.type ?? order.orderType, locale: locale)
         return "\(size) · \(type)"
     }
 
     private var submittedTimeText: String {
-        let date = AlpacaDateParser.date(order.submittedAt ?? order.createdAt)
+        let date = AlpacaDateParser.date(order.filledAt ?? order.submittedAt ?? order.createdAt)
         return AppFormatter.time(date)
     }
 }
 
-private struct OrderExtendedHoursTag: View {
-    let title: String
+enum OrderQuantityFormatter {
+    /// Rounds a raw share quantity string to a compact, list-friendly decimal string
+    /// (0 decimals for whole numbers, <=2 for >=100, <=3 for >=1, <=4 for <1, <=6 for dust).
+    static func compactNumeric(_ value: String?) -> String? {
+        guard let decimal = NumberParser.decimal(from: value), decimal > 0 else {
+            return nil
+        }
+
+        var wholeCopy = decimal
+        var wholeRounded = Decimal()
+        NSDecimalRound(&wholeRounded, &wholeCopy, 0, .down)
+        let isWhole = wholeRounded == decimal
+
+        let scale: Int
+        if isWhole {
+            scale = 0
+        } else if decimal >= 100 {
+            scale = 2
+        } else if decimal >= 1 {
+            scale = 3
+        } else if decimal >= Decimal(string: "0.0001")! {
+            scale = 4
+        } else {
+            scale = 6
+        }
+
+        var copy = decimal
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &copy, scale, .plain)
+        let text = NumberText.trimTrailingZeros(NSDecimalNumber(decimal: rounded).stringValue)
+        return text.isEmpty ? nil : text
+    }
+
+    static func compactDisplay(_ value: String?) -> String {
+        guard let numeric = compactNumeric(value) else {
+            return AppFormatter.placeholder
+        }
+        return AppFormatter.numberText(numeric)
+    }
+}
+
+enum OrderSessionKind: Equatable, Sendable {
+    case preMarket
+    case afterHours
+    case overnight
+    case extended
+
+    static func resolve(for order: AlpacaOrder) -> OrderSessionKind? {
+        guard order.extendedHours == true else {
+            return nil
+        }
+
+        let isFilled = order.status?.lowercased() == "filled"
+        let timestamp = isFilled
+            ? (order.filledAt ?? order.submittedAt ?? order.createdAt)
+            : (order.submittedAt ?? order.createdAt)
+
+        guard let date = AlpacaDateParser.date(timestamp) else {
+            return .extended
+        }
+
+        return resolve(at: date, isFilled: isFilled)
+    }
+
+    static func resolve(at date: Date, isFilled: Bool) -> OrderSessionKind? {
+        let components = easternCalendar.dateComponents([.weekday, .hour, .minute], from: date)
+        let weekday = components.weekday ?? 2 // 1 = Sunday, 7 = Saturday
+        let minutes = (components.hour ?? 0) * 60 + (components.minute ?? 0)
+
+        // Saturday, Sunday before 20:00 ET, or Friday after 20:00 ET
+        if weekday == 7 || (weekday == 1 && minutes < 20 * 60) || (weekday == 6 && minutes >= 20 * 60) {
+            return .overnight
+        }
+
+        switch minutes {
+        case 4 * 60 ..< 9 * 60 + 30:
+            return .preMarket
+        case 9 * 60 + 30 ..< 16 * 60:
+            return isFilled ? nil : .extended
+        case 16 * 60 ..< 20 * 60:
+            return .afterHours
+        default:
+            return .overnight
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .preMarket:
+            AppIcon.Market.preMarket
+        case .afterHours:
+            AppIcon.Market.afterHours
+        case .overnight:
+            AppIcon.Market.overnight
+        case .extended:
+            "clock"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .preMarket:
+            AppTheme.ColorToken.warning
+        case .afterHours:
+            Color.orange
+        case .overnight:
+            Color.indigo
+        case .extended:
+            AppTheme.ColorToken.warning
+        }
+    }
+
+    func title(locale: Locale) -> String {
+        switch self {
+        case .preMarket:
+            L10n.string("markets.pre_market", locale: locale)
+        case .afterHours:
+            L10n.string("markets.after_hours", locale: locale)
+        case .overnight:
+            L10n.string("markets.overnight", locale: locale)
+        case .extended:
+            L10n.Orders.extendedHoursTag(locale: locale)
+        }
+    }
+
+    private static let easternCalendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/New_York") ?? .current
+        return calendar
+    }()
+}
+
+struct OrderSessionBadgeView: View {
+    let session: OrderSessionKind
+    let locale: Locale
 
     var body: some View {
-        Text(title)
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(AppTheme.ColorToken.warning)
+        Text(session.title(locale: locale))
+            .font(.caption2.weight(.medium))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
             .padding(.horizontal, 6)
-            .frame(height: 20)
-            .background(AppTheme.ColorToken.warning.opacity(0.14), in: Capsule())
-            .overlay {
-                Capsule()
-                    .strokeBorder(AppTheme.ColorToken.warning.opacity(0.34), lineWidth: 1)
-            }
+            .frame(height: 18)
+            .background(Color(.tertiarySystemFill), in: Capsule())
             .fixedSize()
     }
 }

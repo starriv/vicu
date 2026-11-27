@@ -9,6 +9,14 @@ struct OrderDetailView: View {
     /// False while `order` is still the navigation placeholder; failures then need a full-page error state.
     @State private var hasRealOrder: Bool
     @State private var isFetching = false
+    @State private var liveMarketPrice: Decimal?
+    @State private var isFetchingPerformance = false
+    @State private var symbolOrders: [AlpacaOrder] = []
+    @State private var hasLoadedSymbolOrders = false
+    @State private var assetDisplayName: String?
+    @State private var hasAttemptedCompanyNameLookup = false
+    /// Memoized ledger result; recomputed only when `performanceInputs` changes (see `.onChange` in `body`).
+    @State private var performanceSnapshot: OrderPerformanceSnapshot?
 
     init(order: AlpacaOrder) {
         _order = State(initialValue: order)
@@ -23,11 +31,159 @@ struct OrderDetailView: View {
         _hasRealOrder = State(initialValue: false)
     }
 
+    private var locale: Locale {
+        app.appLanguage.locale
+    }
+
+    private var resolvedCurrentPrice: Decimal? {
+        if let liveMarketPrice, liveMarketPrice > 0 {
+            return liveMarketPrice
+        }
+        if let position = app.portfolio.positions.first(where: {
+            $0.symbol.caseInsensitiveCompare(order.symbol) == .orderedSame
+        }),
+           let price = NumberParser.decimal(from: position.currentPrice),
+           price > 0 {
+            return price
+        }
+        return nil
+    }
+
+    private var currentPositionQuantity: Decimal? {
+        if let position = app.portfolio.positions.first(where: {
+            $0.symbol.caseInsensitiveCompare(order.symbol) == .orderedSame
+        }),
+           let qty = NumberParser.decimal(from: position.quantity) {
+            if position.side?.lowercased() == "short", qty > 0 {
+                return -qty
+            }
+            return qty
+        }
+        // No matching row only means "flat" once positions have actually loaded.
+        return app.portfolio.hasLoadedPositions ? 0 : nil
+    }
+
+    private var mergedSymbolOrders: [AlpacaOrder] {
+        var ordersByID: [String: AlpacaOrder] = [:]
+        ordersByID.reserveCapacity(symbolOrders.count + 8)
+        for item in symbolOrders {
+            ordersByID[item.id] = item
+        }
+        for item in app.portfolio.orders where item.symbol.caseInsensitiveCompare(order.symbol) == .orderedSame {
+            ordersByID[item.id] = item
+        }
+        ordersByID[order.id] = order
+        return Array(ordersByID.values)
+    }
+
+    /// The order history endpoint returns at most `AppModel.symbolOrdersFetchLimit` orders, newest first.
+    /// A full page means older fills may be missing from the ledger.
+    private var symbolHistoryMayBeTruncated: Bool {
+        if hasLoadedSymbolOrders {
+            return symbolOrders.count >= AppModel.symbolOrdersFetchLimit
+        }
+        return (app.cachedSymbolOrders(for: order.symbol)?.count ?? 0) >= AppModel.symbolOrdersFetchLimit
+    }
+
+    private var hasFilledExecution: Bool {
+        if let filled = NumberParser.decimal(from: order.filledQuantity),
+           filled > 0,
+           let avg = NumberParser.decimal(from: order.filledAveragePrice),
+           avg > 0 {
+            return true
+        }
+        return false
+    }
+
+    private var effectiveSymbolOrders: [AlpacaOrder]? {
+        if hasLoadedSymbolOrders {
+            return mergedSymbolOrders
+        }
+        if let cached = app.cachedSymbolOrders(for: order.symbol) {
+            var ordersByID: [String: AlpacaOrder] = [:]
+            ordersByID.reserveCapacity(cached.count + 1)
+            for item in cached {
+                ordersByID[item.id] = item
+            }
+            ordersByID[order.id] = order
+            return Array(ordersByID.values)
+        }
+        return nil
+    }
+
+    /// Inputs to the FIFO ledger. Only filled orders need symbol history; open orders resolve from their own prices.
+    private var performanceInputs: OrderPerformanceInputs? {
+        if hasFilledExecution {
+            guard let orders = effectiveSymbolOrders else {
+                return nil
+            }
+            return OrderPerformanceInputs(
+                order: order,
+                symbolOrders: orders,
+                currentPrice: resolvedCurrentPrice,
+                currentPositionQuantity: currentPositionQuantity,
+                historyMayBeTruncated: symbolHistoryMayBeTruncated
+            )
+        }
+        return OrderPerformanceInputs(
+            order: order,
+            symbolOrders: [],
+            currentPrice: resolvedCurrentPrice,
+            currentPositionQuantity: currentPositionQuantity,
+            historyMayBeTruncated: false
+        )
+    }
+
+    private var expectsPerformanceCard: Bool {
+        if hasFilledExecution {
+            return true
+        }
+        if OrderStatusFilter.open.matches(order) {
+            return NumberParser.decimal(from: order.limitPrice).map { $0 > 0 } == true
+                || NumberParser.decimal(from: order.stopPrice).map { $0 > 0 } == true
+        }
+        return false
+    }
+
+    private var performancePlaceholderSnapshot: OrderPerformanceSnapshot {
+        if hasFilledExecution {
+            return .filledPlaceholder
+        }
+        let isLimit = NumberParser.decimal(from: order.limitPrice).map { $0 > 0 } == true
+        return .openPlaceholder(isLimit: isLimit)
+    }
+
+    private var isOptionOrder: Bool {
+        order.assetClass?.lowercased() == "us_option" || order.symbol.count > 10
+    }
+
+    private var assetNavigationSymbol: String {
+        if isOptionOrder {
+            let descriptor = OptionContractDescriptor(symbol: order.symbol)
+            if !descriptor.underlyingSymbol.isEmpty {
+                return descriptor.underlyingSymbol
+            }
+        }
+        return order.symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+    }
+
+    private var resolvedCompanyName: String? {
+        assetDisplayName ?? app.cachedCompanyName(for: assetNavigationSymbol)
+    }
+
+    private var reservesCompanyNameLine: Bool {
+        let symbol = assetNavigationSymbol
+        guard !symbol.isEmpty, symbol != AppFormatter.placeholder else {
+            return false
+        }
+        return resolvedCompanyName != nil || !hasAttemptedCompanyNameLookup
+    }
+
     var body: some View {
-        BasicLayout(L10n.Orders.Detail.navigationTitle, titleDisplayMode: .inline, style: .scroll(spacing: 26)) {
+        BasicLayout(L10n.Orders.Detail.navigationTitle, titleDisplayMode: .inline, style: .scroll(spacing: 16)) {
             if isLoading {
-                ProgressView()
-                    .frame(maxWidth: .infinity, minHeight: 280)
+                OrderDetailFullPagePlaceholder(symbolHint: order.symbol, locale: locale)
+                    .transition(.opacity)
             } else if case .failed(let message) = loadState {
                 ContentUnavailableView {
                     Label(L10n.Orders.Detail.errorTitle, systemImage: "exclamationmark.triangle")
@@ -41,21 +197,64 @@ struct OrderDetailView: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: 320)
             } else {
-                VStack(alignment: .leading, spacing: 26) {
-                    OrderDetailSection(title: L10n.Orders.Detail.title) {
-                        OrderDetailRows(fields: primaryFields)
+                VStack(spacing: 16) {
+                    OrderDetailHeroHeader(
+                        order: order,
+                        companyName: resolvedCompanyName,
+                        reservesCompanyNameLine: reservesCompanyNameLine,
+                        locale: locale
+                    )
+                    .padding(.top, 8)
+                    .padding(.bottom, 4)
+
+                    if let performanceSnapshot {
+                        OrderDetailPerformanceCard(
+                            snapshot: performanceSnapshot,
+                            order: order,
+                            locale: locale
+                        )
+                        .transition(.opacity)
+                    } else if expectsPerformanceCard && isFetchingPerformance {
+                        OrderDetailPerformanceCard(
+                            snapshot: performancePlaceholderSnapshot,
+                            order: order,
+                            locale: locale,
+                            isPlaceholder: true
+                        )
+                        .transition(.opacity)
                     }
 
-                    OrderDisclosureSection(
-                        title: L10n.Orders.Detail.additionalDetails,
-                        isExpanded: $isAdditionalExpanded
-                    ) {
-                        OrderDetailRows(fields: additionalFields)
+                    OrderDetailCard(fields: primaryFields)
+
+                    if !additionalFields.isEmpty {
+                        OrderDisclosureCard(
+                            title: L10n.Orders.Detail.additionalDetails,
+                            isExpanded: $isAdditionalExpanded,
+                            fields: additionalFields
+                        )
                     }
+                }
+                .animation(.easeOut(duration: 0.2), value: performanceSnapshot)
+                .animation(.easeOut(duration: 0.2), value: isFetchingPerformance)
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: isLoading)
+        .onChange(of: performanceInputs, initial: true) { _, inputs in
+            performanceSnapshot = inputs?.resolve()
+        }
+        .toolbar(.hidden, for: .tabBar)
+        .toolbar {
+            if hasRealOrder, !assetNavigationSymbol.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    NavigationLink {
+                        AssetDetailView(symbol: assetNavigationSymbol)
+                    } label: {
+                        Image(systemName: "chart.line.uptrend.xyaxis")
+                    }
+                    .accessibilityLabel(L10n.PositionDetail.viewAsset)
                 }
             }
         }
-        .toolbar(.hidden, for: .tabBar)
         .refreshable {
             await loadOrder()
         }
@@ -65,67 +264,148 @@ struct OrderDetailView: View {
     }
 
     private var primaryFields: [OrderDetailField] {
-        [
-            OrderDetailField(
-                id: "asset",
-                title: L10n.Orders.Detail.asset,
-                value: order.symbol
-            ),
+        var fields: [OrderDetailField] = [
             OrderDetailField(
                 id: "orderType",
                 title: L10n.Orders.Detail.orderType,
-                value: OrderDisplay.orderTypeText(order.orderType ?? order.type, locale: app.appLanguage.locale),
-                badge: OrderDisplay.orderTypeBadge(order.orderType ?? order.type)
-            ),
-            OrderDetailField(
-                id: "side",
-                title: L10n.Orders.Detail.side,
-                value: OrderDisplay.sideText(order.side, locale: app.appLanguage.locale),
-                tint: OrderDisplay.sideTint(order.side)
-            ),
-            OrderDetailField(
-                id: "quantity",
-                title: L10n.Orders.Detail.quantity,
-                value: AppFormatter.numberText(order.quantity)
-            ),
-            OrderDetailField(
-                id: "filledQuantity",
-                title: L10n.Orders.Detail.filledQuantity,
-                value: AppFormatter.numberText(order.filledQuantity)
-            ),
-            OrderDetailField(
-                id: "averageFillPrice",
-                title: L10n.Orders.Detail.averageFillPrice,
-                value: AppFormatter.money(order.filledAveragePrice)
-            ),
-            OrderDetailField(
-                id: "status",
-                title: L10n.Orders.Detail.status,
-                value: OrderDisplay.statusText(order.status, locale: app.appLanguage.locale),
-                tint: OrderDisplay.statusTint(order.status),
-                systemImage: OrderDisplay.statusSymbol(order.status)
-            ),
-            OrderDetailField(
-                id: "source",
-                title: L10n.Orders.Detail.source,
-                value: OrderDisplay.apiValue(order.source)
-            ),
-            OrderDetailField(
-                id: "submittedAt",
-                title: L10n.Orders.Detail.submittedAt,
-                value: OrderDisplay.dateTime(order.submittedAt, locale: app.appLanguage.locale)
-            ),
-            OrderDetailField(
-                id: "filledAt",
-                title: L10n.Orders.Detail.filledAt,
-                value: OrderDisplay.dateTime(order.filledAt, locale: app.appLanguage.locale)
-            ),
-            OrderDetailField(
-                id: "expiresAt",
-                title: L10n.Orders.Detail.expiresAt,
-                value: OrderDisplay.dateTime(order.expiresAt, locale: app.appLanguage.locale)
+                value: OrderDisplay.orderTypeText(order.orderType ?? order.type, locale: locale)
             )
         ]
+
+        let assetClass = order.assetClass ?? "us_equity"
+        if let qty = NumberParser.decimal(from: order.quantity), qty > 0 {
+            fields.append(OrderDetailField(
+                id: "quantity",
+                title: L10n.Orders.Detail.quantity,
+                value: PositionDisplay.quantityText(order.quantity, assetClass: assetClass, symbol: order.symbol, locale: locale)
+            ))
+        } else if let notional = OrderDisplay.moneyIfPresent(order.notional) {
+            fields.append(OrderDetailField(
+                id: "notional",
+                title: L10n.Orders.Detail.notional,
+                value: notional
+            ))
+        }
+
+        if let filled = NumberParser.decimal(from: order.filledQuantity), filled > 0 {
+            fields.append(OrderDetailField(
+                id: "filledQuantity",
+                title: L10n.Orders.Detail.filledQuantity,
+                value: PositionDisplay.quantityText(order.filledQuantity, assetClass: assetClass, symbol: order.symbol, locale: locale)
+            ))
+        }
+
+        if let limitPrice = OrderDisplay.moneyIfPresent(order.limitPrice) {
+            fields.append(OrderDetailField(
+                id: "limitPrice",
+                title: L10n.Orders.Detail.limitPrice,
+                value: limitPrice
+            ))
+        }
+
+        if let stopPrice = OrderDisplay.moneyIfPresent(order.stopPrice) {
+            fields.append(OrderDetailField(
+                id: "stopPrice",
+                title: L10n.Orders.Detail.stopPrice,
+                value: stopPrice
+            ))
+        }
+
+        if let avgPrice = OrderDisplay.moneyIfPresent(order.filledAveragePrice) {
+            fields.append(OrderDetailField(
+                id: "averageFillPrice",
+                title: L10n.Orders.Detail.averageFillPrice,
+                value: avgPrice
+            ))
+        }
+
+        if let amountField = computedAmountField {
+            fields.append(amountField)
+        }
+
+        if OrderDisplay.clean(order.timeInForce) != nil {
+            fields.append(OrderDetailField(
+                id: "timeInForce",
+                title: L10n.Orders.Detail.timeInForce,
+                value: OrderDisplay.timeInForceText(order.timeInForce, locale: locale)
+            ))
+        }
+
+        fields.append(OrderDetailField(
+            id: "session",
+            title: L10n.Orders.Detail.session,
+            value: sessionDisplayText
+        ))
+
+        if let submittedAt = OrderDisplay.compactDateTimeIfPresent(order.submittedAt ?? order.createdAt, locale: locale) {
+            fields.append(OrderDetailField(
+                id: "submittedAt",
+                title: L10n.Orders.Detail.submittedAt,
+                value: submittedAt
+            ))
+        }
+
+        if let filledAt = OrderDisplay.compactDateTimeIfPresent(order.filledAt, locale: locale) {
+            fields.append(OrderDetailField(
+                id: "filledAt",
+                title: L10n.Orders.Detail.filledAt,
+                value: filledAt
+            ))
+        }
+
+        if let canceledAt = OrderDisplay.compactDateTimeIfPresent(order.canceledAt, locale: locale) {
+            fields.append(OrderDetailField(
+                id: "canceledAt",
+                title: L10n.Orders.Detail.canceledAt,
+                value: canceledAt
+            ))
+        }
+
+        if OrderStatusFilter.open.matches(order),
+           let expiresAt = OrderDisplay.compactDateTimeIfPresent(order.expiresAt, locale: locale) {
+            fields.append(OrderDetailField(
+                id: "expiresAt",
+                title: L10n.Orders.Detail.expiresAt,
+                value: expiresAt
+            ))
+        }
+
+        return fields
+    }
+
+    private var computedAmountField: OrderDetailField? {
+        let multiplier: Decimal = isOptionOrder ? 100 : 1
+
+        if let filledQty = NumberParser.decimal(from: order.filledQuantity),
+           filledQty > 0,
+           let avgPrice = NumberParser.decimal(from: order.filledAveragePrice),
+           avgPrice > 0 {
+            return OrderDetailField(
+                id: "filledAmount",
+                title: L10n.Orders.Detail.filledAmount,
+                value: AppFormatter.money(filledQty * avgPrice * multiplier)
+            )
+        }
+
+        if let qty = NumberParser.decimal(from: order.quantity),
+           qty > 0,
+           let limitPrice = NumberParser.decimal(from: order.limitPrice),
+           limitPrice > 0 {
+            return OrderDetailField(
+                id: "orderAmount",
+                title: L10n.Orders.Detail.orderAmount,
+                value: AppFormatter.money(qty * limitPrice * multiplier)
+            )
+        }
+
+        return nil
+    }
+
+    private var sessionDisplayText: String {
+        if let specificSession = OrderSessionKind.resolve(for: order) {
+            return specificSession.title(locale: locale)
+        }
+        return OrderDisplay.sessionText(extendedHours: order.extendedHours ?? false, locale: locale)
     }
 
     private var additionalFields: [OrderDetailField] {
@@ -133,21 +413,16 @@ struct OrderDetailView: View {
             identifierField(id: "orderID", title: L10n.Orders.Detail.orderID, value: order.id),
             identifierField(id: "clientOrderID", title: L10n.Orders.Detail.clientOrderID, value: order.clientOrderID),
             identifierField(id: "assetID", title: L10n.Orders.Detail.assetID, value: order.assetID),
-            apiField(id: "assetClass", title: L10n.Orders.Detail.assetClass, value: order.assetClass),
-            apiField(id: "positionIntent", title: L10n.Orders.Detail.positionIntent, value: order.positionIntent),
+            textField(id: "assetClass", title: L10n.Orders.Detail.assetClass, value: OrderDisplay.assetClassTextIfPresent(order.assetClass, locale: locale)),
+            apiField(id: "source", title: L10n.Orders.Detail.source, value: order.source),
+            textField(id: "positionIntent", title: L10n.Orders.Detail.positionIntent, value: OrderDisplay.positionIntentTextIfPresent(order.positionIntent, locale: locale)),
             apiField(id: "orderClass", title: L10n.Orders.Detail.orderClass, value: order.orderClass),
-            moneyField(id: "notional", title: L10n.Orders.Detail.notional, value: order.notional),
-            timeInForceField,
-            extendedHoursField,
-            moneyField(id: "limitPrice", title: L10n.Orders.Detail.limitPrice, value: order.limitPrice),
-            moneyField(id: "stopPrice", title: L10n.Orders.Detail.stopPrice, value: order.stopPrice),
             moneyField(id: "trailPrice", title: L10n.Orders.Detail.trailPrice, value: order.trailPrice),
             percentField(id: "trailPercent", title: L10n.Orders.Detail.trailPercent, value: order.trailPercent),
             moneyField(id: "highWaterMark", title: L10n.Orders.Detail.highWaterMark, value: order.highWaterMark),
             dateTimeField(id: "createdAt", title: L10n.Orders.Detail.createdAt, value: order.createdAt),
             dateTimeField(id: "updatedAt", title: L10n.Orders.Detail.updatedAt, value: order.updatedAt),
             dateTimeField(id: "expiredAt", title: L10n.Orders.Detail.expiredAt, value: order.expiredAt),
-            dateTimeField(id: "canceledAt", title: L10n.Orders.Detail.canceledAt, value: order.canceledAt),
             dateTimeField(id: "failedAt", title: L10n.Orders.Detail.failedAt, value: order.failedAt),
             dateTimeField(id: "replacedAt", title: L10n.Orders.Detail.replacedAt, value: order.replacedAt),
             identifierField(id: "replacedBy", title: L10n.Orders.Detail.replacedBy, value: order.replacedBy),
@@ -171,30 +446,6 @@ struct OrderDetailView: View {
         }
 
         return OrderDetailField(id: "legs", title: L10n.Orders.Detail.legs, value: "\(legs.count)")
-    }
-
-    private var timeInForceField: OrderDetailField? {
-        guard OrderDisplay.clean(order.timeInForce) != nil else {
-            return nil
-        }
-
-        return OrderDetailField(
-            id: "timeInForce",
-            title: L10n.Orders.Detail.timeInForce,
-            value: OrderDisplay.timeInForceText(order.timeInForce, locale: app.appLanguage.locale)
-        )
-    }
-
-    private var extendedHoursField: OrderDetailField? {
-        guard order.extendedHours != nil else {
-            return nil
-        }
-
-        return OrderDetailField(
-            id: "extendedHours",
-            title: L10n.Orders.Detail.extendedHours,
-            value: OrderDisplay.boolean(order.extendedHours, locale: app.appLanguage.locale)
-        )
     }
 
     private func identifierField(id: String, title: LocalizedStringKey, value: String?) -> OrderDetailField? {
@@ -243,7 +494,7 @@ struct OrderDetailView: View {
     }
 
     private func dateTimeField(id: String, title: LocalizedStringKey, value: String?) -> OrderDetailField? {
-        guard let value = OrderDisplay.dateTimeIfPresent(value, locale: app.appLanguage.locale) else {
+        guard let value = OrderDisplay.compactDateTimeIfPresent(value, locale: locale) else {
             return nil
         }
 
@@ -257,30 +508,194 @@ struct OrderDetailView: View {
         }
 
         isFetching = true
-        defer { isFetching = false }
+        isFetchingPerformance = true
+        defer {
+            isFetching = false
+            isFetchingPerformance = false
+        }
+
+        async let quoteTask: Decimal? = fetchLiveMarketPrice(for: order)
+        async let symbolOrdersTask: [AlpacaOrder]? = fetchSymbolOrderHistory(for: order)
+
+        if let cachedName = app.cachedCompanyName(for: assetNavigationSymbol) {
+            assetDisplayName = cachedName
+            hasAttemptedCompanyNameLookup = true
+        }
+
+        let initialOrder = order
+        let companyNameTask: Task<Void, Never>? = resolvedCompanyName == nil
+            ? Task { @MainActor in
+                let fetchedName = await fetchCompanyName(for: initialOrder)
+                guard !Task.isCancelled else { return }
+                if let fetchedName {
+                    assetDisplayName = fetchedName
+                }
+                hasAttemptedCompanyNameLookup = true
+            }
+            : nil
 
         do {
             let fetchedOrder = try await app.fetchOrderDetail(orderID: order.id)
             try Task.checkCancellation()
+            let previousSymbol = order.symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+            let fetchedSymbol = fetchedOrder.symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
             order = fetchedOrder
             hasRealOrder = true
             loadState = .loaded(fetchedOrder)
+
+            if previousSymbol != fetchedSymbol {
+                companyNameTask?.cancel()
+                if let cachedName = app.cachedCompanyName(for: assetNavigationSymbol) {
+                    assetDisplayName = cachedName
+                    hasAttemptedCompanyNameLookup = true
+                } else {
+                    assetDisplayName = nil
+                    hasAttemptedCompanyNameLookup = false
+                    Task { @MainActor in
+                        let fetchedName = await fetchCompanyName(for: fetchedOrder)
+                        guard !Task.isCancelled else { return }
+                        if let fetchedName {
+                            assetDisplayName = fetchedName
+                        }
+                        hasAttemptedCompanyNameLookup = true
+                    }
+                }
+            }
+
+            if let orders = await symbolOrdersTask, previousSymbol == fetchedSymbol {
+                symbolOrders = orders
+                hasLoadedSymbolOrders = true
+            } else if let refetchedOrders = await fetchSymbolOrderHistory(for: fetchedOrder) {
+                symbolOrders = refetchedOrders
+                hasLoadedSymbolOrders = true
+            } else {
+                hasLoadedSymbolOrders = true
+            }
+
+            if let price = await quoteTask, previousSymbol == fetchedSymbol {
+                liveMarketPrice = price
+            } else if liveMarketPrice == nil || previousSymbol != fetchedSymbol {
+                liveMarketPrice = await fetchLiveMarketPrice(for: fetchedOrder)
+            }
         } catch where error.isOrderDetailCancellation {
+            companyNameTask?.cancel()
             // Our own task was cancelled because the view went away; `.task` reloads on reappear.
             // Otherwise the request was cancelled underneath a visible page, so don't spin forever.
             guard !Task.isCancelled, !hasRealOrder else {
                 return
             }
 
-            loadState = .failed(APIErrorDisplayMessage.message(for: error, locale: app.appLanguage.locale))
+            loadState = .failed(APIErrorDisplayMessage.message(for: error, locale: locale))
         } catch {
             if hasRealOrder {
                 loadState = .loaded(order)
-                toastCenter.showError(error, locale: app.appLanguage.locale)
+                toastCenter.showError(error, locale: locale)
+                if let orders = await symbolOrdersTask {
+                    symbolOrders = orders
+                }
+                hasLoadedSymbolOrders = true
+                if let price = await quoteTask {
+                    liveMarketPrice = price
+                }
             } else {
-                loadState = .failed(APIErrorDisplayMessage.message(for: error, locale: app.appLanguage.locale))
+                companyNameTask?.cancel()
+                loadState = .failed(APIErrorDisplayMessage.message(for: error, locale: locale))
             }
         }
+    }
+
+    private func fetchSymbolOrderHistory(for targetOrder: AlpacaOrder) async -> [AlpacaOrder]? {
+        let cleanSymbol = targetOrder.symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !cleanSymbol.isEmpty, cleanSymbol != AppFormatter.placeholder else {
+            return nil
+        }
+
+        let isFilled = (NumberParser.decimal(from: targetOrder.filledQuantity) ?? 0) > 0
+        guard isFilled else {
+            return nil
+        }
+
+        return try? await app.fetchSymbolOrders(symbol: cleanSymbol, after: nil, forceRefresh: false)
+    }
+
+    private func fetchCompanyName(for targetOrder: AlpacaOrder) async -> String? {
+        let rawSymbol = targetOrder.symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !rawSymbol.isEmpty, rawSymbol != AppFormatter.placeholder else {
+            return nil
+        }
+
+        let lookupSymbol: String = {
+            if targetOrder.assetClass?.lowercased() == "us_option" || rawSymbol.count > 10 {
+                let descriptor = OptionContractDescriptor(symbol: rawSymbol)
+                if !descriptor.underlyingSymbol.isEmpty {
+                    return descriptor.underlyingSymbol
+                }
+            }
+            return rawSymbol
+        }()
+
+        guard let asset = try? await app.fetchAsset(symbolOrAssetID: lookupSymbol),
+              let name = asset.name?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !name.isEmpty,
+              name != AppFormatter.placeholder else {
+            return nil
+        }
+
+        return name
+    }
+
+    private func fetchLiveMarketPrice(for targetOrder: AlpacaOrder) async -> Decimal? {
+        let cleanSymbol = targetOrder.symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !cleanSymbol.isEmpty, cleanSymbol != AppFormatter.placeholder else {
+            return nil
+        }
+
+        let isFilled = (NumberParser.decimal(from: targetOrder.filledQuantity) ?? 0) > 0
+        let isOpen = OrderStatusFilter.open.matches(targetOrder)
+        guard isFilled || isOpen else {
+            return nil
+        }
+
+        let isOption = targetOrder.assetClass?.lowercased() == "us_option" || cleanSymbol.count > 10
+        if isOption {
+            guard let snapshot = try? await app.fetchOptionSnapshot(symbol: cleanSymbol, forceReload: false) else {
+                return nil
+            }
+            let candidates = [
+                snapshot.latestTrade?.price,
+                snapshot.latestQuote?.midpoint,
+                snapshot.latestQuote?.bidPrice,
+                snapshot.latestQuote?.askPrice
+            ]
+            if let price = candidates.compactMap({ $0 }).first(where: { $0.isFinite && $0 > 0 }) {
+                return Decimal(string: String(price), locale: NumberParser.apiLocale)
+            }
+            return nil
+        }
+
+        guard let resolved = try? await app.fetchTradeSnapshot(symbol: cleanSymbol) else {
+            return nil
+        }
+        let snapshot = resolved.snapshot
+        let quoteMid: Double? = {
+            guard let bid = snapshot?.latestQuote?.bidPrice,
+                  let ask = snapshot?.latestQuote?.askPrice,
+                  bid > 0, ask > 0, bid <= ask else {
+                return nil
+            }
+            return (bid + ask) / 2
+        }()
+        let candidates = [
+            snapshot?.latestTrade?.price,
+            quoteMid,
+            snapshot?.minuteBar?.close,
+            snapshot?.dailyBar?.close,
+            snapshot?.previousDailyBar?.close
+        ]
+        if let price = candidates.compactMap({ $0 }).first(where: { $0.isFinite && $0 > 0 }) {
+            return Decimal(string: String(price), locale: NumberParser.apiLocale)
+        }
+        return nil
     }
 
     private func reloadAfterFailure() async {
@@ -289,64 +704,1041 @@ struct OrderDetailView: View {
     }
 }
 
-private struct OrderDetailSection<Content: View>: View {
-    let title: LocalizedStringKey
-    let content: Content
-
-    init(
-        title: LocalizedStringKey,
-        @ViewBuilder content: () -> Content
-    ) {
-        self.title = title
-        self.content = content()
+enum OrderPerformanceSnapshot: Equatable {
+    struct RealizedMetrics: Equatable {
+        let isShort: Bool
+        let matchedQuantity: Decimal
+        let orderFilledQuantity: Decimal
+        let pnlAmount: Decimal
+        let pnlPercent: Double
+        let avgEntryPrice: Decimal
+        let avgExitPrice: Decimal
+        let filledNotional: Decimal
     }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text(title)
-                .font(.title2.weight(.bold))
-                .foregroundStyle(.primary)
+    struct UnrealizedMetrics: Equatable {
+        let isShort: Bool
+        let openQuantity: Decimal
+        let pnlAmount: Decimal
+        let pnlPercent: Double
+        let entryPrice: Decimal
+        let currentPrice: Decimal
+        let marketValue: Decimal
+    }
 
-            VStack(spacing: 0) {
-                Divider()
-                content
+    case realized(RealizedMetrics)
+    case unrealized(UnrealizedMetrics)
+    case mixed(realized: RealizedMetrics, unrealized: UnrealizedMetrics?)
+    case openPriceGap(
+        isLimit: Bool,
+        targetPrice: Decimal,
+        currentPrice: Decimal,
+        gapPercent: Double
+    )
+
+    private struct FilledLedgerEntry {
+        enum Side { case buy, sell }
+
+        let order: AlpacaOrder
+        let side: Side
+        let intent: String?
+        let filledQty: Decimal
+        let fillPrice: Decimal
+        let executionDate: Date
+        let createdDate: Date
+    }
+
+    private struct TaxLot {
+        let orderID: String
+        var remainingQty: Decimal
+        let price: Decimal
+        /// False for the synthetic lot standing in for fills older than the fetched history; its cost is unknown.
+        var isKnown = true
+    }
+
+    private struct OrderLotAccumulator {
+        var closedLongQty: Decimal = 0
+        var closedLongEntryCost: Decimal = 0
+        var closedLongRealizedPL: Decimal = 0
+
+        var closedShortQty: Decimal = 0
+        var closedShortEntryCost: Decimal = 0
+        var closedShortRealizedPL: Decimal = 0
+
+        var openedLongClosedQty: Decimal = 0
+        var openedLongExitWeightedPriceSum: Decimal = 0
+        var openedLongRealizedPL: Decimal = 0
+
+        var openedShortClosedQty: Decimal = 0
+        var openedShortExitWeightedPriceSum: Decimal = 0
+        var openedShortRealizedPL: Decimal = 0
+    }
+
+    private static let quantityDustThreshold = Decimal(string: "0.0000001") ?? Decimal(0)
+
+    static func resolve(
+        order: AlpacaOrder,
+        symbolOrders: [AlpacaOrder] = [],
+        currentPrice: Decimal?,
+        currentPositionQuantity: Decimal? = nil,
+        historyMayBeTruncated: Bool = false,
+        now: Date = Date()
+    ) -> OrderPerformanceSnapshot? {
+        let isOption = order.assetClass?.lowercased() == "us_option" || order.symbol.count > 10
+        let multiplier: Decimal = isOption ? 100 : 1
+
+        if let filledQty = NumberParser.decimal(from: order.filledQuantity),
+           filledQty > quantityDustThreshold,
+           let fillPrice = NumberParser.decimal(from: order.filledAveragePrice),
+           fillPrice > 0 {
+            return resolveFilledPerformance(
+                targetOrder: order,
+                targetFilledQty: filledQty,
+                targetFillPrice: fillPrice,
+                multiplier: multiplier,
+                symbolOrders: symbolOrders,
+                currentPrice: currentPrice,
+                currentPositionQuantity: currentPositionQuantity,
+                historyMayBeTruncated: historyMayBeTruncated,
+                now: now
+            )
+        }
+
+        if OrderStatusFilter.open.matches(order), let currentPrice, currentPrice > 0 {
+            if let limitPrice = NumberParser.decimal(from: order.limitPrice), limitPrice > 0 {
+                let gapPercent = NSDecimalNumber(decimal: (currentPrice - limitPrice) / limitPrice).doubleValue
+                return .openPriceGap(
+                    isLimit: true,
+                    targetPrice: limitPrice,
+                    currentPrice: currentPrice,
+                    gapPercent: gapPercent
+                )
             }
+            if let stopPrice = NumberParser.decimal(from: order.stopPrice), stopPrice > 0 {
+                let gapPercent = NSDecimalNumber(decimal: (currentPrice - stopPrice) / stopPrice).doubleValue
+                return .openPriceGap(
+                    isLimit: false,
+                    targetPrice: stopPrice,
+                    currentPrice: currentPrice,
+                    gapPercent: gapPercent
+                )
+            }
+        }
+
+        return nil
+    }
+
+    private static func resolveFilledPerformance(
+        targetOrder: AlpacaOrder,
+        targetFilledQty: Decimal,
+        targetFillPrice: Decimal,
+        multiplier: Decimal,
+        symbolOrders: [AlpacaOrder],
+        currentPrice: Decimal?,
+        currentPositionQuantity: Decimal?,
+        historyMayBeTruncated: Bool,
+        now: Date
+    ) -> OrderPerformanceSnapshot? {
+        let normalizedSymbol = targetOrder.symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+
+        var deduplicated: [String: AlpacaOrder] = [:]
+        deduplicated.reserveCapacity(symbolOrders.count + 1)
+        for item in symbolOrders where item.symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() == normalizedSymbol {
+            deduplicated[item.id] = item
+        }
+        deduplicated[targetOrder.id] = targetOrder
+
+        let chronologicalEntries: [FilledLedgerEntry] = deduplicated.values.compactMap { item in
+            guard let qty = NumberParser.decimal(from: item.filledQuantity),
+                  qty > quantityDustThreshold,
+                  let price = NumberParser.decimal(from: item.filledAveragePrice),
+                  price > 0 else {
+                return nil
+            }
+            let side: FilledLedgerEntry.Side
+            switch item.side?.lowercased() {
+            case "buy":
+                side = .buy
+            case "sell":
+                side = .sell
+            default:
+                return nil
+            }
+
+            let createdDate = AlpacaDateParser.date(item.createdAt) ?? .distantPast
+            let executionDate = AlpacaDateParser.date(item.filledAt)
+                ?? AlpacaDateParser.date(item.updatedAt)
+                ?? AlpacaDateParser.date(item.submittedAt)
+                ?? createdDate
+
+            return FilledLedgerEntry(
+                order: item,
+                side: side,
+                intent: item.positionIntent?.lowercased(),
+                filledQty: qty,
+                fillPrice: price,
+                executionDate: executionDate,
+                createdDate: createdDate
+            )
+        }
+        .sorted { lhs, rhs in
+            if lhs.executionDate != rhs.executionDate {
+                return lhs.executionDate < rhs.executionDate
+            }
+            if lhs.createdDate != rhs.createdDate {
+                return lhs.createdDate < rhs.createdDate
+            }
+            return lhs.order.id < rhs.order.id
+        }
+
+        let hasExplicitShortCoverHistory = chronologicalEntries.contains { $0.intent == "buy_to_close" }
+        let holdsCurrentShort = (currentPositionQuantity ?? 0) < -quantityDustThreshold
+
+        var longLots: [TaxLot] = []
+        var shortLots: [TaxLot] = []
+        var accumulators: [String: OrderLotAccumulator] = [:]
+
+        // A truncated history drops the oldest fills, so FIFO would match early sells against the wrong
+        // (later) buys. Reconstruct the position held before the window from the live position and seed it
+        // as a lot of unknown cost: closes that consume it report no P&L for that portion.
+        if historyMayBeTruncated {
+            guard let currentPositionQuantity else {
+                return nil
+            }
+            let netWindowQty = chronologicalEntries.reduce(Decimal(0)) { total, entry in
+                entry.side == .buy ? total + entry.filledQty : total - entry.filledQty
+            }
+            let priorQty = currentPositionQuantity - netWindowQty
+            if priorQty > quantityDustThreshold {
+                longLots.append(TaxLot(orderID: "", remainingQty: priorQty, price: 0, isKnown: false))
+            } else if priorQty < -quantityDustThreshold {
+                shortLots.append(TaxLot(orderID: "", remainingQty: -priorQty, price: 0, isKnown: false))
+            }
+        }
+
+        for entry in chronologicalEntries {
+            var remaining = entry.filledQty
+
+            switch entry.side {
+            case .buy:
+                if entry.intent != "buy_to_open" {
+                    while remaining > quantityDustThreshold, !shortLots.isEmpty {
+                        let matched = min(remaining, shortLots[0].remainingQty)
+                        guard shortLots[0].isKnown else {
+                            remaining -= matched
+                            shortLots[0].remainingQty -= matched
+                            if shortLots[0].remainingQty <= quantityDustThreshold {
+                                shortLots.removeFirst()
+                            }
+                            continue
+                        }
+                        let entryPrice = shortLots[0].price
+                        let entryCost = entryPrice * matched * multiplier
+                        let realizedPL = (entryPrice - entry.fillPrice) * matched * multiplier
+
+                        accumulators[entry.order.id, default: OrderLotAccumulator()].closedShortQty += matched
+                        accumulators[entry.order.id, default: OrderLotAccumulator()].closedShortEntryCost += entryCost
+                        accumulators[entry.order.id, default: OrderLotAccumulator()].closedShortRealizedPL += realizedPL
+
+                        let shortOrderID = shortLots[0].orderID
+                        accumulators[shortOrderID, default: OrderLotAccumulator()].openedShortClosedQty += matched
+                        accumulators[shortOrderID, default: OrderLotAccumulator()].openedShortExitWeightedPriceSum += entry.fillPrice * matched
+                        accumulators[shortOrderID, default: OrderLotAccumulator()].openedShortRealizedPL += realizedPL
+
+                        remaining -= matched
+                        shortLots[0].remainingQty -= matched
+                        if shortLots[0].remainingQty <= quantityDustThreshold {
+                            shortLots.removeFirst()
+                        }
+                    }
+                }
+
+                if remaining > quantityDustThreshold, entry.intent != "buy_to_close" {
+                    longLots.append(TaxLot(orderID: entry.order.id, remainingQty: remaining, price: entry.fillPrice))
+                }
+
+            case .sell:
+                if entry.intent != "sell_to_open" {
+                    while remaining > quantityDustThreshold, !longLots.isEmpty {
+                        let matched = min(remaining, longLots[0].remainingQty)
+                        guard longLots[0].isKnown else {
+                            remaining -= matched
+                            longLots[0].remainingQty -= matched
+                            if longLots[0].remainingQty <= quantityDustThreshold {
+                                longLots.removeFirst()
+                            }
+                            continue
+                        }
+                        let entryPrice = longLots[0].price
+                        let entryCost = entryPrice * matched * multiplier
+                        let realizedPL = (entry.fillPrice - entryPrice) * matched * multiplier
+
+                        accumulators[entry.order.id, default: OrderLotAccumulator()].closedLongQty += matched
+                        accumulators[entry.order.id, default: OrderLotAccumulator()].closedLongEntryCost += entryCost
+                        accumulators[entry.order.id, default: OrderLotAccumulator()].closedLongRealizedPL += realizedPL
+
+                        let buyOrderID = longLots[0].orderID
+                        accumulators[buyOrderID, default: OrderLotAccumulator()].openedLongClosedQty += matched
+                        accumulators[buyOrderID, default: OrderLotAccumulator()].openedLongExitWeightedPriceSum += entry.fillPrice * matched
+                        accumulators[buyOrderID, default: OrderLotAccumulator()].openedLongRealizedPL += realizedPL
+
+                        remaining -= matched
+                        longLots[0].remainingQty -= matched
+                        if longLots[0].remainingQty <= quantityDustThreshold {
+                            longLots.removeFirst()
+                        }
+                    }
+                }
+
+                // Only open a short lot when intent explicitly says `sell_to_open`, the account currently
+                // holds a short position, or a later `buy_to_close` exists in history. Otherwise an
+                // unmatched sell simply means its prior buy predates the fetched order window.
+                let canOpenShort = entry.intent == "sell_to_open"
+                    || (entry.intent != "sell_to_close" && (holdsCurrentShort || hasExplicitShortCoverHistory))
+                if remaining > quantityDustThreshold, canOpenShort {
+                    shortLots.append(TaxLot(orderID: entry.order.id, remainingQty: remaining, price: entry.fillPrice))
+                }
+            }
+        }
+
+        let stats = accumulators[targetOrder.id] ?? OrderLotAccumulator()
+        let filledNotional = targetFilledQty * targetFillPrice * multiplier
+
+        let realized: RealizedMetrics? = {
+            if stats.closedLongQty > quantityDustThreshold {
+                let matched = stats.closedLongQty
+                let avgEntry = stats.closedLongEntryCost / (matched * multiplier)
+                let pct = stats.closedLongEntryCost > 0
+                    ? NSDecimalNumber(decimal: stats.closedLongRealizedPL / stats.closedLongEntryCost).doubleValue
+                    : 0
+                return RealizedMetrics(
+                    isShort: false,
+                    matchedQuantity: matched,
+                    orderFilledQuantity: targetFilledQty,
+                    pnlAmount: stats.closedLongRealizedPL,
+                    pnlPercent: pct,
+                    avgEntryPrice: avgEntry,
+                    avgExitPrice: targetFillPrice,
+                    filledNotional: filledNotional
+                )
+            }
+
+            if stats.closedShortQty > quantityDustThreshold {
+                let matched = stats.closedShortQty
+                let avgEntry = stats.closedShortEntryCost / (matched * multiplier)
+                let pct = stats.closedShortEntryCost > 0
+                    ? NSDecimalNumber(decimal: stats.closedShortRealizedPL / stats.closedShortEntryCost).doubleValue
+                    : 0
+                return RealizedMetrics(
+                    isShort: true,
+                    matchedQuantity: matched,
+                    orderFilledQuantity: targetFilledQty,
+                    pnlAmount: stats.closedShortRealizedPL,
+                    pnlPercent: pct,
+                    avgEntryPrice: avgEntry,
+                    avgExitPrice: targetFillPrice,
+                    filledNotional: filledNotional
+                )
+            }
+
+            if stats.openedLongClosedQty > quantityDustThreshold {
+                let matched = stats.openedLongClosedQty
+                let avgExit = stats.openedLongExitWeightedPriceSum / matched
+                let costBasis = targetFillPrice * matched * multiplier
+                let pct = costBasis > 0
+                    ? NSDecimalNumber(decimal: stats.openedLongRealizedPL / costBasis).doubleValue
+                    : 0
+                return RealizedMetrics(
+                    isShort: false,
+                    matchedQuantity: matched,
+                    orderFilledQuantity: targetFilledQty,
+                    pnlAmount: stats.openedLongRealizedPL,
+                    pnlPercent: pct,
+                    avgEntryPrice: targetFillPrice,
+                    avgExitPrice: avgExit,
+                    filledNotional: filledNotional
+                )
+            }
+
+            if stats.openedShortClosedQty > quantityDustThreshold {
+                let matched = stats.openedShortClosedQty
+                let avgExit = stats.openedShortExitWeightedPriceSum / matched
+                let costBasis = targetFillPrice * matched * multiplier
+                let pct = costBasis > 0
+                    ? NSDecimalNumber(decimal: stats.openedShortRealizedPL / costBasis).doubleValue
+                    : 0
+                return RealizedMetrics(
+                    isShort: true,
+                    matchedQuantity: matched,
+                    orderFilledQuantity: targetFilledQty,
+                    pnlAmount: stats.openedShortRealizedPL,
+                    pnlPercent: pct,
+                    avgEntryPrice: targetFillPrice,
+                    avgExitPrice: avgExit,
+                    filledNotional: filledNotional
+                )
+            }
+
+            return nil
+        }()
+
+        let rawOpenLongQty = longLots
+            .filter { $0.orderID == targetOrder.id }
+            .reduce(Decimal(0)) { $0 + $1.remainingQty }
+        let rawOpenShortQty = shortLots
+            .filter { $0.orderID == targetOrder.id }
+            .reduce(Decimal(0)) { $0 + $1.remainingQty }
+
+        let targetFilledDate = AlpacaDateParser.date(targetOrder.filledAt)
+            ?? AlpacaDateParser.date(targetOrder.updatedAt)
+        let isFreshFill = targetFilledDate.map { abs(now.timeIntervalSince($0)) <= 60 } ?? false
+
+        let effectiveOpen: (isShort: Bool, qty: Decimal)? = {
+            if rawOpenLongQty > quantityDustThreshold {
+                if let posQty = currentPositionQuantity {
+                    if posQty <= quantityDustThreshold {
+                        return isFreshFill ? (false, rawOpenLongQty) : nil
+                    }
+                    let clamped = min(rawOpenLongQty, posQty)
+                    return clamped > quantityDustThreshold ? (false, clamped) : nil
+                }
+                return (false, rawOpenLongQty)
+            }
+
+            if rawOpenShortQty > quantityDustThreshold {
+                let isExplicitShortOpen = targetOrder.positionIntent?.lowercased() == "sell_to_open"
+                if let posQty = currentPositionQuantity {
+                    if posQty >= -quantityDustThreshold {
+                        return (isFreshFill && isExplicitShortOpen) ? (true, rawOpenShortQty) : nil
+                    }
+                    let clamped = min(rawOpenShortQty, -posQty)
+                    return clamped > quantityDustThreshold ? (true, clamped) : nil
+                }
+                return isExplicitShortOpen ? (true, rawOpenShortQty) : nil
+            }
+
+            return nil
+        }()
+
+        let unrealized: UnrealizedMetrics? = {
+            guard let effectiveOpen,
+                  let currentPrice,
+                  currentPrice > 0 else {
+                return nil
+            }
+            let priceDelta = effectiveOpen.isShort
+                ? (targetFillPrice - currentPrice)
+                : (currentPrice - targetFillPrice)
+            let pnlAmount = priceDelta * effectiveOpen.qty * multiplier
+            let costBasis = targetFillPrice * effectiveOpen.qty * multiplier
+            let pnlPercent = costBasis > 0
+                ? NSDecimalNumber(decimal: pnlAmount / costBasis).doubleValue
+                : 0
+            let marketValue = currentPrice * effectiveOpen.qty * multiplier
+
+            return UnrealizedMetrics(
+                isShort: effectiveOpen.isShort,
+                openQuantity: effectiveOpen.qty,
+                pnlAmount: pnlAmount,
+                pnlPercent: pnlPercent,
+                entryPrice: targetFillPrice,
+                currentPrice: currentPrice,
+                marketValue: marketValue
+            )
+        }()
+
+        if let realized {
+            if effectiveOpen != nil {
+                return .mixed(realized: realized, unrealized: unrealized)
+            }
+            return .realized(realized)
+        }
+
+        if let unrealized {
+            return .unrealized(unrealized)
+        }
+
+        return nil
+    }
+
+    static var filledPlaceholder: OrderPerformanceSnapshot {
+        .realized(
+            RealizedMetrics(
+                isShort: false,
+                matchedQuantity: Decimal(10),
+                orderFilledQuantity: Decimal(10),
+                pnlAmount: Decimal(string: "128.50") ?? Decimal(128),
+                pnlPercent: 0.0425,
+                avgEntryPrice: Decimal(string: "184.20") ?? Decimal(184),
+                avgExitPrice: Decimal(string: "197.05") ?? Decimal(197),
+                filledNotional: Decimal(string: "1970.50") ?? Decimal(1970)
+            )
+        )
+    }
+
+    static func openPlaceholder(isLimit: Bool) -> OrderPerformanceSnapshot {
+        .openPriceGap(
+            isLimit: isLimit,
+            targetPrice: Decimal(string: "185.00") ?? Decimal(185),
+            currentPrice: Decimal(string: "188.40") ?? Decimal(188),
+            gapPercent: 0.0184
+        )
+    }
+}
+
+/// Ledger inputs compared by the fields the FIFO calculation reads, so unrelated re-renders
+/// (quote ticks elsewhere, toolbar state) don't re-sort and re-match the whole symbol history.
+struct OrderPerformanceInputs: Equatable {
+    let order: AlpacaOrder
+    let symbolOrders: [AlpacaOrder]
+    let currentPrice: Decimal?
+    let currentPositionQuantity: Decimal?
+    let historyMayBeTruncated: Bool
+    private let orderFingerprint: Fingerprint
+    private let historyFingerprint: Set<Fingerprint>
+
+    init(
+        order: AlpacaOrder,
+        symbolOrders: [AlpacaOrder],
+        currentPrice: Decimal?,
+        currentPositionQuantity: Decimal?,
+        historyMayBeTruncated: Bool
+    ) {
+        self.order = order
+        self.symbolOrders = symbolOrders
+        self.currentPrice = currentPrice
+        self.currentPositionQuantity = currentPositionQuantity
+        self.historyMayBeTruncated = historyMayBeTruncated
+        orderFingerprint = Fingerprint(order)
+        historyFingerprint = Set(symbolOrders.map(Fingerprint.init))
+    }
+
+    func resolve() -> OrderPerformanceSnapshot? {
+        OrderPerformanceSnapshot.resolve(
+            order: order,
+            symbolOrders: symbolOrders,
+            currentPrice: currentPrice,
+            currentPositionQuantity: currentPositionQuantity,
+            historyMayBeTruncated: historyMayBeTruncated
+        )
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.currentPrice == rhs.currentPrice
+            && lhs.currentPositionQuantity == rhs.currentPositionQuantity
+            && lhs.historyMayBeTruncated == rhs.historyMayBeTruncated
+            && lhs.orderFingerprint == rhs.orderFingerprint
+            && lhs.historyFingerprint == rhs.historyFingerprint
+    }
+
+    private struct Fingerprint: Hashable {
+        let id: String
+        let symbol: String
+        let assetClass: String?
+        let side: String?
+        let positionIntent: String?
+        let status: String?
+        let filledQuantity: String?
+        let filledAveragePrice: String?
+        let limitPrice: String?
+        let stopPrice: String?
+        let filledAt: String?
+        let updatedAt: String?
+        let submittedAt: String?
+        let createdAt: String?
+
+        init(_ order: AlpacaOrder) {
+            id = order.id
+            symbol = order.symbol
+            assetClass = order.assetClass
+            side = order.side
+            positionIntent = order.positionIntent
+            status = order.status
+            filledQuantity = order.filledQuantity
+            filledAveragePrice = order.filledAveragePrice
+            limitPrice = order.limitPrice
+            stopPrice = order.stopPrice
+            filledAt = order.filledAt
+            updatedAt = order.updatedAt
+            submittedAt = order.submittedAt
+            createdAt = order.createdAt
         }
     }
 }
 
-private struct OrderDisclosureSection<Content: View>: View {
-    let title: LocalizedStringKey
-    @Binding var isExpanded: Bool
-    let content: Content
+private struct OrderDetailHeroHeader: View {
+    let order: AlpacaOrder
+    let companyName: String?
+    let reservesCompanyNameLine: Bool
+    let locale: Locale
+    var isPlaceholder: Bool = false
 
-    init(
-        title: LocalizedStringKey,
-        isExpanded: Binding<Bool>,
-        @ViewBuilder content: () -> Content
-    ) {
-        self.title = title
-        _isExpanded = isExpanded
-        self.content = content()
+    private var isCanceled: Bool {
+        OrderStatusFilter.canceled.matches(order)
+    }
+
+    private var isFilled: Bool {
+        OrderStatusFilter.filled.matches(order)
+    }
+
+    private var isOpen: Bool {
+        OrderStatusFilter.open.matches(order)
+    }
+
+    private var sessionKind: OrderSessionKind? {
+        OrderSessionKind.resolve(for: order)
+    }
+
+    private var primaryHeroText: String {
+        let assetClass = order.assetClass ?? "us_equity"
+        if let qty = NumberParser.decimal(from: order.quantity), qty > 0 {
+            return PositionDisplay.quantityText(order.quantity, assetClass: assetClass, symbol: order.symbol, locale: locale)
+        }
+        if let filled = NumberParser.decimal(from: order.filledQuantity), filled > 0 {
+            return PositionDisplay.quantityText(order.filledQuantity, assetClass: assetClass, symbol: order.symbol, locale: locale)
+        }
+        if let notional = NumberParser.decimal(from: order.notional), notional > 0 {
+            return AppFormatter.money(notional)
+        }
+        return AppFormatter.placeholder
     }
 
     var body: some View {
-        DisclosureGroup(isExpanded: $isExpanded) {
-            VStack(spacing: 0) {
-                Divider()
-                content
+        VStack(alignment: .center, spacing: 0) {
+            HStack(spacing: 7) {
+                Text(order.symbol)
+                    .font(.title2.weight(.bold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.72)
+
+                Text(OrderDisplay.sideText(order.side, locale: locale))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(isPlaceholder ? Color.secondary : OrderDisplay.sideTint(order.side))
+
+                if let sessionKind, !isPlaceholder {
+                    OrderSessionBadgeView(session: sessionKind, locale: locale)
+                }
             }
-            .padding(.top, 14)
-        } label: {
-            Text(title)
-                .font(.title2.weight(.bold))
-                .foregroundStyle(.primary)
+
+            if reservesCompanyNameLine {
+                Text(companyName ?? " ")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .opacity(companyName == nil && !isPlaceholder ? 0 : 1)
+                    .animation(.easeOut(duration: 0.16), value: companyName != nil)
+                    .padding(.top, 4)
+                    .accessibilityHidden(companyName == nil)
+            }
+
+            Text(primaryHeroText)
+                .font(.system(size: 36, weight: .bold, design: .rounded).monospacedDigit())
+                .foregroundStyle(isCanceled ? Color.secondary : Color.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.58)
+                .padding(.top, 12)
+
+            HStack(spacing: 6) {
+                if isOpen || isFilled {
+                    Circle()
+                        .fill(
+                            isPlaceholder
+                                ? Color.secondary.opacity(0.35)
+                                : (isFilled ? AppTheme.ColorToken.positive : AppTheme.ColorToken.warning)
+                        )
+                        .frame(width: 6, height: 6)
+                }
+
+                Text("\(OrderDisplay.statusText(order.status, locale: locale)) · \(OrderDisplay.orderTypeText(order.orderType ?? order.type, locale: locale))")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            .padding(.top, 6)
         }
-        .tint(.secondary)
+        .frame(maxWidth: .infinity)
+        .redacted(reason: isPlaceholder ? .placeholder : [])
     }
 }
 
-private struct OrderDetailRows: View {
+private struct OrderDetailPerformanceCard: View {
+    let snapshot: OrderPerformanceSnapshot
+    let order: AlpacaOrder
+    let locale: Locale
+    var isPlaceholder: Bool = false
+
+    private var assetClass: String {
+        order.assetClass ?? "us_equity"
+    }
+
+    private func formattedQuantity(_ qty: Decimal) -> String {
+        PositionDisplay.quantityText(
+            NSDecimalNumber(decimal: qty).stringValue,
+            assetClass: assetClass,
+            symbol: order.symbol,
+            locale: locale
+        )
+    }
+
+    private func plTint(for amount: Decimal) -> Color {
+        if isPlaceholder { return .primary }
+        if amount > 0 { return AppTheme.ColorToken.positive }
+        if amount < 0 { return AppTheme.ColorToken.negative }
+        return .secondary
+    }
+
+    var body: some View {
+        cardContent
+            .redacted(reason: isPlaceholder ? .placeholder : [])
+            .allowsHitTesting(!isPlaceholder)
+            .accessibilityHidden(isPlaceholder)
+    }
+
+    @ViewBuilder
+    private var cardContent: some View {
+        switch snapshot {
+        case .realized(let metrics):
+            let pnlDouble = NSDecimalNumber(decimal: metrics.pnlAmount).doubleValue
+            let tint = plTint(for: metrics.pnlAmount)
+            let isPartialMatch = (metrics.orderFilledQuantity - metrics.matchedQuantity) > (Decimal(string: "0.0001") ?? 0)
+
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(L10n.Orders.Detail.realizedPL)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+
+                        Spacer(minLength: 8)
+
+                        if isPartialMatch {
+                            Text(L10n.Orders.Detail.matchedQuantity(formattedQuantity(metrics.matchedQuantity), locale: locale))
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(AppFormatter.signedMoney(pnlDouble))
+                            .font(.system(size: 28, weight: .bold, design: .rounded).monospacedDigit())
+                            .foregroundStyle(tint)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+
+                        Text(AppFormatter.signedPercent(metrics.pnlPercent))
+                            .font(.subheadline.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(tint)
+                            .lineLimit(1)
+                    }
+                }
+
+                AppSheetDivider()
+
+                HStack(spacing: 12) {
+                    metric(
+                        title: metrics.isShort ? L10n.Orders.Detail.avgEntryPrice : L10n.Orders.Detail.avgBuyPrice,
+                        value: AppFormatter.money(metrics.avgEntryPrice),
+                        alignment: .leading
+                    )
+                    metric(
+                        title: metrics.isShort ? L10n.Orders.Detail.avgExitPrice : L10n.Orders.Detail.avgSellPrice,
+                        value: AppFormatter.money(metrics.avgExitPrice),
+                        alignment: .leading
+                    )
+                    metric(
+                        title: L10n.Orders.Detail.filledAmount,
+                        value: AppFormatter.money(metrics.filledNotional),
+                        alignment: .trailing
+                    )
+                }
+            }
+            .appSheetCard(horizontalPadding: 18, verticalPadding: 16, cornerRadius: 20)
+
+        case .unrealized(let metrics):
+            let pnlDouble = NSDecimalNumber(decimal: metrics.pnlAmount).doubleValue
+            let tint = plTint(for: metrics.pnlAmount)
+
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(L10n.Orders.Detail.unrealizedPL)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(AppFormatter.signedMoney(pnlDouble))
+                            .font(.system(size: 28, weight: .bold, design: .rounded).monospacedDigit())
+                            .foregroundStyle(tint)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+
+                        Text(AppFormatter.signedPercent(metrics.pnlPercent))
+                            .font(.subheadline.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(tint)
+                            .lineLimit(1)
+                    }
+                }
+
+                AppSheetDivider()
+
+                HStack(spacing: 12) {
+                    metric(
+                        title: metrics.isShort ? L10n.Orders.Detail.avgEntryPrice : L10n.Orders.Detail.avgBuyPrice,
+                        value: AppFormatter.money(metrics.entryPrice),
+                        alignment: .leading
+                    )
+                    metric(
+                        title: L10n.Orders.Detail.livePrice,
+                        value: AppFormatter.money(metrics.currentPrice),
+                        alignment: .leading
+                    )
+                    metric(
+                        title: L10n.Orders.Detail.marketValue,
+                        value: AppFormatter.money(metrics.marketValue),
+                        alignment: .trailing
+                    )
+                }
+            }
+            .appSheetCard(horizontalPadding: 18, verticalPadding: 16, cornerRadius: 20)
+
+        case let .mixed(realized, unrealized):
+            let realizedDouble = NSDecimalNumber(decimal: realized.pnlAmount).doubleValue
+            let realizedTint = plTint(for: realized.pnlAmount)
+
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(L10n.Orders.Detail.realizedPL)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+
+                        Spacer(minLength: 8)
+
+                        Text(L10n.Orders.Detail.closedQuantity(formattedQuantity(realized.matchedQuantity), locale: locale))
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(AppFormatter.signedMoney(realizedDouble))
+                            .font(.system(size: 26, weight: .bold, design: .rounded).monospacedDigit())
+                            .foregroundStyle(realizedTint)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+
+                        Text(AppFormatter.signedPercent(realized.pnlPercent))
+                            .font(.subheadline.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(realizedTint)
+                            .lineLimit(1)
+                    }
+                }
+
+                if let unrealized {
+                    let unrealizedDouble = NSDecimalNumber(decimal: unrealized.pnlAmount).doubleValue
+                    let unrealizedTint = plTint(for: unrealized.pnlAmount)
+
+                    AppSheetDivider()
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(L10n.Orders.Detail.unrealizedPL)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+
+                            Spacer(minLength: 8)
+
+                            Text(L10n.Orders.Detail.openQuantity(formattedQuantity(unrealized.openQuantity), locale: locale))
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Text(AppFormatter.signedMoney(unrealizedDouble))
+                                .font(.system(size: 22, weight: .bold, design: .rounded).monospacedDigit())
+                                .foregroundStyle(unrealizedTint)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+
+                            Text(AppFormatter.signedPercent(unrealized.pnlPercent))
+                                .font(.subheadline.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(unrealizedTint)
+                                .lineLimit(1)
+                        }
+                    }
+                }
+
+                AppSheetDivider()
+
+                HStack(spacing: 12) {
+                    metric(
+                        title: realized.isShort ? L10n.Orders.Detail.avgEntryPrice : L10n.Orders.Detail.avgBuyPrice,
+                        value: AppFormatter.money(realized.avgEntryPrice),
+                        alignment: .leading
+                    )
+                    metric(
+                        title: realized.isShort ? L10n.Orders.Detail.avgExitPrice : L10n.Orders.Detail.avgSellPrice,
+                        value: AppFormatter.money(realized.avgExitPrice),
+                        alignment: .leading
+                    )
+                    if let unrealized {
+                        metric(
+                            title: L10n.Orders.Detail.livePrice,
+                            value: AppFormatter.money(unrealized.currentPrice),
+                            alignment: .trailing
+                        )
+                    } else {
+                        metric(
+                            title: L10n.Orders.Detail.filledAmount,
+                            value: AppFormatter.money(realized.filledNotional),
+                            alignment: .trailing
+                        )
+                    }
+                }
+            }
+            .appSheetCard(horizontalPadding: 18, verticalPadding: 16, cornerRadius: 20)
+
+        case let .openPriceGap(isLimit, targetPrice, currentPrice, gapPercent):
+            let gapTint: Color = isPlaceholder
+                ? .primary
+                : (gapPercent > 0
+                    ? AppTheme.ColorToken.positive
+                    : (gapPercent < 0 ? AppTheme.ColorToken.negative : .secondary))
+
+            HStack(spacing: 12) {
+                metric(
+                    title: isLimit ? L10n.Orders.Detail.limitPrice : L10n.Orders.Detail.stopPrice,
+                    value: AppFormatter.money(targetPrice),
+                    alignment: .leading
+                )
+
+                metric(
+                    title: L10n.Orders.Detail.livePrice,
+                    value: AppFormatter.money(currentPrice),
+                    alignment: .leading
+                )
+
+                metric(
+                    title: L10n.Orders.Detail.priceGap,
+                    value: AppFormatter.signedPercent(gapPercent),
+                    tint: gapTint,
+                    alignment: .trailing
+                )
+            }
+            .appSheetCard(horizontalPadding: 18, verticalPadding: 16, cornerRadius: 20)
+        }
+    }
+
+    private func metric(
+        title: LocalizedStringKey,
+        value: String,
+        tint: Color = .primary,
+        alignment: HorizontalAlignment
+    ) -> some View {
+        VStack(alignment: alignment, spacing: 4) {
+            Text(title)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+
+            Text(value)
+                .font(.subheadline.weight(.semibold).monospacedDigit())
+                .foregroundStyle(tint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .frame(maxWidth: .infinity, alignment: alignment == .trailing ? .trailing : .leading)
+    }
+}
+
+private struct OrderDetailFullPagePlaceholder: View {
+    let symbolHint: String
+    let locale: Locale
+
+    private var placeholderOrder: AlpacaOrder {
+        let cleaned = symbolHint.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let symbol = (!cleaned.isEmpty && cleaned != AppFormatter.placeholder) ? cleaned : "AAPL"
+        return AlpacaOrder(
+            id: "placeholder",
+            clientOrderID: nil,
+            createdAt: "2026-10-01T14:30:00Z",
+            updatedAt: "2026-10-01T14:30:00Z",
+            submittedAt: "2026-10-01T14:30:00Z",
+            filledAt: "2026-10-01T14:30:05Z",
+            expiredAt: nil,
+            canceledAt: nil,
+            failedAt: nil,
+            replacedAt: nil,
+            replacedBy: nil,
+            replaces: nil,
+            assetID: nil,
+            symbol: symbol,
+            assetClass: "us_equity",
+            quantity: "10",
+            filledQuantity: "10",
+            filledAveragePrice: "197.05",
+            notional: nil,
+            orderClass: nil,
+            orderType: "limit",
+            side: "buy",
+            type: "limit",
+            positionIntent: "buy_to_open",
+            timeInForce: "day",
+            limitPrice: "197.00",
+            stopPrice: nil,
+            status: "filled",
+            extendedHours: false,
+            legs: nil,
+            trailPercent: nil,
+            trailPrice: nil,
+            highWaterMark: nil,
+            subtag: nil,
+            source: nil,
+            expiresAt: nil
+        )
+    }
+
+    private var placeholderFields: [OrderDetailField] {
+        [
+            OrderDetailField(id: "p1", title: L10n.Orders.Detail.orderType, value: OrderDisplay.orderTypeText("limit", locale: locale)),
+            OrderDetailField(id: "p2", title: L10n.Orders.Detail.quantity, value: "10.00"),
+            OrderDetailField(id: "p3", title: L10n.Orders.Detail.filledQuantity, value: "10.00"),
+            OrderDetailField(id: "p4", title: L10n.Orders.Detail.averageFillPrice, value: "$197.05"),
+            OrderDetailField(id: "p5", title: L10n.Orders.Detail.filledAmount, value: "$1,970.50"),
+            OrderDetailField(id: "p6", title: L10n.Orders.Detail.submittedAt, value: "2026/10/01 10:30 ET")
+        ]
+    }
+
+    var body: some View {
+        let sampleOrder = placeholderOrder
+
+        VStack(spacing: 16) {
+            OrderDetailHeroHeader(
+                order: sampleOrder,
+                companyName: "Apple Inc. Common Stock",
+                reservesCompanyNameLine: true,
+                locale: locale,
+                isPlaceholder: true
+            )
+            .padding(.top, 8)
+            .padding(.bottom, 4)
+
+            OrderDetailPerformanceCard(
+                snapshot: .filledPlaceholder,
+                order: sampleOrder,
+                locale: locale,
+                isPlaceholder: true
+            )
+
+            OrderDetailCard(fields: placeholderFields)
+                .redacted(reason: .placeholder)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct OrderDetailCard: View {
     let fields: [OrderDetailField]
 
     var body: some View {
@@ -355,10 +1747,41 @@ private struct OrderDetailRows: View {
                 OrderDetailRow(field: field)
 
                 if index != fields.count - 1 {
-                    Divider()
+                    AppSheetDivider()
                 }
             }
         }
+        .appSheetCard(horizontalPadding: 18, verticalPadding: 4, cornerRadius: 20)
+    }
+}
+
+private struct OrderDisclosureCard: View {
+    let title: LocalizedStringKey
+    @Binding var isExpanded: Bool
+    let fields: [OrderDetailField]
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $isExpanded) {
+            VStack(spacing: 0) {
+                AppSheetDivider()
+                    .padding(.top, 8)
+
+                ForEach(Array(fields.enumerated()), id: \.element.id) { index, field in
+                    OrderDetailRow(field: field)
+
+                    if index != fields.count - 1 {
+                        AppSheetDivider()
+                    }
+                }
+            }
+        } label: {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.primary)
+                .padding(.vertical, 6)
+        }
+        .tint(.secondary)
+        .appSheetCard(horizontalPadding: 18, verticalPadding: 10, cornerRadius: 20)
     }
 }
 
@@ -368,14 +1791,15 @@ private struct OrderDetailRow: View {
     var body: some View {
         HStack(alignment: .center, spacing: 14) {
             Text(field.title)
-                .font(.body)
+                .font(.subheadline)
                 .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .lineLimit(1)
+
+            Spacer(minLength: 10)
 
             valueContent
-            .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .padding(.vertical, 15)
+        .padding(.vertical, 13)
         .accessibilityElement(children: .combine)
     }
 
@@ -388,46 +1812,12 @@ private struct OrderDetailRow: View {
                 accessibilityLabel: field.title
             )
         } else {
-            valueStack
-        }
-    }
-
-    private var valueStack: some View {
-        VStack(alignment: .trailing, spacing: 4) {
-            HStack(spacing: 6) {
-                if let systemImage = field.systemImage {
-                    Image(systemName: systemImage)
-                        .font(.caption.weight(.semibold))
-                }
-
-                if let badge = field.badge {
-                    Text(badge)
-                        .font(.caption2.weight(.semibold).monospaced())
-                        .foregroundStyle(field.tint ?? AppTheme.ColorToken.brand)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 2)
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 3, style: .continuous)
-                                .stroke((field.tint ?? AppTheme.ColorToken.brand).opacity(0.9), lineWidth: 1)
-                        }
-                }
-
-                Text(field.value)
-                    .font(.body.weight(.medium))
-                    .foregroundStyle(field.value == AppFormatter.placeholder ? Color.secondary : field.tint ?? Color.primary)
-                    .multilineTextAlignment(.trailing)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.82)
-            }
-
-            if let secondaryValue = field.secondaryValue {
-                Text(secondaryValue)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.trailing)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.84)
-            }
+            Text(field.value)
+                .font(.subheadline.weight(.semibold).monospacedDigit())
+                .foregroundStyle(field.value == AppFormatter.placeholder ? Color.secondary : field.tint ?? Color.primary)
+                .multilineTextAlignment(.trailing)
+                .lineLimit(1)
+                .minimumScaleFactor(0.78)
         }
     }
 }
@@ -436,10 +1826,7 @@ private struct OrderDetailField: Identifiable {
     let id: String
     let title: LocalizedStringKey
     let value: String
-    var secondaryValue: String?
     var tint: Color?
-    var systemImage: String?
-    var badge: String?
     var copyValue: String?
 }
 
@@ -481,6 +1868,40 @@ enum OrderDisplay {
             L10n.Orders.Detail.sideSell(locale: locale)
         default:
             apiValue(side)
+        }
+    }
+
+    static func positionIntentTextIfPresent(_ value: String?, locale: Locale) -> String? {
+        guard let cleaned = clean(value) else {
+            return nil
+        }
+        switch cleaned.lowercased() {
+        case "buy_to_open":
+            return L10n.Orders.Detail.positionIntentBuyToOpen(locale: locale)
+        case "buy_to_close":
+            return L10n.Orders.Detail.positionIntentBuyToClose(locale: locale)
+        case "sell_to_open":
+            return L10n.Orders.Detail.positionIntentSellToOpen(locale: locale)
+        case "sell_to_close":
+            return L10n.Orders.Detail.positionIntentSellToClose(locale: locale)
+        default:
+            return apiValueIfPresent(cleaned)
+        }
+    }
+
+    static func assetClassTextIfPresent(_ value: String?, locale: Locale) -> String? {
+        guard let cleaned = clean(value) else {
+            return nil
+        }
+        switch cleaned.lowercased() {
+        case "us_equity":
+            return L10n.Orders.Detail.assetClassEquity(locale: locale)
+        case "us_option":
+            return L10n.Orders.Detail.assetClassOption(locale: locale)
+        case "crypto":
+            return L10n.Orders.Detail.assetClassCrypto(locale: locale)
+        default:
+            return apiValueIfPresent(cleaned)
         }
     }
 
@@ -592,6 +2013,14 @@ enum OrderDisplay {
         return [lines.date, lines.time].compactMap { $0 }.joined(separator: " ")
     }
 
+    static func compactDateTimeIfPresent(_ value: String?, locale: Locale) -> String? {
+        guard let date = AlpacaDateParser.date(value) else {
+            return nil
+        }
+
+        return "\(fullDateFormatter.string(from: date)) \(compactTimeFormatter.string(from: date)) ET"
+    }
+
     static func dateLines(_ value: String?, locale: Locale) -> (date: String, time: String?) {
         guard let date = AlpacaDateParser.date(value) else {
             return (AppFormatter.placeholder, nil)
@@ -651,7 +2080,7 @@ enum OrderDisplay {
         }
     }
 
-    private static let easternTimeZone = TimeZone(identifier: "America/New_York") ?? .current
+    static let easternTimeZone = TimeZone(identifier: "America/New_York") ?? .current
 
     private static let fullDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -668,6 +2097,15 @@ enum OrderDisplay {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = easternTimeZone
         formatter.dateFormat = "HH:mm:ss"
+        return formatter
+    }()
+
+    private static let compactTimeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = easternTimeZone
+        formatter.dateFormat = "HH:mm"
         return formatter
     }()
 }

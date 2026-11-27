@@ -102,6 +102,9 @@ final class AppModel: AssetDetailServicing {
     @ObservationIgnored let optionCache = OptionDataCache()
     @ObservationIgnored var symbolOrdersCache: [String: TimedCacheEntry<[AlpacaOrder]>] = [:]
     @ObservationIgnored let symbolOrdersCacheTTL: TimeInterval = 60
+    /// Page size for per-symbol order history; a full page means older orders were cut off.
+    static let symbolOrdersFetchLimit = 500
+    @ObservationIgnored var resolvedCompanyNameCache: [String: String] = [:]
     @ObservationIgnored var credentialOperationGeneration = 0
     @ObservationIgnored lazy var realtimeCoordinator: RealtimeEventCoordinator = RealtimeEventCoordinator(app: self)
     @ObservationIgnored lazy var liveActivities: LiveActivityCoordinator = LiveActivityCoordinator(app: self)
