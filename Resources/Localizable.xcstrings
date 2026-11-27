@@ -13973,6 +13973,23 @@
         }
       }
     },
+    "trade.limit.time_in_force": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time in Force"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有效期限"
+          }
+        }
+      }
+    },
     "trade.limit.title_format": {
       "extractionState": "stale",
       "localizations": {
@@ -14908,6 +14925,23 @@
         }
       }
     },
+    "trade.simple.extended_hours_protective_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "±3% limit protection"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "±3% 限价保护"
+          }
+        }
+      }
+    },
     "trade.simple.insufficient_buying_power": {
       "extractionState": "stale",
       "localizations": {
@@ -15108,6 +15142,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "复核订单"
+          }
+        }
+      }
+    },
+    "trade.simple.review_side_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复核%@"
           }
         }
       }

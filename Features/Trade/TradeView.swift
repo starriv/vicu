@@ -10,12 +10,14 @@ struct TradeView: View {
     @State private var store: TradeStore
     @State private var confirmation: TradeOrderConfirmationSnapshot?
 
+    private let showsCloseButton: Bool
     private let submittedOrderHandler: ((AlpacaOrder) -> Void)?
 
     init(
         symbol: String? = nil,
         side: OrderSide = .buy,
         seed: TradeSeedContext? = nil,
+        showsCloseButton: Bool = false,
         onSubmittedOrder: ((AlpacaOrder) -> Void)? = nil
     ) {
         _store = State(initialValue: TradeStore(
@@ -25,6 +27,7 @@ struct TradeView: View {
             sizingMode: .shares,
             seed: seed
         ))
+        self.showsCloseButton = showsCloseButton
         submittedOrderHandler = onSubmittedOrder
     }
 
@@ -33,6 +36,7 @@ struct TradeView: View {
             store: store,
             canUseAPI: app.canUseAlpacaAPI,
             environment: app.environment,
+            showsCloseButton: showsCloseButton,
             close: { dismiss() },
             review: reviewOrder
         )
@@ -112,42 +116,39 @@ private struct TradeSimpleView: View {
     let store: TradeStore
     let canUseAPI: Bool
     let environment: TradeEnvironment
+    let showsCloseButton: Bool
     let close: () -> Void
     let review: () -> Void
 
-    var body: some View {
-        VStack(spacing: 0) {
-            TradeSimpleTopBar(
-                store: store,
-                close: close
-            )
-            .padding(.top, 4)
+    @Environment(\.locale) private var locale
 
-            Group {
-                if showsSkeleton {
-                    TradeSimpleContentSkeleton()
-                        .transition(.opacity)
-                } else {
-                    TradeOrderModeHost(
-                        store: store,
-                        canUseAPI: canUseAPI,
-                        environment: environment,
-                        review: review
-                    )
-                    .transition(.opacity)
-                }
-            }
-            .padding(.horizontal, 20)
-        }
-        .animation(.snappy(duration: 0.16), value: showsSkeleton)
+    var body: some View {
+        TradeOrderModeHost(
+            store: store,
+            canUseAPI: canUseAPI,
+            environment: environment,
+            review: review
+        )
+        .padding(.horizontal, 20)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppTheme.ColorToken.pageBackground.ignoresSafeArea())
-        .navigationBarBackButtonHidden()
-        .toolbar(.hidden, for: .navigationBar)
-    }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+        .toolbar {
+            if showsCloseButton {
+                ToolbarItem(placement: .topBarLeading) {
+                    AppSheetCloseButton(action: close)
+                }
+            }
 
-    private var showsSkeleton: Bool {
-        canUseAPI && store.normalizedSymbol.isEmpty && store.context == nil && store.isLoadingContext
+            ToolbarItem(placement: .principal) {
+                TradeSimpleNavTitle(store: store)
+            }
+
+            ToolbarItem(placement: .topBarTrailing) {
+                TradeOrderTypeMenu(store: store)
+            }
+        }
     }
 }
 
@@ -181,67 +182,90 @@ private struct TradeOrderModeHost: View {
     }
 }
 
-private struct TradeSimpleTopBar: View {
+private struct TradeSimpleNavTitle: View {
     let store: TradeStore
-    let close: () -> Void
 
     @Environment(\.locale) private var locale
 
     var body: some View {
-        AppScreenHeader(background: AppTheme.ColorToken.pageBackground) {
-            AppGlassIconButton(
-                systemImage: "chevron.left",
-                accessibilityLabel: L10n.Common.back,
-                action: close
-            )
-        } center: {
-            EmptyView()
-        } trailing: {
-            Menu {
-                Button {
-                    TradeKeypadHaptics.selection()
-                    store.prepareMarketOrder()
-                } label: {
-                    if store.draft.orderType == .market {
-                        Label(L10n.Trade.simpleMarketOrder(locale: locale), systemImage: "checkmark")
-                    } else {
-                        Text(L10n.Trade.simpleMarketOrder(locale: locale))
-                    }
-                }
+        if !store.normalizedSymbol.isEmpty {
+            VStack(spacing: 1) {
+                HStack(spacing: 5) {
+                    Text(store.draft.side.titleText(locale: locale))
+                        .foregroundStyle(store.draft.side.tradeActionTint)
 
-                Button {
-                    TradeKeypadHaptics.selection()
-                    store.prepareLimitOrder()
-                } label: {
-                    let limitTitle = L10n.Trade.simpleOrderTypeTitle(
-                        orderType: OrderType.limit.titleText(locale: locale),
-                        locale: locale
-                    )
-                    if store.draft.orderType == .limit {
-                        Label(limitTitle, systemImage: "checkmark")
-                    } else {
-                        Text(limitTitle)
-                    }
+                    Text(store.normalizedSymbol)
+                        .foregroundStyle(.primary)
                 }
-            } label: {
-                HStack(spacing: 6) {
-                    Text(orderTypeTitle)
-                        .font(.subheadline.weight(.semibold))
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 10, weight: .bold))
+                .font(.subheadline.weight(.bold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+
+                if let subtitle = headerPriceSubtitle {
+                    Text(subtitle)
+                        .font(.caption.weight(.medium).monospacedDigit())
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .contentTransition(.numericText())
+                        .animation(.snappy(duration: 0.16), value: subtitle)
                 }
-                .foregroundStyle(.primary)
-                .padding(.horizontal, 14)
-                .frame(height: 36)
-                .background(AppTheme.ColorToken.groupedSurface, in: Capsule())
-                .overlay {
-                    Capsule()
-                        .strokeBorder(Color(.separator).opacity(0.18), lineWidth: 0.75)
-                }
-                .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+        }
+    }
+
+    private var headerPriceSubtitle: String? {
+        let price = store.draft.orderType == .market
+            ? store.estimatedExecutionPrice
+            : store.marketReferencePrice
+        guard let price else {
+            return nil
+        }
+        return TradeFormat.price(price, currency: store.currencyCode)
+    }
+}
+
+private struct TradeOrderTypeMenu: View {
+    let store: TradeStore
+
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        Menu {
+            Button {
+                TradeKeypadHaptics.selection()
+                store.prepareMarketOrder()
+            } label: {
+                if store.draft.orderType == .market {
+                    Label(L10n.Trade.simpleMarketOrder(locale: locale), systemImage: "checkmark")
+                } else {
+                    Text(L10n.Trade.simpleMarketOrder(locale: locale))
+                }
+            }
+
+            Button {
+                TradeKeypadHaptics.selection()
+                store.prepareLimitOrder()
+            } label: {
+                let limitTitle = L10n.Trade.simpleOrderTypeTitle(
+                    orderType: OrderType.limit.titleText(locale: locale),
+                    locale: locale
+                )
+                if store.draft.orderType == .limit {
+                    Label(limitTitle, systemImage: "checkmark")
+                } else {
+                    Text(limitTitle)
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(orderTypeTitle)
+                    .font(.subheadline.weight(.semibold))
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.secondary)
+            }
+            .foregroundStyle(.primary)
         }
     }
 
@@ -328,94 +352,63 @@ private struct TradeSimpleHeroInput: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let swapDirection: CGFloat = store.sizingMode == .shares ? 1 : -1
-
         VStack(alignment: .center, spacing: 14) {
-            ZStack {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(formattedPrimaryText)
-                        .font(.system(size: primaryFontSize, weight: .bold, design: .rounded).monospacedDigit())
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.68)
-                        .overlay(alignment: .trailing) {
-                            TradeBlinkingCursor(
-                                color: store.draft.side.tradeActionTint,
-                                width: 2.5,
-                                height: cursorHeight
-                            )
-                            .offset(x: 5)
-                        }
-                        .padding(.trailing, 6)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(formattedPrimaryText)
+                    .font(.system(size: primaryFontSize, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.68)
+                    .overlay(alignment: .trailing) {
+                        TradeBlinkingCursor(
+                            color: store.draft.side.tradeActionTint,
+                            width: 2.5,
+                            height: cursorHeight
+                        )
+                        .offset(x: 5)
+                    }
+                    .padding(.trailing, 6)
 
-                    Text(primaryUnitLabel)
-                        .font(.system(size: unitFontSize, weight: .semibold, design: .rounded))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .fixedSize(horizontal: true, vertical: false)
-                }
-                .id(store.sizingMode)
-                .transition(
-                    .asymmetric(
-                        insertion: .opacity.combined(with: .offset(y: 10 * swapDirection)),
-                        removal: .opacity.combined(with: .offset(y: -10 * swapDirection))
-                    )
-                )
+                Text(primaryUnitLabel)
+                    .font(.system(size: unitFontSize, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
             }
             .frame(maxWidth: .infinity)
             .frame(height: 84, alignment: .center)
-            .clipped()
             .accessibilityElement(children: .combine)
             .accessibilityLabel("\(formattedPrimaryText) \(primaryUnitLabel)")
 
             Button {
                 guard canToggleSizingMode else { return }
                 TradeKeypadHaptics.selection()
-                withAnimation(.spring(response: 0.30, dampingFraction: 0.88)) {
+                withAnimation(.easeOut(duration: 0.15)) {
                     store.toggleSizingMode()
                 }
             } label: {
                 HStack(spacing: 7) {
                     if canToggleSizingMode {
                         Image(systemName: "arrow.up.arrow.down")
-                            .font(.system(size: 12, weight: .bold))
-                            .foregroundStyle(adaptiveAccentColor)
-                            .rotationEffect(.degrees(store.sizingMode == .shares ? 180 : 0))
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.secondary)
                     }
 
-                    ZStack {
-                        Text(secondaryEstimateText)
-                            .font(.subheadline.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(canToggleSizingMode ? .primary : .secondary)
-                            .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
-                            .id(store.sizingMode)
-                            .transition(
-                                .asymmetric(
-                                    insertion: .opacity.combined(with: .offset(y: -7 * swapDirection)),
-                                    removal: .opacity.combined(with: .offset(y: 7 * swapDirection))
-                                )
-                            )
-                    }
-                    .frame(height: 22)
-                    .clipped()
+                    Text(secondaryEstimateText)
+                        .font(.subheadline.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(canToggleSizingMode ? .primary : .secondary)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
                 }
                 .padding(.horizontal, 16)
-                .frame(minWidth: 168, minHeight: 36, maxHeight: 36)
+                .frame(minWidth: 160, minHeight: 36, maxHeight: 36)
                 .background(
                     AppTheme.ColorToken.groupedSurface,
                     in: Capsule()
                 )
-                .overlay {
-                    Capsule()
-                        .strokeBorder(
-                            Color(.separator).opacity(canToggleSizingMode ? 0.20 : 0.10),
-                            lineWidth: 0.75
-                        )
-                }
                 .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(TradeFlatPressButtonStyle())
             .disabled(!canToggleSizingMode)
             .accessibilityLabel(L10n.Trade.simpleSwitchUnit(locale: locale))
             .accessibilityValue(secondaryEstimateText)
@@ -424,12 +417,6 @@ private struct TradeSimpleHeroInput: View {
         }
         .frame(maxWidth: .infinity, alignment: .center)
         .padding(.horizontal, 4)
-    }
-
-    private var adaptiveAccentColor: Color {
-        colorScheme == .light
-            ? Color(red: 0.70, green: 0.51, blue: 0.0)
-            : AppTheme.ColorToken.brandDark
     }
 
     private var rawInputText: String {
@@ -568,85 +555,43 @@ private struct TradeSimpleOrderCard: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            assetRow
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
-
-            Rectangle()
-                .fill(Color(.separator).opacity(0.18))
-                .frame(height: 0.5)
-                .padding(.horizontal, 16)
-
             fundingRow
                 .padding(.horizontal, 16)
-                .padding(.vertical, 14)
+                .padding(.vertical, 13)
 
-            Rectangle()
-                .fill(Color(.separator).opacity(0.18))
-                .frame(height: 0.5)
+            AppSheetDivider()
                 .padding(.horizontal, 16)
 
-            optionsRow
-                .padding(.horizontal, 14)
+            extendedHoursRow
+                .padding(.horizontal, 16)
                 .padding(.vertical, 10)
+
+            if store.canToggleMarginMode {
+                AppSheetDivider()
+                    .padding(.horizontal, 16)
+
+                marginRow
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+            }
         }
         .background(
             AppTheme.ColorToken.groupedSurface,
-            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
         )
-        .overlay {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Color(.separator).opacity(0.14), lineWidth: 0.75)
-        }
-    }
-
-    private var assetRow: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 5) {
-                    Text(store.draft.side.titleText(locale: locale))
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(store.draft.side.tradeActionTint)
-
-                    Text(store.normalizedSymbol)
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(.primary)
-                }
-                .lineLimit(1)
-
-                Text(store.assetDisplayName)
-                    .font(AppTypography.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-
-            Spacer(minLength: 8)
-
-            VStack(alignment: .trailing, spacing: 3) {
-                Text(TradeFormat.price(store.estimatedExecutionPrice, currency: store.currencyCode))
-                    .font(.subheadline.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-
-                Text(priceSourceLabel)
-                    .font(AppTypography.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-        }
     }
 
     private var fundingRow: some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(fundingTitle)
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
 
                 if let fundingSubtitle {
                     Text(fundingSubtitle)
-                        .font(AppTypography.caption)
+                        .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
@@ -654,16 +599,18 @@ private struct TradeSimpleOrderCard: View {
 
             Spacer(minLength: 8)
 
-            VStack(alignment: .trailing, spacing: 3) {
+            VStack(alignment: .trailing, spacing: 2) {
                 Text(fundingPrimaryValue)
                     .font(.subheadline.weight(.semibold).monospacedDigit())
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
+                    .contentTransition(.numericText())
+                    .animation(.snappy(duration: 0.16), value: fundingPrimaryValue)
 
                 if let fundingSecondaryValue {
                     Text(fundingSecondaryValue)
-                        .font(AppTypography.caption.monospacedDigit())
+                        .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
@@ -672,95 +619,78 @@ private struct TradeSimpleOrderCard: View {
         }
     }
 
-    private var priceSourceLabel: String {
-        switch store.estimatedExecutionPriceSource {
-        case .ask:
-            return L10n.Trade.simplePriceSourceAsk(locale: locale)
-        case .bid:
-            return L10n.Trade.simplePriceSourceBid(locale: locale)
-        case .last:
-            return L10n.Trade.simplePriceSourceLast(locale: locale)
-        case .limit, .none:
-            return L10n.Trade.simpleEstimatedPrice(locale: locale)
+    private var extendedHoursRow: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L10n.Trade.limitExtendedHours(locale: locale))
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+
+                if store.draft.extendedHours {
+                    Text(L10n.Trade.simpleExtendedHoursProtectiveHint(locale: locale))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+
+            Spacer(minLength: 8)
+
+            Toggle("", isOn: extendedHoursBinding)
+                .labelsHidden()
+                .controlSize(.small)
+                .accessibilityLabel(L10n.Trade.limitExtendedHours(locale: locale))
         }
     }
 
-    private var optionsRow: some View {
-        HStack(spacing: 8) {
-            Button {
-                TradeKeypadHaptics.selection()
-                store.setExtendedHours(!store.draft.extendedHours)
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: store.draft.extendedHours ? "moon.stars.fill" : "moon.stars")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(store.draft.extendedHours ? AppTheme.ColorToken.warning : .secondary)
+    private var marginRow: some View {
+        HStack(spacing: 12) {
+            Text(
+                store.draft.side == .buy
+                    ? L10n.Trade.marginToggleBuy(locale: locale)
+                    : L10n.Trade.marginToggleSell(locale: locale)
+            )
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(store.isMarginEnabled ? AppTheme.ColorToken.warning : .primary)
+            .lineLimit(1)
 
-                    Text(L10n.Trade.limitExtendedHours(locale: locale))
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(store.draft.extendedHours ? .primary : .secondary)
-                        .lineLimit(1)
-                }
-                .padding(.horizontal, 12)
-                .frame(height: 32)
-                .background(
-                    store.draft.extendedHours
-                        ? Color(.tertiarySystemFill)
-                        : Color.clear,
-                    in: Capsule()
+            Spacer(minLength: 8)
+
+            Toggle("", isOn: marginBinding)
+                .labelsHidden()
+                .controlSize(.small)
+                .tint(AppTheme.ColorToken.warning)
+                .accessibilityLabel(
+                    store.draft.side == .buy
+                        ? L10n.Trade.marginToggleBuy(locale: locale)
+                        : L10n.Trade.marginToggleSell(locale: locale)
                 )
-                .overlay {
-                    Capsule()
-                        .strokeBorder(
-                            store.draft.extendedHours
-                                ? Color.primary.opacity(0.24)
-                                : Color(.separator).opacity(0.22),
-                            lineWidth: 0.75
-                        )
-                }
-                .contentShape(Capsule())
-            }
-            .buttonStyle(TradeFlatPressButtonStyle())
-            .tradeToggleAccessibility(isOn: store.draft.extendedHours)
-
-            Spacer(minLength: 6)
-
-            if store.canToggleMarginMode {
-                Button {
-                    TradeKeypadHaptics.selection()
-                    store.setMarginEnabled(!store.isMarginEnabled)
-                } label: {
-                    Text(
-                        store.draft.side == .buy
-                            ? L10n.Trade.marginToggleBuy(locale: locale)
-                            : L10n.Trade.marginToggleSell(locale: locale)
-                    )
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(store.isMarginEnabled ? AppTheme.ColorToken.warning : .secondary)
-                    .lineLimit(1)
-                    .padding(.horizontal, 12)
-                    .frame(height: 32)
-                    .background(
-                        store.isMarginEnabled
-                            ? AppTheme.ColorToken.warning.opacity(0.14)
-                            : Color.clear,
-                        in: Capsule()
-                    )
-                    .overlay {
-                        Capsule()
-                            .strokeBorder(
-                                store.isMarginEnabled
-                                    ? AppTheme.ColorToken.warning.opacity(0.42)
-                                    : Color(.separator).opacity(0.22),
-                                lineWidth: 0.75
-                            )
-                    }
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(TradeFlatPressButtonStyle())
-                .tradeToggleAccessibility(isOn: store.isMarginEnabled)
-            }
         }
+    }
+
+    private var extendedHoursBinding: Binding<Bool> {
+        Binding(
+            get: { store.draft.extendedHours },
+            set: { newValue in
+                TradeKeypadHaptics.selection()
+                withAnimation(.easeOut(duration: 0.18)) {
+                    store.setExtendedHours(newValue)
+                }
+            }
+        )
+    }
+
+    private var marginBinding: Binding<Bool> {
+        Binding(
+            get: { store.isMarginEnabled },
+            set: { newValue in
+                TradeKeypadHaptics.selection()
+                withAnimation(.easeOut(duration: 0.18)) {
+                    store.setMarginEnabled(newValue)
+                }
+            }
+        )
     }
 
     private var fundingTitle: String {
@@ -842,12 +772,19 @@ private struct TradeSimpleActionSection: View {
         TradeSimpleActionButton(state: buttonState, action: review)
     }
 
+    private var reviewActionTitle: String {
+        L10n.Trade.simpleReviewSide(
+            side: store.draft.side.titleText(locale: locale),
+            locale: locale
+        )
+    }
+
     private var buttonState: TradeSimpleActionButtonState {
         let actionTint = store.draft.side.tradeActionTint
 
         if store.isLoadingContext {
             return TradeSimpleActionButtonState(
-                title: L10n.Trade.simpleReviewOrder(locale: locale),
+                title: reviewActionTitle,
                 tint: actionTint,
                 isEnabled: false
             )
@@ -882,7 +819,7 @@ private struct TradeSimpleActionSection: View {
         }
 
         return TradeSimpleActionButtonState(
-            title: L10n.Trade.simpleReviewOrder(locale: locale),
+            title: reviewActionTitle,
             tint: actionTint,
             isEnabled: store.validation.canSubmit
         )
@@ -1019,47 +956,27 @@ private struct TradeLimitAssetHeader: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            SymbolLogoView(symbol: store.normalizedSymbol, size: 40)
-
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(store.draft.side.titleText(locale: locale))
-                        .font(.headline.weight(.bold))
-                        .foregroundStyle(store.draft.side.tradeActionTint)
-
-                    Text(store.normalizedSymbol)
-                        .font(.headline.weight(.bold))
-                        .foregroundStyle(.primary)
-                }
-                .lineLimit(1)
-
-                Text(
-                    L10n.Trade.limitMarketPrice(
-                        TradeFormat.price(store.marketReferencePrice, currency: store.currencyCode),
-                        locale: locale
-                    )
-                )
-                .font(.subheadline.monospacedDigit())
+            Text(availableLabel)
+                .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-            }
 
             Spacer(minLength: 8)
 
-            VStack(alignment: .trailing, spacing: 3) {
-                Text(availablePrimaryValue)
-                    .font(.headline.weight(.bold).monospacedDigit())
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-
-                Text(availableLabel)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
+            Text(availablePrimaryValue)
+                .font(.subheadline.weight(.semibold).monospacedDigit())
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .contentTransition(.numericText())
+                .animation(.snappy(duration: 0.16), value: availablePrimaryValue)
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(
+            AppTheme.ColorToken.groupedSurface,
+            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+        )
     }
 
     private var availableLabel: String {
@@ -1109,13 +1026,10 @@ private struct TradeLimitPriceCard: View {
                     Text(deltaInfo.text)
                         .font(.caption.weight(.semibold).monospacedDigit())
                         .foregroundStyle(deltaInfo.tint)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(deltaInfo.tint.opacity(0.12), in: Capsule())
                         .lineLimit(1)
                 }
             }
-            .frame(minHeight: 22)
+            .frame(minHeight: 20)
 
             HStack(spacing: 12) {
                 TradeLimitStepperButton(
@@ -1213,11 +1127,10 @@ private struct TradeLimitPriceCard: View {
             in: RoundedRectangle(cornerRadius: 20, style: .continuous)
         )
         .overlay {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(
-                    isFocused ? store.draft.side.tradeActionTint.opacity(0.55) : Color(.separator).opacity(0.16),
-                    lineWidth: isFocused ? 1.5 : 0.75
-                )
+            if isFocused {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(store.draft.side.tradeActionTint.opacity(0.55), lineWidth: 1.5)
+            }
         }
     }
 
@@ -1375,11 +1288,10 @@ private struct TradeLimitQuantityCard: View {
             in: RoundedRectangle(cornerRadius: 20, style: .continuous)
         )
         .overlay {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(
-                    isFocused ? store.draft.side.tradeActionTint.opacity(0.55) : Color(.separator).opacity(0.16),
-                    lineWidth: isFocused ? 1.5 : 0.75
-                )
+            if isFocused {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(store.draft.side.tradeActionTint.opacity(0.55), lineWidth: 1.5)
+            }
         }
     }
 
@@ -1429,112 +1341,110 @@ private struct TradeLimitOptionsBar: View {
     private let options: [TimeInForce] = [.day, .gtc]
 
     var body: some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 4) {
-                ForEach(options) { tif in
-                    let isSelected = store.draft.timeInForce == tif
-                    Button {
-                        TradeKeypadHaptics.selection()
-                        store.setTimeInForce(tif)
-                    } label: {
-                        Text(tif.title)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(isSelected ? .primary : .secondary)
-                            .padding(.horizontal, 16)
-                            .frame(height: 34)
-                            .background(
-                                isSelected ? Color(.tertiarySystemFill) : Color.clear,
-                                in: RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            )
-                            .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-                    }
-                    .buttonStyle(TradeFlatPressButtonStyle())
-                }
-            }
-            .padding(4)
-            .background(
-                AppTheme.ColorToken.groupedSurface,
-                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-            )
-            .overlay {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Color(.separator).opacity(0.16), lineWidth: 0.75)
-            }
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Text(L10n.Trade.limitTimeInForce(locale: locale))
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
 
-            Spacer(minLength: 6)
+                Spacer(minLength: 8)
+
+                Picker(L10n.Trade.limitTimeInForce(locale: locale), selection: timeInForceBinding) {
+                    ForEach(options) { tif in
+                        Text(tif.title).tag(tif)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 126)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+
+            AppSheetDivider()
+                .padding(.horizontal, 16)
+
+            HStack(spacing: 12) {
+                Text(L10n.Trade.limitExtendedHours(locale: locale))
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+
+                Spacer(minLength: 8)
+
+                Toggle("", isOn: extendedHoursBinding)
+                    .labelsHidden()
+                    .controlSize(.small)
+                    .accessibilityLabel(L10n.Trade.limitExtendedHours(locale: locale))
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
 
             if store.canToggleMarginMode {
-                Button {
-                    TradeKeypadHaptics.selection()
-                    store.setMarginEnabled(!store.isMarginEnabled)
-                } label: {
+                AppSheetDivider()
+                    .padding(.horizontal, 16)
+
+                HStack(spacing: 12) {
                     Text(
                         store.draft.side == .buy
-                            ? L10n.Trade.marginChipBuy(locale: locale)
-                            : L10n.Trade.marginChipSell(locale: locale)
+                            ? L10n.Trade.marginToggleBuy(locale: locale)
+                            : L10n.Trade.marginToggleSell(locale: locale)
                     )
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(store.isMarginEnabled ? AppTheme.ColorToken.warning : .secondary)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(store.isMarginEnabled ? AppTheme.ColorToken.warning : .primary)
                     .lineLimit(1)
-                    .padding(.horizontal, 12)
-                    .frame(height: 42)
-                    .background(
-                        store.isMarginEnabled
-                            ? AppTheme.ColorToken.warning.opacity(0.14)
-                            : AppTheme.ColorToken.groupedSurface,
-                        in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    )
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(
-                                store.isMarginEnabled
-                                    ? AppTheme.ColorToken.warning.opacity(0.42)
-                                    : Color(.separator).opacity(0.16),
-                                lineWidth: store.isMarginEnabled ? 1.1 : 0.75
-                            )
-                    }
-                    .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                }
-                .buttonStyle(TradeFlatPressButtonStyle())
-                .tradeToggleAccessibility(isOn: store.isMarginEnabled)
-            }
 
-            Button {
-                TradeKeypadHaptics.selection()
-                store.setExtendedHours(!store.draft.extendedHours)
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: store.draft.extendedHours ? "moon.stars.fill" : "moon.stars")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(store.draft.extendedHours ? AppTheme.ColorToken.warning : .secondary)
+                    Spacer(minLength: 8)
 
-                    Text(L10n.Trade.limitExtendedHours(locale: locale))
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(store.draft.extendedHours ? .primary : .secondary)
-                        .lineLimit(1)
-                }
-                .padding(.horizontal, 14)
-                .frame(height: 42)
-                .background(
-                    store.draft.extendedHours
-                        ? Color(.tertiarySystemFill)
-                        : AppTheme.ColorToken.groupedSurface,
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-                )
-                .overlay {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(
-                            store.draft.extendedHours
-                                ? Color.primary.opacity(0.32)
-                                : Color(.separator).opacity(0.16),
-                            lineWidth: store.draft.extendedHours ? 1.1 : 0.75
+                    Toggle("", isOn: marginBinding)
+                        .labelsHidden()
+                        .controlSize(.small)
+                        .tint(AppTheme.ColorToken.warning)
+                        .accessibilityLabel(
+                            store.draft.side == .buy
+                                ? L10n.Trade.marginToggleBuy(locale: locale)
+                                : L10n.Trade.marginToggleSell(locale: locale)
                         )
                 }
-                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
             }
-            .buttonStyle(TradeFlatPressButtonStyle())
-            .tradeToggleAccessibility(isOn: store.draft.extendedHours)
         }
+        .background(
+            AppTheme.ColorToken.groupedSurface,
+            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+        )
+    }
+
+    private var timeInForceBinding: Binding<TimeInForce> {
+        Binding(
+            get: { store.draft.timeInForce == .gtc ? .gtc : .day },
+            set: { newValue in
+                TradeKeypadHaptics.selection()
+                store.setTimeInForce(newValue)
+            }
+        )
+    }
+
+    private var extendedHoursBinding: Binding<Bool> {
+        Binding(
+            get: { store.draft.extendedHours },
+            set: { newValue in
+                TradeKeypadHaptics.selection()
+                store.setExtendedHours(newValue)
+            }
+        )
+    }
+
+    private var marginBinding: Binding<Bool> {
+        Binding(
+            get: { store.isMarginEnabled },
+            set: { newValue in
+                TradeKeypadHaptics.selection()
+                store.setMarginEnabled(newValue)
+            }
+        )
     }
 }
 
@@ -1613,12 +1523,19 @@ private struct TradeLimitActionSection: View {
             && TradeInputFormat.hasPositiveValue(store.draft.limitPriceText)
     }
 
+    private var reviewActionTitle: String {
+        L10n.Trade.simpleReviewSide(
+            side: store.draft.side.titleText(locale: locale),
+            locale: locale
+        )
+    }
+
     private var buttonState: TradeSimpleActionButtonState {
         let tint = store.draft.side.tradeActionTint
 
         if store.isLoadingContext {
             return TradeSimpleActionButtonState(
-                title: L10n.Trade.simpleReviewOrder(locale: locale),
+                title: reviewActionTitle,
                 tint: tint,
                 isEnabled: false
             )
@@ -1652,7 +1569,7 @@ private struct TradeLimitActionSection: View {
         }
 
         return TradeSimpleActionButtonState(
-            title: L10n.Trade.simpleReviewOrder(locale: locale),
+            title: reviewActionTitle,
             tint: tint,
             isEnabled: store.validation.canSubmit
         )
@@ -1916,10 +1833,6 @@ struct TradeSimpleQuickFillRow: View {
                             fillColor(isSelected: isSelected),
                             in: RoundedRectangle(cornerRadius: style.cornerRadius, style: .continuous)
                         )
-                        .overlay {
-                            RoundedRectangle(cornerRadius: style.cornerRadius, style: .continuous)
-                                .strokeBorder(borderColor(isSelected: isSelected), lineWidth: isSelected ? 1.2 : 0.75)
-                        }
                         .contentShape(RoundedRectangle(cornerRadius: style.cornerRadius, style: .continuous))
                 }
                 .buttonStyle(TradeFlatPressButtonStyle())
@@ -1933,33 +1846,21 @@ struct TradeSimpleQuickFillRow: View {
         if isDisabled {
             return Color(.tertiaryLabel)
         }
-        return .primary
+        return isSelected ? Color(.systemBackground) : .primary
     }
 
     private func fillColor(isSelected: Bool) -> Color {
         if isDisabled {
             return style == .embedded
                 ? Color(.tertiarySystemFill).opacity(0.35)
-                : AppTheme.ColorToken.groupedSurface.opacity(0.45)
+                : AppTheme.ColorToken.groupedSurface.opacity(0.55)
         }
         if isSelected {
-            return Color.primary.opacity(0.10)
+            return Color.primary
         }
         return style == .embedded
             ? Color(.tertiarySystemFill).opacity(0.68)
             : AppTheme.ColorToken.groupedSurface
-    }
-
-    private func borderColor(isSelected: Bool) -> Color {
-        if isDisabled {
-            return Color(.separator).opacity(0.10)
-        }
-        if isSelected {
-            return Color.primary.opacity(0.38)
-        }
-        return style == .embedded
-            ? Color.clear
-            : Color(.separator).opacity(0.22)
     }
 }
 

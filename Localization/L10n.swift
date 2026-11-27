@@ -1684,6 +1684,15 @@ enum L10n {
         static func simpleReviewOrder(locale: Locale) -> String {
             L10n.string("trade.simple.review_order", locale: locale)
         }
+        static func simpleReviewSide(side: String, locale: Locale) -> String {
+            L10n.format("trade.simple.review_side_format", locale: locale, side)
+        }
+        static func simpleExtendedHoursProtectiveHint(locale: Locale) -> String {
+            L10n.string("trade.simple.extended_hours_protective_hint", locale: locale)
+        }
+        static func limitTimeInForce(locale: Locale) -> String {
+            L10n.string("trade.limit.time_in_force", locale: locale)
+        }
         static func simpleInsufficientBuyingPower(locale: Locale) -> String {
             L10n.string("trade.simple.insufficient_buying_power", locale: locale)
         }

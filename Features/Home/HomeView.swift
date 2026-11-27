@@ -114,9 +114,9 @@ struct HomeView: View {
             NavigationStack {
                 switch trade {
                 case .stock(let symbol, let side):
-                    TradeView(symbol: symbol, side: side)
+                    TradeView(symbol: symbol, side: side, showsCloseButton: true)
                 case .option(let symbol, let intent):
-                    OptionTradeView(contractSymbol: symbol, initialIntent: intent)
+                    OptionTradeView(contractSymbol: symbol, initialIntent: intent, showsCloseButton: true)
                 }
             }
         }

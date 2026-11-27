@@ -10,61 +10,78 @@ struct OptionTradeView: View {
     @State private var store: OptionTradeStore
     @State private var confirmation: OptionTradeConfirmationSnapshot?
     @FocusState private var focusedField: OptionTradeFocusedField?
+    private let showsCloseButton: Bool
 
     init(
         contractSymbol: String,
         initialIntent: OrderPositionIntent = .buyToOpen,
-        initialSnapshotModel: OptionDetailSnapshotModel? = nil
+        initialSnapshotModel: OptionDetailSnapshotModel? = nil,
+        showsCloseButton: Bool = false
     ) {
         _store = State(initialValue: OptionTradeStore(
             contractSymbol: contractSymbol,
             initialIntent: initialIntent,
             initialSnapshotModel: initialSnapshotModel
         ))
+        self.showsCloseButton = showsCloseButton
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            OptionTradeTopBar(
-                store: store,
-                close: {
-                    focusedField = nil
-                    dismiss()
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 14) {
+                OptionTradeContractBanner(store: store)
+                    .padding(.top, 6)
+
+                OptionTradePriceCard(store: store, focusedField: $focusedField)
+
+                OptionTradeContractsCard(store: store, focusedField: $focusedField)
+
+                OptionTradeErrorSection(store: store, canUseAPI: app.canUseAlpacaAPI)
+
+                if let payoffSpec = store.payoffSpec {
+                    OptionPayoffChartCard(
+                        spec: payoffSpec,
+                        underlyingSymbol: store.descriptor.underlyingSymbol
+                    )
                 }
-            )
-            .padding(.top, 18)
-            .padding(.bottom, 6)
-
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 14) {
-                    OptionTradeContractBanner(store: store)
-                        .padding(.top, 6)
-                        .padding(.bottom, 2)
-
-                    OptionTradePriceCard(store: store, focusedField: $focusedField)
-
-                    OptionTradeContractsCard(store: store, focusedField: $focusedField)
-
-                    OptionTradeErrorSection(store: store, canUseAPI: app.canUseAlpacaAPI)
-
-                    if let payoffSpec = store.payoffSpec {
-                        OptionPayoffChartCard(
-                            spec: payoffSpec,
-                            underlyingSymbol: store.descriptor.underlyingSymbol
-                        )
-                    }
-
-                    OptionTradeMetaRow(store: store)
-                }
-                .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
-                .padding(.bottom, 24)
             }
-            .scrollDismissesKeyboard(.interactively)
+            .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
+            .padding(.bottom, 24)
         }
+        .scrollDismissesKeyboard(.interactively)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppTheme.ColorToken.pageBackground.ignoresSafeArea())
-        .navigationBarBackButtonHidden()
-        .toolbar(.hidden, for: .navigationBar)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+        .toolbar {
+            if showsCloseButton {
+                ToolbarItem(placement: .topBarLeading) {
+                    AppSheetCloseButton {
+                        focusedField = nil
+                        dismiss()
+                    }
+                }
+            }
+
+            ToolbarItem(placement: .principal) {
+                VStack(spacing: 1) {
+                    Text("\(store.descriptor.underlyingSymbol) \(store.descriptor.strikeText) \(store.descriptor.typeText)")
+                        .font(.subheadline.weight(.bold).monospacedDigit())
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+
+                    Text(store.descriptor.expirationText)
+                        .font(.caption.weight(.medium).monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+
+            ToolbarItem(placement: .topBarTrailing) {
+                OptionTradeIntentMenu(store: store)
+            }
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if focusedField == nil {
                 OptionTradeActionSection(
@@ -1016,6 +1033,16 @@ private struct OptionTradeKeyboardAccessoryBar: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
+        if #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing: 10) {
+                barContent
+            }
+        } else {
+            barContent
+        }
+    }
+
+    private var barContent: some View {
         HStack(spacing: 10) {
             HStack(spacing: 4) {
                 fieldSwitchButton(
@@ -1029,15 +1056,7 @@ private struct OptionTradeKeyboardAccessoryBar: View {
                 )
             }
             .padding(4)
-            .background(
-                AppTheme.ColorToken.groupedSurface,
-                in: Capsule()
-            )
-            .overlay {
-                Capsule()
-                    .strokeBorder(Color(.separator).opacity(0.20), lineWidth: 0.75)
-            }
-            .shadow(color: .black.opacity(0.06), radius: 8, y: 2)
+            .modifier(AppGlassCapsuleModifier())
 
             Spacer(minLength: 8)
 
@@ -1050,18 +1069,10 @@ private struct OptionTradeKeyboardAccessoryBar: View {
                     .foregroundStyle(.primary)
                     .padding(.horizontal, 18)
                     .frame(height: 40)
-                    .background(
-                        AppTheme.ColorToken.groupedSurface,
-                        in: Capsule()
-                    )
-                    .overlay {
-                        Capsule()
-                            .strokeBorder(Color(.separator).opacity(0.20), lineWidth: 0.75)
-                    }
-                    .shadow(color: .black.opacity(0.06), radius: 8, y: 2)
                     .contentShape(Capsule())
             }
             .buttonStyle(TradeFlatPressButtonStyle())
+            .modifier(AppGlassCapsuleModifier())
         }
     }
 
@@ -1086,58 +1097,36 @@ private struct OptionTradeKeyboardAccessoryBar: View {
     }
 }
 
-private struct OptionTradeTopBar: View {
+private struct OptionTradeIntentMenu: View {
     let store: OptionTradeStore
-    let close: () -> Void
 
     @Environment(\.locale) private var locale
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            AppGlassIconButton(
-                systemImage: "chevron.left",
-                accessibilityLabel: L10n.Common.back,
-                action: close
-            )
-
-            Spacer(minLength: 12)
-
-            Menu {
-                ForEach(OptionTradeStore.supportedIntents) { intentOption in
-                    Button {
-                        TradeKeypadHaptics.selection()
-                        store.intent = intentOption
-                    } label: {
-                        let label = L10n.Trade.optionIntentTitle(intentOption, locale: locale)
-                        if store.intent == intentOption {
-                            Label(label, systemImage: "checkmark")
-                        } else {
-                            Text(label)
-                        }
+        Menu {
+            ForEach(OptionTradeStore.supportedIntents) { intentOption in
+                Button {
+                    TradeKeypadHaptics.selection()
+                    store.intent = intentOption
+                } label: {
+                    let label = L10n.Trade.optionIntentTitle(intentOption, locale: locale)
+                    if store.intent == intentOption {
+                        Label(label, systemImage: "checkmark")
+                    } else {
+                        Text(label)
                     }
                 }
-            } label: {
-                HStack(spacing: 6) {
-                    Text(L10n.Trade.optionIntentTitle(store.intent, locale: locale))
-                        .font(.subheadline.weight(.semibold))
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(.secondary)
-                }
-                .foregroundStyle(.primary)
-                .padding(.horizontal, 14)
-                .frame(height: 36)
-                .background(AppTheme.ColorToken.groupedSurface, in: Capsule())
-                .overlay {
-                    Capsule()
-                        .strokeBorder(Color(.separator).opacity(0.18), lineWidth: 0.75)
-                }
-                .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+        } label: {
+            HStack(spacing: 4) {
+                Text(L10n.Trade.optionIntentTitle(store.intent, locale: locale))
+                    .font(.subheadline.weight(.semibold))
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(.secondary)
+            }
+            .foregroundStyle(.primary)
         }
-        .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
-        .frame(height: 44)
     }
 }
 
@@ -1148,55 +1137,46 @@ private struct OptionTradeContractBanner: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(store.descriptor.underlyingSymbol)
-                        .font(.headline.weight(.bold))
-                        .foregroundStyle(.primary)
-
-                    Text(store.descriptor.strikeText)
-                        .font(.headline.weight(.bold).monospacedDigit())
-                        .foregroundStyle(.primary)
-
-                    Text(store.descriptor.typeText)
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(store.snapshotModel.typeTint)
-                        .padding(.horizontal, 7)
-                        .frame(height: 20)
-                        .background(store.snapshotModel.typeTint.opacity(0.13), in: Capsule())
-                }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(
+                    L10n.Trade.limitMarketPrice(
+                        OptionTradeFormat.optionPrice(store.marketReferencePrice),
+                        locale: locale
+                    )
+                )
+                .font(.subheadline.weight(.semibold).monospacedDigit())
+                .foregroundStyle(.primary)
                 .lineLimit(1)
+                .contentTransition(.numericText())
 
-                Text(subtitleText)
-                    .font(.subheadline.monospacedDigit())
+                Text("\(store.draft.timeInForce.title) · \(L10n.Trade.optionMultiplierValue(locale: locale))")
+                    .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
             }
 
             Spacer(minLength: 8)
 
-            VStack(alignment: .trailing, spacing: 3) {
+            VStack(alignment: .trailing, spacing: 2) {
                 Text(capacityPrimaryValue)
-                    .font(.headline.weight(.bold).monospacedDigit())
+                    .font(.subheadline.weight(.semibold).monospacedDigit())
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
+                    .contentTransition(.numericText())
 
                 Text(capacityLabel)
-                    .font(.caption.weight(.medium))
+                    .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
         }
-    }
-
-    private var subtitleText: String {
-        let priceText = L10n.Trade.limitMarketPrice(
-            OptionTradeFormat.optionPrice(store.marketReferencePrice),
-            locale: locale
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(
+            AppTheme.ColorToken.groupedSurface,
+            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
         )
-        return "\(store.descriptor.expirationText) · \(priceText)"
     }
 
     private var capacityLabel: String {
@@ -1256,13 +1236,10 @@ private struct OptionTradePriceCard: View {
                     Text(deltaInfo.text)
                         .font(.caption.weight(.semibold).monospacedDigit())
                         .foregroundStyle(deltaInfo.tint)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(deltaInfo.tint.opacity(0.12), in: Capsule())
                         .lineLimit(1)
                 }
             }
-            .frame(minHeight: 22)
+            .frame(minHeight: 20)
 
             HStack(spacing: 12) {
                 TradeLimitStepperButton(
@@ -1344,11 +1321,10 @@ private struct OptionTradePriceCard: View {
             in: RoundedRectangle(cornerRadius: 20, style: .continuous)
         )
         .overlay {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(
-                    isFocused ? store.intent.side.tradeActionTint.opacity(0.55) : Color(.separator).opacity(0.16),
-                    lineWidth: isFocused ? 1.5 : 0.75
-                )
+            if isFocused {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(store.intent.side.tradeActionTint.opacity(0.55), lineWidth: 1.5)
+            }
         }
     }
 
@@ -1477,11 +1453,10 @@ private struct OptionTradeContractsCard: View {
             in: RoundedRectangle(cornerRadius: 20, style: .continuous)
         )
         .overlay {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(
-                    isFocused ? store.intent.side.tradeActionTint.opacity(0.55) : Color(.separator).opacity(0.16),
-                    lineWidth: isFocused ? 1.5 : 0.75
-                )
+            if isFocused {
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .strokeBorder(store.intent.side.tradeActionTint.opacity(0.55), lineWidth: 1.5)
+            }
         }
     }
 
@@ -1588,37 +1563,6 @@ private struct OptionTradeErrorSection: View {
     }
 }
 
-private struct OptionTradeMetaRow: View {
-    let store: OptionTradeStore
-
-    @Environment(\.locale) private var locale
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Text(store.draft.timeInForce.title)
-                .font(.caption.weight(.bold))
-                .foregroundStyle(.primary)
-                .padding(.horizontal, 12)
-                .frame(height: 30)
-                .background(
-                    AppTheme.ColorToken.groupedSurface,
-                    in: RoundedRectangle(cornerRadius: 9, style: .continuous)
-                )
-                .overlay {
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .strokeBorder(Color(.separator).opacity(0.16), lineWidth: 0.75)
-                }
-
-            Spacer(minLength: 8)
-
-            Text(L10n.Trade.optionMultiplierValue(locale: locale))
-                .font(.caption.weight(.medium))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-        }
-    }
-}
-
 private struct OptionTradeActionSection: View {
     let store: OptionTradeStore
     let canUseAPI: Bool
@@ -1634,12 +1578,19 @@ private struct OptionTradeActionSection: View {
         store.requestedContracts != nil && store.limitPrice != nil
     }
 
+    private var reviewActionTitle: String {
+        L10n.Trade.simpleReviewSide(
+            side: store.intent.side.titleText(locale: locale),
+            locale: locale
+        )
+    }
+
     private var buttonState: TradeSimpleActionButtonState {
         let tint = store.intent.side.tradeActionTint
 
         if store.isLoading && store.account == nil {
             return TradeSimpleActionButtonState(
-                title: L10n.Trade.simpleReviewOrder(locale: locale),
+                title: reviewActionTitle,
                 tint: tint,
                 isEnabled: false
             )
@@ -1673,7 +1624,7 @@ private struct OptionTradeActionSection: View {
         }
 
         return TradeSimpleActionButtonState(
-            title: L10n.Trade.simpleReviewOrder(locale: locale),
+            title: reviewActionTitle,
             tint: tint,
             isEnabled: store.validation.canSubmit
         )

@@ -199,12 +199,9 @@ private struct OptionPayoffCanvasPlot: View {
                         plotRect: plotRect
                     )
                 }
-            }
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        let normX = (value.location.x - plotRect.minX) / plotRect.width
+                OptionPayoffGestureOverlay(
+                    onScrubChanged: { locationX in
+                        let normX = (locationX - plotRect.minX) / plotRect.width
                         let sample = OptionPayoffEngine.scrubSample(
                             spec: spec,
                             metrics: metrics,
@@ -217,12 +214,116 @@ private struct OptionPayoffCanvasPlot: View {
                         if scrubSample != sample {
                             scrubSample = sample
                         }
-                    }
-                    .onEnded { _ in
+                    },
+                    onScrubEnded: {
                         lastSnappedAnchor = nil
                         scrubSample = nil
                     }
-            )
+                )
+            }
+        }
+    }
+}
+
+/// Horizontal-only pan + brief long-press scrubber that cleanly yields vertical scrolls
+/// to the enclosing `ScrollView` and leading-edge swipes to native back navigation.
+private struct OptionPayoffGestureOverlay: UIViewRepresentable {
+    let onScrubChanged: (CGFloat) -> Void
+    let onScrubEnded: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(parent: self)
+    }
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.backgroundColor = .clear
+        view.isMultipleTouchEnabled = false
+
+        let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handlePan(_:)))
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = context.coordinator
+        context.coordinator.panGesture = pan
+        view.addGestureRecognizer(pan)
+
+        let longPress = UILongPressGestureRecognizer(
+            target: context.coordinator,
+            action: #selector(Coordinator.handleLongPress(_:))
+        )
+        longPress.minimumPressDuration = 0.14
+        longPress.allowableMovement = 12
+        longPress.delegate = context.coordinator
+        context.coordinator.longPressGesture = longPress
+        view.addGestureRecognizer(longPress)
+
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        context.coordinator.parent = self
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var parent: OptionPayoffGestureOverlay
+        weak var panGesture: UIPanGestureRecognizer?
+        weak var longPressGesture: UILongPressGestureRecognizer?
+        private var isLongPressScrubbing = false
+
+        init(parent: OptionPayoffGestureOverlay) {
+            self.parent = parent
+        }
+
+        @objc func handlePan(_ gesture: UIPanGestureRecognizer) {
+            guard let view = gesture.view else { return }
+            switch gesture.state {
+            case .began, .changed:
+                parent.onScrubChanged(gesture.location(in: view).x)
+            case .ended, .cancelled, .failed:
+                parent.onScrubEnded()
+            default:
+                break
+            }
+        }
+
+        @objc func handleLongPress(_ gesture: UILongPressGestureRecognizer) {
+            guard let view = gesture.view else { return }
+            switch gesture.state {
+            case .began:
+                isLongPressScrubbing = true
+                parent.onScrubChanged(gesture.location(in: view).x)
+            case .changed:
+                parent.onScrubChanged(gesture.location(in: view).x)
+            case .ended, .cancelled, .failed:
+                isLongPressScrubbing = false
+                parent.onScrubEnded()
+            default:
+                break
+            }
+        }
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            if gestureRecognizer === panGesture,
+               let pan = gestureRecognizer as? UIPanGestureRecognizer,
+               let view = pan.view {
+                if isLongPressScrubbing {
+                    return false
+                }
+                let velocity = pan.velocity(in: view)
+                // Preserve native iOS left-edge interactive back-swipe navigation.
+                if pan.location(in: view).x < 24 && velocity.x > 0 {
+                    return false
+                }
+                // Only claim horizontal pans so vertical scrolling belongs cleanly to ScrollView.
+                return abs(velocity.x) > abs(velocity.y) * 1.15
+            }
+            return true
+        }
+
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            false
         }
     }
 }

@@ -135,7 +135,6 @@
 		0A00000000000000000001C1 /* Shared/Utilities/ErrorCancellation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000002C1 /* Shared/Utilities/ErrorCancellation.swift */; };
 		0A00000000000000000001C2 /* DesignSystem/Components/AppInfiniteScrollView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000002C2 /* DesignSystem/Components/AppInfiniteScrollView.swift */; };
 		0A00000000000000000001D0 /* Features/Trade/TradeOrderConfirmationSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000002D0 /* Features/Trade/TradeOrderConfirmationSheet.swift */; };
-		0A00000000000000000001D1 /* Features/Trade/Skeletons/TradeSkeletons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000002D1 /* Features/Trade/Skeletons/TradeSkeletons.swift */; };
 		0A00000000000000000001D2 /* DesignSystem/Components/HoldToConfirmButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000002D2 /* DesignSystem/Components/HoldToConfirmButton.swift */; };
 		0A0F8000000000000000010F /* DesignSystem/Components/AppConfirmationSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0F8000000000000000020F /* DesignSystem/Components/AppConfirmationSheet.swift */; };
 		0C0000000000000000000101 /* PageCacheTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C0000000000000000000201 /* PageCacheTests.swift */; };
@@ -386,7 +385,6 @@
 		0A00000000000000000002C1 /* Shared/Utilities/ErrorCancellation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Utilities/ErrorCancellation.swift; sourceTree = "<group>"; };
 		0A00000000000000000002C2 /* DesignSystem/Components/AppInfiniteScrollView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/Components/AppInfiniteScrollView.swift; sourceTree = "<group>"; };
 		0A00000000000000000002D0 /* Features/Trade/TradeOrderConfirmationSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Trade/TradeOrderConfirmationSheet.swift; sourceTree = "<group>"; };
-		0A00000000000000000002D1 /* Features/Trade/Skeletons/TradeSkeletons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Trade/Skeletons/TradeSkeletons.swift; sourceTree = "<group>"; };
 		0A00000000000000000002D2 /* DesignSystem/Components/HoldToConfirmButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/Components/HoldToConfirmButton.swift; sourceTree = "<group>"; };
 		0A0F8000000000000000020F /* DesignSystem/Components/AppConfirmationSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/Components/AppConfirmationSheet.swift; sourceTree = "<group>"; };
 		0C0000000000000000000201 /* PageCacheTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = vicuTests/PageCacheTests.swift; sourceTree = "<group>"; };
@@ -607,7 +605,6 @@
 				0A0FA0000000000000000203 /* Features/Search/MarketSearchComponents.swift */,
 				0A0FA0000000000000000204 /* Features/Search/MarketSearchResultsView.swift */,
 				0A0000000000000000000293 /* Features/Markets/Skeletons/MarketsSkeletons.swift */,
-				0A00000000000000000002D1 /* Features/Trade/Skeletons/TradeSkeletons.swift */,
 				0A00000000000000000002D3 /* Features/AssetDetail/Skeletons/AssetSkeletons.swift */,
 				0A7777777777777777777805 /* Features/OptionDetail/Skeletons/OptionDetailSkeletons.swift */,
 				0A00000000000000000002D4 /* Features/Home/Skeletons/HomeSkeletons.swift */,
@@ -1016,7 +1013,6 @@
 				0A0FA0000000000000000103 /* Features/Search/MarketSearchComponents.swift in Sources */,
 				0A0FA0000000000000000104 /* Features/Search/MarketSearchResultsView.swift in Sources */,
 				0A0000000000000000000193 /* Features/Markets/Skeletons/MarketsSkeletons.swift in Sources */,
-				0A00000000000000000001D1 /* Features/Trade/Skeletons/TradeSkeletons.swift in Sources */,
 				0A00000000000000000001D3 /* Features/AssetDetail/Skeletons/AssetSkeletons.swift in Sources */,
 				0A7777777777777777777705 /* Features/OptionDetail/Skeletons/OptionDetailSkeletons.swift in Sources */,
 				0A00000000000000000001D4 /* Features/Home/Skeletons/HomeSkeletons.swift in Sources */,
