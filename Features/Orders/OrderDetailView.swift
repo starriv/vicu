@@ -15,6 +15,8 @@ struct OrderDetailView: View {
     @State private var hasLoadedSymbolOrders = false
     @State private var assetDisplayName: String?
     @State private var hasAttemptedCompanyNameLookup = false
+    @State private var activeActionSheet: OrderDetailActionSheet?
+    @State private var actionFeedbackCounter = 0
     /// Memoized ledger result; recomputed only when `performanceInputs` changes (see `.onChange` in `body`).
     @State private var performanceSnapshot: OrderPerformanceSnapshot?
 
@@ -244,8 +246,8 @@ struct OrderDetailView: View {
         }
         .toolbar(.hidden, for: .tabBar)
         .toolbar {
-            if hasRealOrder, !assetNavigationSymbol.isEmpty {
-                ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                if hasRealOrder, !assetNavigationSymbol.isEmpty {
                     NavigationLink {
                         AssetDetailView(symbol: assetNavigationSymbol)
                     } label: {
@@ -253,13 +255,70 @@ struct OrderDetailView: View {
                     }
                     .accessibilityLabel(L10n.PositionDetail.viewAsset)
                 }
+
+                let canReplacePrice = order.supportsPriceReplacement && order.editablePriceField != nil
+                if hasRealOrder, (order.supportsCancellation || canReplacePrice) {
+                    Menu {
+                        if order.supportsPriceReplacement, let field = order.editablePriceField {
+                            Button {
+                                activeActionSheet = .replacePrice(OrderPriceReplacementDraft(order: order, field: field))
+                            } label: {
+                                Label(L10n.Orders.replacePrice(locale: locale), systemImage: "pencil")
+                            }
+                        }
+
+                        if order.supportsCancellation {
+                            if canReplacePrice {
+                                Divider()
+                            }
+
+                            Button(role: .destructive) {
+                                activeActionSheet = .cancelOrder(OrderCancellationDraft(order: order))
+                            } label: {
+                                Label(L10n.Orders.cancelOrder(locale: locale), systemImage: "xmark.circle")
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .accessibilityLabel(L10n.Orders.actionMenu(locale: locale))
+                }
             }
         }
+        .sheet(item: $activeActionSheet) { sheet in
+            switch sheet {
+            case .replacePrice(let draft):
+                OrderPriceReplacementSheet(draft: draft) { replacedOrder in
+                    order = replacedOrder
+                    loadState = .loaded(replacedOrder)
+                    actionFeedbackCounter += 1
+                    Task { await loadOrder() }
+                }
+            case .cancelOrder(let draft):
+                OrderCancellationConfirmationSheet(draft: draft) {
+                    await cancelCurrentOrder(draft.order)
+                }
+            }
+        }
+        .sensoryFeedback(.success, trigger: actionFeedbackCounter)
         .refreshable {
             await loadOrder()
         }
         .task(id: order.id) {
             await loadOrder()
+        }
+    }
+
+    private func cancelCurrentOrder(_ targetOrder: AlpacaOrder) async -> Bool {
+        do {
+            try await app.cancelOrder(targetOrder)
+            actionFeedbackCounter += 1
+            toastCenter.show(L10n.Orders.cancelRequestedToast(symbol: targetOrder.symbol, locale: locale))
+            await loadOrder()
+            return true
+        } catch {
+            toastCenter.showError(error, locale: locale)
+            return false
         }
     }
 
@@ -1818,6 +1877,20 @@ private struct OrderDetailRow: View {
                 .multilineTextAlignment(.trailing)
                 .lineLimit(1)
                 .minimumScaleFactor(0.78)
+        }
+    }
+}
+
+private enum OrderDetailActionSheet: Identifiable {
+    case replacePrice(OrderPriceReplacementDraft)
+    case cancelOrder(OrderCancellationDraft)
+
+    var id: String {
+        switch self {
+        case .replacePrice(let draft):
+            draft.id
+        case .cancelOrder(let draft):
+            draft.id
         }
     }
 }

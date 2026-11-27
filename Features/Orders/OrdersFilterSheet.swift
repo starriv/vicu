@@ -231,21 +231,9 @@ private struct SymbolFilterDropdown: View {
     @Binding var selectedSymbols: Set<String>
     let availableSymbols: [String]
 
-    @State private var isExpanded = false
-    @State private var query = ""
-
     init(availableSymbols: [String], selectedSymbols: Binding<Set<String>>) {
         self.availableSymbols = availableSymbols
         _selectedSymbols = selectedSymbols
-    }
-
-    private var filteredSymbols: [String] {
-        let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        guard !normalizedQuery.isEmpty else {
-            return availableSymbols
-        }
-
-        return availableSymbols.filter { $0.uppercased().contains(normalizedQuery) }
     }
 
     private var summary: String {
@@ -262,155 +250,118 @@ private struct SymbolFilterDropdown: View {
     }
 
     var body: some View {
-        VStack(spacing: 10) {
-            Button {
-                withAnimation(.snappy(duration: 0.18)) {
-                    isExpanded.toggle()
-                }
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "tag")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 22)
-
-                    Text(summary)
-                        .font(AppTypography.control)
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-
-                    Spacer(minLength: 10)
-
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(.secondary)
-                        .rotationEffect(.degrees(isExpanded ? 180 : 0))
-                }
-                .padding(.horizontal, 12)
-                .frame(height: 44)
-                .frame(maxWidth: .infinity)
-                .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(Color(.separator).opacity(0.18))
-                }
-                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(isExpanded ? .isSelected : [])
-
-            if isExpanded {
-                VStack(spacing: 8) {
-                    searchField
-                    symbolList
-                }
-                .transition(.opacity.combined(with: .move(edge: .top)))
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private var searchField: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.secondary)
-
-            TextField(
-                "",
-                text: $query,
-                prompt: Text(L10n.Orders.filterSymbolSearchPlaceholder(locale: locale))
-                    .foregroundStyle(.secondary)
+        NavigationLink {
+            OrdersSymbolPickerView(
+                availableSymbols: availableSymbols,
+                selectedSymbols: $selectedSymbols
             )
-            .font(AppTypography.rowMeta)
-            .textInputAutocapitalization(.characters)
-            .autocorrectionDisabled()
-            .submitLabel(.search)
-
-            if !query.isEmpty {
-                Button {
-                    query = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.tertiary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L10n.Common.clear)
-            }
-        }
-        .padding(.horizontal, 10)
-        .frame(height: 38)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-    }
-
-    private var symbolList: some View {
-        VStack(spacing: 0) {
-            symbolRow(
-                title: L10n.Orders.filterAllSymbols(locale: locale),
-                isSelected: selectedSymbols.isEmpty
-            ) {
-                withAnimation(.snappy(duration: 0.16)) {
-                    selectedSymbols.removeAll()
-                }
-            }
-
-            Divider()
-                .padding(.leading, 44)
-
-            if filteredSymbols.isEmpty {
-                Text(L10n.Orders.filterSymbolNoMatches(locale: locale))
-                    .font(AppTypography.rowMeta)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .padding(.horizontal, 12)
-            } else {
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(filteredSymbols, id: \.self) { symbol in
-                            symbolRow(
-                                title: symbol,
-                                isSelected: selectedSymbols.contains(symbol)
-                            ) {
-                                withAnimation(.snappy(duration: 0.16)) {
-                                    toggleSymbol(symbol)
-                                }
-                            }
-                        }
-                    }
-                }
-                .frame(maxHeight: 210)
-                .scrollIndicators(.visible)
-            }
-        }
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color(.separator).opacity(0.18))
-        }
-    }
-
-    private func symbolRow(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        } label: {
             HStack(spacing: 10) {
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(isSelected ? AppTheme.ColorToken.brand : .secondary)
+                Image(systemName: "tag")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
                     .frame(width: 22)
 
-                Text(title)
-                    .font(AppTypography.rowMeta.weight(.semibold))
+                Text(summary)
+                    .font(AppTypography.control)
                     .foregroundStyle(.primary)
                     .lineLimit(1)
 
-                Spacer(minLength: 8)
+                Spacer(minLength: 10)
+
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
             }
             .padding(.horizontal, 12)
-            .frame(height: 44)
-            .contentShape(Rectangle())
+            .frame(minHeight: 44)
+            .frame(maxWidth: .infinity)
+            .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+private struct OrdersSymbolPickerView: View {
+    @Environment(\.locale) private var locale
+    let availableSymbols: [String]
+    @Binding var selectedSymbols: Set<String>
+    @State private var query = ""
+
+    private var filteredSymbols: [String] {
+        let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !normalizedQuery.isEmpty else {
+            return availableSymbols
+        }
+        return availableSymbols.filter { $0.uppercased().contains(normalizedQuery) }
+    }
+
+    var body: some View {
+        List {
+            Section {
+                Button {
+                    selectedSymbols.removeAll()
+                } label: {
+                    symbolRowContent(
+                        title: L10n.Orders.filterAllSymbols(locale: locale),
+                        isSelected: selectedSymbols.isEmpty
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selectedSymbols.isEmpty ? .isSelected : [])
+            }
+
+            Section {
+                if filteredSymbols.isEmpty {
+                    Text(L10n.Orders.filterSymbolNoMatches(locale: locale))
+                        .font(AppTypography.rowMeta)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(filteredSymbols, id: \.self) { symbol in
+                        let isSelected = selectedSymbols.contains(symbol)
+                        Button {
+                            toggleSymbol(symbol)
+                        } label: {
+                            symbolRowContent(title: symbol, isSelected: isSelected)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .background(AppTheme.ColorToken.pageBackground.ignoresSafeArea())
+        .navigationTitle(L10n.Orders.filterSymbols(locale: locale))
+        .navigationBarTitleDisplayMode(.inline)
+        .searchable(
+            text: $query,
+            placement: .navigationBarDrawer(displayMode: .always),
+            prompt: Text(L10n.Orders.filterSymbolSearchPlaceholder(locale: locale))
+        )
+        .textInputAutocapitalization(.characters)
+        .autocorrectionDisabled()
+        .sensoryFeedback(.selection, trigger: selectedSymbols)
+    }
+
+    private func symbolRowContent(title: String, isSelected: Bool) -> some View {
+        HStack(spacing: 10) {
+            Text(title)
+                .font(AppTypography.rowMeta.weight(.semibold))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+
+            Spacer(minLength: 8)
+
+            if isSelected {
+                Image(systemName: "checkmark")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(AppTheme.ColorToken.brandText)
+            }
+        }
+        .contentShape(Rectangle())
     }
 
     private func toggleSymbol(_ symbol: String) {

@@ -61,7 +61,8 @@ struct PositionsView: View {
             AppEmptyStateView(
                 title: L10n.Positions.emptyTitle,
                 message: L10n.Positions.emptyDescription,
-                systemImage: AppIcon.Position.empty
+                systemImage: AppIcon.Position.empty,
+                style: .page
             )
         } else {
             PositionsSummaryPanel(

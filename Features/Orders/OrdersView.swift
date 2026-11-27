@@ -119,8 +119,10 @@ struct OrdersView: View {
 
             if displayedOrders.isEmpty {
                 AppEmptyStateView(
-                    title: L10n.Common.noData,
-                    systemImage: "line.3.horizontal.decrease.circle"
+                    title: filterState.isDefault ? L10n.Orders.emptyTitle : L10n.Orders.filteredEmptyTitle,
+                    message: filterState.isDefault ? L10n.Orders.emptyDescription : L10n.Orders.filteredEmptyDescription,
+                    systemImage: "line.3.horizontal.decrease.circle",
+                    style: .page
                 ) {
                     if !filterState.isDefault {
                         Button {
@@ -133,7 +135,6 @@ struct OrdersView: View {
                                 systemImage: "arrow.counterclockwise"
                             )
                         }
-                        .buttonStyle(.plain)
                     }
                 }
                 .padding(.top, 20)
@@ -229,8 +230,10 @@ struct OrdersView: View {
 
     private func emptyState(systemImage: String) -> some View {
         AppEmptyStateView(
-            title: L10n.Common.noData,
-            systemImage: systemImage
+            title: L10n.Orders.emptyTitle,
+            message: L10n.Orders.emptyDescription,
+            systemImage: systemImage,
+            style: .page
         )
     }
 
@@ -303,13 +306,13 @@ private enum OrdersSheet: Identifiable {
     }
 }
 
-private struct OrderCancellationDraft: Identifiable {
+struct OrderCancellationDraft: Identifiable {
     let order: AlpacaOrder
 
     var id: String { "cancel-\(order.id)" }
 }
 
-private struct OrderCancellationConfirmationSheet: View {
+struct OrderCancellationConfirmationSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
 
@@ -486,7 +489,7 @@ private struct OrderCancellationHeroHeader: View {
     }
 }
 
-private struct OrderPriceReplacementDraft: Identifiable {
+struct OrderPriceReplacementDraft: Identifiable {
     let order: AlpacaOrder
     let field: AlpacaOrderPriceField
 
@@ -497,19 +500,21 @@ private struct OrderPriceReplacementDraft: Identifiable {
     }
 }
 
-private struct OrderPriceReplacementSheet: View {
+struct OrderPriceReplacementSheet: View {
     @Environment(AppModel.self) private var app
     @Environment(AppToastCenter.self) private var toastCenter
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
 
     let draft: OrderPriceReplacementDraft
+    var onReplaced: ((AlpacaOrder) -> Void)? = nil
     @State private var priceText: String
     @State private var isSubmitting = false
     @FocusState private var isFocused: Bool
 
-    init(draft: OrderPriceReplacementDraft) {
+    init(draft: OrderPriceReplacementDraft, onReplaced: ((AlpacaOrder) -> Void)? = nil) {
         self.draft = draft
+        self.onReplaced = onReplaced
         _priceText = State(initialValue: draft.initialPriceText)
     }
 
@@ -521,7 +526,8 @@ private struct OrderPriceReplacementSheet: View {
             isSubmitting: isSubmitting,
             minHeight: 380,
             maxHeight: 560,
-            fallbackHeight: 410
+            fallbackHeight: 410,
+            allowsLargeDetent: true
         ) {
             VStack(spacing: 0) {
                 heroHeader
@@ -541,6 +547,15 @@ private struct OrderPriceReplacementSheet: View {
                 }
                 .padding(.top, 20)
                 .padding(.bottom, 4)
+            }
+        }
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button(L10n.Trade.optionDone(locale: locale)) {
+                    isFocused = false
+                }
+                .font(.subheadline.weight(.semibold))
             }
         }
         .task {
@@ -644,8 +659,9 @@ private struct OrderPriceReplacementSheet: View {
         defer { isSubmitting = false }
 
         do {
-            _ = try await app.replaceOrderPrice(draft.order, field: draft.field, priceText: priceText)
+            let replaced = try await app.replaceOrderPrice(draft.order, field: draft.field, priceText: priceText)
             toastCenter.show(L10n.Orders.priceReplacedToast(symbol: draft.order.symbol, locale: locale))
+            onReplaced?(replaced)
             dismiss()
         } catch {
             toastCenter.showError(error, locale: locale)
@@ -659,9 +675,9 @@ private struct OrderPriceReplacementSheet: View {
         for character in value {
             if let scalar = character.unicodeScalars.first, scalar.value >= 48, scalar.value <= 57 {
                 result.append(character)
-            } else if character == ".", !hasDecimalSeparator {
+            } else if (character == "." || character == ","), !hasDecimalSeparator {
                 hasDecimalSeparator = true
-                result.append(character)
+                result.append(".")
             }
         }
 
@@ -699,6 +715,7 @@ private struct OrdersQuickStatusControl: View {
         }
         .pickerStyle(.segmented)
         .controlSize(.large)
+        .sensoryFeedback(.selection, trigger: selection)
     }
 }
 
@@ -938,6 +955,7 @@ private struct OrderListRow: View {
             }
         }
         .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 
     private var primaryValueText: String {
@@ -1085,28 +1103,13 @@ private struct OrderRowActionMenuLabel: View {
     let isEnabled: Bool
 
     var body: some View {
-        if #available(iOS 26.0, *) {
-            icon
-                .glassEffect(
-                    .regular.tint(Color.white.opacity(isEnabled ? 0.14 : 0.06)).interactive(isEnabled),
-                    in: .circle
-                )
-        } else {
-            icon
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay {
-                    Circle()
-                        .strokeBorder(Color(.separator).opacity(isEnabled ? 0.16 : 0.08))
-                }
-        }
-    }
-
-    private var icon: some View {
         Image(systemName: "ellipsis")
-            .font(.system(size: 17, weight: .semibold))
+            .font(.system(size: 16, weight: .semibold))
             .foregroundStyle(isEnabled ? Color.secondary : Color(.tertiaryLabel))
-            .frame(width: 36, height: 36)
-            .contentShape(Circle())
+            .frame(width: 32, height: 32)
+            .background(Color(.tertiarySystemFill).opacity(isEnabled ? 0.9 : 0.45), in: Circle())
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
     }
 }
 

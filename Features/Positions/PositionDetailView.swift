@@ -205,22 +205,8 @@ private struct PositionCloseActionButton: View {
         .buttonStyle(.plain)
         .accessibilityLabel(L10n.PositionDetail.closeAction(locale: locale))
 
-        if usesGlass, #available(iOS 26.0, *) {
-            button
-                .glassEffect(.regular.tint(tint.opacity(0.22)).interactive(), in: .capsule)
-                .overlay {
-                    Capsule()
-                        .strokeBorder(tint.opacity(0.34), lineWidth: 0.75)
-                }
-        } else {
-            button
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay {
-                    Capsule()
-                        .strokeBorder(tint.opacity(0.30), lineWidth: 0.75)
-                }
-                .shadow(color: tint.opacity(0.10), radius: 16, y: 6)
-        }
+        button
+            .background(tint.opacity(0.13), in: Capsule())
     }
 }
 
@@ -535,17 +521,8 @@ private struct PositionShareIconButton: View {
 
 private struct PositionShareGlassCircleModifier: ViewModifier {
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content
-                .glassEffect(.regular.tint(Color.white.opacity(0.10)).interactive(), in: .circle)
-        } else {
-            content
-                .background(.ultraThinMaterial, in: Circle())
-                .overlay {
-                    Circle()
-                        .strokeBorder(Color(.separator).opacity(0.16))
-                }
-        }
+        content
+            .background(Color(.tertiarySystemFill), in: Circle())
     }
 }
 
