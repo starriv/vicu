@@ -555,12 +555,75 @@ final class TradeStoreEstimationTests: XCTestCase {
         XCTAssertTrue(limitStore.validation.canSubmit, "Limit Max quick-fill must never trigger buyExceedsBuyingPower: \(limitStore.validation.errors)")
         XCTAssertLessThanOrEqual(limitStore.estimatedNotional ?? 0, Decimal(100))
 
-        // Market buy in shares applies 3% protective collar: floor(100 / (1.50 * 1.03)) = 64.724919
-        let marketStore = TradeStore(symbol: "AAPL", side: .buy, orderType: .market, sizingMode: .shares, seed: seed)
+        // Market orders default to regular hours only.
+        let regularMarketStore = TradeStore(symbol: "AAPL", side: .buy, orderType: .market, sizingMode: .shares, seed: seed)
+        XCTAssertFalse(regularMarketStore.draft.extendedHours)
+        XCTAssertNil(regularMarketStore.marketExtendedHoursLimitPrice)
+
+        // Market buy with extended hours turned on routes via exact rounded +3% protective limit:
+        // 1.50 * 1.03 = 1.545 -> rounded up to $1.55 -> floor(100 / 1.55) = 64.516129
+        let marketStore = TradeStore(symbol: "AAPL", side: .buy, orderType: .market, extendedHours: true, sizingMode: .shares, seed: seed)
+        XCTAssertTrue(marketStore.draft.extendedHours)
+        XCTAssertEqual(marketStore.marketExtendedHoursLimitPrice, Decimal(string: "1.55"))
         marketStore.fillQuickAmount(percent: Decimal(1))
-        XCTAssertEqual(marketStore.draft.quantityText, "64.724919")
-        XCTAssertLessThanOrEqual((marketStore.estimatedNotional ?? 0) * TradeStore.marketBuySharesCollar, Decimal(100))
+        XCTAssertEqual(marketStore.draft.quantityText, "64.516129")
+        let wirePayload = try? marketStore.resolvedSubmissionDraft(for: marketStore.draft).requestPayload()
+        XCTAssertEqual(wirePayload?.type, "limit")
+        XCTAssertEqual(wirePayload?.limit_price, "1.55")
+        XCTAssertEqual(wirePayload?.extended_hours, true)
+        XCTAssertEqual(wirePayload?.time_in_force, "day")
+        XCTAssertEqual(wirePayload?.qty, "64.516129")
+        XCTAssertNil(wirePayload?.notional)
+        XCTAssertLessThanOrEqual((Decimal(string: marketStore.draft.quantityText) ?? 0) * Decimal(string: "1.55")!, Decimal(100))
         XCTAssertTrue(marketStore.validation.canSubmit)
+    }
+
+    func testMarketExtendedHoursNotionalAndSellRouteAsMarketableLimitOrders() throws {
+        let position = makePosition(
+            quantity: "10",
+            quantityAvailable: "10",
+            marketValue: "1000.00",
+            currentPrice: "100.00"
+        )
+        let seed = TradeSeedContext(
+            account: makeAccount(buyingPower: "1000.00", cash: "1000.00", nonMarginableBuyingPower: "1000.00"),
+            asset: makeAsset(fractionable: true),
+            position: position,
+            latestQuote: makeQuote(bid: 99.90, ask: 100.00),
+            latestTrade: makeTrade(price: 100.00)
+        )
+
+        // Notional market buy ($500) converts to Alpaca-compliant DAY extended-hours limit qty at +3% ($103.00).
+        let buyStore = TradeStore(symbol: "AAPL", side: .buy, orderType: .market, sizingMode: .notional, seed: seed)
+        XCTAssertFalse(buyStore.draft.extendedHours)
+        buyStore.setExtendedHours(true)
+        XCTAssertTrue(buyStore.draft.extendedHours)
+        buyStore.setSimpleInputText("500")
+        XCTAssertTrue(buyStore.validation.canSubmit)
+        let buyWire = try buyStore.resolvedSubmissionDraft(for: buyStore.draft).requestPayload()
+        XCTAssertEqual(buyWire.type, "limit")
+        XCTAssertEqual(buyWire.limit_price, "103")
+        XCTAssertEqual(buyWire.extended_hours, true)
+        XCTAssertNil(buyWire.notional)
+        XCTAssertEqual(buyWire.qty, "4.854368")
+
+        // Market sell (10 shares) routes as DAY extended-hours limit at -3% ($96.90).
+        let sellStore = TradeStore(symbol: "AAPL", side: .sell, orderType: .market, extendedHours: true, sizingMode: .shares, seed: seed)
+        XCTAssertTrue(sellStore.draft.extendedHours)
+        sellStore.fillQuickAmount(percent: Decimal(1))
+        XCTAssertTrue(sellStore.validation.canSubmit)
+        let sellWire = try sellStore.resolvedSubmissionDraft(for: sellStore.draft).requestPayload()
+        XCTAssertEqual(sellWire.type, "limit")
+        XCTAssertEqual(sellWire.limit_price, "96.9")
+        XCTAssertEqual(sellWire.extended_hours, true)
+        XCTAssertEqual(sellWire.qty, "10")
+
+        // Disabling extended hours reverts cleanly to native regular-hours market order.
+        sellStore.setExtendedHours(false)
+        let regularWire = try sellStore.resolvedSubmissionDraft(for: sellStore.draft).requestPayload()
+        XCTAssertEqual(regularWire.type, "market")
+        XCTAssertNil(regularWire.limit_price)
+        XCTAssertNil(regularWire.extended_hours)
     }
 
     func testNonFractionableAssetQuickFillFloorsToWholeShares() {
@@ -1029,11 +1092,12 @@ final class TradeStoreEstimationTests: XCTestCase {
         XCTAssertTrue(store.draft.extendedHours)
         XCTAssertTrue(store.validation.canSubmit, "Extended hours limit order must be valid: \(store.validation.errors)")
 
-        // Switching back to market resets extended hours and limit price
+        // Switching back to market keeps the user's extended-hours choice and clears explicit limit price
         store.prepareMarketOrder()
         XCTAssertEqual(store.draft.orderType, .market)
-        XCTAssertFalse(store.draft.extendedHours)
+        XCTAssertTrue(store.draft.extendedHours)
         XCTAssertEqual(store.draft.limitPriceText, "")
+        XCTAssertTrue(store.validation.canSubmit)
     }
 
     func testOptionTradeStorePrecisionSteppingAndContractQuickFill() throws {

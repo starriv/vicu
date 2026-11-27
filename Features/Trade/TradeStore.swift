@@ -120,6 +120,7 @@ private enum TradeContextLoadEvent {
 final class TradeStore {
     static let minimumNotionalOrderAmount = Decimal(1)
     static let marketBuySharesCollar = Decimal(103) / Decimal(100)
+    static let marketSellCollar = Decimal(97) / Decimal(100)
 
     var draft: OrderDraft {
         didSet { refreshDerivedState() }
@@ -175,6 +176,7 @@ final class TradeStore {
         symbol: String? = nil,
         side: OrderSide = .buy,
         orderType: OrderType = .market,
+        extendedHours: Bool? = nil,
         sizingMode: TradeSizingMode? = nil,
         seed: TradeSeedContext? = nil
     ) {
@@ -184,6 +186,8 @@ final class TradeStore {
         }
         draft.side = side
         draft.orderType = orderType
+        // Extended hours is opt-in; the user turns it on with the toggle in the order card.
+        draft.extendedHours = extendedHours ?? false
         feed = seed?.feed ?? .iex
         optimisticAccount = seed?.account
         optimisticAsset = seed?.asset
@@ -423,12 +427,79 @@ final class TradeStore {
         currentAsset?.fractionable ?? true
     }
 
+    var supportsExtendedHoursFractionalShares: Bool {
+        guard supportsFractionalShares else { return false }
+        guard let attributes = currentAsset?.attributes else { return true }
+        return attributes.contains("fractional_eh_enabled")
+    }
+
     var maxShareInputScale: Int {
         guard supportsFractionalShares else { return 0 }
         if draft.timeInForce != .day {
             return 0
         }
+        if draft.extendedHours && !supportsExtendedHoursFractionalShares {
+            return 0
+        }
         return 6
+    }
+
+    /// Whether the current Market order routes as a marketable extended-hours limit order (±3% protective collar)
+    /// so it can execute immediately during Pre-Market, Regular Hours, and After-Hours on Alpaca.
+    var usesMarketExtendedHoursExecution: Bool {
+        draft.orderType == .market && draft.extendedHours
+    }
+
+    /// Alpaca-compliant protective limit price used when executing a Market order with extended hours enabled.
+    var marketExtendedHoursLimitPrice: Decimal? {
+        guard usesMarketExtendedHoursExecution else {
+            return nil
+        }
+        return Self.protectiveMarketLimitPrice(
+            referencePrice: estimatedExecutionPrice,
+            side: draft.side
+        )
+    }
+
+    /// Builds the exact Alpaca-compliant wire draft for submission.
+    /// - Regular market orders pass through unchanged.
+    /// - Market orders with `extendedHours == true` convert to a DAY marketable limit order with ±3% price protection
+    ///   (Alpaca rejects `type == "market"` or `notional` combined with `extended_hours == true`).
+    func resolvedSubmissionDraft(for orderDraft: OrderDraft) -> OrderDraft {
+        guard orderDraft.orderType == .market, orderDraft.extendedHours else {
+            return orderDraft
+        }
+
+        var wire = orderDraft
+        wire.orderType = .limit
+        wire.timeInForce = .day
+        wire.extendedHours = true
+
+        guard let limitPrice = Self.protectiveMarketLimitPrice(
+            referencePrice: estimatedExecutionPrice,
+            side: orderDraft.side
+        ) else {
+            wire.limitPriceText = ""
+            return wire
+        }
+
+        wire.limitPriceText = Self.apiPriceNumber(limitPrice)
+
+        // Alpaca does not accept `notional` on limit / extended-hours orders; convert cleanly to `qty`.
+        if let notional = Self.positiveSizeDecimal(from: orderDraft.notionalText) {
+            let scale = maxShareInputScale
+            let conversionPrice = orderDraft.side == .buy ? limitPrice : (estimatedExecutionPrice ?? limitPrice)
+            var qty = conversionPrice > 0 ? Self.rounded(notional / conversionPrice, scale: scale, mode: .down) : 0
+            if orderDraft.side == .buy, qty * limitPrice > notional {
+                qty = max(qty - Self.decimalStep(scale: scale), 0)
+            } else if orderDraft.side == .sell, availableSellQuantity > 0, qty > availableSellQuantity {
+                qty = Self.rounded(availableSellQuantity, scale: scale, mode: .down)
+            }
+            wire.notionalText = ""
+            wire.quantityText = qty > 0 ? Self.apiNumber(qty, scale: scale, mode: .down) : ""
+        }
+
+        return wire
     }
 
     var marketReferencePrice: Decimal? {
@@ -449,7 +520,11 @@ final class TradeStore {
     }
 
     var canUseNotionalSizing: Bool {
-        supportsNotionalOrder && supportsFractionalShares
+        guard supportsNotionalOrder else { return false }
+        if draft.extendedHours {
+            return supportsExtendedHoursFractionalShares
+        }
+        return supportsFractionalShares
     }
 
     var canOpenShortPosition: Bool {
@@ -458,13 +533,17 @@ final class TradeStore {
 
     /// Execution price used for Buy share quick-fill.
     /// - Limit orders require an explicit positive limit price (never silently fall back to market ask).
-    /// - Market orders apply a 3% protective collar so tapping Max does not slip into margin or get rejected.
+    /// - Market orders apply a 3% protective collar (matching the exact rounded extended-hours protective limit price when enabled).
     var buyQuickFillSharePrice: Decimal? {
         if draft.orderType.requiresLimitPrice {
             guard let limitPrice = NumberParser.decimal(from: draft.limitPriceText), limitPrice > 0 else {
                 return nil
             }
             return limitPrice
+        }
+
+        if let protectiveLimit = marketExtendedHoursLimitPrice {
+            return protectiveLimit
         }
 
         guard let price = estimatedExecutionPrice, price > 0 else {
@@ -561,7 +640,7 @@ final class TradeStore {
     }
 
     var supportsNotionalOrder: Bool {
-        draft.orderType == .market && draft.timeInForce == .day && !draft.extendedHours
+        draft.orderType == .market && draft.timeInForce == .day
     }
 
     private var currentAccount: AlpacaAccount? {
@@ -681,13 +760,19 @@ final class TradeStore {
         var issues: [TradeValidationIssue] = []
         var warnings: [String] = []
 
+        let submissionDraft = resolvedSubmissionDraft(for: draft)
+
         do {
-            _ = try draft.requestPayload()
+            _ = try submissionDraft.requestPayload()
         } catch let error as OrderDraftError {
-            issues.append(TradeValidationIssue(
-                kind: error.tradeValidationIssueKind,
-                message: error.errorDescription(locale: locale)
-            ))
+            if usesMarketExtendedHoursExecution, error == .missingLimitPrice {
+                issues.append(.generic(L10n.Trade.executionPriceUnavailable(locale: locale)))
+            } else {
+                issues.append(TradeValidationIssue(
+                    kind: error.tradeValidationIssueKind,
+                    message: error.errorDescription(locale: locale)
+                ))
+            }
         } catch {
             issues.append(.generic(error.localizedDescription))
         }
@@ -708,10 +793,15 @@ final class TradeStore {
         }
 
         let requestedQuantity = estimatedQuantity
-        let usesFractionalQuantity = (requestedQuantity ?? Self.positiveSizeDecimal(from: draft.quantityText) ?? 0).isFractional
+        let wireQuantity = Self.positiveSizeDecimal(from: submissionDraft.quantityText)
+        let usesFractionalQuantity = (wireQuantity ?? requestedQuantity ?? Self.positiveSizeDecimal(from: draft.quantityText) ?? 0).isFractional
         let requestedNotional = Self.positiveSizeDecimal(from: draft.notionalText)
         let usesNotional = requestedNotional != nil
         if (usesFractionalQuantity || usesNotional), context.asset.fractionable != true {
+            issues.append(.generic(L10n.Trade.assetNotFractionable(locale: locale)))
+        }
+
+        if draft.extendedHours, (usesFractionalQuantity || usesNotional), !supportsExtendedHoursFractionalShares {
             issues.append(.generic(L10n.Trade.assetNotFractionable(locale: locale)))
         }
 
@@ -734,7 +824,15 @@ final class TradeStore {
             let maxAllowedBuyingPower = (isMarginEnabled || isClosingShortPosition)
                 ? (accountBuyingPower ?? cashBuyingPower)
                 : cashBuyingPower
-            if let estimatedNotional, let maxAllowedBuyingPower, estimatedNotional > maxAllowedBuyingPower {
+            let requiredBuyNotional: Decimal? = {
+                if usesMarketExtendedHoursExecution,
+                   let wireQuantity,
+                   let protectiveLimit = marketExtendedHoursLimitPrice {
+                    return wireQuantity * protectiveLimit
+                }
+                return estimatedNotional
+            }()
+            if let requiredBuyNotional, let maxAllowedBuyingPower, requiredBuyNotional > maxAllowedBuyingPower {
                 issues.append(TradeValidationIssue(
                     kind: .buyExceedsBuyingPower,
                     message: L10n.Trade.buyExceedsBuyingPower(locale: locale)
@@ -771,10 +869,6 @@ final class TradeStore {
                     ))
                 }
             }
-        }
-
-        if draft.orderType == .market, draft.extendedHours {
-            issues.append(.generic(L10n.Trade.marketExtendedHoursUnsupported(locale: locale)))
         }
 
         if estimatedExecutionPrice == nil {
@@ -1131,7 +1225,7 @@ final class TradeStore {
         var nextDraft = draft
         nextDraft.orderType = .market
         nextDraft.timeInForce = .day
-        nextDraft.extendedHours = false
+        // Keep the user's extended-hours choice across order type switches.
         nextDraft.limitPriceText = ""
         if draft != nextDraft {
             draft = nextDraft
@@ -1258,12 +1352,26 @@ final class TradeStore {
     }
 
     func setExtendedHours(_ enabled: Bool) {
-        guard draft.orderType == .limit else { return }
         message = nil
+        activeQuickFillPercent = nil
         var nextDraft = draft
         nextDraft.extendedHours = enabled
-        if enabled, !(nextDraft.timeInForce == .day || nextDraft.timeInForce == .gtc) {
-            nextDraft.timeInForce = .day
+        if enabled {
+            if nextDraft.orderType == .market {
+                nextDraft.timeInForce = .day
+            } else if !(nextDraft.timeInForce == .day || nextDraft.timeInForce == .gtc) {
+                nextDraft.timeInForce = .day
+            }
+            if !supportsExtendedHoursFractionalShares {
+                if sizingMode == .notional {
+                    sizingMode = .shares
+                    nextDraft.notionalText = ""
+                }
+                if let qty = Self.positiveSizeDecimal(from: nextDraft.quantityText), qty.isFractional {
+                    let floored = Self.rounded(qty, scale: 0, mode: .down)
+                    nextDraft.quantityText = floored > 0 ? Self.apiNumber(floored, scale: 0, mode: .down) : ""
+                }
+            }
         }
         if draft != nextDraft {
             draft = nextDraft
@@ -1272,10 +1380,6 @@ final class TradeStore {
 
     func normalizeForOrderType(_ orderType: OrderType) {
         var nextDraft = draft
-        if orderType != .limit {
-            nextDraft.extendedHours = false
-        }
-
         if !orderType.requiresLimitPrice {
             nextDraft.limitPriceText = ""
         }
@@ -1465,7 +1569,13 @@ final class TradeStore {
         return true
     }
 
-    func submit(_ orderDraft: OrderDraft, clientOrderID: String?, confirmedEnvironment: TradeEnvironment, app: AppModel) async -> TradeSubmitResult {
+    func submit(
+        _ orderDraft: OrderDraft,
+        submissionOrder: OrderDraft? = nil,
+        clientOrderID: String?,
+        confirmedEnvironment: TradeEnvironment,
+        app: AppModel
+    ) async -> TradeSubmitResult {
         updateLocale(app.appLanguage.locale)
 
         guard !isSubmitting else {
@@ -1483,10 +1593,12 @@ final class TradeStore {
             return .failure(errorMessage)
         }
 
+        let wireDraft = submissionOrder ?? resolvedSubmissionDraft(for: orderDraft)
+
         isSubmitting = true
         defer { isSubmitting = false }
 
-        let result = await app.submit(orderDraft, clientOrderID: clientOrderID, confirmedEnvironment: confirmedEnvironment)
+        let result = await app.submit(wireDraft, clientOrderID: clientOrderID, confirmedEnvironment: confirmedEnvironment)
         switch result {
         case .success(let order):
             submittedOrder = order
@@ -1495,6 +1607,24 @@ final class TradeStore {
             return .success(order)
         case .failure(let errorMessage):
             return .failure(errorMessage)
+        }
+    }
+
+    static func protectiveMarketLimitPrice(referencePrice: Decimal?, side: OrderSide) -> Decimal? {
+        guard let referencePrice, referencePrice > 0 else {
+            return nil
+        }
+
+        let minimumPrice = Decimal(string: "0.0001")!
+        switch side {
+        case .buy:
+            let raw = referencePrice * marketBuySharesCollar
+            let scale = raw >= 1 ? 2 : 4
+            return max(minimumPrice, rounded(raw, scale: scale, mode: .up))
+        case .sell:
+            let raw = referencePrice * marketSellCollar
+            let scale = raw >= 1 ? 2 : 4
+            return max(minimumPrice, rounded(raw, scale: scale, mode: .down))
         }
     }
 

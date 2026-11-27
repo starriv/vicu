@@ -4,6 +4,8 @@ struct TradeOrderConfirmationSnapshot: Identifiable {
     let id = UUID()
     let clientOrderID: String
     let order: OrderDraft
+    let submissionOrder: OrderDraft
+    let protectiveLimitPrice: Decimal?
     let assetName: String
     let estimatedNotional: Decimal?
     let estimatedQuantity: Decimal?
@@ -19,6 +21,8 @@ struct TradeOrderConfirmationSnapshot: Identifiable {
     init(store: TradeStore, environment: TradeEnvironment) {
         clientOrderID = "vicu-\(UUID().uuidString.lowercased())"
         order = store.draft
+        submissionOrder = store.resolvedSubmissionDraft(for: store.draft)
+        protectiveLimitPrice = store.marketExtendedHoursLimitPrice
         assetName = store.assetDisplayName
         estimatedNotional = store.estimatedNotional
         estimatedQuantity = store.estimatedQuantity
@@ -34,12 +38,23 @@ struct TradeOrderConfirmationSnapshot: Identifiable {
     var usesMarginBuyingPower: Bool {
         guard order.side == .buy,
               !isClosingShortPosition,
-              let estimatedNotional,
               let cashBuyingPower else {
             return false
         }
 
-        return estimatedNotional > cashBuyingPower
+        let requiredNotional: Decimal? = {
+            if let protectiveLimitPrice,
+               let wireQty = NumberParser.decimal(from: OrderDraft.normalizedSizeText(submissionOrder.quantityText)) {
+                return wireQty * protectiveLimitPrice
+            }
+            return estimatedNotional
+        }()
+
+        guard let requiredNotional else {
+            return false
+        }
+
+        return requiredNotional > cashBuyingPower
     }
 
     var isShortSell: Bool {
@@ -122,8 +137,8 @@ struct TradeOrderConfirmationSheet: View {
                 ) {
                     await submit()
                 }
-                .padding(.top, 22)
-                .padding(.bottom, 12)
+                .padding(.top, 20)
+                .padding(.bottom, 4)
             }
         }
     }
@@ -160,6 +175,11 @@ struct TradeOrderConfirmationSheet: View {
             items.append(AppSheetInfoItem(
                 title: L10n.Trade.confirmLimitPrice(locale: locale),
                 value: limitPrice
+            ))
+        } else if let protectiveLimitPrice = snapshot.protectiveLimitPrice {
+            items.append(AppSheetInfoItem(
+                title: L10n.Trade.confirmProtectiveLimitPrice(locale: locale),
+                value: TradeOrderConfirmationFormat.price(protectiveLimitPrice, currency: snapshot.currencyCode)
             ))
         } else {
             items.append(AppSheetInfoItem(

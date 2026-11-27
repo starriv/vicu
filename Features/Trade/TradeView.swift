@@ -64,7 +64,13 @@ struct TradeView: View {
         }
         .sheet(item: $confirmation) { snapshot in
             TradeOrderConfirmationSheet(snapshot: snapshot) {
-                await store.submit(snapshot.order, clientOrderID: snapshot.clientOrderID, confirmedEnvironment: snapshot.environment, app: app)
+                await store.submit(
+                    snapshot.order,
+                    submissionOrder: snapshot.submissionOrder,
+                    clientOrderID: snapshot.clientOrderID,
+                    confirmedEnvironment: snapshot.environment,
+                    app: app
+                )
             } onSubmitted: { order in
                 showSubmittedOrder(order)
             }
@@ -575,16 +581,14 @@ private struct TradeSimpleOrderCard: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 14)
 
-            if store.canToggleMarginMode {
-                Rectangle()
-                    .fill(Color(.separator).opacity(0.18))
-                    .frame(height: 0.5)
-                    .padding(.horizontal, 16)
+            Rectangle()
+                .fill(Color(.separator).opacity(0.18))
+                .frame(height: 0.5)
+                .padding(.horizontal, 16)
 
-                marginToggleRow
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-            }
+            optionsRow
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
         }
         .background(
             AppTheme.ColorToken.groupedSurface,
@@ -681,31 +685,81 @@ private struct TradeSimpleOrderCard: View {
         }
     }
 
-    private var marginToggleRow: some View {
-        HStack(spacing: 12) {
-            Text(
-                store.draft.side == .buy
-                    ? L10n.Trade.marginToggleBuy(locale: locale)
-                    : L10n.Trade.marginToggleSell(locale: locale)
-            )
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(store.isMarginEnabled ? AppTheme.ColorToken.warning : .secondary)
-            .lineLimit(1)
+    private var optionsRow: some View {
+        HStack(spacing: 8) {
+            Button {
+                TradeKeypadHaptics.selection()
+                store.setExtendedHours(!store.draft.extendedHours)
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: store.draft.extendedHours ? "moon.stars.fill" : "moon.stars")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(store.draft.extendedHours ? AppTheme.ColorToken.warning : .secondary)
 
-            Spacer(minLength: 8)
-
-            Toggle(
-                "",
-                isOn: Binding(
-                    get: { store.isMarginEnabled },
-                    set: { enabled in
-                        TradeKeypadHaptics.selection()
-                        store.setMarginEnabled(enabled)
-                    }
+                    Text(L10n.Trade.limitExtendedHours(locale: locale))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(store.draft.extendedHours ? .primary : .secondary)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 12)
+                .frame(height: 32)
+                .background(
+                    store.draft.extendedHours
+                        ? Color(.tertiarySystemFill)
+                        : Color.clear,
+                    in: Capsule()
                 )
-            )
-            .labelsHidden()
-            .tint(AppTheme.ColorToken.warning)
+                .overlay {
+                    Capsule()
+                        .strokeBorder(
+                            store.draft.extendedHours
+                                ? Color.primary.opacity(0.24)
+                                : Color(.separator).opacity(0.22),
+                            lineWidth: 0.75
+                        )
+                }
+                .contentShape(Capsule())
+            }
+            .buttonStyle(TradeFlatPressButtonStyle())
+            .tradeToggleAccessibility(isOn: store.draft.extendedHours)
+
+            Spacer(minLength: 6)
+
+            if store.canToggleMarginMode {
+                Button {
+                    TradeKeypadHaptics.selection()
+                    store.setMarginEnabled(!store.isMarginEnabled)
+                } label: {
+                    Text(
+                        store.draft.side == .buy
+                            ? L10n.Trade.marginToggleBuy(locale: locale)
+                            : L10n.Trade.marginToggleSell(locale: locale)
+                    )
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(store.isMarginEnabled ? AppTheme.ColorToken.warning : .secondary)
+                    .lineLimit(1)
+                    .padding(.horizontal, 12)
+                    .frame(height: 32)
+                    .background(
+                        store.isMarginEnabled
+                            ? AppTheme.ColorToken.warning.opacity(0.14)
+                            : Color.clear,
+                        in: Capsule()
+                    )
+                    .overlay {
+                        Capsule()
+                            .strokeBorder(
+                                store.isMarginEnabled
+                                    ? AppTheme.ColorToken.warning.opacity(0.42)
+                                    : Color(.separator).opacity(0.22),
+                                lineWidth: 0.75
+                            )
+                    }
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(TradeFlatPressButtonStyle())
+                .tradeToggleAccessibility(isOn: store.isMarginEnabled)
+            }
         }
     }
 
@@ -1442,6 +1496,7 @@ private struct TradeLimitOptionsBar: View {
                     .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .buttonStyle(TradeFlatPressButtonStyle())
+                .tradeToggleAccessibility(isOn: store.isMarginEnabled)
             }
 
             Button {
@@ -1478,6 +1533,7 @@ private struct TradeLimitOptionsBar: View {
                 .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             .buttonStyle(TradeFlatPressButtonStyle())
+            .tradeToggleAccessibility(isOn: store.draft.extendedHours)
         }
     }
 }
@@ -1913,6 +1969,13 @@ struct TradeSimpleQuickFillItem: Identifiable {
 
     var id: String {
         "\(title)-\(percent)"
+    }
+}
+
+private extension View {
+    /// Custom toggle buttons convey on/off visually only; expose the same state to VoiceOver.
+    func tradeToggleAccessibility(isOn: Bool) -> some View {
+        accessibilityAddTraits(isOn ? [.isToggle, .isSelected] : [.isToggle])
     }
 }
 

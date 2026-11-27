@@ -1516,6 +1516,9 @@ enum L10n {
         static func confirmLimitPrice(locale: Locale) -> String {
             L10n.string("trade.confirm.limit_price", locale: locale)
         }
+        static func confirmProtectiveLimitPrice(locale: Locale) -> String {
+            L10n.string("trade.confirm.protective_limit_price", locale: locale)
+        }
         static func confirmTimeInForce(locale: Locale) -> String {
             L10n.string("trade.confirm.time_in_force", locale: locale)
         }

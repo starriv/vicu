@@ -12641,6 +12641,23 @@
         }
       }
     },
+    "trade.confirm.protective_limit_price": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protective limit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保护限价"
+          }
+        }
+      }
+    },
     "trade.confirm.quantity": {
       "extractionState": "stale",
       "localizations": {
