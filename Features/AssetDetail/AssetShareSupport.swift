@@ -105,58 +105,74 @@ struct AssetShareImage: Transferable {
     }
 }
 
+enum AssetShareButtonProminence {
+    case primary
+    case secondary
+}
+
 struct AssetShareButtonLabel: View {
     let title: String
     let systemImage: String
     let isEnabled: Bool
+    var prominence: AssetShareButtonProminence = .secondary
 
     var body: some View {
         label
-            .modifier(AssetShareGlassButton(isEnabled: isEnabled))
+            .modifier(AssetShareButtonSurface(isEnabled: isEnabled, prominence: prominence))
     }
 
     private var label: some View {
         Label(title, systemImage: systemImage)
             .font(.headline.weight(.semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.82)
             .frame(maxWidth: .infinity)
-            .frame(height: 54)
-            .foregroundStyle(isEnabled ? AppTheme.ColorToken.brand : Color(.secondaryLabel))
+            .frame(height: 52)
+            .foregroundStyle(foregroundColor)
             .contentShape(Capsule())
+    }
+
+    private var foregroundColor: Color {
+        guard isEnabled else {
+            return Color(.tertiaryLabel)
+        }
+        switch prominence {
+        case .primary:
+            return AppTheme.ColorToken.actionPrimaryForeground
+        case .secondary:
+            return .primary
+        }
     }
 }
 
-struct AssetShareGlassButton: ViewModifier {
-    @Environment(\.colorScheme) private var colorScheme
+private struct AssetShareButtonSurface: ViewModifier {
     let isEnabled: Bool
+    let prominence: AssetShareButtonProminence
 
     func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            if isEnabled {
+        switch prominence {
+        case .primary:
+            content
+                .background(
+                    isEnabled ? AppTheme.ColorToken.actionPrimary : Color(.tertiarySystemFill),
+                    in: Capsule()
+                )
+        case .secondary:
+            if #available(iOS 26.0, *) {
                 content
                     .glassEffect(
-                        .regular.tint(AppTheme.ColorToken.brand.opacity(0.24)).interactive(),
+                        isEnabled ? .regular.interactive() : .regular,
                         in: .capsule
                     )
             } else {
                 content
-                    .glassEffect(
-                        .regular.tint(Color.white.opacity(0.10)),
-                        in: .capsule
-                    )
+                    .background(Color(.secondarySystemFill), in: Capsule())
+                    .overlay {
+                        Capsule()
+                            .strokeBorder(Color(.separator).opacity(0.22), lineWidth: 0.75)
+                    }
             }
-        } else {
-            content
-                .background(.ultraThinMaterial, in: Capsule())
-                .overlay {
-                    Capsule()
-                        .strokeBorder(fallbackStrokeColor)
-                }
-                .shadow(color: .black.opacity(0.08), radius: 12, y: 5)
         }
-    }
-
-    private var fallbackStrokeColor: Color {
-        colorScheme == .light ? Color.black.opacity(0.10) : Color.white.opacity(0.16)
     }
 }
 

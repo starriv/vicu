@@ -71,16 +71,22 @@ struct AssetPositionShareSheet: View {
                 VStack(spacing: 16) {
                     scopePicker
                     preview
-                    shareActions
                 }
+                .frame(maxWidth: .infinity)
                 .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
                 .padding(.top, 8)
-                .padding(.bottom, 24)
+                .padding(.bottom, 16)
                 .background(Color.clear)
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(Color.clear)
             .scrollContentBackground(.hidden)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                shareActions
+                    .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
+                    .padding(.top, 8)
+                    .padding(.bottom, 4)
+            }
             .task(id: "\(payload.id)-\(selectedScope.rawValue)-\(locale.identifier)-\(colorScheme)") {
                 await Task.yield()
                 guard !Task.isCancelled else {
@@ -171,10 +177,11 @@ struct AssetPositionShareSheet: View {
                         AssetShareButtonLabel(
                             title: saveButtonTitle,
                             systemImage: didSaveImage ? "checkmark" : "square.and.arrow.down",
-                            isEnabled: !isSavingImage
+                            isEnabled: !isSavingImage,
+                            prominence: .secondary
                         )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(AppSheetPressButtonStyle())
                     .disabled(isSavingImage)
 
                     ShareLink(
@@ -187,10 +194,11 @@ struct AssetPositionShareSheet: View {
                         AssetShareButtonLabel(
                             title: L10n.AssetPositionShare.share(locale: locale),
                             systemImage: "square.and.arrow.up",
-                            isEnabled: true
+                            isEnabled: true,
+                            prominence: .primary
                         )
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(AppSheetPressButtonStyle())
                 }
             } else {
                 AssetShareButtonLabel(
