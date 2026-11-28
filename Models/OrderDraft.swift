@@ -11,6 +11,9 @@ struct OrderDraft: Equatable, Sendable {
     var limitPriceText = ""
     var extendedHours = false
     var positionIntent: OrderPositionIntent?
+    var takeProfitStopLossEnabled = false
+    var takeProfitPriceText = ""
+    var stopLossPriceText = ""
 
     var normalizedSymbol: String {
         symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
@@ -18,6 +21,30 @@ struct OrderDraft: Equatable, Sendable {
 
     var estimatedNotional: Decimal? {
         NumberParser.decimal(from: notionalText)
+    }
+
+    var hasTakeProfitPrice: Bool {
+        guard takeProfitStopLossEnabled else { return false }
+        let normalized = NumberText.trimTrailingZeros(takeProfitPriceText)
+        return (NumberParser.decimal(from: normalized) ?? 0) > 0
+    }
+
+    var hasStopLossPrice: Bool {
+        guard takeProfitStopLossEnabled else { return false }
+        let normalized = NumberText.trimTrailingZeros(stopLossPriceText)
+        return (NumberParser.decimal(from: normalized) ?? 0) > 0
+    }
+
+    var resolvedOrderClass: String? {
+        guard takeProfitStopLossEnabled else { return nil }
+        switch (hasTakeProfitPrice, hasStopLossPrice) {
+        case (true, true):
+            return "bracket"
+        case (true, false), (false, true):
+            return "oto"
+        case (false, false):
+            return nil
+        }
     }
 
     func requestPayload(clientOrderID: String? = nil) throws -> AlpacaOrderRequest {
@@ -63,6 +90,79 @@ struct OrderDraft: Equatable, Sendable {
             throw OrderDraftError.extendedHoursRequiresLimitDayOrGTC
         }
 
+        var orderClass: String?
+        var takeProfitRequest: AlpacaTakeProfitRequest?
+        var stopLossRequest: AlpacaStopLossRequest?
+
+        if takeProfitStopLossEnabled {
+            guard orderType == .limit else {
+                throw OrderDraftError.takeProfitStopLossRequiresLimitOrder
+            }
+
+            guard !extendedHours else {
+                throw OrderDraftError.takeProfitStopLossIncompatibleWithExtendedHours
+            }
+
+            guard timeInForce == .day || timeInForce == .gtc else {
+                throw OrderDraftError.takeProfitStopLossRequiresDayOrGTC
+            }
+
+            if !notional.isEmpty || Self.isFractionalQuantityText(quantity) {
+                throw OrderDraftError.takeProfitStopLossRequiresWholeShares
+            }
+
+            let takeProfitText = NumberText.trimTrailingZeros(takeProfitPriceText)
+            let stopLossText = NumberText.trimTrailingZeros(stopLossPriceText)
+
+            guard !takeProfitText.isEmpty || !stopLossText.isEmpty else {
+                throw OrderDraftError.missingTakeProfitOrStopLoss
+            }
+
+            let limitPriceValue = NumberParser.decimal(from: limitPrice)
+
+            if !takeProfitText.isEmpty {
+                try Self.requirePositiveDecimal(takeProfitText, error: .invalidTakeProfitPrice)
+                try Self.requireValidPriceIncrement(takeProfitText, error: .invalidTakeProfitPriceIncrement)
+                if let limitPriceValue, let takeProfitValue = NumberParser.decimal(from: takeProfitText) {
+                    switch side {
+                    case .buy:
+                        guard takeProfitValue > limitPriceValue else {
+                            throw OrderDraftError.takeProfitMustBeAboveLimitPrice
+                        }
+                    case .sell:
+                        guard takeProfitValue < limitPriceValue else {
+                            throw OrderDraftError.takeProfitMustBeBelowLimitPrice
+                        }
+                    }
+                }
+                takeProfitRequest = AlpacaTakeProfitRequest(limit_price: takeProfitText)
+            }
+
+            if !stopLossText.isEmpty {
+                try Self.requirePositiveDecimal(stopLossText, error: .invalidStopLossPrice)
+                try Self.requireValidPriceIncrement(stopLossText, error: .invalidStopLossPriceIncrement)
+                if let limitPriceValue, let stopLossValue = NumberParser.decimal(from: stopLossText) {
+                    switch side {
+                    case .buy:
+                        guard stopLossValue < limitPriceValue else {
+                            throw OrderDraftError.stopLossMustBeBelowLimitPrice
+                        }
+                    case .sell:
+                        guard stopLossValue > limitPriceValue else {
+                            throw OrderDraftError.stopLossMustBeAboveLimitPrice
+                        }
+                    }
+                }
+                stopLossRequest = AlpacaStopLossRequest(stop_price: stopLossText, limit_price: nil)
+            }
+
+            if takeProfitRequest != nil, stopLossRequest != nil {
+                orderClass = "bracket"
+            } else {
+                orderClass = "oto"
+            }
+        }
+
         return AlpacaOrderRequest(
             symbol: cleanSymbol,
             qty: NumberText.nilIfEmpty(quantity),
@@ -76,8 +176,21 @@ struct OrderDraft: Equatable, Sendable {
             trail_price: nil,
             trail_percent: nil,
             extended_hours: extendedHours ? true : nil,
-            client_order_id: NumberText.nilIfEmpty(clientOrderID ?? "")
+            client_order_id: NumberText.nilIfEmpty(clientOrderID ?? ""),
+            order_class: orderClass,
+            take_profit: takeProfitRequest,
+            stop_loss: stopLossRequest
         )
+    }
+
+    private static func isFractionalQuantityText(_ text: String) -> Bool {
+        guard let value = NumberParser.decimal(from: text) else {
+            return false
+        }
+        var magnitude = value < 0 ? -value : value
+        var truncated = Decimal()
+        NSDecimalRound(&truncated, &magnitude, 0, .down)
+        return truncated != magnitude
     }
 
     private static func requirePositiveDecimal(_ text: String, error: OrderDraftError) throws {
@@ -267,6 +380,19 @@ enum OrderDraftError: LocalizedError {
     case invalidLimitPriceIncrement
     case notionalRequiresDay
     case extendedHoursRequiresLimitDayOrGTC
+    case takeProfitStopLossRequiresLimitOrder
+    case takeProfitStopLossIncompatibleWithExtendedHours
+    case takeProfitStopLossRequiresDayOrGTC
+    case takeProfitStopLossRequiresWholeShares
+    case missingTakeProfitOrStopLoss
+    case invalidTakeProfitPrice
+    case invalidTakeProfitPriceIncrement
+    case takeProfitMustBeAboveLimitPrice
+    case takeProfitMustBeBelowLimitPrice
+    case invalidStopLossPrice
+    case invalidStopLossPriceIncrement
+    case stopLossMustBeBelowLimitPrice
+    case stopLossMustBeAboveLimitPrice
 
     var errorDescription: String? {
         errorDescription(locale: AppLocale.current)
@@ -296,6 +422,32 @@ enum OrderDraftError: LocalizedError {
             L10n.Order.notionalRequiresDay(locale: locale)
         case .extendedHoursRequiresLimitDayOrGTC:
             L10n.Order.extendedHoursRequiresLimitDayOrGTC(locale: locale)
+        case .takeProfitStopLossRequiresLimitOrder:
+            L10n.Order.takeProfitStopLossRequiresLimitOrder(locale: locale)
+        case .takeProfitStopLossIncompatibleWithExtendedHours:
+            L10n.Order.takeProfitStopLossIncompatibleWithExtendedHours(locale: locale)
+        case .takeProfitStopLossRequiresDayOrGTC:
+            L10n.Order.takeProfitStopLossRequiresDayOrGTC(locale: locale)
+        case .takeProfitStopLossRequiresWholeShares:
+            L10n.Order.takeProfitStopLossRequiresWholeShares(locale: locale)
+        case .missingTakeProfitOrStopLoss:
+            L10n.Order.missingTakeProfitOrStopLoss(locale: locale)
+        case .invalidTakeProfitPrice:
+            L10n.Order.invalidTakeProfitPrice(locale: locale)
+        case .invalidTakeProfitPriceIncrement:
+            L10n.Order.invalidTakeProfitPriceIncrement(locale: locale)
+        case .takeProfitMustBeAboveLimitPrice:
+            L10n.Order.takeProfitMustBeAboveLimitPrice(locale: locale)
+        case .takeProfitMustBeBelowLimitPrice:
+            L10n.Order.takeProfitMustBeBelowLimitPrice(locale: locale)
+        case .invalidStopLossPrice:
+            L10n.Order.invalidStopLossPrice(locale: locale)
+        case .invalidStopLossPriceIncrement:
+            L10n.Order.invalidStopLossPriceIncrement(locale: locale)
+        case .stopLossMustBeBelowLimitPrice:
+            L10n.Order.stopLossMustBeBelowLimitPrice(locale: locale)
+        case .stopLossMustBeAboveLimitPrice:
+            L10n.Order.stopLossMustBeAboveLimitPrice(locale: locale)
         }
     }
 }

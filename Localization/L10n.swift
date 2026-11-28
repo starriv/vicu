@@ -1093,6 +1093,9 @@ enum L10n {
         static var language: LocalizedStringKey { "settings.language" }
         static var appLanguage: LocalizedStringKey { "settings.app_language" }
         static var languageFooter: LocalizedStringKey { "settings.language_footer" }
+        static var trading: LocalizedStringKey { "settings.trading" }
+        static var fractionalShares: LocalizedStringKey { "settings.fractional_shares" }
+        static var fractionalSharesFooter: LocalizedStringKey { "settings.fractional_shares_footer" }
         static var logoDev: LocalizedStringKey { "settings.logo_dev" }
         static var logoDevEnabled: LocalizedStringKey { "settings.logo_dev_enabled" }
         static var logoDevAPIKey: LocalizedStringKey { "settings.logo_dev_api_key" }
@@ -1438,6 +1441,8 @@ enum L10n {
             static var orderClass: LocalizedStringKey { "orders.detail.order_class" }
             static var limitPrice: LocalizedStringKey { "orders.detail.limit_price" }
             static var stopPrice: LocalizedStringKey { "orders.detail.stop_price" }
+            static var takeProfitPrice: LocalizedStringKey { "orders.detail.take_profit_price" }
+            static var stopLossPrice: LocalizedStringKey { "orders.detail.stop_loss_price" }
             static var trailPrice: LocalizedStringKey { "orders.detail.trail_price" }
             static var trailPercent: LocalizedStringKey { "orders.detail.trail_percent" }
             static var highWaterMark: LocalizedStringKey { "orders.detail.high_water_mark" }
@@ -1512,7 +1517,21 @@ enum L10n {
             static func statusFilled(locale: Locale) -> String { L10n.string("orders.detail.status.filled", locale: locale) }
             static func statusPartiallyFilled(locale: Locale) -> String { L10n.string("orders.detail.status.partially_filled", locale: locale) }
             static func statusAccepted(locale: Locale) -> String { L10n.string("orders.detail.status.accepted", locale: locale) }
+            static func statusHeld(locale: Locale) -> String { L10n.string("orders.detail.status.held", locale: locale) }
+            static func statusPendingCancel(locale: Locale) -> String { L10n.string("orders.detail.status.pending_cancel", locale: locale) }
+            static func statusPendingReplace(locale: Locale) -> String { L10n.string("orders.detail.status.pending_replace", locale: locale) }
+            static func statusReplaced(locale: Locale) -> String { L10n.string("orders.detail.status.replaced", locale: locale) }
+            static func statusStopped(locale: Locale) -> String { L10n.string("orders.detail.status.stopped", locale: locale) }
+            static func statusSuspended(locale: Locale) -> String { L10n.string("orders.detail.status.suspended", locale: locale) }
             static func statusCanceled(locale: Locale) -> String { L10n.string("orders.detail.status.canceled", locale: locale) }
+            static func roleTakeProfit(locale: Locale) -> String { L10n.string("orders.role.take_profit", locale: locale) }
+            static func roleStopLoss(locale: Locale) -> String { L10n.string("orders.role.stop_loss", locale: locale) }
+            static func roleBracket(locale: Locale) -> String { L10n.string("orders.role.bracket", locale: locale) }
+            static var linkedLegs: LocalizedStringKey { "orders.detail.linked_legs" }
+            static func orderClassSimple(locale: Locale) -> String { L10n.string("orders.detail.order_class.simple", locale: locale) }
+            static func orderClassBracket(locale: Locale) -> String { L10n.string("orders.detail.order_class.bracket", locale: locale) }
+            static func orderClassOCO(locale: Locale) -> String { L10n.string("orders.detail.order_class.oco", locale: locale) }
+            static func orderClassOTO(locale: Locale) -> String { L10n.string("orders.detail.order_class.oto", locale: locale) }
             static func statusExpired(locale: Locale) -> String { L10n.string("orders.detail.status.expired", locale: locale) }
             static func statusFailed(locale: Locale) -> String { L10n.string("orders.detail.status.failed", locale: locale) }
             static func orderTypeMarket(locale: Locale) -> String { L10n.string("orders.detail.order_type.market", locale: locale) }
@@ -1588,6 +1607,21 @@ enum L10n {
         static func confirmProtectiveLimitPrice(locale: Locale) -> String {
             L10n.string("trade.confirm.protective_limit_price", locale: locale)
         }
+        static func confirmTakeProfitPrice(locale: Locale) -> String {
+            L10n.string("trade.confirm.take_profit_price", locale: locale)
+        }
+        static func confirmStopLossPrice(locale: Locale) -> String {
+            L10n.string("trade.confirm.stop_loss_price", locale: locale)
+        }
+        static func confirmTakeProfitStopLossTag(locale: Locale) -> String {
+            L10n.string("trade.confirm.take_profit_stop_loss_tag", locale: locale)
+        }
+        static func confirmTakeProfitTag(locale: Locale) -> String {
+            L10n.string("trade.confirm.take_profit_tag", locale: locale)
+        }
+        static func confirmStopLossTag(locale: Locale) -> String {
+            L10n.string("trade.confirm.stop_loss_tag", locale: locale)
+        }
         static func confirmTimeInForce(locale: Locale) -> String {
             L10n.string("trade.confirm.time_in_force", locale: locale)
         }
@@ -1632,6 +1666,12 @@ enum L10n {
         }
         static func notionalBelowMinimum(locale: Locale) -> String {
             L10n.string("trade.error.notional_below_minimum", locale: locale)
+        }
+        static func notionalBelowOneShare(locale: Locale) -> String {
+            L10n.string("trade.error.notional_below_one_share", locale: locale)
+        }
+        static func notionalBelowOneShareShort(locale: Locale) -> String {
+            L10n.string("trade.simple.notional_below_one_share_short", locale: locale)
         }
         static func buyExceedsBuyingPower(locale: Locale) -> String {
             L10n.string("trade.error.buy_exceeds_buying_power", locale: locale)
@@ -1819,6 +1859,33 @@ enum L10n {
         static func limitIncreasePrice(locale: Locale) -> String {
             L10n.string("trade.limit.increase_price", locale: locale)
         }
+        static func limitTakeProfitStopLoss(locale: Locale) -> String {
+            L10n.string("trade.limit.take_profit_stop_loss", locale: locale)
+        }
+        static func limitTakeProfitStopLossHint(locale: Locale) -> String {
+            L10n.string("trade.limit.take_profit_stop_loss_hint", locale: locale)
+        }
+        static func limitTakeProfitPrice(locale: Locale) -> String {
+            L10n.string("trade.limit.take_profit_price", locale: locale)
+        }
+        static func limitStopLossPrice(locale: Locale) -> String {
+            L10n.string("trade.limit.stop_loss_price", locale: locale)
+        }
+        static func limitOptionalPricePlaceholder(locale: Locale) -> String {
+            L10n.string("trade.limit.optional_price_placeholder", locale: locale)
+        }
+        static func limitRiskRewardRatio(locale: Locale) -> String {
+            L10n.string("trade.limit.risk_reward_ratio", locale: locale)
+        }
+        static func limitTakeProfitStopLossRegularHoursOnly(locale: Locale) -> String {
+            L10n.string("trade.limit.take_profit_stop_loss_regular_hours_only", locale: locale)
+        }
+        static func limitSetTakeProfitOrStopLoss(locale: Locale) -> String {
+            L10n.string("trade.limit.set_take_profit_or_stop_loss", locale: locale)
+        }
+        static func limitCheckTakeProfitStopLoss(locale: Locale) -> String {
+            L10n.string("trade.limit.check_take_profit_stop_loss", locale: locale)
+        }
         static func optionContracts(locale: Locale) -> String {
             L10n.string("trade.option.contracts", locale: locale)
         }
@@ -1933,6 +2000,19 @@ enum L10n {
         static func invalidLimitPriceIncrement(locale: Locale = .current) -> String { L10n.string("order.error.invalid_limit_price_increment", locale: locale) }
         static func notionalRequiresDay(locale: Locale = .current) -> String { L10n.string("order.error.notional_requires_day", locale: locale) }
         static func extendedHoursRequiresLimitDayOrGTC(locale: Locale = .current) -> String { L10n.string("order.error.extended_hours_requires_limit_day_or_gtc", locale: locale) }
+        static func takeProfitStopLossRequiresLimitOrder(locale: Locale = .current) -> String { L10n.string("order.error.take_profit_stop_loss_requires_limit_order", locale: locale) }
+        static func takeProfitStopLossIncompatibleWithExtendedHours(locale: Locale = .current) -> String { L10n.string("order.error.take_profit_stop_loss_incompatible_with_extended_hours", locale: locale) }
+        static func takeProfitStopLossRequiresDayOrGTC(locale: Locale = .current) -> String { L10n.string("order.error.take_profit_stop_loss_requires_day_or_gtc", locale: locale) }
+        static func takeProfitStopLossRequiresWholeShares(locale: Locale = .current) -> String { L10n.string("order.error.take_profit_stop_loss_requires_whole_shares", locale: locale) }
+        static func missingTakeProfitOrStopLoss(locale: Locale = .current) -> String { L10n.string("order.error.missing_take_profit_or_stop_loss", locale: locale) }
+        static func invalidTakeProfitPrice(locale: Locale = .current) -> String { L10n.string("order.error.invalid_take_profit_price", locale: locale) }
+        static func invalidTakeProfitPriceIncrement(locale: Locale = .current) -> String { L10n.string("order.error.invalid_take_profit_price_increment", locale: locale) }
+        static func takeProfitMustBeAboveLimitPrice(locale: Locale = .current) -> String { L10n.string("order.error.take_profit_must_be_above_limit_price", locale: locale) }
+        static func takeProfitMustBeBelowLimitPrice(locale: Locale = .current) -> String { L10n.string("order.error.take_profit_must_be_below_limit_price", locale: locale) }
+        static func invalidStopLossPrice(locale: Locale = .current) -> String { L10n.string("order.error.invalid_stop_loss_price", locale: locale) }
+        static func invalidStopLossPriceIncrement(locale: Locale = .current) -> String { L10n.string("order.error.invalid_stop_loss_price_increment", locale: locale) }
+        static func stopLossMustBeBelowLimitPrice(locale: Locale = .current) -> String { L10n.string("order.error.stop_loss_must_be_below_limit_price", locale: locale) }
+        static func stopLossMustBeAboveLimitPrice(locale: Locale = .current) -> String { L10n.string("order.error.stop_loss_must_be_above_limit_price", locale: locale) }
     }
 
     enum LiveActivity {

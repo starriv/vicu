@@ -7780,6 +7780,74 @@
         }
       }
     },
+    "order.error.invalid_stop_loss_price": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a valid stop-loss price."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入有效的止损触发价。"
+          }
+        }
+      }
+    },
+    "order.error.invalid_stop_loss_price_increment": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop-loss price must use valid price increments."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "止损触发价须符合最小报价单位。"
+          }
+        }
+      }
+    },
+    "order.error.invalid_take_profit_price": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a valid take-profit price."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入有效的止盈限价。"
+          }
+        }
+      }
+    },
+    "order.error.invalid_take_profit_price_increment": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take-profit price must use valid price increments."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "止盈限价须符合最小报价单位。"
+          }
+        }
+      }
+    },
     "order.error.missing_limit_price": {
       "extractionState": "stale",
       "localizations": {
@@ -7831,6 +7899,23 @@
         }
       }
     },
+    "order.error.missing_take_profit_or_stop_loss": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter at least a take-profit or stop-loss price."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请至少输入止盈限价或止损触发价。"
+          }
+        }
+      }
+    },
     "order.error.notional_requires_day": {
       "extractionState": "stale",
       "localizations": {
@@ -7844,6 +7929,142 @@
           "stringUnit": {
             "state": "translated",
             "value": "金额下单仅支持 DAY 有效期。"
+          }
+        }
+      }
+    },
+    "order.error.stop_loss_must_be_above_limit_price": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop-loss price must be above the limit price."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "止损触发价须高于委托限价。"
+          }
+        }
+      }
+    },
+    "order.error.stop_loss_must_be_below_limit_price": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop-loss price must be below the limit price."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "止损触发价须低于委托限价。"
+          }
+        }
+      }
+    },
+    "order.error.take_profit_must_be_above_limit_price": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take-profit price must be above the limit price."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "止盈限价须高于委托限价。"
+          }
+        }
+      }
+    },
+    "order.error.take_profit_must_be_below_limit_price": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take-profit price must be below the limit price."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "止盈限价须低于委托限价。"
+          }
+        }
+      }
+    },
+    "order.error.take_profit_stop_loss_incompatible_with_extended_hours": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take profit / stop loss is only available during regular trading hours."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "止盈止损仅支持常规交易时段。"
+          }
+        }
+      }
+    },
+    "order.error.take_profit_stop_loss_requires_day_or_gtc": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take profit / stop loss requires DAY or GTC time in force."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "止盈止损仅支持 DAY 或 GTC 有效期限。"
+          }
+        }
+      }
+    },
+    "order.error.take_profit_stop_loss_requires_limit_order": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take profit / stop loss is only supported for limit orders."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "止盈止损仅支持限价单。"
+          }
+        }
+      }
+    },
+    "order.error.take_profit_stop_loss_requires_whole_shares": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take profit / stop loss requires whole shares."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "止盈止损仅支持整股委托。"
           }
         }
       }
@@ -8659,6 +8880,23 @@
         }
       }
     },
+    "orders.detail.linked_legs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linked Take Profit / Stop Loss"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关联止盈止损"
+          }
+        }
+      }
+    },
     "orders.detail.live_price": {
       "extractionState": "manual",
       "localizations": {
@@ -8855,6 +9093,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "订单类别"
+          }
+        }
+      }
+    },
+    "orders.detail.order_class.bracket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bracket"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "止盈止损单"
+          }
+        }
+      }
+    },
+    "orders.detail.order_class.oco": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OCO"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OCO 联动"
+          }
+        }
+      }
+    },
+    "orders.detail.order_class.oto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OTO"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OTO 联动"
+          }
+        }
+      }
+    },
+    "orders.detail.order_class.simple": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simple"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "普通单"
           }
         }
       }
@@ -9475,6 +9781,23 @@
         }
       }
     },
+    "orders.detail.status.held": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Held"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待触发"
+          }
+        }
+      }
+    },
     "orders.detail.status.partially_filled": {
       "extractionState": "stale",
       "localizations": {
@@ -9488,6 +9811,108 @@
           "stringUnit": {
             "state": "translated",
             "value": "部分成交"
+          }
+        }
+      }
+    },
+    "orders.detail.status.pending_cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canceling"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤单中"
+          }
+        }
+      }
+    },
+    "orders.detail.status.pending_replace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replacing"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改单中"
+          }
+        }
+      }
+    },
+    "orders.detail.status.replaced": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replaced"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已改单"
+          }
+        }
+      }
+    },
+    "orders.detail.status.stopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已挂起"
+          }
+        }
+      }
+    },
+    "orders.detail.status.suspended": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suspended"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已暂停"
+          }
+        }
+      }
+    },
+    "orders.detail.stop_loss_price": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop Loss"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "止损触发价"
           }
         }
       }
@@ -9537,6 +9962,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "子标签"
+          }
+        }
+      }
+    },
+    "orders.detail.take_profit_price": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take Profit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "止盈限价"
           }
         }
       }
@@ -10564,6 +11006,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "改价"
+          }
+        }
+      }
+    },
+    "orders.role.bracket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bracket"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "止盈止损"
+          }
+        }
+      }
+    },
+    "orders.role.stop_loss": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop Loss"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "止损"
+          }
+        }
+      }
+    },
+    "orders.role.take_profit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take Profit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "止盈"
           }
         }
       }
@@ -12810,6 +13303,40 @@
         }
       }
     },
+    "settings.fractional_shares": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fractional Shares"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "碎股交易"
+          }
+        }
+      }
+    },
+    "settings.fractional_shares_footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When off, orders and quick-fill percentages default to whole shares. Selling Max on an existing fractional position still liquidates the full holding."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭时默认按整股下单与快捷取整；卖出已有碎股持仓点击「最大」时仍支持全额清仓。"
+          }
+        }
+      }
+    },
     "settings.language": {
       "localizations": {
         "en": {
@@ -13110,6 +13637,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "设置"
+          }
+        }
+      }
+    },
+    "settings.trading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trading"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "交易"
           }
         }
       }
@@ -13514,6 +14058,91 @@
         }
       }
     },
+    "trade.confirm.stop_loss_price": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop Loss"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "止损触发价"
+          }
+        }
+      }
+    },
+    "trade.confirm.stop_loss_tag": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop Loss"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "止损"
+          }
+        }
+      }
+    },
+    "trade.confirm.take_profit_price": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take Profit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "止盈限价"
+          }
+        }
+      }
+    },
+    "trade.confirm.take_profit_stop_loss_tag": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TP / SL"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "止盈止损"
+          }
+        }
+      }
+    },
+    "trade.confirm.take_profit_tag": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take Profit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "止盈"
+          }
+        }
+      }
+    },
     "trade.confirm.time_in_force": {
       "extractionState": "stale",
       "localizations": {
@@ -13718,6 +14347,23 @@
         }
       }
     },
+    "trade.error.notional_below_one_share": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amount is less than 1 whole share."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入金额不足 1 股，请提高金额或在设置中开启碎股交易。"
+          }
+        }
+      }
+    },
     "trade.error.notional_requires_day": {
       "extractionState": "stale",
       "localizations": {
@@ -13837,6 +14483,23 @@
         }
       }
     },
+    "trade.limit.check_take_profit_stop_loss": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check TP / SL"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查止盈止损价"
+          }
+        }
+      }
+    },
     "trade.limit.decrease_price": {
       "extractionState": "manual",
       "localizations": {
@@ -13939,6 +14602,23 @@
         }
       }
     },
+    "trade.limit.optional_price_placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optional"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可选"
+          }
+        }
+      }
+    },
     "trade.limit.price": {
       "extractionState": "stale",
       "localizations": {
@@ -13956,6 +14636,40 @@
         }
       }
     },
+    "trade.limit.risk_reward_ratio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Risk / Reward"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "盈亏比"
+          }
+        }
+      }
+    },
+    "trade.limit.set_take_profit_or_stop_loss": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set TP or SL"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置止盈或止损价"
+          }
+        }
+      }
+    },
     "trade.limit.shares_available_format": {
       "extractionState": "stale",
       "localizations": {
@@ -13969,6 +14683,91 @@
           "stringUnit": {
             "state": "translated",
             "value": "可用 %@ 股"
+          }
+        }
+      }
+    },
+    "trade.limit.stop_loss_price": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop Loss"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "止损触发价"
+          }
+        }
+      }
+    },
+    "trade.limit.take_profit_price": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take Profit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "止盈限价"
+          }
+        }
+      }
+    },
+    "trade.limit.take_profit_stop_loss": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take Profit / Stop Loss"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "止盈 / 止损"
+          }
+        }
+      }
+    },
+    "trade.limit.take_profit_stop_loss_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set take profit, stop loss, or both"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可单独设置止盈、止损或同时设置"
+          }
+        }
+      }
+    },
+    "trade.limit.take_profit_stop_loss_regular_hours_only": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regular hours only with TP / SL"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "止盈止损仅支持常规时段"
           }
         }
       }
@@ -15006,6 +15805,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "最大"
+          }
+        }
+      }
+    },
+    "trade.simple.notional_below_one_share_short": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Below 1 share"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "金额不足 1 股"
           }
         }
       }

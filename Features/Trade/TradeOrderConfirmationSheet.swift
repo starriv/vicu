@@ -15,6 +15,8 @@ struct TradeOrderConfirmationSnapshot: Identifiable {
     let positionQuantity: Decimal
     let cashBuyingPower: Decimal?
     let isClosingShortPosition: Bool
+    let takeProfitReturnFraction: Double?
+    let stopLossReturnFraction: Double?
     let warnings: [String]
 
     @MainActor
@@ -24,7 +26,14 @@ struct TradeOrderConfirmationSnapshot: Identifiable {
         submissionOrder = store.resolvedSubmissionDraft(for: store.draft)
         protectiveLimitPrice = store.marketExtendedHoursLimitPrice
         assetName = store.assetDisplayName
-        estimatedNotional = store.estimatedNotional
+        if store.usesWholeShareNotionalConversion,
+           let wireQty = NumberParser.decimal(from: OrderDraft.normalizedSizeText(submissionOrder.quantityText)),
+           let execPrice = store.estimatedExecutionPrice,
+           wireQty > 0, execPrice > 0 {
+            estimatedNotional = wireQty * execPrice
+        } else {
+            estimatedNotional = store.estimatedNotional
+        }
         estimatedQuantity = store.estimatedQuantity
         estimatedExecutionPrice = store.estimatedExecutionPrice
         currencyCode = store.currencyCode
@@ -32,6 +41,8 @@ struct TradeOrderConfirmationSnapshot: Identifiable {
         positionQuantity = store.availableSellQuantity
         cashBuyingPower = store.cashBuyingPower
         isClosingShortPosition = store.isClosingShortPosition
+        takeProfitReturnFraction = store.draft.takeProfitStopLossEnabled ? store.takeProfitReturnFraction : nil
+        stopLossReturnFraction = store.draft.takeProfitStopLossEnabled ? store.stopLossReturnFraction : nil
         warnings = store.validation.warnings
     }
 
@@ -114,7 +125,8 @@ struct TradeOrderConfirmationSheet: View {
             isSubmitting: isSubmitting,
             minHeight: 440,
             maxHeight: 740,
-            fallbackHeight: 310 + CGFloat(detailItems.count) * 46 + (warningMessages.isEmpty ? 0 : 76)
+            fallbackHeight: 310 + CGFloat(detailItems.count) * 46 + (warningMessages.isEmpty ? 0 : 76),
+            allowsLargeDetent: true
         ) {
             VStack(spacing: 0) {
                 TradeOrderConfirmationHeroHeader(snapshot: snapshot)
@@ -188,11 +200,45 @@ struct TradeOrderConfirmationSheet: View {
             ))
         }
 
+        if snapshot.order.takeProfitStopLossEnabled {
+            if let takeProfitPrice = TradeOrderConfirmationFormat.priceText(
+                snapshot.order.takeProfitPriceText,
+                currency: snapshot.currencyCode
+            ) {
+                let value: String
+                if let fraction = snapshot.takeProfitReturnFraction {
+                    let sign = fraction > 0 ? "+" : ""
+                    value = "\(takeProfitPrice) (\(sign)\(AppFormatter.percent(fraction, fractionLength: 2)))"
+                } else {
+                    value = takeProfitPrice
+                }
+                items.append(AppSheetInfoItem(
+                    title: L10n.Trade.confirmTakeProfitPrice(locale: locale),
+                    value: value,
+                    tint: AppTheme.ColorToken.positive
+                ))
+            }
+
+            if let stopLossPrice = TradeOrderConfirmationFormat.priceText(
+                snapshot.order.stopLossPriceText,
+                currency: snapshot.currencyCode
+            ) {
+                let value: String
+                if let fraction = snapshot.stopLossReturnFraction {
+                    let sign = fraction > 0 ? "+" : ""
+                    value = "\(stopLossPrice) (\(sign)\(AppFormatter.percent(fraction, fractionLength: 2)))"
+                } else {
+                    value = stopLossPrice
+                }
+                items.append(AppSheetInfoItem(
+                    title: L10n.Trade.confirmStopLossPrice(locale: locale),
+                    value: value,
+                    tint: AppTheme.ColorToken.negative
+                ))
+            }
+        }
+
         items.append(contentsOf: [
-            AppSheetInfoItem(
-                title: L10n.Trade.confirmEnvironment(locale: locale),
-                value: snapshot.environment.titleText(locale: locale)
-            ),
             AppSheetInfoItem(
                 title: L10n.Trade.confirmTimeInForce(locale: locale),
                 value: snapshot.order.timeInForce.title
@@ -264,6 +310,15 @@ private struct TradeOrderConfirmationHeroHeader: View {
             HStack(spacing: 6) {
                 AppSheetBadgePill(title: sideOrderBadgeText, tint: sideTint)
 
+                if let bracketTagText {
+                    AppSheetBadgePill(
+                        title: bracketTagText,
+                        tint: .primary,
+                        horizontalPadding: 10,
+                        backgroundOpacity: 0.08
+                    )
+                }
+
                 if snapshot.usesMarginBuyingPower {
                     AppSheetBadgePill(
                         title: L10n.Trade.confirmMarginBuyTag(locale: locale),
@@ -315,6 +370,20 @@ private struct TradeOrderConfirmationHeroHeader: View {
         snapshot.order.side.tradeActionTint
     }
 
+    private var bracketTagText: String? {
+        guard snapshot.order.takeProfitStopLossEnabled else { return nil }
+        switch (snapshot.order.hasTakeProfitPrice, snapshot.order.hasStopLossPrice) {
+        case (true, true):
+            return L10n.Trade.confirmTakeProfitStopLossTag(locale: locale)
+        case (true, false):
+            return L10n.Trade.confirmTakeProfitTag(locale: locale)
+        case (false, true):
+            return L10n.Trade.confirmStopLossTag(locale: locale)
+        case (false, false):
+            return nil
+        }
+    }
+
     private var sideOrderBadgeText: String {
         let orderTypeLabel: String
         if snapshot.order.orderType == .market {
@@ -335,6 +404,9 @@ private struct TradeOrderConfirmationHeroHeader: View {
         if let quantityText = TradeOrderConfirmationFormat.quantity(snapshot.order.quantityText) {
             return "\(quantityText) \(snapshot.order.normalizedSymbol)"
         }
+        if let submissionQuantityText = TradeOrderConfirmationFormat.quantity(snapshot.submissionOrder.quantityText) {
+            return "\(submissionQuantityText) \(snapshot.order.normalizedSymbol)"
+        }
         return AppFormatter.placeholder
     }
 
@@ -344,6 +416,9 @@ private struct TradeOrderConfirmationHeroHeader: View {
         }
         if let quantityText = TradeOrderConfirmationFormat.quantity(snapshot.order.quantityText) {
             return "\(quantityText) \(snapshot.order.normalizedSymbol)"
+        }
+        if let submissionQuantityText = TradeOrderConfirmationFormat.quantity(snapshot.submissionOrder.quantityText) {
+            return "\(submissionQuantityText) \(snapshot.order.normalizedSymbol)"
         }
         if let estimatedShares = TradeOrderConfirmationFormat.quantityDecimal(snapshot.estimatedQuantity) {
             return "≈ \(estimatedShares) \(snapshot.order.normalizedSymbol)"

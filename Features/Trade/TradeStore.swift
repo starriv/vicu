@@ -62,7 +62,10 @@ enum TradeExecutionPriceSource: Equatable {
 enum TradeValidationIssueKind: Equatable {
     case generic
     case missingInput
+    case missingTakeProfitOrStopLoss
+    case invalidTakeProfitStopLoss
     case notionalBelowMinimum
+    case notionalBelowOneShare
     case buyExceedsBuyingPower
     case sellExceedsPosition
     case shortExceedsBuyingPower
@@ -134,6 +137,14 @@ final class TradeStore {
             }
         }
     }
+    /// User-level preference from Settings controlling whether fractional shares / notional sizing are enabled.
+    private(set) var allowsFractionalShares = true {
+        didSet {
+            if allowsFractionalShares != oldValue {
+                refreshDerivedState()
+            }
+        }
+    }
     var context: TradeContext? {
         didSet { refreshDerivedState() }
     }
@@ -178,8 +189,10 @@ final class TradeStore {
         orderType: OrderType = .market,
         extendedHours: Bool? = nil,
         sizingMode: TradeSizingMode? = nil,
+        allowsFractionalShares: Bool = true,
         seed: TradeSeedContext? = nil
     ) {
+        self.allowsFractionalShares = allowsFractionalShares
         var draft = OrderDraft()
         if let symbol {
             draft.symbol = symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
@@ -378,6 +391,14 @@ final class TradeStore {
                 draft = nextDraft
             }
         }
+
+        if !canUseTakeProfitStopLoss, draft.takeProfitStopLossEnabled {
+            var nextDraft = draft
+            nextDraft.takeProfitStopLossEnabled = false
+            if draft != nextDraft {
+                draft = nextDraft
+            }
+        }
     }
 
     var cash: Decimal? {
@@ -423,18 +444,66 @@ final class TradeStore {
         return 0
     }
 
-    var supportsFractionalShares: Bool {
+    var assetSupportsFractionalShares: Bool {
         currentAsset?.fractionable ?? true
     }
 
-    var supportsExtendedHoursFractionalShares: Bool {
-        guard supportsFractionalShares else { return false }
+    var assetSupportsExtendedHoursFractionalShares: Bool {
+        guard assetSupportsFractionalShares else { return false }
         guard let attributes = currentAsset?.attributes else { return true }
         return attributes.contains("fractional_eh_enabled")
     }
 
+    var supportsFractionalShares: Bool {
+        allowsFractionalShares && assetSupportsFractionalShares
+    }
+
+    var supportsExtendedHoursFractionalShares: Bool {
+        allowsFractionalShares && assetSupportsExtendedHoursFractionalShares
+    }
+
+    /// Allows full liquidation on Sell Max when the user already holds fractional dust,
+    /// even when the global fractional-shares preference is turned off.
+    var canLiquidateFractionalPositionOnSellMax: Bool {
+        guard draft.side == .sell,
+              availableSellQuantity > 0,
+              availableSellQuantity.isFractional,
+              assetSupportsFractionalShares,
+              !draft.takeProfitStopLossEnabled,
+              draft.timeInForce == .day else {
+            return false
+        }
+        if draft.extendedHours {
+            return assetSupportsExtendedHoursFractionalShares
+        }
+        return true
+    }
+
+    func setAllowsFractionalShares(_ enabled: Bool) {
+        guard allowsFractionalShares != enabled else {
+            return
+        }
+        allowsFractionalShares = enabled
+        if !enabled {
+            activeQuickFillPercent = nil
+            var nextDraft = draft
+            if let qty = Self.positiveSizeDecimal(from: nextDraft.quantityText),
+               qty.isFractional,
+               !(canLiquidateFractionalPositionOnSellMax && qty == availableSellQuantity) {
+                let floored = Self.rounded(qty, scale: 0, mode: .down)
+                nextDraft.quantityText = floored > 0 ? Self.apiNumber(floored, scale: 0, mode: .down) : ""
+            }
+            if draft != nextDraft {
+                draft = nextDraft
+            }
+        }
+    }
+
     var maxShareInputScale: Int {
         guard supportsFractionalShares else { return 0 }
+        if draft.takeProfitStopLossEnabled {
+            return 0
+        }
         if draft.timeInForce != .day {
             return 0
         }
@@ -442,6 +511,83 @@ final class TradeStore {
             return 0
         }
         return 6
+    }
+
+    var canUseTakeProfitStopLoss: Bool {
+        guard draft.orderType == .limit else {
+            return false
+        }
+        switch draft.side {
+        case .buy:
+            return !isClosingShortPosition
+        case .sell:
+            return isShortSellModeActive
+        }
+    }
+
+    var limitPriceDecimal: Decimal? {
+        NumberParser.decimal(from: NumberText.trimTrailingZeros(draft.limitPriceText)).flatMap { $0 > 0 ? $0 : nil }
+    }
+
+    var takeProfitPriceDecimal: Decimal? {
+        NumberParser.decimal(from: NumberText.trimTrailingZeros(draft.takeProfitPriceText)).flatMap { $0 > 0 ? $0 : nil }
+    }
+
+    var stopLossPriceDecimal: Decimal? {
+        NumberParser.decimal(from: NumberText.trimTrailingZeros(draft.stopLossPriceText)).flatMap { $0 > 0 ? $0 : nil }
+    }
+
+    /// Signed expected return fraction at the Take-Profit price relative to the limit entry price.
+    var takeProfitReturnFraction: Double? {
+        guard let limit = limitPriceDecimal, limit > 0,
+              let tp = takeProfitPriceDecimal else {
+            return nil
+        }
+        let delta = draft.side == .buy ? (tp - limit) : (limit - tp)
+        return NSDecimalNumber(decimal: delta / limit).doubleValue
+    }
+
+    /// Signed expected return fraction at the Stop-Loss price relative to the limit entry price.
+    var stopLossReturnFraction: Double? {
+        guard let limit = limitPriceDecimal, limit > 0,
+              let sl = stopLossPriceDecimal else {
+            return nil
+        }
+        let delta = draft.side == .buy ? (sl - limit) : (limit - sl)
+        return NSDecimalNumber(decimal: delta / limit).doubleValue
+    }
+
+    var estimatedTakeProfitPnL: Decimal? {
+        guard let qty = estimatedQuantity, qty > 0,
+              let limit = limitPriceDecimal, limit > 0,
+              let tp = takeProfitPriceDecimal else {
+            return nil
+        }
+        return (draft.side == .buy ? (tp - limit) : (limit - tp)) * qty
+    }
+
+    var estimatedStopLossPnL: Decimal? {
+        guard let qty = estimatedQuantity, qty > 0,
+              let limit = limitPriceDecimal, limit > 0,
+              let sl = stopLossPriceDecimal else {
+            return nil
+        }
+        return (draft.side == .buy ? (sl - limit) : (limit - sl)) * qty
+    }
+
+    /// Reward-to-risk ratio when both TP and SL are on valid sides of the limit entry price.
+    var takeProfitStopLossRiskRewardRatio: Decimal? {
+        guard let limit = limitPriceDecimal, limit > 0,
+              let tp = takeProfitPriceDecimal,
+              let sl = stopLossPriceDecimal else {
+            return nil
+        }
+        let reward = draft.side == .buy ? (tp - limit) : (limit - tp)
+        let risk = draft.side == .buy ? (limit - sl) : (sl - limit)
+        guard reward > 0, risk > 0 else {
+            return nil
+        }
+        return reward / risk
     }
 
     /// Whether the current Market order routes as a marketable extended-hours limit order (±3% protective collar)
@@ -461,45 +607,73 @@ final class TradeStore {
         )
     }
 
+    /// Whether a notional (USD amount) input converts into whole shares because fractional shares are disabled.
+    var usesWholeShareNotionalConversion: Bool {
+        !allowsFractionalShares
+            && draft.orderType == .market
+            && Self.positiveSizeDecimal(from: draft.notionalText) != nil
+    }
+
     /// Builds the exact Alpaca-compliant wire draft for submission.
-    /// - Regular market orders pass through unchanged.
+    /// - Regular market orders pass through unchanged when fractional shares are enabled.
+    /// - Market orders in USD amount mode with `allowsFractionalShares == false` convert to whole-share `qty`.
     /// - Market orders with `extendedHours == true` convert to a DAY marketable limit order with ±3% price protection
     ///   (Alpaca rejects `type == "market"` or `notional` combined with `extended_hours == true`).
     func resolvedSubmissionDraft(for orderDraft: OrderDraft) -> OrderDraft {
-        guard orderDraft.orderType == .market, orderDraft.extendedHours else {
-            return orderDraft
-        }
+        if orderDraft.orderType == .market, orderDraft.extendedHours {
+            var wire = orderDraft
+            wire.orderType = .limit
+            wire.timeInForce = .day
+            wire.extendedHours = true
 
-        var wire = orderDraft
-        wire.orderType = .limit
-        wire.timeInForce = .day
-        wire.extendedHours = true
+            guard let limitPrice = Self.protectiveMarketLimitPrice(
+                referencePrice: estimatedExecutionPrice,
+                side: orderDraft.side
+            ) else {
+                wire.limitPriceText = ""
+                return wire
+            }
 
-        guard let limitPrice = Self.protectiveMarketLimitPrice(
-            referencePrice: estimatedExecutionPrice,
-            side: orderDraft.side
-        ) else {
-            wire.limitPriceText = ""
+            wire.limitPriceText = Self.apiPriceNumber(limitPrice)
+
+            // Alpaca does not accept `notional` on limit / extended-hours orders; convert cleanly to `qty`.
+            if let notional = Self.positiveSizeDecimal(from: orderDraft.notionalText) {
+                let scale = (allowsFractionalShares && assetSupportsExtendedHoursFractionalShares) ? 6 : 0
+                let conversionPrice = orderDraft.side == .buy ? limitPrice : (estimatedExecutionPrice ?? limitPrice)
+                var qty = conversionPrice > 0 ? Self.rounded(notional / conversionPrice, scale: scale, mode: .down) : 0
+                if orderDraft.side == .buy, qty * limitPrice > notional {
+                    qty = max(qty - Self.decimalStep(scale: scale), 0)
+                } else if orderDraft.side == .sell, availableSellQuantity > 0, qty > availableSellQuantity {
+                    qty = Self.rounded(availableSellQuantity, scale: scale, mode: .down)
+                }
+                wire.notionalText = ""
+                wire.quantityText = qty > 0 ? Self.apiNumber(qty, scale: scale, mode: .down) : ""
+            }
+
             return wire
         }
 
-        wire.limitPriceText = Self.apiPriceNumber(limitPrice)
-
-        // Alpaca does not accept `notional` on limit / extended-hours orders; convert cleanly to `qty`.
-        if let notional = Self.positiveSizeDecimal(from: orderDraft.notionalText) {
-            let scale = maxShareInputScale
-            let conversionPrice = orderDraft.side == .buy ? limitPrice : (estimatedExecutionPrice ?? limitPrice)
-            var qty = conversionPrice > 0 ? Self.rounded(notional / conversionPrice, scale: scale, mode: .down) : 0
-            if orderDraft.side == .buy, qty * limitPrice > notional {
-                qty = max(qty - Self.decimalStep(scale: scale), 0)
-            } else if orderDraft.side == .sell, availableSellQuantity > 0, qty > availableSellQuantity {
-                qty = Self.rounded(availableSellQuantity, scale: scale, mode: .down)
-            }
+        if !allowsFractionalShares,
+           orderDraft.orderType == .market,
+           let notional = Self.positiveSizeDecimal(from: orderDraft.notionalText) {
+            var wire = orderDraft
             wire.notionalText = ""
-            wire.quantityText = qty > 0 ? Self.apiNumber(qty, scale: scale, mode: .down) : ""
+            let conversionPrice = orderDraft.side == .buy
+                ? Self.protectiveMarketLimitPrice(referencePrice: estimatedExecutionPrice, side: .buy)
+                : estimatedExecutionPrice
+            if let price = conversionPrice, price > 0 {
+                var qty = Self.rounded(notional / price, scale: 0, mode: .down)
+                if orderDraft.side == .sell, availableSellQuantity > 0, qty > availableSellQuantity {
+                    qty = Self.rounded(availableSellQuantity, scale: 0, mode: .down)
+                }
+                wire.quantityText = qty > 0 ? Self.apiNumber(qty, scale: 0, mode: .down) : ""
+            } else {
+                wire.quantityText = ""
+            }
+            return wire
         }
 
-        return wire
+        return orderDraft
     }
 
     var marketReferencePrice: Decimal? {
@@ -522,9 +696,9 @@ final class TradeStore {
     var canUseNotionalSizing: Bool {
         guard supportsNotionalOrder else { return false }
         if draft.extendedHours {
-            return supportsExtendedHoursFractionalShares
+            return assetSupportsExtendedHoursFractionalShares
         }
-        return supportsFractionalShares
+        return assetSupportsFractionalShares
     }
 
     var canOpenShortPosition: Bool {
@@ -604,7 +778,12 @@ final class TradeStore {
                 return Self.rounded(buyBP / price, scale: maxShareInputScale, mode: .down) > 0
             case .sell:
                 guard let base = sellQuickFillQuantityBase else { return false }
-                let scale = availableSellQuantity > 0 ? maxShareInputScale : 0
+                let scale: Int
+                if availableSellQuantity > 0 {
+                    scale = canLiquidateFractionalPositionOnSellMax ? 6 : maxShareInputScale
+                } else {
+                    scale = 0
+                }
                 return Self.rounded(base, scale: scale, mode: .down) > 0
             }
         }
@@ -709,7 +888,23 @@ final class TradeStore {
             return nil
         }
 
-        return Self.rounded(notional / executionPrice, scale: 6, mode: .down)
+        let scale = allowsFractionalShares ? 6 : 0
+        let conversionPrice: Decimal
+        // Whole-share market buys size against the +3% protective price in every session so the fill
+        // cannot exceed the entered USD amount (and cash-only buying power) when the price ticks up.
+        if !allowsFractionalShares,
+           draft.orderType == .market,
+           draft.side == .buy,
+           let protectiveLimit = Self.protectiveMarketLimitPrice(referencePrice: executionPrice, side: .buy) {
+            conversionPrice = protectiveLimit
+        } else {
+            conversionPrice = executionPrice
+        }
+        var qty = Self.rounded(notional / conversionPrice, scale: scale, mode: .down)
+        if draft.side == .sell, availableSellQuantity > 0, qty > availableSellQuantity {
+            qty = Self.rounded(availableSellQuantity, scale: scale, mode: .down)
+        }
+        return qty
     }
 
     private func calculateEstimatedExecutionPrice() -> (price: Decimal?, source: TradeExecutionPriceSource?) {
@@ -767,6 +962,15 @@ final class TradeStore {
         } catch let error as OrderDraftError {
             if usesMarketExtendedHoursExecution, error == .missingLimitPrice {
                 issues.append(.generic(L10n.Trade.executionPriceUnavailable(locale: locale)))
+            } else if usesWholeShareNotionalConversion, error == .missingSize {
+                if estimatedExecutionPrice == nil {
+                    issues.append(.generic(L10n.Trade.executionPriceUnavailable(locale: locale)))
+                } else {
+                    issues.append(TradeValidationIssue(
+                        kind: .notionalBelowOneShare,
+                        message: L10n.Trade.notionalBelowOneShare(locale: locale)
+                    ))
+                }
             } else {
                 issues.append(TradeValidationIssue(
                     kind: error.tradeValidationIssueKind,
@@ -801,7 +1005,7 @@ final class TradeStore {
             issues.append(.generic(L10n.Trade.assetNotFractionable(locale: locale)))
         }
 
-        if draft.extendedHours, (usesFractionalQuantity || usesNotional), !supportsExtendedHoursFractionalShares {
+        if draft.extendedHours, (usesFractionalQuantity || usesNotional), !assetSupportsExtendedHoursFractionalShares {
             issues.append(.generic(L10n.Trade.assetNotFractionable(locale: locale)))
         }
 
@@ -937,6 +1141,8 @@ final class TradeStore {
             if draft.orderType.requiresLimitPrice {
                 draft.limitPriceText = ""
             }
+            draft.takeProfitPriceText = ""
+            draft.stopLossPriceText = ""
         }
 
         isLoadingContext = true
@@ -998,6 +1204,9 @@ final class TradeStore {
             self.context = context
             if !canToggleMarginMode, isMarginEnabled {
                 isMarginEnabled = false
+            }
+            if !canUseTakeProfitStopLoss, draft.takeProfitStopLossEnabled {
+                draft.takeProfitStopLossEnabled = false
             }
             if previousCashBP != cashBuyingPower || previousSellQty != availableSellQuantity {
                 activeQuickFillPercent = nil
@@ -1227,6 +1436,7 @@ final class TradeStore {
         nextDraft.timeInForce = .day
         // Keep the user's extended-hours choice across order type switches.
         nextDraft.limitPriceText = ""
+        nextDraft.takeProfitStopLossEnabled = false
         if draft != nextDraft {
             draft = nextDraft
         }
@@ -1351,7 +1561,173 @@ final class TradeStore {
         }
     }
 
+    func setTakeProfitStopLossEnabled(_ enabled: Bool) {
+        let nextValue = enabled && canUseTakeProfitStopLoss
+        guard draft.takeProfitStopLossEnabled != nextValue else {
+            return
+        }
+
+        message = nil
+        var nextDraft = draft
+        nextDraft.takeProfitStopLossEnabled = nextValue
+        if nextValue {
+            nextDraft.extendedHours = false
+            if !(nextDraft.timeInForce == .day || nextDraft.timeInForce == .gtc) {
+                nextDraft.timeInForce = .day
+            }
+            if let qty = Self.positiveSizeDecimal(from: nextDraft.quantityText), qty.isFractional {
+                let floored = Self.rounded(qty, scale: 0, mode: .down)
+                nextDraft.quantityText = floored > 0 ? Self.apiNumber(floored, scale: 0, mode: .down) : ""
+                activeQuickFillPercent = nil
+            }
+        }
+        if draft != nextDraft {
+            draft = nextDraft
+        }
+    }
+
+    func setTakeProfitPriceText(_ sanitizedText: String) {
+        message = nil
+        if draft.takeProfitPriceText != sanitizedText {
+            draft.takeProfitPriceText = sanitizedText
+        }
+    }
+
+    func setStopLossPriceText(_ sanitizedText: String) {
+        message = nil
+        if draft.stopLossPriceText != sanitizedText {
+            draft.stopLossPriceText = sanitizedText
+        }
+    }
+
+    func stepTakeProfitPrice(steps: Int) {
+        guard steps != 0 else { return }
+        message = nil
+        let current = takeProfitPriceDecimal
+            ?? limitPriceDecimal
+            ?? defaultLimitReferencePrice
+            ?? marketReferencePrice
+        guard let base = current, base > 0 else { return }
+
+        let next = Self.steppedPrice(from: base, steps: steps)
+        let formatted = Self.apiPriceNumber(next)
+        if draft.takeProfitPriceText != formatted {
+            draft.takeProfitPriceText = formatted
+        }
+    }
+
+    func stepStopLossPrice(steps: Int) {
+        guard steps != 0 else { return }
+        message = nil
+        let current = stopLossPriceDecimal
+            ?? limitPriceDecimal
+            ?? defaultLimitReferencePrice
+            ?? marketReferencePrice
+        guard let base = current, base > 0 else { return }
+
+        let next = Self.steppedPrice(from: base, steps: steps)
+        let formatted = Self.apiPriceNumber(next)
+        if draft.stopLossPriceText != formatted {
+            draft.stopLossPriceText = formatted
+        }
+    }
+
+    func applyTakeProfitPreset(percent: Decimal) {
+        guard let target = targetTakeProfitPrice(forPresetPercent: percent) else { return }
+        message = nil
+        let formatted = Self.apiPriceNumber(target)
+        if draft.takeProfitPriceText != formatted {
+            draft.takeProfitPriceText = formatted
+        }
+    }
+
+    func applyStopLossPreset(percent: Decimal) {
+        guard let target = targetStopLossPrice(forPresetPercent: percent) else { return }
+        message = nil
+        let formatted = Self.apiPriceNumber(target)
+        if draft.stopLossPriceText != formatted {
+            draft.stopLossPriceText = formatted
+        }
+    }
+
+    func isTakeProfitPresetSelected(_ percent: Decimal) -> Bool {
+        guard let target = targetTakeProfitPrice(forPresetPercent: percent),
+              let current = takeProfitPriceDecimal else {
+            return false
+        }
+        return current == target
+    }
+
+    func isStopLossPresetSelected(_ percent: Decimal) -> Bool {
+        guard let target = targetStopLossPrice(forPresetPercent: percent),
+              let current = stopLossPriceDecimal else {
+            return false
+        }
+        return current == target
+    }
+
+    private func targetTakeProfitPrice(forPresetPercent percent: Decimal) -> Decimal? {
+        guard percent > 0,
+              let base = limitPriceDecimal ?? defaultLimitReferencePrice ?? marketReferencePrice,
+              base > 0 else {
+            return nil
+        }
+
+        let minimumPrice = Decimal(string: "0.0001")!
+        switch draft.side {
+        case .buy:
+            let raw = base * (1 + percent)
+            let scale = raw >= 1 ? 2 : 4
+            let rounded = Self.rounded(raw, scale: scale, mode: .up)
+            return rounded > base ? rounded : Self.steppedPrice(from: base, steps: 1)
+        case .sell:
+            let raw = max(minimumPrice, base * (1 - percent))
+            let scale = raw >= 1 ? 2 : 4
+            let rounded = Self.rounded(raw, scale: scale, mode: .down)
+            return rounded < base ? max(minimumPrice, rounded) : Self.steppedPrice(from: base, steps: -1)
+        }
+    }
+
+    private func targetStopLossPrice(forPresetPercent percent: Decimal) -> Decimal? {
+        guard percent > 0,
+              let base = limitPriceDecimal ?? defaultLimitReferencePrice ?? marketReferencePrice,
+              base > 0 else {
+            return nil
+        }
+
+        let minimumPrice = Decimal(string: "0.0001")!
+        switch draft.side {
+        case .buy:
+            let raw = max(minimumPrice, base * (1 - percent))
+            let scale = raw >= 1 ? 2 : 4
+            let rounded = Self.rounded(raw, scale: scale, mode: .down)
+            return rounded < base ? max(minimumPrice, rounded) : Self.steppedPrice(from: base, steps: -1)
+        case .sell:
+            let raw = base * (1 + percent)
+            let scale = raw >= 1 ? 2 : 4
+            let rounded = Self.rounded(raw, scale: scale, mode: .up)
+            return rounded > base ? rounded : Self.steppedPrice(from: base, steps: 1)
+        }
+    }
+
+    private static func steppedPrice(from base: Decimal, steps: Int) -> Decimal {
+        let tick: Decimal
+        if base > 1 || (base == 1 && steps > 0) {
+            tick = Decimal(string: "0.01")!
+        } else if base == 1 && steps < 0 {
+            tick = Decimal(string: "0.01")!
+        } else {
+            tick = Decimal(string: "0.0001")!
+        }
+
+        let minimumPrice = Decimal(string: "0.0001")!
+        return max(minimumPrice, base + tick * Decimal(steps))
+    }
+
     func setExtendedHours(_ enabled: Bool) {
+        if enabled, draft.takeProfitStopLossEnabled {
+            return
+        }
         message = nil
         activeQuickFillPercent = nil
         var nextDraft = draft
@@ -1362,7 +1738,7 @@ final class TradeStore {
             } else if !(nextDraft.timeInForce == .day || nextDraft.timeInForce == .gtc) {
                 nextDraft.timeInForce = .day
             }
-            if !supportsExtendedHoursFractionalShares {
+            if !assetSupportsExtendedHoursFractionalShares {
                 if sizingMode == .notional {
                     sizingMode = .shares
                     nextDraft.notionalText = ""
@@ -1382,6 +1758,7 @@ final class TradeStore {
         var nextDraft = draft
         if !orderType.requiresLimitPrice {
             nextDraft.limitPriceText = ""
+            nextDraft.takeProfitStopLossEnabled = false
         }
         if draft != nextDraft {
             draft = nextDraft
@@ -1483,8 +1860,13 @@ final class TradeStore {
             rawQuantity = (buyBP * clampedPercent) / price
         case .sell:
             if availableSellQuantity > 0 {
-                scale = maxShareInputScale
-                rawQuantity = clampedPercent >= 1 ? availableSellQuantity : (availableSellQuantity * clampedPercent)
+                if clampedPercent >= 1, canLiquidateFractionalPositionOnSellMax {
+                    scale = 6
+                    rawQuantity = availableSellQuantity
+                } else {
+                    scale = maxShareInputScale
+                    rawQuantity = clampedPercent >= 1 ? availableSellQuantity : (availableSellQuantity * clampedPercent)
+                }
             } else if isShortSellModeActive,
                       let base = sellQuickFillQuantityBase,
                       base > 0 {
@@ -1796,6 +2178,17 @@ private extension OrderDraftError {
         switch self {
         case .missingSize:
             .missingInput
+        case .missingTakeProfitOrStopLoss:
+            .missingTakeProfitOrStopLoss
+        case .invalidTakeProfitPrice,
+             .invalidTakeProfitPriceIncrement,
+             .takeProfitMustBeAboveLimitPrice,
+             .takeProfitMustBeBelowLimitPrice,
+             .invalidStopLossPrice,
+             .invalidStopLossPriceIncrement,
+             .stopLossMustBeBelowLimitPrice,
+             .stopLossMustBeAboveLimitPrice:
+            .invalidTakeProfitStopLoss
         default:
             .generic
         }

@@ -47,8 +47,16 @@ struct OptionTradeView: View {
             }
             .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
             .padding(.bottom, 24)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                if focusedField != nil {
+                    focusedField = nil
+                }
+            }
         }
         .scrollDismissesKeyboard(.interactively)
+        .scrollBounceBehavior(focusedField == nil ? .basedOnSize : .always)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AppTheme.ColorToken.pageBackground.ignoresSafeArea())
         .navigationBarTitleDisplayMode(.inline)
@@ -83,31 +91,19 @@ struct OptionTradeView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if focusedField == nil {
-                OptionTradeActionSection(
-                    store: store,
-                    canUseAPI: app.canUseAlpacaAPI,
-                    review: reviewOrder
-                )
-                .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
-                .padding(.top, 8)
-                .padding(.bottom, 4)
-                .background(
-                    AppTheme.ColorToken.pageBackground
-                        .ignoresSafeArea(edges: .bottom)
-                )
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            } else {
-                OptionTradeKeyboardAccessoryBar(
-                    focusedField: $focusedField
-                )
-                .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
-                .padding(.top, 6)
-                .padding(.bottom, 10)
-                .transition(.opacity)
-            }
+            OptionTradeActionSection(
+                store: store,
+                canUseAPI: app.canUseAlpacaAPI,
+                review: reviewOrder
+            )
+            .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
+            .padding(.top, 8)
+            .padding(.bottom, 8)
+            .background(
+                AppTheme.ColorToken.pageBackground
+                    .ignoresSafeArea(edges: .bottom)
+            )
         }
-        .animation(.snappy(duration: 0.20), value: focusedField == nil)
         .task {
             store.updateLocale(app.appLanguage.locale)
             await store.load(app: app, force: true)
@@ -1027,76 +1023,6 @@ private enum OptionTradeInputLimit {
     static let priceMaxIntegerDigits = 4
 }
 
-private struct OptionTradeKeyboardAccessoryBar: View {
-    let focusedField: FocusState<OptionTradeFocusedField?>.Binding
-
-    @Environment(\.locale) private var locale
-
-    var body: some View {
-        if #available(iOS 26.0, *) {
-            GlassEffectContainer(spacing: 10) {
-                barContent
-            }
-        } else {
-            barContent
-        }
-    }
-
-    private var barContent: some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 4) {
-                fieldSwitchButton(
-                    title: L10n.Trade.limitPrice(locale: locale),
-                    field: .limitPrice
-                )
-
-                fieldSwitchButton(
-                    title: L10n.Trade.optionContracts(locale: locale),
-                    field: .contracts
-                )
-            }
-            .padding(4)
-            .modifier(AppGlassCapsuleModifier())
-
-            Spacer(minLength: 8)
-
-            Button {
-                TradeKeypadHaptics.selection()
-                focusedField.wrappedValue = nil
-            } label: {
-                Text(L10n.Trade.optionDone(locale: locale))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .padding(.horizontal, 18)
-                    .frame(height: 40)
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(TradeFlatPressButtonStyle())
-            .modifier(AppGlassCapsuleModifier())
-        }
-    }
-
-    private func fieldSwitchButton(title: String, field: OptionTradeFocusedField) -> some View {
-        let isSelected = focusedField.wrappedValue == field
-        return Button {
-            TradeKeypadHaptics.selection()
-            focusedField.wrappedValue = field
-        } label: {
-            Text(title)
-                .font(.subheadline.weight(isSelected ? .semibold : .medium))
-                .foregroundStyle(isSelected ? .primary : .secondary)
-                .padding(.horizontal, 14)
-                .frame(height: 32)
-                .background(
-                    isSelected ? Color(.tertiarySystemFill) : Color.clear,
-                    in: Capsule()
-                )
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 private struct OptionTradeIntentMenu: View {
     let store: OptionTradeStore
 
@@ -1222,6 +1148,7 @@ private struct OptionTradePriceCard: View {
     let focusedField: FocusState<OptionTradeFocusedField?>.Binding
 
     @Environment(\.locale) private var locale
+    @State private var selectedBookChip: OptionTradePriceFillSource?
 
     var body: some View {
         VStack(spacing: 14) {
@@ -1247,6 +1174,7 @@ private struct OptionTradePriceCard: View {
                     accessibilityLabel: L10n.Trade.limitDecreasePrice(locale: locale)
                 ) {
                     TradeKeypadHaptics.keyTap()
+                    selectedBookChip = nil
                     store.stepLimitPrice(steps: -1)
                 }
                 .disabled(!canStepPrice)
@@ -1278,6 +1206,7 @@ private struct OptionTradePriceCard: View {
                     accessibilityLabel: L10n.Trade.limitIncreasePrice(locale: locale)
                 ) {
                     TradeKeypadHaptics.keyTap()
+                    selectedBookChip = nil
                     store.stepLimitPrice(steps: 1)
                 }
                 .disabled(!canStepPrice)
@@ -1288,30 +1217,39 @@ private struct OptionTradePriceCard: View {
                     title: L10n.Trade.limitBid(locale: locale),
                     price: store.bidPrice,
                     currencyCode: store.currencyCode,
+                    isSelected: selectedBookChip == .bid,
                     priceFormatter: OptionTradeFormat.optionPrice
                 ) {
                     TradeKeypadHaptics.selection()
+                    selectedBookChip = .bid
                     store.selectPrice(.bid)
+                    focusedField.wrappedValue = nil
                 }
 
                 TradeLimitBookChip(
                     title: L10n.Trade.limitMid(locale: locale),
                     price: store.midPrice ?? store.defaultLimitReferencePrice,
                     currencyCode: store.currencyCode,
+                    isSelected: selectedBookChip == .mid,
                     priceFormatter: OptionTradeFormat.optionPrice
                 ) {
                     TradeKeypadHaptics.selection()
+                    selectedBookChip = .mid
                     store.selectPrice(.mid)
+                    focusedField.wrappedValue = nil
                 }
 
                 TradeLimitBookChip(
                     title: L10n.Trade.limitAsk(locale: locale),
                     price: store.askPrice,
                     currencyCode: store.currencyCode,
+                    isSelected: selectedBookChip == .ask,
                     priceFormatter: OptionTradeFormat.optionPrice
                 ) {
                     TradeKeypadHaptics.selection()
+                    selectedBookChip = .ask
                     store.selectPrice(.ask)
+                    focusedField.wrappedValue = nil
                 }
             }
         }
@@ -1331,7 +1269,10 @@ private struct OptionTradePriceCard: View {
     private var limitPriceBinding: Binding<String> {
         Binding(
             get: { store.draft.limitPriceText },
-            set: { store.setLimitPriceText($0) }
+            set: {
+                selectedBookChip = nil
+                store.setLimitPriceText($0)
+            }
         )
     }
 
@@ -1680,10 +1621,6 @@ private struct OptionTradeConfirmationSheet: View {
 
     private var detailItems: [AppSheetInfoItem] {
         [
-            AppSheetInfoItem(
-                title: L10n.Trade.confirmEnvironment(locale: locale),
-                value: snapshot.environment.titleText(locale: locale)
-            ),
             AppSheetInfoItem(
                 title: L10n.Trade.optionContractSymbol(locale: locale),
                 value: snapshot.descriptor.symbol,

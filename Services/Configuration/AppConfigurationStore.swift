@@ -61,6 +61,14 @@ enum AppConfigurationKeys {
         )
     }
 
+    enum Trading {
+        static let allowsFractionalShares = AppConfigurationKey<Bool>(
+            namespace: "trading",
+            name: "allows_fractional_shares",
+            defaultValue: true
+        )
+    }
+
     enum Integrations {
         static let logoDevAPIKey = AppConfigurationKey<String>(
             namespace: "integrations.logo_dev",

@@ -66,6 +66,14 @@ final class AppModel: AssetDetailServicing {
             )
         }
     }
+    var allowsFractionalShares = true {
+        didSet {
+            services.configurationStore.setValue(
+                allowsFractionalShares,
+                for: AppConfigurationKeys.Trading.allowsFractionalShares
+            )
+        }
+    }
     var favoriteMarketSymbols: [String] = []
     var favoriteMarketAssetBySymbol: [String: AlpacaAsset] = [:]
     var favoriteMarketQuotesBySymbol: [String: MarketActiveSymbol] = [:]
@@ -118,6 +126,7 @@ final class AppModel: AssetDetailServicing {
         self.logoDevAPIKey = configurationStore.value(for: AppConfigurationKeys.Integrations.logoDevAPIKey)
         self.isLogoDevEnabled = configurationStore.value(for: AppConfigurationKeys.Integrations.isLogoDevEnabled)
         self.showsChartTradeMarkers = configurationStore.value(for: AppConfigurationKeys.Chart.showsTradeMarkers)
+        self.allowsFractionalShares = configurationStore.value(for: AppConfigurationKeys.Trading.allowsFractionalShares)
         self.notificationPreferences = AppNotificationPreferences.load(from: configurationStore)
         self.liveActivitySettings = LiveActivitySettings.load(from: configurationStore)
 

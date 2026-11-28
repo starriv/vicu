@@ -804,13 +804,20 @@ private struct OrderActionList: View {
     let onReplacePrice: (AlpacaOrder, AlpacaOrderPriceField) -> Void
     @State private var selectedOrder: SelectedActionOrder?
 
+    private var hasActionableRow: Bool {
+        orders.contains { $0.hasRowActions }
+    }
+
     var body: some View {
         LazyVStack(spacing: 0) {
             let lastID = orders.last?.id
+            let reservesActionSlot = hasActionableRow
 
             ForEach(orders) { order in
                 OrderListRow(
                     order: order,
+                    siblingOrders: orders,
+                    reservesActionSlot: reservesActionSlot,
                     onSelect: {
                         selectedOrder = SelectedActionOrder(order: order)
                     },
@@ -842,6 +849,8 @@ private struct OrderListRow: View {
     @Environment(\.locale) private var locale
 
     let order: AlpacaOrder
+    let siblingOrders: [AlpacaOrder]
+    let reservesActionSlot: Bool
     let onSelect: () -> Void
     let onCancelRequested: () -> Void
     let onReplacePrice: (AlpacaOrderPriceField) -> Void
@@ -862,6 +871,10 @@ private struct OrderListRow: View {
         OrderSessionKind.resolve(for: order)
     }
 
+    private var bracketRole: OrderBracketRole? {
+        OrderBracketRole.resolve(for: order, in: siblingOrders)
+    }
+
     private var logoSymbol: String {
         if order.assetClass?.lowercased() == "us_option" || order.symbol.count > 10 {
             let descriptor = OptionContractDescriptor(symbol: order.symbol)
@@ -873,9 +886,20 @@ private struct OrderListRow: View {
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
+        HStack(alignment: .center, spacing: 10) {
             Button(action: onSelect) {
-                rowSummary
+                HStack(alignment: .center, spacing: 10) {
+                    rowSummary
+
+                    if !order.hasRowActions {
+                        Image(systemName: "chevron.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                            .frame(width: reservesActionSlot ? 44 : nil, alignment: .center)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .contentShape(Rectangle())
             }
             .buttonStyle(AppSheetPressButtonStyle())
 
@@ -893,7 +917,12 @@ private struct OrderListRow: View {
 
     private var rowSummary: some View {
         HStack(alignment: .center, spacing: 12) {
-            SymbolLogoView(symbol: logoSymbol, size: 38)
+            SymbolLogoView(
+                symbol: logoSymbol,
+                size: 38,
+                assetClass: order.assetClass,
+                assetCategory: PositionAssetCategory(symbol: order.symbol, assetClass: order.assetClass)
+            )
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -907,6 +936,10 @@ private struct OrderListRow: View {
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(sideTint)
                         .lineLimit(1)
+
+                    if let bracketRole {
+                        OrderBracketRoleBadgeView(role: bracketRole, locale: locale)
+                    }
 
                     if let sessionKind {
                         OrderSessionBadgeView(session: sessionKind, locale: locale)
@@ -946,15 +979,7 @@ private struct OrderListRow: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-
-            if !order.hasRowActions {
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
-            }
         }
-        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 
@@ -1104,7 +1129,7 @@ private struct OrderRowActionMenuLabel: View {
 
     var body: some View {
         Image(systemName: "ellipsis")
-            .font(.system(size: 16, weight: .semibold))
+            .font(.system(size: 15, weight: .semibold))
             .foregroundStyle(isEnabled ? Color.secondary : Color(.tertiaryLabel))
             .frame(width: 32, height: 32)
             .background(Color(.tertiarySystemFill).opacity(isEnabled ? 0.9 : 0.45), in: Circle())

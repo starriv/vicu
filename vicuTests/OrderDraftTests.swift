@@ -53,6 +53,136 @@ final class OrderDraftTests: XCTestCase {
         XCTAssertEqual(payload.qty, "5")
         XCTAssertEqual(payload.limit_price, "150.5")
         XCTAssertEqual(payload.time_in_force, "gtc")
+        XCTAssertNil(payload.order_class)
+        XCTAssertNil(payload.take_profit)
+        XCTAssertNil(payload.stop_loss)
+    }
+
+    func testValidLimitBuyBracketOrderPayload() throws {
+        var draft = OrderDraft()
+        draft.symbol = "AAPL"
+        draft.side = .buy
+        draft.orderType = .limit
+        draft.timeInForce = .gtc
+        draft.quantityText = "10"
+        draft.limitPriceText = "200.00"
+        draft.takeProfitStopLossEnabled = true
+        draft.takeProfitPriceText = "220.00"
+        draft.stopLossPriceText = "190.00"
+
+        let payload = try draft.requestPayload()
+        XCTAssertEqual(payload.order_class, "bracket")
+        XCTAssertEqual(payload.take_profit, AlpacaTakeProfitRequest(limit_price: "220"))
+        XCTAssertEqual(payload.stop_loss, AlpacaStopLossRequest(stop_price: "190", limit_price: nil))
+        XCTAssertNil(payload.extended_hours)
+    }
+
+    func testValidLimitBuyOTOTakeProfitOnlyPayload() throws {
+        var draft = OrderDraft()
+        draft.symbol = "AAPL"
+        draft.side = .buy
+        draft.orderType = .limit
+        draft.timeInForce = .day
+        draft.quantityText = "5"
+        draft.limitPriceText = "200"
+        draft.takeProfitStopLossEnabled = true
+        draft.takeProfitPriceText = "215.50"
+
+        let payload = try draft.requestPayload()
+        XCTAssertEqual(payload.order_class, "oto")
+        XCTAssertEqual(payload.take_profit, AlpacaTakeProfitRequest(limit_price: "215.5"))
+        XCTAssertNil(payload.stop_loss)
+    }
+
+    func testValidLimitBuyOTOStopLossOnlyPayload() throws {
+        var draft = OrderDraft()
+        draft.symbol = "AAPL"
+        draft.side = .buy
+        draft.orderType = .limit
+        draft.timeInForce = .day
+        draft.quantityText = "5"
+        draft.limitPriceText = "200"
+        draft.takeProfitStopLossEnabled = true
+        draft.stopLossPriceText = "192.25"
+
+        let payload = try draft.requestPayload()
+        XCTAssertEqual(payload.order_class, "oto")
+        XCTAssertNil(payload.take_profit)
+        XCTAssertEqual(payload.stop_loss, AlpacaStopLossRequest(stop_price: "192.25", limit_price: nil))
+    }
+
+    func testValidLimitShortSellBracketOrderPayload() throws {
+        var draft = OrderDraft()
+        draft.symbol = "NVDA"
+        draft.side = .sell
+        draft.orderType = .limit
+        draft.timeInForce = .day
+        draft.quantityText = "10"
+        draft.limitPriceText = "120"
+        draft.takeProfitStopLossEnabled = true
+        draft.takeProfitPriceText = "108"
+        draft.stopLossPriceText = "126"
+
+        let payload = try draft.requestPayload()
+        XCTAssertEqual(payload.order_class, "bracket")
+        XCTAssertEqual(payload.take_profit, AlpacaTakeProfitRequest(limit_price: "108"))
+        XCTAssertEqual(payload.stop_loss, AlpacaStopLossRequest(stop_price: "126", limit_price: nil))
+    }
+
+    func testLimitTakeProfitStopLossValidationErrors() {
+        var base = OrderDraft()
+        base.symbol = "AAPL"
+        base.side = .buy
+        base.orderType = .limit
+        base.timeInForce = .day
+        base.quantityText = "10"
+        base.limitPriceText = "200"
+        base.takeProfitStopLossEnabled = true
+
+        // Missing both TP and SL
+        XCTAssertThrowsError(try base.requestPayload()) { error in
+            guard case OrderDraftError.missingTakeProfitOrStopLoss = error else {
+                return XCTFail("Expected missingTakeProfitOrStopLoss, got \(error)")
+            }
+        }
+
+        // Buy TP must be strictly above limit
+        var badBuyTP = base
+        badBuyTP.takeProfitPriceText = "200"
+        XCTAssertThrowsError(try badBuyTP.requestPayload()) { error in
+            guard case OrderDraftError.takeProfitMustBeAboveLimitPrice = error else {
+                return XCTFail("Expected takeProfitMustBeAboveLimitPrice, got \(error)")
+            }
+        }
+
+        // Buy SL must be strictly below limit
+        var badBuySL = base
+        badBuySL.stopLossPriceText = "205"
+        XCTAssertThrowsError(try badBuySL.requestPayload()) { error in
+            guard case OrderDraftError.stopLossMustBeBelowLimitPrice = error else {
+                return XCTFail("Expected stopLossMustBeBelowLimitPrice, got \(error)")
+            }
+        }
+
+        // Extended hours incompatible
+        var extendedDraft = base
+        extendedDraft.extendedHours = true
+        extendedDraft.takeProfitPriceText = "210"
+        XCTAssertThrowsError(try extendedDraft.requestPayload()) { error in
+            guard case OrderDraftError.takeProfitStopLossIncompatibleWithExtendedHours = error else {
+                return XCTFail("Expected takeProfitStopLossIncompatibleWithExtendedHours, got \(error)")
+            }
+        }
+
+        // Whole shares required
+        var fractionalDraft = base
+        fractionalDraft.quantityText = "2.5"
+        fractionalDraft.takeProfitPriceText = "210"
+        XCTAssertThrowsError(try fractionalDraft.requestPayload()) { error in
+            guard case OrderDraftError.takeProfitStopLossRequiresWholeShares = error else {
+                return XCTFail("Expected takeProfitStopLossRequiresWholeShares, got \(error)")
+            }
+        }
     }
 
     func testExtendedHoursRequiresLimitOrder() throws {
@@ -1054,6 +1184,15 @@ final class TradeStoreEstimationTests: XCTestCase {
         XCTAssertEqual(store.draft.quantityText, "")
     }
 
+    func testTradeInputFormatSanitizeDropsFractionForWholeNumberFields() {
+        XCTAssertEqual(TradeInputFormat.sanitize("10.5", maxFractionDigits: 0), "10")
+        XCTAssertEqual(TradeInputFormat.sanitize("1,5", maxFractionDigits: 0), "1")
+        XCTAssertEqual(TradeInputFormat.sanitize("12.", maxFractionDigits: 0), "12")
+        XCTAssertEqual(TradeInputFormat.sanitize("10.5", maxFractionDigits: 6), "10.5")
+        XCTAssertEqual(TradeInputFormat.sanitizePrice("12.345"), "12.34")
+        XCTAssertEqual(TradeInputFormat.sanitizePrice("0,12345"), "0.1234")
+    }
+
     func testTradeInputFormatKeyApplicationAndDisplayGrouping() {
         var text = ""
         text = TradeInputFormat.applyKey(.digit("1"), to: text, maxFractionDigits: 2)
@@ -1200,6 +1339,135 @@ final class TradeStoreEstimationTests: XCTestCase {
         XCTAssertTrue(store.draft.extendedHours)
         XCTAssertEqual(store.draft.limitPriceText, "")
         XCTAssertTrue(store.validation.canSubmit)
+    }
+
+    func testLimitOrderTakeProfitStopLossStoreWorkflow() {
+        let seed = TradeSeedContext(
+            account: makeAccount(buyingPower: "5000.00"),
+            asset: makeAsset(fractionable: true),
+            latestQuote: makeQuote(bid: 199.98, ask: 200.02),
+            latestTrade: makeTrade(price: 200.00)
+        )
+        let store = TradeStore(symbol: "AAPL", side: .buy, orderType: .limit, sizingMode: .shares, seed: seed)
+        store.setLimitPriceText("200")
+        store.setLimitQuantityText("3.5")
+        store.setExtendedHours(true)
+
+        XCTAssertTrue(store.canUseTakeProfitStopLoss)
+
+        // Enabling TP/SL disables extended hours, floors fractional qty to whole shares, and locks input scale to 0
+        store.setTakeProfitStopLossEnabled(true)
+        XCTAssertTrue(store.draft.takeProfitStopLossEnabled)
+        XCTAssertFalse(store.draft.extendedHours)
+        XCTAssertEqual(store.draft.quantityText, "3")
+        XCTAssertEqual(store.maxShareInputScale, 0)
+        XCTAssertEqual(store.validation.firstIssue?.kind, .missingTakeProfitOrStopLoss)
+
+        // Extended hours cannot be re-enabled while TP/SL is active
+        store.setExtendedHours(true)
+        XCTAssertFalse(store.draft.extendedHours)
+
+        // Applying TP (+10%) and SL (-5%) presets computes exact prices, P&L, and 2:1 R/R
+        store.applyTakeProfitPreset(percent: Decimal(string: "0.10")!)
+        store.applyStopLossPreset(percent: Decimal(string: "0.05")!)
+        XCTAssertEqual(store.draft.takeProfitPriceText, "220")
+        XCTAssertEqual(store.draft.stopLossPriceText, "190")
+        XCTAssertTrue(store.isTakeProfitPresetSelected(Decimal(string: "0.10")!))
+        XCTAssertTrue(store.isStopLossPresetSelected(Decimal(string: "0.05")!))
+        XCTAssertEqual(store.estimatedTakeProfitPnL, Decimal(60))
+        XCTAssertEqual(store.estimatedStopLossPnL, Decimal(-30))
+        XCTAssertEqual(store.takeProfitStopLossRiskRewardRatio, Decimal(2))
+        XCTAssertTrue(store.validation.canSubmit, "Bracket limit order should be valid: \(store.validation.errors)")
+
+        // Stepping TP and SL uses $0.01 ticks above $1
+        store.stepTakeProfitPrice(steps: 1)
+        XCTAssertEqual(store.draft.takeProfitPriceText, "220.01")
+        store.stepStopLossPrice(steps: -1)
+        XCTAssertEqual(store.draft.stopLossPriceText, "189.99")
+
+        // Switching to market clears TP/SL state
+        store.prepareMarketOrder()
+        XCTAssertFalse(store.draft.takeProfitStopLossEnabled)
+    }
+
+    func testWholeSharePreferenceFloorsQuickFillAndAllowsSellMaxDustLiquidation() {
+        let buySeed = TradeSeedContext(
+            account: makeAccount(buyingPower: "1000.00"),
+            asset: makeAsset(fractionable: true),
+            latestQuote: makeQuote(bid: 199.98, ask: 200.00),
+            latestTrade: makeTrade(price: 200.00)
+        )
+        let buyStore = TradeStore(
+            symbol: "AAPL",
+            side: .buy,
+            orderType: .limit,
+            sizingMode: .shares,
+            allowsFractionalShares: false,
+            seed: buySeed
+        )
+        buyStore.setLimitPriceText("200")
+        XCTAssertEqual(buyStore.maxShareInputScale, 0)
+        XCTAssertFalse(buyStore.canUseNotionalSizing)
+
+        // 50% of $1000 at $200 = 2.5 shares -> floors to whole 2 shares
+        buyStore.fillQuickAmount(percent: Decimal(string: "0.50")!)
+        XCTAssertEqual(buyStore.draft.quantityText, "2")
+        XCTAssertTrue(buyStore.validation.canSubmit)
+
+        // Market order keeps shares <-> amount (notional) toggle available while flooring both shares and USD amount to whole shares
+        buyStore.prepareMarketOrder()
+        XCTAssertTrue(buyStore.canUseNotionalSizing)
+        XCTAssertEqual(buyStore.maxShareInputScale, 0)
+        buyStore.fillQuickAmount(percent: Decimal(string: "0.50")!)
+        XCTAssertEqual(buyStore.draft.quantityText, "2")
+        buyStore.toggleSizingMode()
+        XCTAssertEqual(buyStore.sizingMode, .notional)
+
+        // Entering $550 at $200 estimates 2 whole shares and submits qty = "2" (not notional)
+        buyStore.setSimpleInputText("550")
+        XCTAssertEqual(buyStore.estimatedQuantity, Decimal(2))
+        let wireWhole = buyStore.resolvedSubmissionDraft(for: buyStore.draft)
+        XCTAssertEqual(wireWhole.quantityText, "2")
+        XCTAssertEqual(wireWhole.notionalText, "")
+        XCTAssertTrue(buyStore.validation.canSubmit)
+
+        // Entering the full $1000 at $200 sizes against the +3% protective price ($206): 4 shares, not 5,
+        // so a market fill that ticks up cannot exceed the entered amount or cash buying power.
+        buyStore.setSimpleInputText("1000")
+        XCTAssertEqual(buyStore.estimatedQuantity, Decimal(4))
+        XCTAssertEqual(buyStore.resolvedSubmissionDraft(for: buyStore.draft).quantityText, "4")
+
+        // Entering $100 at $200 estimates 0 whole shares and blocks submission with notionalBelowOneShare
+        buyStore.setSimpleInputText("100")
+        XCTAssertEqual(buyStore.estimatedQuantity, Decimal(0))
+        XCTAssertEqual(buyStore.validation.firstIssue?.kind, .notionalBelowOneShare)
+        XCTAssertFalse(buyStore.validation.canSubmit)
+
+        // Selling an existing fractional position (10.3542 shares) with fractional disabled:
+        // 50% floors to whole 5 shares, while Max (100%) still liquidates full 10.3542 shares.
+        let sellSeed = TradeSeedContext(
+            account: makeAccount(buyingPower: "1000.00"),
+            asset: makeAsset(fractionable: true),
+            position: makePosition(quantity: "10.3542", quantityAvailable: "10.3542", currentPrice: "200.00"),
+            latestQuote: makeQuote(bid: 200.00, ask: 200.02),
+            latestTrade: makeTrade(price: 200.00)
+        )
+        let sellStore = TradeStore(
+            symbol: "AAPL",
+            side: .sell,
+            orderType: .market,
+            sizingMode: .shares,
+            allowsFractionalShares: false,
+            seed: sellSeed
+        )
+        XCTAssertTrue(sellStore.canLiquidateFractionalPositionOnSellMax)
+
+        sellStore.fillQuickAmount(percent: Decimal(string: "0.50")!)
+        XCTAssertEqual(sellStore.draft.quantityText, "5")
+
+        sellStore.fillQuickAmount(percent: Decimal(string: "1.0")!)
+        XCTAssertEqual(sellStore.draft.quantityText, "10.3542")
+        XCTAssertTrue(sellStore.validation.canSubmit)
     }
 
     func testOptionTradeStorePrecisionSteppingAndContractQuickFill() throws {
@@ -1738,5 +2006,157 @@ final class OrderPerformanceLedgerTests: XCTestCase {
         XCTAssertEqual(targetPrice, Decimal(100))
         XCTAssertEqual(currentPrice, Decimal(105))
         XCTAssertEqual(gapPercent, 0.05, accuracy: 0.0001)
+    }
+
+    func testOrderDisplayLocalizesHeldAndExtendedStatusesAndOrderClass() {
+        let zh = Locale(identifier: "zh-Hans")
+        let en = Locale(identifier: "en")
+
+        XCTAssertEqual(OrderDisplay.statusText("held", locale: zh), "待触发")
+        XCTAssertEqual(OrderDisplay.statusText("held", locale: en), "Held")
+        XCTAssertEqual(OrderDisplay.statusText("pending_cancel", locale: zh), "撤单中")
+        XCTAssertEqual(OrderDisplay.statusText("pending_replace", locale: zh), "改单中")
+        XCTAssertEqual(OrderDisplay.statusText("replaced", locale: zh), "已改单")
+        XCTAssertEqual(OrderDisplay.statusText("stopped", locale: zh), "已挂起")
+        XCTAssertEqual(OrderDisplay.statusText("suspended", locale: zh), "已暂停")
+        XCTAssertEqual(OrderDisplay.statusText("accepted_for_bidding", locale: zh), "已受理")
+        XCTAssertEqual(OrderDisplay.statusText("calculated", locale: zh), "已受理")
+
+        XCTAssertEqual(OrderDisplay.orderClassTextIfPresent("bracket", locale: zh), "止盈止损单")
+        XCTAssertEqual(OrderDisplay.orderClassTextIfPresent("oco", locale: en), "OCO")
+        XCTAssertEqual(OrderDisplay.orderClassTextIfPresent("oto", locale: en), "OTO")
+        XCTAssertEqual(OrderDisplay.orderClassTextIfPresent("simple", locale: en), "Simple")
+    }
+
+    func testOrderBracketRoleResolvesNestedFlattenedOCOAndSimpleOrders() {
+        func makeBracketOrder(
+            id: String,
+            side: String,
+            type: String,
+            status: String,
+            orderClass: String?,
+            positionIntent: String? = nil,
+            quantity: String = "71",
+            createdAt: String = "2026-11-28T16:51:00Z",
+            legs: [AlpacaOrder]? = nil
+        ) -> AlpacaOrder {
+            AlpacaOrder(
+                id: id,
+                clientOrderID: nil,
+                createdAt: createdAt,
+                updatedAt: createdAt,
+                submittedAt: createdAt,
+                filledAt: status == "filled" ? createdAt : nil,
+                expiredAt: nil,
+                canceledAt: nil,
+                failedAt: nil,
+                replacedAt: nil,
+                replacedBy: nil,
+                replaces: nil,
+                assetID: nil,
+                symbol: "NVDA",
+                assetClass: "us_equity",
+                quantity: quantity,
+                filledQuantity: status == "filled" ? quantity : "0",
+                filledAveragePrice: status == "filled" ? "149.22" : nil,
+                notional: nil,
+                orderClass: orderClass,
+                orderType: type,
+                side: side,
+                type: type,
+                positionIntent: positionIntent,
+                timeInForce: "gtc",
+                limitPrice: type == "limit" ? "156.71" : nil,
+                stopPrice: type == "stop" ? "141.77" : nil,
+                status: status,
+                extendedHours: false,
+                legs: legs,
+                trailPercent: nil,
+                trailPrice: nil,
+                highWaterMark: nil,
+                subtag: nil,
+                source: nil,
+                expiresAt: nil
+            )
+        }
+
+        // 1. Flattened bracket triplet where Alpaca leaves child `orderClass` blank ("")
+        let entry = makeBracketOrder(
+            id: "entry-1",
+            side: "buy",
+            type: "limit",
+            status: "filled",
+            orderClass: "bracket",
+            positionIntent: "buy_to_open"
+        )
+        let takeProfit = makeBracketOrder(
+            id: "tp-1",
+            side: "sell",
+            type: "limit",
+            status: "accepted",
+            orderClass: "",
+            positionIntent: "sell_to_close"
+        )
+        let stopLoss = makeBracketOrder(
+            id: "sl-1",
+            side: "sell",
+            type: "stop",
+            status: "held",
+            orderClass: "",
+            positionIntent: "sell_to_close"
+        )
+        let flattened = [takeProfit, entry, stopLoss]
+        XCTAssertEqual(OrderBracketRole.resolve(for: entry, in: flattened), .bracketEntry)
+        XCTAssertEqual(OrderBracketRole.resolve(for: takeProfit, in: flattened), .takeProfit)
+        XCTAssertEqual(OrderBracketRole.resolve(for: stopLoss, in: flattened), .stopLoss)
+
+        // 2. Flattened bracket triplet where all 3 carry `orderClass: "bracket"` and nil `positionIntent`
+        let entryNoIntent = makeBracketOrder(id: "e2", side: "buy", type: "limit", status: "filled", orderClass: "bracket")
+        let tpNoIntent = makeBracketOrder(id: "tp2", side: "sell", type: "limit", status: "accepted", orderClass: "bracket")
+        let slNoIntent = makeBracketOrder(id: "sl2", side: "sell", type: "stop", status: "held", orderClass: "bracket")
+        let noIntentGroup = [tpNoIntent, entryNoIntent, slNoIntent]
+        XCTAssertEqual(OrderBracketRole.resolve(for: entryNoIntent, in: noIntentGroup), .bracketEntry)
+        XCTAssertEqual(OrderBracketRole.resolve(for: tpNoIntent, in: noIntentGroup), .takeProfit)
+        XCTAssertEqual(OrderBracketRole.resolve(for: slNoIntent, in: noIntentGroup), .stopLoss)
+
+        // 3. Nested parent order (from `nested=true` detail fetch)
+        let nestedParent = makeBracketOrder(
+            id: "parent-nested",
+            side: "buy",
+            type: "limit",
+            status: "filled",
+            orderClass: "bracket",
+            positionIntent: "buy_to_open",
+            legs: [takeProfit, stopLoss]
+        )
+        XCTAssertEqual(OrderBracketRole.resolve(for: nestedParent, in: []), .bracketEntry)
+
+        // 4. OCO pair
+        let ocoTP = makeBracketOrder(id: "oco-tp", side: "sell", type: "limit", status: "accepted", orderClass: "oco")
+        let ocoSL = makeBracketOrder(id: "oco-sl", side: "sell", type: "stop", status: "held", orderClass: "oco")
+        XCTAssertEqual(OrderBracketRole.resolve(for: ocoTP, in: [ocoTP, ocoSL]), .takeProfit)
+        XCTAssertEqual(OrderBracketRole.resolve(for: ocoSL, in: [ocoTP, ocoSL]), .stopLoss)
+
+        // 5. Plain standalone orders must NOT receive bracket badges
+        let plainBuy = makeBracketOrder(
+            id: "plain-buy",
+            side: "buy",
+            type: "limit",
+            status: "filled",
+            orderClass: "simple",
+            positionIntent: "buy_to_open",
+            createdAt: "2026-11-28T17:10:00Z"
+        )
+        let plainSell = makeBracketOrder(
+            id: "plain-sell",
+            side: "sell",
+            type: "limit",
+            status: "accepted",
+            orderClass: "simple",
+            positionIntent: "sell_to_close",
+            createdAt: "2026-11-28T17:10:03Z"
+        )
+        XCTAssertNil(OrderBracketRole.resolve(for: plainBuy, in: [plainBuy, plainSell]))
+        XCTAssertNil(OrderBracketRole.resolve(for: plainSell, in: [plainBuy, plainSell]))
     }
 }

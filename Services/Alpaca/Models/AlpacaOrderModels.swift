@@ -82,6 +82,15 @@ struct AlpacaOrder: Codable, Identifiable, Sendable {
     }
 }
 
+struct AlpacaTakeProfitRequest: Encodable, Equatable, Sendable {
+    let limit_price: String
+}
+
+struct AlpacaStopLossRequest: Encodable, Equatable, Sendable {
+    let stop_price: String
+    let limit_price: String?
+}
+
 struct AlpacaOrderRequest: Encodable, Sendable {
     let symbol: String
     let qty: String?
@@ -96,6 +105,9 @@ struct AlpacaOrderRequest: Encodable, Sendable {
     let trail_percent: String?
     let extended_hours: Bool?
     let client_order_id: String?
+    let order_class: String?
+    let take_profit: AlpacaTakeProfitRequest?
+    let stop_loss: AlpacaStopLossRequest?
 }
 
 struct AlpacaReplaceOrderRequest: Encodable, Sendable {

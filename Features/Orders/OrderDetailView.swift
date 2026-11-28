@@ -204,6 +204,7 @@ struct OrderDetailView: View {
                         order: order,
                         companyName: resolvedCompanyName,
                         reservesCompanyNameLine: reservesCompanyNameLine,
+                        bracketRole: OrderBracketRole.resolve(for: order, in: mergedSymbolOrders),
                         locale: locale
                     )
                     .padding(.top, 8)
@@ -227,6 +228,14 @@ struct OrderDetailView: View {
                     }
 
                     OrderDetailCard(fields: primaryFields)
+
+                    if let legs = order.legs, !legs.isEmpty {
+                        OrderDetailLinkedLegsCard(
+                            parentOrder: order,
+                            legs: legs,
+                            locale: locale
+                        )
+                    }
 
                     if !additionalFields.isEmpty {
                         OrderDisclosureCard(
@@ -370,6 +379,22 @@ struct OrderDetailView: View {
             ))
         }
 
+        if let takeProfitLegPrice = attachedTakeProfitPrice {
+            fields.append(OrderDetailField(
+                id: "takeProfitPrice",
+                title: L10n.Orders.Detail.takeProfitPrice,
+                value: takeProfitLegPrice
+            ))
+        }
+
+        if let stopLossLegPrice = attachedStopLossPrice {
+            fields.append(OrderDetailField(
+                id: "stopLossPrice",
+                title: L10n.Orders.Detail.stopLossPrice,
+                value: stopLossLegPrice
+            ))
+        }
+
         if let avgPrice = OrderDisplay.moneyIfPresent(order.filledAveragePrice) {
             fields.append(OrderDetailField(
                 id: "averageFillPrice",
@@ -475,7 +500,7 @@ struct OrderDetailView: View {
             textField(id: "assetClass", title: L10n.Orders.Detail.assetClass, value: OrderDisplay.assetClassTextIfPresent(order.assetClass, locale: locale)),
             apiField(id: "source", title: L10n.Orders.Detail.source, value: order.source),
             textField(id: "positionIntent", title: L10n.Orders.Detail.positionIntent, value: OrderDisplay.positionIntentTextIfPresent(order.positionIntent, locale: locale)),
-            apiField(id: "orderClass", title: L10n.Orders.Detail.orderClass, value: order.orderClass),
+            textField(id: "orderClass", title: L10n.Orders.Detail.orderClass, value: OrderDisplay.orderClassTextIfPresent(order.orderClass, locale: locale)),
             moneyField(id: "trailPrice", title: L10n.Orders.Detail.trailPrice, value: order.trailPrice),
             percentField(id: "trailPercent", title: L10n.Orders.Detail.trailPercent, value: order.trailPercent),
             moneyField(id: "highWaterMark", title: L10n.Orders.Detail.highWaterMark, value: order.highWaterMark),
@@ -497,6 +522,29 @@ struct OrderDetailView: View {
         }
 
         return false
+    }
+
+    private var attachedTakeProfitPrice: String? {
+        guard let legs = order.legs else { return nil }
+        for leg in legs {
+            let legType = (leg.type ?? leg.orderType ?? "").lowercased()
+            if legType == "limit", let price = OrderDisplay.moneyIfPresent(leg.limitPrice) {
+                return price
+            }
+        }
+        return nil
+    }
+
+    private var attachedStopLossPrice: String? {
+        guard let legs = order.legs else { return nil }
+        for leg in legs {
+            let legType = (leg.type ?? leg.orderType ?? "").lowercased()
+            if (legType == "stop" || legType == "stop_limit"),
+               let price = OrderDisplay.moneyIfPresent(leg.stopPrice) {
+                return price
+            }
+        }
+        return nil
     }
 
     private var legsField: OrderDetailField? {
@@ -1329,6 +1377,7 @@ private struct OrderDetailHeroHeader: View {
     let order: AlpacaOrder
     let companyName: String?
     let reservesCompanyNameLine: Bool
+    var bracketRole: OrderBracketRole? = nil
     let locale: Locale
     var isPlaceholder: Bool = false
 
@@ -1374,6 +1423,10 @@ private struct OrderDetailHeroHeader: View {
                 Text(OrderDisplay.sideText(order.side, locale: locale))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(isPlaceholder ? Color.secondary : OrderDisplay.sideTint(order.side))
+
+                if let bracketRole, !isPlaceholder {
+                    OrderBracketRoleBadgeView(role: bracketRole, locale: locale)
+                }
 
                 if let sessionKind, !isPlaceholder {
                     OrderSessionBadgeView(session: sessionKind, locale: locale)
@@ -1814,6 +1867,121 @@ private struct OrderDetailCard: View {
     }
 }
 
+private struct OrderDetailLinkedLegsCard: View {
+    let parentOrder: AlpacaOrder
+    let legs: [AlpacaOrder]
+    let locale: Locale
+
+    private var siblingContext: [AlpacaOrder] {
+        [parentOrder] + legs
+    }
+
+    private var sortedLegs: [AlpacaOrder] {
+        legs.sorted { sortRank(for: $0) < sortRank(for: $1) }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(L10n.Orders.Detail.linkedLegs)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.primary)
+                .padding(.vertical, 10)
+
+            AppSheetDivider()
+
+            let orderedLegs = sortedLegs
+            ForEach(Array(orderedLegs.enumerated()), id: \.element.id) { index, leg in
+                NavigationLink {
+                    OrderDetailView(order: leg)
+                } label: {
+                    legRow(leg)
+                }
+                .buttonStyle(AppSheetPressButtonStyle())
+
+                if index != orderedLegs.count - 1 {
+                    AppSheetDivider()
+                }
+            }
+        }
+        .appSheetCard(horizontalPadding: 18, verticalPadding: 6, cornerRadius: 20)
+    }
+
+    private func legRow(_ leg: AlpacaOrder) -> some View {
+        let role = OrderBracketRole.resolve(for: leg, in: siblingContext)
+        let isOpen = OrderStatusFilter.open.matches(leg)
+        let isFilled = OrderStatusFilter.filled.matches(leg)
+
+        return HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    if let role {
+                        OrderBracketRoleBadgeView(role: role, locale: locale)
+                    }
+
+                    Text(OrderDisplay.sideText(leg.side, locale: locale))
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(OrderDisplay.sideTint(leg.side))
+                        .lineLimit(1)
+                }
+
+                Text(secondaryText(for: leg))
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            HStack(spacing: 5) {
+                if isOpen || isFilled {
+                    Circle()
+                        .fill(isFilled ? AppTheme.ColorToken.positive : AppTheme.ColorToken.warning)
+                        .frame(width: 6, height: 6)
+                }
+
+                Text(OrderDisplay.statusText(leg.status, locale: locale))
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(isOpen ? Color.primary.opacity(0.82) : Color.secondary)
+                    .lineLimit(1)
+            }
+            .fixedSize(horizontal: true, vertical: false)
+
+            Image(systemName: "chevron.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+        }
+        .padding(.vertical, 12)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+
+    private func secondaryText(for leg: AlpacaOrder) -> String {
+        let typeText = OrderDisplay.orderTypeText(leg.type ?? leg.orderType, locale: locale)
+        let priceText = OrderDisplay.moneyIfPresent(leg.filledAveragePrice)
+            ?? OrderDisplay.moneyIfPresent(leg.limitPrice)
+            ?? OrderDisplay.moneyIfPresent(leg.stopPrice)
+
+        if let priceText {
+            return "\(typeText) · \(priceText)"
+        }
+        return typeText
+    }
+
+    private func sortRank(for leg: AlpacaOrder) -> Int {
+        switch OrderBracketRole.resolve(for: leg, in: siblingContext) {
+        case .takeProfit:
+            0
+        case .stopLoss:
+            1
+        case .bracketEntry:
+            2
+        case nil:
+            3
+        }
+    }
+}
+
 private struct OrderDisclosureCard: View {
     let title: LocalizedStringKey
     @Binding var isExpanded: Bool
@@ -1978,14 +2146,44 @@ enum OrderDisplay {
         }
     }
 
+    static func orderClassTextIfPresent(_ value: String?, locale: Locale) -> String? {
+        guard let cleaned = clean(value) else {
+            return nil
+        }
+        switch cleaned.lowercased() {
+        case "simple":
+            return L10n.Orders.Detail.orderClassSimple(locale: locale)
+        case "bracket":
+            return L10n.Orders.Detail.orderClassBracket(locale: locale)
+        case "oco":
+            return L10n.Orders.Detail.orderClassOCO(locale: locale)
+        case "oto":
+            return L10n.Orders.Detail.orderClassOTO(locale: locale)
+        default:
+            return apiValueIfPresent(cleaned)
+        }
+    }
+
     static func statusText(_ status: String?, locale: Locale) -> String {
         switch status?.lowercased() {
         case "filled":
             L10n.Orders.Detail.statusFilled(locale: locale)
         case "partially_filled":
             L10n.Orders.Detail.statusPartiallyFilled(locale: locale)
-        case "accepted", "new", "pending_new":
+        case "accepted", "new", "pending_new", "accepted_for_bidding", "calculated":
             L10n.Orders.Detail.statusAccepted(locale: locale)
+        case "held":
+            L10n.Orders.Detail.statusHeld(locale: locale)
+        case "pending_cancel":
+            L10n.Orders.Detail.statusPendingCancel(locale: locale)
+        case "pending_replace":
+            L10n.Orders.Detail.statusPendingReplace(locale: locale)
+        case "replaced":
+            L10n.Orders.Detail.statusReplaced(locale: locale)
+        case "stopped":
+            L10n.Orders.Detail.statusStopped(locale: locale)
+        case "suspended":
+            L10n.Orders.Detail.statusSuspended(locale: locale)
         case "canceled":
             L10n.Orders.Detail.statusCanceled(locale: locale)
         case "expired":
@@ -2131,7 +2329,8 @@ enum OrderDisplay {
             AppTheme.ColorToken.positive
         case "canceled", "rejected", "expired", "failed":
             AppTheme.ColorToken.negative
-        case "accepted", "new", "pending_new", "partially_filled":
+        case "accepted", "new", "pending_new", "partially_filled",
+             "held", "pending_cancel", "pending_replace", "accepted_for_bidding", "calculated":
             AppTheme.ColorToken.warning
         default:
             .secondary
@@ -2146,7 +2345,8 @@ enum OrderDisplay {
             "xmark.circle.fill"
         case "failed", "rejected":
             "exclamationmark.circle.fill"
-        case "accepted", "new", "pending_new", "partially_filled":
+        case "accepted", "new", "pending_new", "partially_filled",
+             "held", "pending_cancel", "pending_replace", "accepted_for_bidding", "calculated":
             "clock.badge.checkmark"
         default:
             nil

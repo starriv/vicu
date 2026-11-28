@@ -39,6 +39,21 @@ struct SettingsView: View {
             }
 
             Section {
+                Toggle(isOn: $app.allowsFractionalShares) {
+                    AppSettingsRow(
+                        title: L10n.Settings.fractionalShares,
+                        systemImage: AppIcon.Settings.fractionalShares,
+                        badgeColor: .green
+                    )
+                }
+                .tint(.green)
+            } header: {
+                Text(L10n.Settings.trading)
+            } footer: {
+                Text(L10n.Settings.fractionalSharesFooter)
+            }
+
+            Section {
                 Toggle(isOn: $app.showsChartTradeMarkers) {
                     AppSettingsRow(
                         title: L10n.Chart.tradeMarkers,
