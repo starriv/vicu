@@ -3609,13 +3609,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Show buy and sell execution markers on non-intraday charts."
+            "value": "Show buy and sell execution markers on price charts."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在非日内图表中显示历史买卖成交标记。"
+            "value": "在价格图表中显示买卖成交标记。"
           }
         }
       }

@@ -123,9 +123,6 @@ struct AssetChartRenderModel: Sendable {
             baselinePolicy = .none
         }
 
-        let activeMarkers = range == .oneDay ? [] : tradeMarkers.markers
-        let activeMarkersDigest = range == .oneDay ? 0 : tradeMarkers.digest
-
         return FinancialChartSeries(
             pointsDigest: pointsDigest,
             kind: mode.financialChartKind,
@@ -134,8 +131,8 @@ struct AssetChartRenderModel: Sendable {
             baselinePolicy: baselinePolicy,
             yScaleConfig: .financialPrice,
             allowsZoomAndPan: mode == .candles,
-            tradeMarkers: activeMarkers,
-            tradeMarkersDigest: activeMarkersDigest
+            tradeMarkers: tradeMarkers.markers,
+            tradeMarkersDigest: tradeMarkers.digest
         )
     }
 }
@@ -301,19 +298,26 @@ struct AssetPriceChart: View {
 
 struct AssetChartModePicker: View {
     @Binding var selection: AssetChartMode
+    var supportsCandles = true
     var showsTradeMarkers: Binding<Bool>? = nil
+
+    private var displayedMode: AssetChartMode {
+        supportsCandles ? selection : .line
+    }
 
     var body: some View {
         Menu {
-            Section {
-                ForEach(AssetChartMode.allCases) { mode in
-                    Button {
-                        selection = mode
-                    } label: {
-                        if selection == mode {
-                            Label(mode.localizedTitle, systemImage: "checkmark")
-                        } else {
-                            Label(mode.localizedTitle, systemImage: mode.icon)
+            if supportsCandles {
+                Section {
+                    ForEach(AssetChartMode.allCases) { mode in
+                        Button {
+                            selection = mode
+                        } label: {
+                            if selection == mode {
+                                Label(mode.localizedTitle, systemImage: "checkmark")
+                            } else {
+                                Label(mode.localizedTitle, systemImage: mode.icon)
+                            }
                         }
                     }
                 }
@@ -328,7 +332,7 @@ struct AssetChartModePicker: View {
             }
         } label: {
             ZStack(alignment: .topTrailing) {
-                Image(systemName: selection.icon)
+                Image(systemName: displayedMode.icon)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .frame(width: 34, height: 32)

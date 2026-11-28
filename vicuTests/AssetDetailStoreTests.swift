@@ -288,15 +288,29 @@ final class AssetDetailStoreTests: XCTestCase {
         )
     }
 
-    func testTradeMarkersLoadLazilyOnlyForNonIntradayAndClearWhenDisabled() async {
+    func testTradeMarkersSupportOneDayAndMultiDayAndClearWhenDisabled() async {
         let service = MockAssetDetailService()
-        service.detailSnapshots[.oneDay] = makeSnapshot(range: .oneDay, closePrices: [100, 101])
+        service.detailSnapshots[.oneDay] = AssetDetailSnapshot(
+            asset: makeSnapshot(range: .oneDay, closePrices: [100]).asset,
+            stockSnapshot: nil,
+            bars: [
+                makeBar(timestamp: "2026-06-17T13:30:00Z", close: 107),
+                makeBar(timestamp: "2026-06-17T13:35:00Z", close: 108),
+                makeBar(timestamp: "2026-06-17T13:40:00Z", close: 109)
+            ],
+            chartBaseline: 106,
+            range: .oneDay,
+            feed: .iex,
+            sessionProgress: nil,
+            latestBar: nil
+        )
         service.detailSnapshots[.oneMonth] = AssetDetailSnapshot(
             asset: makeSnapshot(range: .oneMonth, closePrices: [100]).asset,
             stockSnapshot: nil,
             bars: [
                 makeBar(timestamp: "2026-06-15T04:00:00Z", close: 100),
-                makeBar(timestamp: "2026-06-16T04:00:00Z", close: 105)
+                makeBar(timestamp: "2026-06-16T04:00:00Z", close: 105),
+                makeBar(timestamp: "2026-06-17T04:00:00Z", close: 109)
             ],
             chartBaseline: 100,
             range: .oneMonth,
@@ -306,7 +320,7 @@ final class AssetDetailStoreTests: XCTestCase {
         )
         service.symbolOrders = [
             AlpacaOrder(
-                id: "ord-1",
+                id: "ord-prev-day",
                 clientOrderID: nil,
                 createdAt: nil,
                 updatedAt: nil,
@@ -342,23 +356,61 @@ final class AssetDetailStoreTests: XCTestCase {
                 subtag: nil,
                 source: nil,
                 expiresAt: nil
+            ),
+            AlpacaOrder(
+                id: "ord-today",
+                clientOrderID: nil,
+                createdAt: nil,
+                updatedAt: nil,
+                submittedAt: nil,
+                filledAt: "2026-06-17T13:36:30Z",
+                expiredAt: nil,
+                canceledAt: nil,
+                failedAt: nil,
+                replacedAt: nil,
+                replacedBy: nil,
+                replaces: nil,
+                assetID: nil,
+                symbol: "AAPL",
+                assetClass: "us_equity",
+                quantity: "5",
+                filledQuantity: "5",
+                filledAveragePrice: "108.2",
+                notional: nil,
+                orderClass: nil,
+                orderType: "market",
+                side: "sell",
+                type: "market",
+                positionIntent: nil,
+                timeInForce: "day",
+                limitPrice: nil,
+                stopPrice: nil,
+                status: "filled",
+                extendedHours: false,
+                legs: nil,
+                trailPercent: nil,
+                trailPrice: nil,
+                highWaterMark: nil,
+                subtag: nil,
+                source: nil,
+                expiresAt: nil
             )
         ]
 
         let store = AssetDetailStore(symbol: "AAPL")
         store.start(service: service)
-        await waitUntil { !store.isLoading && !store.isLoadingChart }
+        await waitUntil { !store.isLoading && !store.isLoadingChart && !store.chartTradeMarkers.isEmpty }
 
-        // Intraday (1D) must NOT fetch symbol orders or display markers
-        XCTAssertEqual(service.symbolOrdersFetchCount, 0)
-        XCTAssertTrue(store.chartTradeMarkers.isEmpty)
-
-        // Switching to non-intraday (1M) lazily fetches once and maps markers
-        store.selectRange(.oneMonth)
-        await waitUntil { !store.isLoadingChart && !store.chartTradeMarkers.isEmpty }
+        // 1D displays only today's intraday fill (pruning yesterday's fill)
         XCTAssertEqual(service.symbolOrdersFetchCount, 1)
         XCTAssertEqual(store.chartTradeMarkers.markers.count, 1)
-        XCTAssertEqual(store.chartTradeMarkers.markers[0].side, .buy)
+        XCTAssertEqual(store.chartTradeMarkers.markers[0].side, .sell)
+        XCTAssertEqual(store.chartTradeMarkers.markers[0].x, 1.0, accuracy: 1e-6)
+
+        // Switching to 1M reuses the already-fetched symbol orders with zero extra network calls
+        store.selectRange(.oneMonth)
+        await waitUntil { !store.isLoadingChart && store.chartTradeMarkers.markers.count == 2 }
+        XCTAssertEqual(service.symbolOrdersFetchCount, 1)
 
         // Toggling off clears markers immediately without refetching
         store.setShowsTradeMarkers(false)
@@ -366,12 +418,140 @@ final class AssetDetailStoreTests: XCTestCase {
 
         // Toggling back on restores from cached executions without another network call
         store.setShowsTradeMarkers(true)
-        XCTAssertEqual(store.chartTradeMarkers.markers.count, 1)
+        XCTAssertEqual(store.chartTradeMarkers.markers.count, 2)
         XCTAssertEqual(service.symbolOrdersFetchCount, 1)
 
-        // Switching back to 1D clears markers
+        // Switching back to 1D projects today's intraday marker from cache immediately
         store.selectRange(.oneDay)
-        XCTAssertTrue(store.chartTradeMarkers.isEmpty)
+        XCTAssertEqual(store.chartTradeMarkers.markers.count, 1)
+        XCTAssertEqual(store.chartTradeMarkers.markers[0].side, .sell)
+
+        store.stop()
+    }
+
+    func testAssetSharePayloadIncludesBuyMarkersOnlyWhenEnabled() async {
+        let service = MockAssetDetailService()
+        service.detailSnapshots[.oneDay] = AssetDetailSnapshot(
+            asset: makeSnapshot(range: .oneDay, closePrices: [100]).asset,
+            stockSnapshot: nil,
+            bars: [
+                makeBar(timestamp: "2026-06-17T13:30:00Z", close: 85.0),
+                makeBar(timestamp: "2026-06-17T13:35:00Z", close: 88.0),
+                makeBar(timestamp: "2026-06-17T13:40:00Z", close: 90.8)
+            ],
+            chartBaseline: 83.0,
+            range: .oneDay,
+            feed: .iex,
+            sessionProgress: nil,
+            latestBar: nil
+        )
+        service.symbolOrders = [
+            AlpacaOrder(
+                id: "buy-dip",
+                clientOrderID: nil,
+                createdAt: nil,
+                updatedAt: nil,
+                submittedAt: nil,
+                filledAt: "2026-06-17T13:31:00Z",
+                expiredAt: nil,
+                canceledAt: nil,
+                failedAt: nil,
+                replacedAt: nil,
+                replacedBy: nil,
+                replaces: nil,
+                assetID: nil,
+                symbol: "ANT",
+                assetClass: "us_equity",
+                quantity: "20",
+                filledQuantity: "20",
+                filledAveragePrice: "85.1",
+                notional: nil,
+                orderClass: nil,
+                orderType: "market",
+                side: "buy",
+                type: "market",
+                positionIntent: nil,
+                timeInForce: "day",
+                limitPrice: nil,
+                stopPrice: nil,
+                status: "filled",
+                extendedHours: false,
+                legs: nil,
+                trailPercent: nil,
+                trailPrice: nil,
+                highWaterMark: nil,
+                subtag: nil,
+                source: nil,
+                expiresAt: nil
+            ),
+            AlpacaOrder(
+                id: "sell-trim",
+                clientOrderID: nil,
+                createdAt: nil,
+                updatedAt: nil,
+                submittedAt: nil,
+                filledAt: "2026-06-17T13:36:00Z",
+                expiredAt: nil,
+                canceledAt: nil,
+                failedAt: nil,
+                replacedAt: nil,
+                replacedBy: nil,
+                replaces: nil,
+                assetID: nil,
+                symbol: "ANT",
+                assetClass: "us_equity",
+                quantity: "5",
+                filledQuantity: "5",
+                filledAveragePrice: "88.2",
+                notional: nil,
+                orderClass: nil,
+                orderType: "market",
+                side: "sell",
+                type: "market",
+                positionIntent: nil,
+                timeInForce: "day",
+                limitPrice: nil,
+                stopPrice: nil,
+                status: "filled",
+                extendedHours: false,
+                legs: nil,
+                trailPercent: nil,
+                trailPrice: nil,
+                highWaterMark: nil,
+                subtag: nil,
+                source: nil,
+                expiresAt: nil
+            )
+        ]
+
+        let store = AssetDetailStore(symbol: "ANT")
+        store.setShowsTradeMarkers(true)
+        store.start(service: service)
+        _ = await store.waitForShareableChartData()
+        await store.waitForTradeMarkersIfNeeded()
+
+        let enabledPayload = AssetSharePayload(store: store)
+        XCTAssertEqual(enabledPayload.chartModel.series.tradeMarkers.count, 2)
+        XCTAssertEqual(enabledPayload.chartModel.series.tradeMarkers.map(\.side), [.buy, .sell])
+
+        let renderedLight = AssetShareSheet.makeRenderedImage(
+            payload: enabledPayload,
+            locale: Locale(identifier: "zh-Hans"),
+            colorScheme: .light
+        )
+        XCTAssertNotNil(renderedLight)
+
+        store.setShowsTradeMarkers(false)
+        let disabledPayload = AssetSharePayload(store: store)
+        XCTAssertTrue(disabledPayload.chartModel.series.tradeMarkers.isEmpty)
+
+        let renderedDisabledLight = AssetShareSheet.makeRenderedImage(
+            payload: disabledPayload,
+            locale: Locale(identifier: "zh-Hans"),
+            colorScheme: .light
+        )
+        XCTAssertNotNil(renderedDisabledLight)
+        XCTAssertNotEqual(renderedLight?.pngData, renderedDisabledLight?.pngData)
 
         store.stop()
     }

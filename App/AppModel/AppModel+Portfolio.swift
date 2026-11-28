@@ -337,6 +337,26 @@ extension AppModel {
         return mergedWithPortfolioOrders(cached.value, symbol: normalizedSymbol)
     }
 
+    func cachedSymbolOrders(symbol: String) -> [AlpacaOrder] {
+        let normalizedSymbol = symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !normalizedSymbol.isEmpty else {
+            return []
+        }
+        let prefix = "\(normalizedSymbol)|"
+        var newestEntry: TimedCacheEntry<[AlpacaOrder]>?
+        for (key, entry) in symbolOrdersCache where key == normalizedSymbol || key.hasPrefix(prefix) {
+            if let current = newestEntry {
+                if entry.cachedAt > current.cachedAt {
+                    newestEntry = entry
+                }
+            } else {
+                newestEntry = entry
+            }
+        }
+        let cached = newestEntry?.value ?? []
+        return mergedWithPortfolioOrders(cached, symbol: normalizedSymbol)
+    }
+
     func fetchSymbolOrders(
         symbol: String,
         after: Date? = nil,

@@ -18,20 +18,39 @@ struct AssetSharePayload: Identifiable {
     let low: Double?
     let volume: Double?
     let updatedAt: Date?
+    /// Whether trade markers were requested when this snapshot was taken.
+    let showsTradeMarkers: Bool
 
     @MainActor
-    init(store: AssetDetailStore) {
+    init(store: AssetDetailStore, showsTradeMarkers: Bool? = nil) {
         let model = store.chartRenderModels.line
         let fallbackModel = store.chartRenderModels.model(for: store.effectiveChartMode)
         let activeModel = model.points.isEmpty ? fallbackModel : model
         let periodChange = Self.priceChange(for: store, model: activeModel)
-
+        let shouldShowMarkers = showsTradeMarkers ?? store.showsTradeMarkers
+        let resolvedMarkers: [FinancialChartTradeMarker]
+        if shouldShowMarkers {
+            if !store.chartTradeMarkers.markers.isEmpty {
+                resolvedMarkers = store.chartTradeMarkers.markers
+            } else if !store.currentTradeExecutions.isEmpty, !activeModel.financialPoints.isEmpty {
+                resolvedMarkers = AssetTradeMarkerMapper.map(
+                    executions: store.currentTradeExecutions,
+                    onto: activeModel.financialPoints,
+                    range: store.selectedRange
+                ).markers
+            } else {
+                resolvedMarkers = []
+            }
+        } else {
+            resolvedMarkers = []
+        }
+        self.showsTradeMarkers = shouldShowMarkers
         symbol = store.symbol
         displayName = store.displayName
         exchange = store.exchangeText
         assetClass = store.assetClassText
         range = store.selectedRange
-        chartModel = AssetShareChartModel(renderModel: activeModel)
+        chartModel = AssetShareChartModel(renderModel: activeModel, tradeMarkers: resolvedMarkers)
         currentPrice = store.currentPrice ?? activeModel.points.last?.close
         priceChange = periodChange.change
         percentChange = periodChange.percentChange
@@ -80,7 +99,10 @@ struct AssetShareChartModel {
     let series: FinancialChartSeries
     let priceChangeBaseline: Double?
 
-    init(renderModel: AssetChartRenderModel) {
+    init(
+        renderModel: AssetChartRenderModel,
+        tradeMarkers: [FinancialChartTradeMarker] = []
+    ) {
         let sampled = FinancialChartDownsampler.lttb(
             renderModel.financialPoints[...],
             targetCount: Self.maximumPointCount
@@ -91,22 +113,48 @@ struct AssetShareChartModel {
             xDomain: renderModel.xDomain,
             baselinePolicy: .none,
             yScaleConfig: .sparkline,
-            allowsZoomAndPan: false
+            allowsZoomAndPan: false,
+            tradeMarkers: tradeMarkers
         )
         priceChangeBaseline = renderModel.priceChangeBaseline
     }
 }
 
 struct AssetShareSheet: View {
+    @Environment(AppModel.self) private var app
     @Environment(AppToastCenter.self) private var toastCenter
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     let payload: AssetSharePayload
+    var store: AssetDetailStore? = nil
     @State private var renderedImage: AssetRenderedShareImage?
     @State private var isSavingImage = false
     @State private var didSaveImage = false
     @State private var saveAlert: AssetShareSaveAlert?
+
+    /// Rebuilt snapshot used only after the trade-marker preference changes while the sheet is open.
+    /// The poster must stay a fixed snapshot: live quote ticks must never re-render it.
+    @State private var markerPreferenceSnapshot: AssetSharePayload?
+
+    private var activePayload: AssetSharePayload {
+        markerPreferenceSnapshot ?? payload
+    }
+
+    private var renderTriggerID: String {
+        "\(payload.id)-\(app.showsChartTradeMarkers)-\(locale.identifier)-\(colorScheme)"
+    }
+
+    @MainActor
+    private func refreshSnapshotForMarkerPreferenceIfNeeded() {
+        guard let store, activePayload.showsTradeMarkers != app.showsChartTradeMarkers else {
+            return
+        }
+        markerPreferenceSnapshot = AssetSharePayload(
+            store: store,
+            showsTradeMarkers: app.showsChartTradeMarkers
+        )
+    }
 
     var body: some View {
         NavigationStack {
@@ -128,12 +176,13 @@ struct AssetShareSheet: View {
                     .padding(.top, 8)
                     .padding(.bottom, 4)
             }
-            .task(id: "\(payload.id)-\(locale.identifier)-\(colorScheme)") {
+            .task(id: renderTriggerID) {
                 await Task.yield()
                 guard !Task.isCancelled else {
                     return
                 }
 
+                refreshSnapshotForMarkerPreferenceIfNeeded()
                 renderShareImage()
             }
             .alert(item: $saveAlert) { alert in
@@ -236,8 +285,11 @@ struct AssetShareSheet: View {
     }
 
     @MainActor
-    private func renderShareImage() {
-        renderedImage = nil
+    static func makeRenderedImage(
+        payload: AssetSharePayload,
+        locale: Locale,
+        colorScheme: ColorScheme
+    ) -> AssetRenderedShareImage? {
         let content = AssetShareCard(payload: payload, locale: locale)
             .frame(width: 540, height: 675)
             .environment(\.colorScheme, colorScheme)
@@ -246,7 +298,17 @@ struct AssetShareSheet: View {
         let renderer = ImageRenderer(content: content)
         renderer.proposedSize = ProposedViewSize(width: 540, height: 675)
         renderer.scale = 2.0
-        renderedImage = renderer.uiImage.flatMap(AssetRenderedShareImage.init(image:))
+        return renderer.uiImage.flatMap(AssetRenderedShareImage.init(image:))
+    }
+
+    @MainActor
+    private func renderShareImage() {
+        renderedImage = nil
+        renderedImage = Self.makeRenderedImage(
+            payload: activePayload,
+            locale: locale,
+            colorScheme: colorScheme
+        )
     }
 
     private func saveImage(_ renderedImage: AssetRenderedShareImage) {
@@ -512,11 +574,20 @@ private struct AssetShareChangeBadge: View {
 }
 
 private struct AssetShareSparklineChart: View {
+    @Environment(\.colorScheme) private var colorScheme
+    private static let shareMarkerInsets = FinancialChartInsets(top: 26, leading: 14, bottom: 26, trailing: 16)
+    private static let shareMarkerScale: CGFloat = 1.42
+
     let model: AssetShareChartModel
     let tint: Color
     let style: ShareCardStyle
 
     var body: some View {
+        let hasMarkers = !model.series.tradeMarkers.isEmpty
+        let cutoutColor = colorScheme == .dark
+            ? Color(red: 0.048, green: 0.051, blue: 0.059)
+            : Color(red: 0.974, green: 0.977, blue: 0.982)
+
         StaticSparklineChartView(
             series: model.series,
             style: FinancialChartStyle(
@@ -534,8 +605,10 @@ private struct AssetShareSparklineChart: View {
                 showsEndpointPulse: false,
                 interpolation: .monotone
             ),
-            insets: .sparkline,
-            showsEndpointDot: true
+            insets: hasMarkers ? Self.shareMarkerInsets : .sparkline,
+            showsEndpointDot: true,
+            tradeMarkerScale: Self.shareMarkerScale,
+            markerCutoutColor: cutoutColor
         )
     }
 }

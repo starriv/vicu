@@ -71,7 +71,7 @@ struct AssetChartTradeMarkerSet: Equatable, Sendable {
 }
 
 /// Pure, testable mapper turning filled Alpaca orders into bar-anchored chart trade markers
-/// for non-intraday timeframes (`1W`, `1M`, `3M`, `1Y`, `YTD`).
+/// across all chart timeframes (`1D`, `1W`, `1M`, `3M`, `1Y`, `YTD`).
 enum AssetTradeMarkerMapper {
     static let historyLookbackDays = 400
 
@@ -125,10 +125,10 @@ enum AssetTradeMarkerMapper {
                 continue
             }
 
-            guard let qtyText = order.filledQuantity,
+            guard let qtyText = order.filledQuantity?.trimmingCharacters(in: .whitespacesAndNewlines),
                   let qty = Double(qtyText),
                   qty.isFinite, qty > 0,
-                  let priceText = order.filledAveragePrice,
+                  let priceText = order.filledAveragePrice?.trimmingCharacters(in: .whitespacesAndNewlines),
                   let price = Double(priceText),
                   price.isFinite, price > 0 else {
                 continue
@@ -169,23 +169,54 @@ enum AssetTradeMarkerMapper {
         return results
     }
 
-    /// Projects normalized executions onto non-intraday chart bars, aggregating multiple same-side fills
-    /// on the same bar with volume-weighted average execution price.
+    /// Projects normalized executions onto chart bars across intraday (`1D`) and multi-day timeframes,
+    /// using `O(log E)` window pruning so 400-day order histories skip out-of-window trades in nanoseconds.
     static func map(
         executions: [AssetTradeExecution],
         onto points: [FinancialChartPoint],
         range: AssetChartRange
     ) -> AssetChartTradeMarkerSet {
-        guard range != .oneDay, !executions.isEmpty, !points.isEmpty else {
+        guard !executions.isEmpty, !points.isEmpty,
+              let firstPoint = points.first,
+              let lastPoint = points.last else {
             return .empty
         }
 
         var nyCalendar = Calendar(identifier: .gregorian)
         nyCalendar.timeZone = nyTimeZone
 
-        // Pre-build O(1) day-key lookup for daily timeframes (1M / 3M / YTD)
-        var dailyIndexByKey: [Int: Int] = [:]
         let isDailyRange = range == .oneMonth || range == .threeMonths || range == .yearToDate
+        let windowLowerBound: Date
+        let windowUpperBound: Date
+        switch range {
+        case .oneDay:
+            // Alpaca 24/5 BOATS overnight session for trading day D opens at 20:00 ET on D-1 (startOfDay - 4h).
+            let overnightSessionStart = nyCalendar.startOfDay(for: firstPoint.date).addingTimeInterval(-4 * 3600)
+            let lastDayEnd = nyCalendar.date(byAdding: .day, value: 1, to: nyCalendar.startOfDay(for: lastPoint.date))
+                ?? lastPoint.date.addingTimeInterval(20 * 60)
+            windowLowerBound = min(firstPoint.date.addingTimeInterval(-5 * 60), overnightSessionStart)
+            windowUpperBound = max(lastPoint.date.addingTimeInterval(20 * 60), lastDayEnd)
+        case .oneWeek:
+            windowLowerBound = firstPoint.date.addingTimeInterval(-15 * 60)
+            windowUpperBound = lastPoint.date.addingTimeInterval(20 * 3600)
+        case .oneMonth, .threeMonths, .yearToDate:
+            windowLowerBound = nyCalendar.startOfDay(for: firstPoint.date)
+            windowUpperBound = nyCalendar.date(byAdding: .day, value: 1, to: nyCalendar.startOfDay(for: lastPoint.date))
+                ?? lastPoint.date.addingTimeInterval(86_400)
+        case .oneYear:
+            windowLowerBound = nyCalendar.startOfDay(for: firstPoint.date)
+            windowUpperBound = lastPoint.date.addingTimeInterval(7 * 86_400)
+        }
+
+        // O(log E) binary search to jump straight to executions within the chart's time window.
+        let startExecIndex = lowerBoundExecutionIndex(for: windowLowerBound, in: executions)
+        guard startExecIndex < executions.count,
+              executions[startExecIndex].executedAt <= windowUpperBound else {
+            return .empty
+        }
+
+        // Pre-build O(1) day-key lookup only when at least one execution falls inside a daily range.
+        var dailyIndexByKey: [Int: Int] = [:]
         if isDailyRange {
             dailyIndexByKey.reserveCapacity(points.count)
             for (index, point) in points.enumerated() {
@@ -206,9 +237,20 @@ enum AssetTradeMarkerMapper {
 
         var buckets: [BucketKey: BucketAccumulator] = [:]
 
-        for execution in executions {
+        for execIndex in startExecIndex..<executions.count {
+            let execution = executions[execIndex]
+            if execution.executedAt > windowUpperBound {
+                break
+            }
+
             let matchedIndex: Int?
-            if isDailyRange {
+            if range == .oneDay {
+                matchedIndex = matchFiveMinuteIntradayBarIndex(
+                    for: execution.executedAt,
+                    in: points,
+                    calendar: nyCalendar
+                )
+            } else if isDailyRange {
                 matchedIndex = matchDailyBarIndex(
                     for: execution.executedAt,
                     in: points,
@@ -279,6 +321,72 @@ enum AssetTradeMarkerMapper {
     }
 
     // MARK: - Bar Index Matching
+
+    private static func lowerBoundExecutionIndex(
+        for targetDate: Date,
+        in executions: [AssetTradeExecution]
+    ) -> Int {
+        var low = 0
+        var high = executions.count
+        while low < high {
+            let mid = (low + high) / 2
+            if executions[mid].executedAt < targetDate {
+                low = mid + 1
+            } else {
+                high = mid
+            }
+        }
+        return low
+    }
+
+    private static func matchFiveMinuteIntradayBarIndex(
+        for date: Date,
+        in points: [FinancialChartPoint],
+        calendar: Calendar
+    ) -> Int? {
+        guard let first = points.first, let last = points.last else {
+            return nil
+        }
+
+        // Include same-trading-day BOATS overnight (from 20:00 ET prior evening) and pre-market fills
+        // before regular open (clamped to opening bar), plus same-NY-day after-hours fills, while excluding prior sessions.
+        let overnightSessionStart = calendar.startOfDay(for: first.date).addingTimeInterval(-4 * 3600)
+        let lastDayEnd = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: last.date))
+            ?? last.date.addingTimeInterval(20 * 60)
+        let lowerBound = min(first.date.addingTimeInterval(-5 * 60), overnightSessionStart)
+        let upperBound = max(last.date.addingTimeInterval(20 * 60), lastDayEnd)
+        guard date >= lowerBound && date <= upperBound else {
+            return nil
+        }
+
+        if date <= first.date {
+            return 0
+        }
+        if date >= last.date {
+            return points.count - 1
+        }
+
+        let idx = lastIndexAtOrBefore(date, in: points)
+        if idx + 1 < points.count {
+            let deltaPrev = abs(date.timeIntervalSince(points[idx].date))
+            let deltaNext = abs(points[idx + 1].date.timeIntervalSince(date))
+            // Exact 5-minute bar interval [bar[idx].date, bar[idx].date + 5m)
+            if deltaPrev < 5 * 60 {
+                return idx
+            }
+            // Sparse intraday / extended-hours bars within the same NY trading day: snap to closer bar.
+            // Rejects unplotted multi-day weekend gaps across separate calendar days.
+            let execDay = nyDayKey(for: date, calendar: calendar)
+            let prevDay = nyDayKey(for: points[idx].date, calendar: calendar)
+            let nextDay = nyDayKey(for: points[idx + 1].date, calendar: calendar)
+            if min(deltaPrev, deltaNext) <= 30 * 60 || execDay == prevDay || execDay == nextDay {
+                return deltaPrev <= deltaNext ? idx : (idx + 1)
+            }
+            return nil
+        }
+
+        return idx
+    }
 
     private static func nyDayKey(for date: Date, calendar: Calendar) -> Int {
         let components = calendar.dateComponents([.year, .month, .day], from: date)

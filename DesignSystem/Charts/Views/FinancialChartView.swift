@@ -601,19 +601,25 @@ struct StaticSparklineChartView: View {
     let insets: FinancialChartInsets
     let showsEndpointDot: Bool
     let maxPointCount: Int
+    let tradeMarkerScale: CGFloat
+    let markerCutoutColor: Color?
 
     init(
         series: FinancialChartSeries,
         style: FinancialChartStyle,
         insets: FinancialChartInsets = .sparkline,
         showsEndpointDot: Bool = true,
-        maxPointCount: Int = 180
+        maxPointCount: Int = 180,
+        tradeMarkerScale: CGFloat = 1.0,
+        markerCutoutColor: Color? = nil
     ) {
         self.series = series
         self.style = style
         self.insets = insets
         self.showsEndpointDot = showsEndpointDot
         self.maxPointCount = maxPointCount
+        self.tradeMarkerScale = tradeMarkerScale
+        self.markerCutoutColor = markerCutoutColor
     }
 
     var body: some View {
@@ -671,6 +677,26 @@ struct StaticSparklineChartView: View {
                     Path(ellipseIn: CGRect(x: last.x - 9, y: last.y - 9, width: 18, height: 18)),
                     with: .color(style.lineColor.opacity(0.30)),
                     lineWidth: 3
+                )
+            }
+
+            if !series.tradeMarkers.isEmpty {
+                let placedMarkers = FinancialChartTradeMarkerLayout.place(
+                    markers: series.tradeMarkers,
+                    displayPoints: sampled,
+                    kind: series.kind,
+                    coordinateSystem: coords,
+                    scale: tradeMarkerScale
+                )
+                FinancialChartTradeMarkerRenderer.draw(
+                    context: &context,
+                    markers: placedMarkers,
+                    kind: series.kind,
+                    style: style,
+                    isDarkMode: isDarkMode,
+                    scale: tradeMarkerScale,
+                    cutoutColor: markerCutoutColor,
+                    excludedAnchorPoint: showsEndpointDot ? last : nil
                 )
             }
         }

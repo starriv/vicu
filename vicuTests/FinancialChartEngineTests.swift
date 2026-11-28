@@ -1,4 +1,5 @@
 import CoreGraphics
+import SwiftUI
 import XCTest
 @testable import vicu
 
@@ -475,20 +476,51 @@ final class FinancialChartEngineTests: XCTestCase {
         XCTAssertEqual(FinancialChartBaseCanvas.formatExtremaPrice(182.45), "$182.45")
     }
 
-    // MARK: - Non-Intraday Trade Marker Mapping & Layout Tests
+    // MARK: - Trade Marker Mapping & Layout Tests
 
-    func testTradeMarkerMapperIgnoresIntradayRange() {
-        let base = Date(timeIntervalSince1970: 1_700_000_000)
+    func testTradeMarkerMapperMapsOneDayIntradayFillsAndPrunesOutOfWindowHistory() {
+        let sessionStart = Date(timeIntervalSince1970: 1_700_058_600) // 09:30 ET
         let points = [
-            FinancialChartPoint(date: base, x: 0, value: 100),
-            FinancialChartPoint(date: base.addingTimeInterval(300), x: 1, value: 101)
+            FinancialChartPoint(date: sessionStart, x: 0.0, value: 180.0),
+            FinancialChartPoint(date: sessionStart.addingTimeInterval(300), x: 1.0, value: 181.0), // 09:35
+            FinancialChartPoint(date: sessionStart.addingTimeInterval(600), x: 2.0, value: 182.0), // 09:40
+            FinancialChartPoint(date: sessionStart.addingTimeInterval(660), x: 2.2, value: 182.4)  // 09:41 realtime bar
         ]
+
         let executions = [
-            AssetTradeExecution(id: "1", symbol: "AAPL", side: .buy, executedAt: base.addingTimeInterval(60), quantity: 10, price: 100.5)
+            // Historical fill from prior day -> pruned via binary search
+            AssetTradeExecution(id: "prev-day", symbol: "AAPL", side: .buy, executedAt: sessionStart.addingTimeInterval(-86_400), quantity: 50, price: 175.0),
+            // Same-NY-day pre-market fill 1h before 09:30 ET open -> anchored onto opening bar x = 0.0
+            AssetTradeExecution(id: "pre-mkt", symbol: "AAPL", side: .buy, executedAt: sessionStart.addingTimeInterval(-3600), quantity: 10, price: 179.0),
+            // Two buys inside the 09:35..09:40 5-min bar -> aggregated with VWAP onto x = 1.0
+            AssetTradeExecution(id: "b1", symbol: "AAPL", side: .buy, executedAt: sessionStart.addingTimeInterval(330), quantity: 10, price: 180.5),
+            AssetTradeExecution(id: "b2", symbol: "AAPL", side: .buy, executedAt: sessionStart.addingTimeInterval(480), quantity: 30, price: 181.5),
+            // Live fill 25s after latest 09:41 realtime bar -> anchored onto trailing bar x = 2.2
+            AssetTradeExecution(id: "s-live", symbol: "AAPL", side: .sell, executedAt: sessionStart.addingTimeInterval(685), quantity: 15, price: 182.5)
         ]
 
         let intradayResult = AssetTradeMarkerMapper.map(executions: executions, onto: points, range: .oneDay)
-        XCTAssertTrue(intradayResult.isEmpty)
+        XCTAssertEqual(intradayResult.markers.count, 3)
+
+        XCTAssertEqual(intradayResult.markers[0].side, .buy)
+        XCTAssertEqual(intradayResult.markers[0].x, 0.0, accuracy: 1e-6)
+        XCTAssertEqual(intradayResult.markers[0].totalQuantity, 10, accuracy: 1e-6)
+
+        XCTAssertEqual(intradayResult.markers[1].side, .buy)
+        XCTAssertEqual(intradayResult.markers[1].x, 1.0, accuracy: 1e-6)
+        XCTAssertEqual(intradayResult.markers[1].totalQuantity, 40, accuracy: 1e-6)
+        XCTAssertEqual(intradayResult.markers[1].averagePrice, 181.25, accuracy: 1e-6)
+        XCTAssertEqual(intradayResult.markers[1].fillCount, 2)
+
+        XCTAssertEqual(intradayResult.markers[2].side, .sell)
+        XCTAssertEqual(intradayResult.markers[2].x, 2.2, accuracy: 1e-6)
+        XCTAssertEqual(intradayResult.markers[2].totalQuantity, 15, accuracy: 1e-6)
+
+        // Exact-only lookup (xTolerance = 0) in 1D line mode never bleeds onto neighbor 1-min bar (x = 2.0)
+        let neighborLookup = intradayResult.markers(for: AssetChartPoint(financialPoint: points[2]), xTolerance: 0)
+        XCTAssertTrue(neighborLookup.isEmpty)
+        let exactLiveLookup = intradayResult.markers(for: AssetChartPoint(financialPoint: points[3]), xTolerance: 0)
+        XCTAssertEqual(exactLiveLookup.count, 1)
     }
 
     func testTradeMarkerMapperAggregatesSameDayFillsAndSeparatesSides() {
@@ -599,5 +631,141 @@ final class FinancialChartEngineTests: XCTestCase {
         let withoutMarkers = FinancialChartSeries(kind: .area, points: points)
         let withMarkers = FinancialChartSeries(kind: .area, points: points, tradeMarkers: [marker])
         XCTAssertNotEqual(withoutMarkers.id, withMarkers.id)
+    }
+
+    @MainActor
+    func testStaticSparklineChartImageRendererDrawsBuyMarkerBadge() {
+        let baseDate = Date(timeIntervalSince1970: 1_700_000_000)
+        let points = (0..<20).map { idx in
+            FinancialChartPoint(
+                date: baseDate.addingTimeInterval(Double(idx) * 300),
+                x: Double(idx),
+                value: 85.0 + Double(idx) * 0.3
+            )
+        }
+        let buyMarker = FinancialChartTradeMarker(
+            id: "buy-dip",
+            side: .buy,
+            x: 3.0,
+            barDate: points[3].date,
+            averagePrice: 85.9,
+            totalQuantity: 10,
+            fillCount: 1,
+            barClose: points[3].close,
+            barHigh: points[3].high,
+            barLow: points[3].low
+        )
+
+        let style = FinancialChartStyle(lineColor: .green, showsEndpointPulse: false)
+        let insets = FinancialChartInsets(top: 18, leading: 12, bottom: 26, trailing: 16)
+
+        let canvasSize = CGSize(width: 460, height: 200)
+        let markerScale: CGFloat = 1.42
+        let seriesWithMarker = FinancialChartSeries(
+            kind: .area,
+            points: points,
+            yScaleConfig: .sparkline,
+            tradeMarkers: [buyMarker]
+        )
+
+        let withoutView = StaticSparklineChartView(
+            series: FinancialChartSeries(kind: .area, points: points, yScaleConfig: .sparkline),
+            style: style,
+            insets: insets,
+            showsEndpointDot: true,
+            tradeMarkerScale: markerScale
+        )
+        .frame(width: canvasSize.width, height: canvasSize.height)
+        .background(Color.black)
+        .environment(\.colorScheme, .dark)
+
+        let withView = StaticSparklineChartView(
+            series: seriesWithMarker,
+            style: style,
+            insets: insets,
+            showsEndpointDot: true,
+            tradeMarkerScale: markerScale
+        )
+        .frame(width: canvasSize.width, height: canvasSize.height)
+        .background(Color.black)
+        .environment(\.colorScheme, .dark)
+
+        let r1 = ImageRenderer(content: withoutView)
+        r1.scale = 2.0
+        let r2 = ImageRenderer(content: withView)
+        r2.scale = 2.0
+
+        guard let cgWithout = r1.uiImage?.cgImage,
+              let cgWith = r2.uiImage?.cgImage else {
+            XCTFail("Expected ImageRenderer CGImages")
+            return
+        }
+
+        // Compute exact expected badgeCenter in pixel space and verify both green badge fill and white "B" glyph.
+        let ySolution = FinancialChartYAxisSolver.solve(
+            points: points,
+            kind: .area,
+            baselinePolicy: .none,
+            config: .sparkline
+        )
+        let coords = FinancialChartCoordinateSystem(
+            canvasSize: canvasSize,
+            insets: insets,
+            xDomain: seriesWithMarker.xDomain,
+            yDomain: ySolution.domain,
+            showsVolume: false
+        )
+        let placed = FinancialChartTradeMarkerLayout.place(
+            markers: [buyMarker],
+            displayPoints: points,
+            kind: .area,
+            coordinateSystem: coords,
+            scale: markerScale
+        )
+        XCTAssertEqual(placed.count, 1)
+        let centerPxX = Int((placed[0].badgeCenter.x * 2.0).rounded())
+        let centerPxY = Int((placed[0].badgeCenter.y * 2.0).rounded())
+        let sampleRadius = Int((FinancialChartTradeMarkerLayout.badgeDiameter * markerScale * 0.5 * 2.0).rounded())
+
+        func countBadgePixels(in cgImage: CGImage) -> (greenCount: Int, whiteCount: Int) {
+            let width = cgImage.width
+            let height = cgImage.height
+            var raw = [UInt8](repeating: 0, count: width * height * 4)
+            guard let ctx = CGContext(
+                data: &raw,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: width * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else {
+                return (0, 0)
+            }
+            ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+
+            var green = 0
+            var white = 0
+            for py in max(0, centerPxY - sampleRadius)...min(height - 1, centerPxY + sampleRadius) {
+                for px in max(0, centerPxX - sampleRadius)...min(width - 1, centerPxX + sampleRadius) {
+                    let offset = (py * width + px) * 4
+                    let r = Int(raw[offset])
+                    let g = Int(raw[offset + 1])
+                    let b = Int(raw[offset + 2])
+                    if r > 200 && g > 200 && b > 200 {
+                        white += 1
+                    } else if g > 150 && g > r + 60 && g > b + 40 {
+                        green += 1
+                    }
+                }
+            }
+            return (green, white)
+        }
+
+        let withoutCounts = countBadgePixels(in: cgWithout)
+        let withCounts = countBadgePixels(in: cgWith)
+        XCTAssertEqual(withoutCounts.whiteCount, 0, "Without trade marker there should be zero white glyph pixels below curve")
+        XCTAssertGreaterThan(withCounts.greenCount, 120, "Expected solid green circular badge pixels around badgeCenter")
+        XCTAssertGreaterThan(withCounts.whiteCount, 25, "Expected crisp white 'B' glyph pixels rendered inside badgeCenter")
     }
 }

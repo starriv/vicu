@@ -176,7 +176,7 @@ private struct OptionPriceHeroSection: View {
                         isPositive: selectedChange.isPositive
                     )
 
-                    if store.showsTradeMarkers, store.selectedRange != .oneDay {
+                    if store.showsTradeMarkers {
                         let selectedMarkers = store.tradeMarkers(for: chartSelection.point)
                         if !selectedMarkers.isEmpty {
                             AssetChartTradeSelectionLine(markers: selectedMarkers)
@@ -233,18 +233,17 @@ private struct OptionChartSection: View {
                         store.selectRange(range)
                     }
 
-                    if store.selectedRange != .oneDay {
-                        AssetChartModePicker(
-                            selection: Binding(
-                                get: { store.chartMode },
-                                set: { store.selectChartMode($0) }
-                            ),
-                            showsTradeMarkers: Binding(
-                                get: { app.showsChartTradeMarkers },
-                                set: { app.showsChartTradeMarkers = $0 }
-                            )
+                    AssetChartModePicker(
+                        selection: Binding(
+                            get: { store.chartMode },
+                            set: { store.selectChartMode($0) }
+                        ),
+                        supportsCandles: store.selectedRange != .oneDay,
+                        showsTradeMarkers: Binding(
+                            get: { app.showsChartTradeMarkers },
+                            set: { app.showsChartTradeMarkers = $0 }
                         )
-                    }
+                    )
                 }
                 .opacity(isChartScrubbing ? 0 : 1)
                 .allowsHitTesting(!isChartScrubbing)

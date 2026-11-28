@@ -118,7 +118,8 @@ final class OptionDetailStore {
     func reloadAll(forceReload: Bool = true) {
         snapshotRefreshRequests.onNext(forceReload)
         reloadChart(forceReload: forceReload)
-        if showsTradeMarkers && selectedRange != .oneDay {
+        if showsTradeMarkers {
+            seedCachedTradeExecutionsIfNeeded()
             loadTradeExecutions(forceRefresh: forceReload)
         } else if forceReload {
             hasLoadedTradeExecutions = false
@@ -127,7 +128,8 @@ final class OptionDetailStore {
 
     func setShowsTradeMarkers(_ enabled: Bool) {
         guard showsTradeMarkers != enabled else {
-            if enabled, selectedRange != .oneDay, !hasLoadedTradeExecutions {
+            if enabled, !hasLoadedTradeExecutions {
+                seedCachedTradeExecutionsIfNeeded()
                 loadTradeExecutions(forceRefresh: false)
             }
             return
@@ -141,23 +143,21 @@ final class OptionDetailStore {
             return
         }
 
-        guard selectedRange != .oneDay else {
-            chartTradeMarkers = .empty
-            return
-        }
-
         if hasLoadedTradeExecutions {
             recomputeChartTradeMarkers()
         } else {
+            seedCachedTradeExecutionsIfNeeded()
+            recomputeChartTradeMarkers()
             loadTradeExecutions(forceRefresh: false)
         }
     }
 
     func tradeMarkers(for point: AssetChartPoint) -> [FinancialChartTradeMarker] {
-        guard showsTradeMarkers, selectedRange != .oneDay else {
+        guard showsTradeMarkers else {
             return []
         }
-        return chartTradeMarkers.markers(for: point)
+        let tolerance = effectiveChartMode == .candles ? 0.55 : 0
+        return chartTradeMarkers.markers(for: point, xTolerance: tolerance)
     }
 
     func selectRange(_ range: AssetChartRange) {
@@ -166,9 +166,7 @@ final class OptionDetailStore {
         }
 
         selectedRange = range
-        if range == .oneDay {
-            chartTradeMarkers = .empty
-        } else if showsTradeMarkers && !hasLoadedTradeExecutions {
+        if showsTradeMarkers && !hasLoadedTradeExecutions {
             loadTradeExecutions(forceRefresh: false)
         }
 
@@ -566,17 +564,26 @@ final class OptionDetailStore {
             isLoadingChart = true
         }
 
+        let executionsSnapshot = showsTradeMarkers ? tradeExecutions : []
         chartRenderTask = Task { [weak self, bars] in
             let inputBars = bars.enumerated().map { offset, bar in
                 AssetChartInputBar(bar: bar, xPosition: Double(offset))
             }
-            let renderModels = await Task.detached(priority: .userInitiated) {
-                AssetChartPreprocessor.makeRenderModels(
+            let (renderModels, markers) = await Task.detached(priority: .userInitiated) {
+                let models = AssetChartPreprocessor.makeRenderModels(
                     from: inputBars,
                     xDomain: nil,
                     priceChangeBaseline: nil,
                     mode: mode
                 )
+                let mappedMarkers = executionsSnapshot.isEmpty
+                    ? AssetChartTradeMarkerSet.empty
+                    : AssetTradeMarkerMapper.map(
+                        executions: executionsSnapshot,
+                        onto: models.line.financialPoints,
+                        range: range
+                    )
+                return (models, mappedMarkers)
             }.value
 
             guard let self else { return }
@@ -591,8 +598,15 @@ final class OptionDetailStore {
 
             if self.selectedRange == range, self.effectiveChartMode == mode {
                 self.chartRenderModels = renderModels
+                let finalMarkers = (self.showsTradeMarkers ? self.tradeExecutions : []) == executionsSnapshot
+                    ? markers
+                    : (self.showsTradeMarkers
+                        ? AssetTradeMarkerMapper.map(executions: self.tradeExecutions, onto: renderModels.line.financialPoints, range: range)
+                        : .empty)
+                if self.chartTradeMarkers != finalMarkers {
+                    self.chartTradeMarkers = finalMarkers
+                }
                 self.isLoadingChart = false
-                self.recomputeChartTradeMarkers()
                 #if DEBUG
                 let periodChangeText: String
                 if let periodPriceChange = renderModels.line.periodPriceChange {
@@ -616,6 +630,31 @@ final class OptionDetailStore {
         }
     }
 
+    private func seedCachedTradeExecutionsIfNeeded() {
+        guard let app else { return }
+        let immediateOrders = app.cachedSymbolOrders(symbol: contractSymbol)
+        guard !immediateOrders.isEmpty else { return }
+        let parsed = AssetTradeMarkerMapper.executions(from: immediateOrders, symbol: contractSymbol)
+        guard !parsed.isEmpty else { return }
+        if tradeExecutions.isEmpty {
+            tradeExecutions = parsed
+            return
+        }
+
+        // Merge by id: the newest cache entry may cover a narrower window than the loaded history.
+        var mergedByID = Dictionary(tradeExecutions.map { ($0.id, $0) }, uniquingKeysWith: { _, new in new })
+        var didChange = false
+        for item in parsed where mergedByID[item.id] != item {
+            mergedByID[item.id] = item
+            didChange = true
+        }
+        if didChange {
+            tradeExecutions = mergedByID.values.sorted { lhs, rhs in
+                lhs.executedAt == rhs.executedAt ? lhs.id < rhs.id : lhs.executedAt < rhs.executedAt
+            }
+        }
+    }
+
     private func loadTradeExecutions(forceRefresh: Bool) {
         guard showsTradeMarkers, let app else {
             return
@@ -628,13 +667,17 @@ final class OptionDetailStore {
         tradeExecutionsLoadTask?.cancel()
         let requestedSymbol = contractSymbol
         let afterDate = AssetTradeMarkerMapper.historyStartDate()
-        tradeExecutionsLoadTask = Task { @MainActor [weak self, weak app] in
+        let shouldYieldForInitialChart = isLoadingChart
+        tradeExecutionsLoadTask = Task(priority: .utility) { @MainActor [weak self, weak app] in
             defer {
                 if let self, !Task.isCancelled {
                     self.tradeExecutionsLoadTask = nil
                 }
             }
-            guard let self, let app else {
+            if shouldYieldForInitialChart {
+                await Task.yield()
+            }
+            guard !Task.isCancelled, let self, let app else {
                 return
             }
 
@@ -669,7 +712,7 @@ final class OptionDetailStore {
     }
 
     private func recomputeChartTradeMarkers() {
-        guard showsTradeMarkers, selectedRange != .oneDay, !tradeExecutions.isEmpty else {
+        guard showsTradeMarkers, !tradeExecutions.isEmpty else {
             if !chartTradeMarkers.isEmpty {
                 chartTradeMarkers = .empty
             }

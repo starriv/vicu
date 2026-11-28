@@ -19,6 +19,8 @@ protocol AssetDetailServicing: AnyObject {
 
     func fetchSymbolOrders(symbol: String, after: Date?, forceRefresh: Bool) async throws -> [AlpacaOrder]
 
+    func cachedSymbolOrders(symbol: String) -> [AlpacaOrder]
+
     func streamAssetMarketData(
         symbol: String,
         feed: AlpacaMarketDataFeed,
@@ -26,6 +28,12 @@ protocol AssetDetailServicing: AnyObject {
     ) throws -> Observable<AssetRealtimeEvent>
 
     var preferredLocale: Locale { get }
+}
+
+extension AssetDetailServicing {
+    func cachedSymbolOrders(symbol: String) -> [AlpacaOrder] {
+        []
+    }
 }
 
 

@@ -149,7 +149,7 @@ struct AssetDetailView: View {
             .presentationDragIndicator(.visible)
         }
         .sheet(item: $assetSharePayload) { payload in
-            AssetShareSheet(payload: payload)
+            AssetShareSheet(payload: payload, store: store)
                 .presentationDetents([.height(680)])
                 .presentationDragIndicator(.visible)
         }
@@ -192,11 +192,17 @@ struct AssetDetailView: View {
                 return
             }
 
+            store.setShowsTradeMarkers(app.showsChartTradeMarkers)
+            await store.waitForTradeMarkersIfNeeded()
+
             guard !Task.isCancelled else {
                 return
             }
 
-            assetSharePayload = AssetSharePayload(store: store)
+            assetSharePayload = AssetSharePayload(
+                store: store,
+                showsTradeMarkers: app.showsChartTradeMarkers
+            )
         }
     }
 

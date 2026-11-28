@@ -21,12 +21,14 @@ enum FinancialChartTradeMarkerLayout {
         markers: [FinancialChartTradeMarker],
         displayPoints: [FinancialChartPoint],
         kind: FinancialChartKind,
-        coordinateSystem: FinancialChartCoordinateSystem
+        coordinateSystem: FinancialChartCoordinateSystem,
+        scale: CGFloat = 1.0
     ) -> [FinancialChartPlacedTradeMarker] {
         guard !markers.isEmpty, !displayPoints.isEmpty else {
             return []
         }
 
+        let resolvedScale = max(scale, 0.5)
         let plotRect = coordinateSystem.plotRect
         guard plotRect.width > 1, plotRect.height > 1 else {
             return []
@@ -51,11 +53,13 @@ enum FinancialChartTradeMarkerLayout {
             }
         }
 
-        let buyClusters = cluster(buyMarkers, coordinateSystem: coordinateSystem)
-        let sellClusters = cluster(sellMarkers, coordinateSystem: coordinateSystem)
+        let minSpacing = minHorizontalSpacing * resolvedScale
+        let buyClusters = cluster(buyMarkers, coordinateSystem: coordinateSystem, minSpacing: minSpacing)
+        let sellClusters = cluster(sellMarkers, coordinateSystem: coordinateSystem, minSpacing: minSpacing)
 
-        let buyPositions = Set(buyClusters.map { Int(($0.screenX / 10.0).rounded()) })
-        let sellPositions = Set(sellClusters.map { Int(($0.screenX / 10.0).rounded()) })
+        let bucketWidth = 10.0 * resolvedScale
+        let buyPositions = Set(buyClusters.map { Int(($0.screenX / bucketWidth).rounded()) })
+        let sellPositions = Set(sellClusters.map { Int(($0.screenX / bucketWidth).rounded()) })
 
         var placed: [FinancialChartPlacedTradeMarker] = []
         placed.reserveCapacity(buyClusters.count + sellClusters.count)
@@ -65,10 +69,11 @@ enum FinancialChartTradeMarkerLayout {
                 placeCluster(
                     item,
                     side: .buy,
-                    hasOppositeNearby: hasNearbyBucket(item.screenX, in: sellPositions),
+                    hasOppositeNearby: hasNearbyBucket(item.screenX, bucketWidth: bucketWidth, in: sellPositions),
                     displayPoints: displayPoints,
                     kind: kind,
-                    coordinateSystem: coordinateSystem
+                    coordinateSystem: coordinateSystem,
+                    scale: resolvedScale
                 )
             )
         }
@@ -78,10 +83,11 @@ enum FinancialChartTradeMarkerLayout {
                 placeCluster(
                     item,
                     side: .sell,
-                    hasOppositeNearby: hasNearbyBucket(item.screenX, in: buyPositions),
+                    hasOppositeNearby: hasNearbyBucket(item.screenX, bucketWidth: bucketWidth, in: buyPositions),
                     displayPoints: displayPoints,
                     kind: kind,
-                    coordinateSystem: coordinateSystem
+                    coordinateSystem: coordinateSystem,
+                    scale: resolvedScale
                 )
             )
         }
@@ -142,7 +148,8 @@ enum FinancialChartTradeMarkerLayout {
 
     private static func cluster(
         _ markers: [FinancialChartTradeMarker],
-        coordinateSystem: FinancialChartCoordinateSystem
+        coordinateSystem: FinancialChartCoordinateSystem,
+        minSpacing: CGFloat
     ) -> [MarkerCluster] {
         guard !markers.isEmpty else {
             return []
@@ -153,7 +160,7 @@ enum FinancialChartTradeMarkerLayout {
 
         for marker in markers {
             let screenX = coordinateSystem.x(for: marker.x)
-            if var last = clusters.last, abs(screenX - last.screenX) < minHorizontalSpacing {
+            if var last = clusters.last, abs(screenX - last.screenX) < minSpacing {
                 last.clusterCount += max(marker.fillCount, 1)
                 last.minLow = min(last.minLow, marker.barLow)
                 last.maxHigh = max(last.maxHigh, marker.barHigh)
@@ -180,8 +187,8 @@ enum FinancialChartTradeMarkerLayout {
         return clusters
     }
 
-    private static func hasNearbyBucket(_ screenX: CGFloat, in buckets: Set<Int>) -> Bool {
-        let bucket = Int((screenX / 10.0).rounded())
+    private static func hasNearbyBucket(_ screenX: CGFloat, bucketWidth: CGFloat, in buckets: Set<Int>) -> Bool {
+        let bucket = Int((screenX / max(bucketWidth, 1)).rounded())
         return buckets.contains(bucket) || buckets.contains(bucket - 1) || buckets.contains(bucket + 1)
     }
 
@@ -191,10 +198,12 @@ enum FinancialChartTradeMarkerLayout {
         hasOppositeNearby: Bool,
         displayPoints: [FinancialChartPoint],
         kind: FinancialChartKind,
-        coordinateSystem: FinancialChartCoordinateSystem
+        coordinateSystem: FinancialChartCoordinateSystem,
+        scale: CGFloat
     ) -> FinancialChartPlacedTradeMarker {
         let plotRect = coordinateSystem.plotRect
-        let halfBadge = badgeDiameter * 0.5
+        let halfBadge = (badgeDiameter * scale) * 0.5
+        let stemOffset = lineStemCenterOffset * scale
         let clampedBadgeX = min(
             max(cluster.screenX, plotRect.minX + halfBadge + 1.5),
             plotRect.maxX - halfBadge - 1.5
@@ -212,22 +221,22 @@ enum FinancialChartTradeMarkerLayout {
 
             let defaultBelow = side == .buy
             var isBelow = defaultBelow
-            var badgeY = defaultBelow ? (anchorY + lineStemCenterOffset) : (anchorY - lineStemCenterOffset)
+            var badgeY = defaultBelow ? (anchorY + stemOffset) : (anchorY - stemOffset)
 
-            let topLimit = max(plotRect.minY - 8.0, halfBadge + 2.0)
-            let bottomLimit = min(plotRect.maxY + 4.0, coordinateSystem.canvasSize.height - halfBadge - 2.0)
+            let topLimit = max(plotRect.minY - 8.0 * scale, halfBadge + 2.0)
+            let bottomLimit = min(plotRect.maxY + 4.0 * scale, coordinateSystem.canvasSize.height - halfBadge - 2.0)
 
             if isBelow && badgeY > bottomLimit {
-                if !hasOppositeNearby && (anchorY - lineStemCenterOffset) >= topLimit {
+                if !hasOppositeNearby && (anchorY - stemOffset) >= topLimit {
                     isBelow = false
-                    badgeY = anchorY - lineStemCenterOffset
+                    badgeY = anchorY - stemOffset
                 } else {
                     badgeY = bottomLimit
                 }
             } else if !isBelow && badgeY < topLimit {
-                if !hasOppositeNearby && (anchorY + lineStemCenterOffset) <= bottomLimit {
+                if !hasOppositeNearby && (anchorY + stemOffset) <= bottomLimit {
                     isBelow = true
-                    badgeY = anchorY + lineStemCenterOffset
+                    badgeY = anchorY + stemOffset
                 } else {
                     badgeY = topLimit
                 }
@@ -251,13 +260,15 @@ enum FinancialChartTradeMarkerLayout {
             let effectiveLow = min(matchedCandle?.low ?? cluster.minLow, cluster.minLow)
             let effectiveHigh = max(matchedCandle?.high ?? cluster.maxHigh, cluster.maxHigh)
 
-            let topLimit = max(plotRect.minY - 12.0, halfBadge + 2.0)
+            let wickGap = candleWickGap * scale
+            let badgeOffset = candleBadgeOffset * scale
+            let topLimit = max(plotRect.minY - 12.0 * scale, halfBadge + 2.0)
             let bottomLimit = plotRect.maxY - halfBadge - 1.0
 
             if side == .buy {
                 let lowY = coordinateSystem.y(for: effectiveLow)
-                let anchorY = min(lowY + candleWickGap, bottomLimit - 6.0)
-                let badgeY = min(max(anchorY + candleBadgeOffset, topLimit), bottomLimit)
+                let anchorY = min(lowY + wickGap, bottomLimit - 6.0 * scale)
+                let badgeY = min(max(anchorY + badgeOffset, topLimit), bottomLimit)
                 return FinancialChartPlacedTradeMarker(
                     side: .buy,
                     anchorPoint: CGPoint(x: candleX, y: anchorY),
@@ -267,8 +278,8 @@ enum FinancialChartTradeMarkerLayout {
                 )
             } else {
                 let highY = coordinateSystem.y(for: effectiveHigh)
-                let anchorY = max(highY - candleWickGap, topLimit + 6.0)
-                let badgeY = min(max(anchorY - candleBadgeOffset, topLimit), bottomLimit)
+                let anchorY = max(highY - wickGap, topLimit + 6.0 * scale)
+                let badgeY = min(max(anchorY - badgeOffset, topLimit), bottomLimit)
                 return FinancialChartPlacedTradeMarker(
                     side: .sell,
                     anchorPoint: CGPoint(x: candleX, y: anchorY),
