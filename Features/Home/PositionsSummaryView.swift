@@ -128,7 +128,13 @@ private struct PositionRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            SymbolLogoView(symbol: position.symbol, size: 36)
+            SymbolLogoView(
+                symbol: position.symbol,
+                size: 36,
+                assetClass: position.assetClass,
+                assetCategory: position.assetCategory,
+                exchange: position.exchange
+            )
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(position.symbol)

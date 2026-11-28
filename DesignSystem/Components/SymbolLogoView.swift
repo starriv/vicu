@@ -4,6 +4,11 @@ import SwiftUI
 struct SymbolLogoView: View {
     let symbol: String
     let size: CGFloat
+    var assetClass: String? = nil
+    var assetCategory: PositionAssetCategory? = nil
+    var assetName: String? = nil
+    var exchange: String? = nil
+    var isETF: Bool? = nil
     var usesGlass: Bool = false
 
     @Environment(AppModel.self) private var app
@@ -157,7 +162,91 @@ struct SymbolLogoView: View {
     }
 
     private var shouldUseLogoDev: Bool {
-        app.isLogoDevEnabled && !logoDevAPIKey.isEmpty
+        guard app.isLogoDevEnabled, !logoDevAPIKey.isEmpty else {
+            return false
+        }
+
+        let catalogRecord = app.lookupSearchAsset(symbol: normalizedSymbol)
+        let cleanedAssetName = cleanedMetadata(assetName)
+        let resolvedAssetClass = cleanedMetadata(assetClass) ?? catalogRecord?.assetClass
+        let resolvedName = cleanedAssetName ?? catalogRecord?.displayName
+        let resolvedExchange = cleanedMetadata(exchange) ?? catalogRecord?.exchange
+        let resolvedIsETF = isETF ?? catalogRecord?.isETF
+
+        return Self.supportsLogoDev(
+            symbol: normalizedSymbol,
+            assetClass: resolvedAssetClass,
+            assetCategory: assetCategory,
+            assetName: resolvedName,
+            exchange: resolvedExchange,
+            isETF: resolvedIsETF
+        )
+    }
+
+    private func cleanedMetadata(_ value: String?) -> String? {
+        guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !trimmed.isEmpty,
+              trimmed != AppFormatter.placeholder else {
+            return nil
+        }
+        return trimmed
+    }
+
+    nonisolated static func supportsLogoDev(
+        symbol: String,
+        assetClass: String? = nil,
+        assetCategory: PositionAssetCategory? = nil,
+        assetName: String? = nil,
+        exchange: String? = nil,
+        isETF: Bool? = nil
+    ) -> Bool {
+        let normalizedSymbol = symbol
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .uppercased()
+            .replacingOccurrences(of: " ", with: "")
+        guard !normalizedSymbol.isEmpty else {
+            return false
+        }
+
+        if let assetCategory, assetCategory != .stock {
+            return false
+        }
+
+        if isETF == true {
+            return false
+        }
+
+        let normalizedAssetClass = assetClass?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased() ?? ""
+        if !normalizedAssetClass.isEmpty {
+            let isEquityClass = normalizedAssetClass == "us_equity"
+                || normalizedAssetClass.contains("equity")
+                || normalizedAssetClass.contains("stock")
+            if !isEquityClass {
+                return false
+            }
+        }
+
+        let resolvedCategory = PositionAssetCategory(
+            symbol: normalizedSymbol,
+            assetClass: normalizedAssetClass.isEmpty ? nil : normalizedAssetClass
+        )
+        guard resolvedCategory == .stock else {
+            return false
+        }
+
+        let normalizedName = assetName?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased() ?? ""
+        let normalizedExchange = exchange?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .uppercased() ?? ""
+        if SearchableAssetRecord.detectETF(nameLower: normalizedName, exchangeUpper: normalizedExchange) {
+            return false
+        }
+
+        return true
     }
 
     private var logoDevAPIKey: String {

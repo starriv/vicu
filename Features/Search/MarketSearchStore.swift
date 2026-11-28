@@ -3,6 +3,7 @@ import Observation
 
 struct MarketSearchRowModel: Identifiable, Equatable, Sendable {
     let symbol: String
+    let assetClass: String?
     let companyName: String?
     let exchange: String?
     let isETF: Bool
@@ -31,6 +32,7 @@ struct MarketSearchRowModel: Identifiable, Equatable, Sendable {
         let percentChange = quote?.percentChange
         return MarketSearchRowModel(
             symbol: record.symbol,
+            assetClass: record.assetClass,
             companyName: record.displayName,
             exchange: record.exchange,
             isETF: record.isETF,
@@ -48,6 +50,7 @@ struct MarketSearchRowModel: Identifiable, Equatable, Sendable {
     nonisolated func updatingQuote(_ quote: MarketActiveSymbol) -> MarketSearchRowModel {
         MarketSearchRowModel(
             symbol: symbol,
+            assetClass: assetClass,
             companyName: companyName,
             exchange: exchange,
             isETF: isETF,

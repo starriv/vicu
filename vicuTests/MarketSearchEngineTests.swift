@@ -250,4 +250,28 @@ final class MarketSearchEngineTests: XCTestCase {
             XCTAssertNotNil(UIImage(named: selectedName), "Missing selected tab asset: \(selectedName)")
         }
     }
+
+    func testSymbolLogoDevIsRestrictedToStocks() {
+        XCTAssertTrue(SymbolLogoView.supportsLogoDev(symbol: "AAPL", assetClass: "us_equity", assetName: "Apple Inc.", exchange: "NASDAQ"))
+        XCTAssertTrue(SymbolLogoView.supportsLogoDev(symbol: "NVDA", assetCategory: .stock))
+        XCTAssertTrue(SymbolLogoView.supportsLogoDev(symbol: "BRK.B"))
+
+        // ETFs should fall back to default generated badge
+        XCTAssertFalse(SymbolLogoView.supportsLogoDev(symbol: "SPY", assetClass: "us_equity"))
+        XCTAssertFalse(SymbolLogoView.supportsLogoDev(symbol: "SGOV", assetClass: "us_equity", assetName: "iShares 0-3 Month Treasury Bond ETF", exchange: "ARCA"))
+        XCTAssertFalse(SymbolLogoView.supportsLogoDev(symbol: "JEPI", assetClass: "us_equity", isETF: true))
+        XCTAssertFalse(SymbolLogoView.supportsLogoDev(symbol: "QQQ", assetCategory: .etf))
+
+        // Options should fall back to default generated badge, even when displaying underlying symbol
+        XCTAssertFalse(SymbolLogoView.supportsLogoDev(symbol: "AAPL", assetClass: "us_option"))
+        XCTAssertFalse(SymbolLogoView.supportsLogoDev(symbol: "AAPL", assetCategory: .option))
+        XCTAssertFalse(SymbolLogoView.supportsLogoDev(symbol: "AAPL260116C00200000"))
+
+        // Crypto and other non-equity asset classes should fall back to default generated badge
+        XCTAssertFalse(SymbolLogoView.supportsLogoDev(symbol: "BTC/USD"))
+        XCTAssertFalse(SymbolLogoView.supportsLogoDev(symbol: "BTCUSD", assetClass: "crypto"))
+        XCTAssertFalse(SymbolLogoView.supportsLogoDev(symbol: "ETH/USD", assetCategory: .crypto))
+        XCTAssertFalse(SymbolLogoView.supportsLogoDev(symbol: "EURUSD", assetClass: "forex"))
+        XCTAssertFalse(SymbolLogoView.supportsLogoDev(symbol: "   "))
+    }
 }

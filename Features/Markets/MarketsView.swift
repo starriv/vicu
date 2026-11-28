@@ -747,7 +747,7 @@ private struct MarketSymbolSection: View {
         case .favorites:
             favoriteItems
         case .leaders:
-            overview.mostActive.map(MarketSymbolItem.init(activeSymbol:))
+            overview.mostActive.map { MarketSymbolItem(activeSymbol: $0) }
         case .trending:
             []
         }
@@ -768,22 +768,24 @@ private struct MarketSymbolSection: View {
 
         return favoriteSymbols.map { symbol in
             let normalizedSymbol = Self.normalizedSymbol(symbol)
-            let resolvedCompanyName = app.favoriteMarketAssetBySymbol[normalizedSymbol]?.name
-                ?? app.lookupSearchAsset(symbol: normalizedSymbol)?.displayName
+            let favoriteAsset = app.favoriteMarketAssetBySymbol[normalizedSymbol]
+            let searchAsset = app.lookupSearchAsset(symbol: normalizedSymbol)
+            let resolvedCompanyName = favoriteAsset?.name ?? searchAsset?.displayName
+            let resolvedAssetClass = favoriteAsset?.assetClass ?? searchAsset?.assetClass
 
             if let favoriteQuote = app.favoriteMarketQuotesBySymbol[normalizedSymbol] {
-                return MarketSymbolItem(activeSymbol: favoriteQuote, companyName: resolvedCompanyName)
+                return MarketSymbolItem(activeSymbol: favoriteQuote, companyName: resolvedCompanyName, assetClass: resolvedAssetClass)
             }
 
             if let activeSymbol = activeBySymbol[normalizedSymbol] {
-                return MarketSymbolItem(activeSymbol: activeSymbol, companyName: resolvedCompanyName)
+                return MarketSymbolItem(activeSymbol: activeSymbol, companyName: resolvedCompanyName, assetClass: resolvedAssetClass)
             }
 
             if let indexQuote = indexBySymbol[normalizedSymbol] {
-                return MarketSymbolItem(indexQuote: indexQuote, companyName: resolvedCompanyName)
+                return MarketSymbolItem(indexQuote: indexQuote, companyName: resolvedCompanyName, assetClass: resolvedAssetClass)
             }
 
-            return MarketSymbolItem(symbol: normalizedSymbol, companyName: resolvedCompanyName, price: nil, percentChange: nil, isPositive: true)
+            return MarketSymbolItem(symbol: normalizedSymbol, companyName: resolvedCompanyName, assetClass: resolvedAssetClass, price: nil, percentChange: nil, isPositive: true)
         }
     }
 
@@ -800,7 +802,13 @@ struct MarketSymbolRow: View {
             AssetDetailView(symbol: item.symbol)
         } label: {
             HStack(spacing: 14) {
-                SymbolLogoView(symbol: item.symbol, size: 38, usesGlass: false)
+                SymbolLogoView(
+                    symbol: item.symbol,
+                    size: 38,
+                    assetClass: item.assetClass,
+                    assetName: item.companyName,
+                    usesGlass: false
+                )
 
                 VStack(alignment: .leading, spacing: 5) {
                     Text(verbatim: item.symbol)
@@ -844,6 +852,7 @@ struct MarketSymbolRow: View {
 struct MarketSymbolItem: Identifiable, Equatable {
     let symbol: String
     let companyName: String
+    let assetClass: String?
     let price: Double?
     let percentChange: Double?
     let isPositive: Bool
@@ -852,33 +861,37 @@ struct MarketSymbolItem: Identifiable, Equatable {
         symbol
     }
 
-    init(symbol: String, companyName: String? = nil, price: Double?, percentChange: Double?, isPositive: Bool) {
+    init(symbol: String, companyName: String? = nil, assetClass: String? = nil, price: Double?, percentChange: Double?, isPositive: Bool) {
         self.symbol = symbol
         self.companyName = AppFormatter.displayText(companyName)
+        self.assetClass = assetClass
         self.price = price
         self.percentChange = percentChange
         self.isPositive = isPositive
     }
 
-    init(activeSymbol: MarketActiveSymbol) {
+    init(activeSymbol: MarketActiveSymbol, assetClass: String? = nil) {
         self.symbol = activeSymbol.symbol
         self.companyName = AppFormatter.displayText(activeSymbol.companyName)
+        self.assetClass = assetClass
         self.price = activeSymbol.price
         self.percentChange = activeSymbol.percentChange
         self.isPositive = activeSymbol.isPositive
     }
 
-    init(activeSymbol: MarketActiveSymbol, companyName fallbackCompanyName: String?) {
+    init(activeSymbol: MarketActiveSymbol, companyName fallbackCompanyName: String?, assetClass: String? = nil) {
         self.symbol = activeSymbol.symbol
         self.companyName = AppFormatter.displayText(activeSymbol.companyName ?? fallbackCompanyName)
+        self.assetClass = assetClass
         self.price = activeSymbol.price
         self.percentChange = activeSymbol.percentChange
         self.isPositive = activeSymbol.isPositive
     }
 
-    init(indexQuote: MarketIndexQuote, companyName fallbackCompanyName: String?) {
+    init(indexQuote: MarketIndexQuote, companyName fallbackCompanyName: String?, assetClass: String? = nil) {
         self.symbol = indexQuote.symbol
         self.companyName = fallbackCompanyName ?? indexQuote.title
+        self.assetClass = assetClass
         self.price = indexQuote.price
         self.percentChange = indexQuote.percentChange
         self.isPositive = indexQuote.isPositive

@@ -187,7 +187,12 @@ private struct SearchTrendingRow: View {
         HStack(spacing: 11) {
             Button(action: onSelect) {
                 HStack(spacing: 11) {
-                    SymbolLogoView(symbol: item.symbol, size: 32, usesGlass: false)
+                    SymbolLogoView(
+                        symbol: item.symbol,
+                        size: 32,
+                        assetName: item.companyName,
+                        usesGlass: false
+                    )
 
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 5) {
@@ -343,7 +348,15 @@ struct SearchResultRow: View, @MainActor Equatable {
         HStack(spacing: 11) {
             Button(action: onSelect) {
                 HStack(spacing: 11) {
-                    SymbolLogoView(symbol: row.symbol, size: 32, usesGlass: false)
+                    SymbolLogoView(
+                        symbol: row.symbol,
+                        size: 32,
+                        assetClass: row.assetClass,
+                        assetName: row.companyName,
+                        exchange: row.exchange,
+                        isETF: row.isETF,
+                        usesGlass: false
+                    )
 
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 5) {

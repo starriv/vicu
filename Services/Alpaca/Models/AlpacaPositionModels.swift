@@ -102,9 +102,9 @@ enum PositionAssetCategory: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    fileprivate init(position: AlpacaPosition) {
-        let normalizedAssetClass = position.assetClass?.lowercased() ?? ""
-        let normalizedSymbol = position.symbol.uppercased().replacingOccurrences(of: " ", with: "")
+    init(symbol: String, assetClass: String? = nil) {
+        let normalizedAssetClass = assetClass?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+        let normalizedSymbol = symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased().replacingOccurrences(of: " ", with: "")
 
         if normalizedAssetClass.contains("crypto") || normalizedSymbol.contains("/") {
             self = .crypto
@@ -122,6 +122,10 @@ enum PositionAssetCategory: String, CaseIterable, Identifiable, Sendable {
         }
 
         self = .stock
+    }
+
+    fileprivate init(position: AlpacaPosition) {
+        self.init(symbol: position.symbol, assetClass: position.assetClass)
     }
 
     private static func looksLikeOptionSymbol(_ symbol: String) -> Bool {

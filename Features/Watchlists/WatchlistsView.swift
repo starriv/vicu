@@ -709,19 +709,22 @@ private struct WatchlistEditorSheet: View {
 private struct WatchlistEditorAsset: Identifiable, Equatable {
     let id: String
     let symbol: String
+    let assetClass: String?
     let name: String?
     let exchange: String?
 
     init(asset: AlpacaAsset) {
         symbol = WatchlistSymbolParser.symbol(from: asset.symbol)
         id = symbol
+        assetClass = asset.assetClass
         name = asset.name
         exchange = asset.exchange
     }
 
-    init(symbol: String, name: String? = nil, exchange: String? = nil) {
+    init(symbol: String, assetClass: String? = nil, name: String? = nil, exchange: String? = nil) {
         self.symbol = WatchlistSymbolParser.symbol(from: symbol)
         id = self.symbol
+        self.assetClass = assetClass
         self.name = name
         self.exchange = exchange
     }
@@ -769,7 +772,13 @@ private struct WatchlistEditorAssetRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            SymbolLogoView(symbol: asset.symbol, size: 34)
+            SymbolLogoView(
+                symbol: asset.symbol,
+                size: 34,
+                assetClass: asset.assetClass,
+                assetName: asset.name,
+                exchange: asset.exchange
+            )
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: asset.symbol)
@@ -802,7 +811,13 @@ private struct WatchlistEditorAssetSearchRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            SymbolLogoView(symbol: asset.symbol, size: 34)
+            SymbolLogoView(
+                symbol: asset.symbol,
+                size: 34,
+                assetClass: asset.assetClass,
+                assetName: asset.name,
+                exchange: asset.exchange
+            )
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: asset.symbol)
@@ -1049,7 +1064,13 @@ private struct WatchlistAssetRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            SymbolLogoView(symbol: asset.symbol, size: 38)
+            SymbolLogoView(
+                symbol: asset.symbol,
+                size: 38,
+                assetClass: asset.assetClass,
+                assetName: asset.name,
+                exchange: asset.exchange
+            )
 
             VStack(alignment: .leading, spacing: 5) {
                 Text(verbatim: asset.symbol)
