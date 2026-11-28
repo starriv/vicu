@@ -227,6 +227,11 @@
 		0B4A0000000000000000000C /* Widgets/OrderActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B2A0000000000000000000C /* Widgets/OrderActivityWidget.swift */; };
 		0B4A0000000000000000000D /* Widgets/SessionActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B2A0000000000000000000D /* Widgets/SessionActivityWidget.swift */; };
 		0B5A0000000000000000000E /* vicuTests/LiveActivityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B2A0000000000000000000E /* vicuTests/LiveActivityTests.swift */; };
+		0B9A00000000000000000001 /* Services/Signing/DeviceKeyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B8A00000000000000000001 /* Services/Signing/DeviceKeyStore.swift */; };
+		0B9A00000000000000000002 /* Services/Signing/RequestSigner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B8A00000000000000000002 /* Services/Signing/RequestSigner.swift */; };
+		0B9A00000000000000000003 /* Services/Signing/SigningAuthError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B8A00000000000000000003 /* Services/Signing/SigningAuthError.swift */; };
+		0B9A00000000000000000004 /* Services/Signing/RequestSigningInterceptor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B8A00000000000000000004 /* Services/Signing/RequestSigningInterceptor.swift */; };
+		0B9A00000000000000000005 /* vicuTests/RequestSigningTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B8A00000000000000000005 /* vicuTests/RequestSigningTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -475,6 +480,11 @@
 		0B2A0000000000000000000C /* Widgets/OrderActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Widgets/OrderActivityWidget.swift; sourceTree = "<group>"; };
 		0B2A0000000000000000000D /* Widgets/SessionActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Widgets/SessionActivityWidget.swift; sourceTree = "<group>"; };
 		0B2A0000000000000000000E /* vicuTests/LiveActivityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = vicuTests/LiveActivityTests.swift; sourceTree = "<group>"; };
+		0B8A00000000000000000001 /* Services/Signing/DeviceKeyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Signing/DeviceKeyStore.swift; sourceTree = "<group>"; };
+		0B8A00000000000000000002 /* Services/Signing/RequestSigner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Signing/RequestSigner.swift; sourceTree = "<group>"; };
+		0B8A00000000000000000003 /* Services/Signing/SigningAuthError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Signing/SigningAuthError.swift; sourceTree = "<group>"; };
+		0B8A00000000000000000004 /* Services/Signing/RequestSigningInterceptor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Signing/RequestSigningInterceptor.swift; sourceTree = "<group>"; };
+		0B8A00000000000000000005 /* vicuTests/RequestSigningTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = vicuTests/RequestSigningTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -711,6 +721,11 @@
 				0B6A00000000000000000004 /* Services/Notifications/NotificationCoordinator.swift */,
 				0B6A00000000000000000005 /* Features/Notifications/NotificationPreviewView.swift */,
 				0B6A00000000000000000006 /* vicuTests/NotificationTests.swift */,
+				0B8A00000000000000000001 /* Services/Signing/DeviceKeyStore.swift */,
+				0B8A00000000000000000002 /* Services/Signing/RequestSigner.swift */,
+				0B8A00000000000000000003 /* Services/Signing/SigningAuthError.swift */,
+				0B8A00000000000000000004 /* Services/Signing/RequestSigningInterceptor.swift */,
+				0B8A00000000000000000005 /* vicuTests/RequestSigningTests.swift */,
 				0A0000000000000000000232 /* Features/Home/HomeHeroView.swift */,
 				0A0000000000000000000233 /* Features/Home/AccountMetricsView.swift */,
 				0A0000000000000000000234 /* Features/Home/PositionsSummaryView.swift */,
@@ -1113,6 +1128,10 @@
 				0B3A00000000000000000008 /* Services/LiveActivities/LiveActivitySettings.swift in Sources */,
 				0B3A00000000000000000009 /* Services/LiveActivities/LiveActivityCoordinator.swift in Sources */,
 				0B3A0000000000000000000A /* Features/LiveActivities/LiveActivityPreviewView.swift in Sources */,
+				0B9A00000000000000000001 /* Services/Signing/DeviceKeyStore.swift in Sources */,
+				0B9A00000000000000000002 /* Services/Signing/RequestSigner.swift in Sources */,
+				0B9A00000000000000000003 /* Services/Signing/SigningAuthError.swift in Sources */,
+				0B9A00000000000000000004 /* Services/Signing/RequestSigningInterceptor.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1144,6 +1163,7 @@
 				0C0FB1000000000000000101 /* vicuTests/AssetDetailStoreTests.swift in Sources */,
 				0B5A0000000000000000000E /* vicuTests/LiveActivityTests.swift in Sources */,
 				0B7A00000000000000000006 /* vicuTests/NotificationTests.swift in Sources */,
+				0B9A00000000000000000005 /* vicuTests/RequestSigningTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
