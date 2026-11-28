@@ -500,11 +500,16 @@ private final class PortfolioChartSeriesCache {
             yScaleConfig: scaleConfig,
             allowsZoomAndPan: false
         )
-        let tint: Color = if mode == .performance {
-            (points.last?.value ?? 0) >= 0 ? AppTheme.ColorToken.positive : AppTheme.ColorToken.negative
+        let periodDelta: Double = if mode == .performance {
+            points.last?.value ?? 0
+        } else if let pnl = points.last?.profitLoss, pnl.isFinite {
+            pnl
+        } else if let first = points.first?.value, let last = points.last?.value {
+            last - first
         } else {
-            AppTheme.ColorToken.brand
+            0
         }
+        let tint: Color = periodDelta >= 0 ? AppTheme.ColorToken.positive : AppTheme.ColorToken.negative
 
         let prepared = PortfolioChartPreparedData(points: points, series: series, tint: tint)
         lastKey = key

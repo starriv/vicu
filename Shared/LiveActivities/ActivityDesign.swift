@@ -4,8 +4,8 @@ import SwiftUI
 // in the app target; duplicated here because the widget extension does not
 // compile the app's design system.
 enum ActivityDesign {
-    static let brand = Color(red: 0.988, green: 0.843, blue: 0.169)
-    static let brandInk = Color(red: 0.220, green: 0.259, blue: 0.282)
+    static let brand = Color(red: 0.204, green: 0.827, blue: 0.600)
+    static let brandInk = Color.white
     static let positive = Color.green
     static let negative = Color.red
     static let warning = Color.orange
@@ -72,7 +72,7 @@ extension OrderActivitySide {
 
 // MARK: - Building blocks
 
-/// Subtle monochrome Vicu alpaca glyph used as a lightweight brand anchor on
+/// Subtle monochrome Vicu V glyph used as a lightweight brand anchor on
 /// Lock Screen cards and Dynamic Island without competing with primary data.
 struct ActivityBrandMark: View {
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced

@@ -2,12 +2,13 @@ import SwiftUI
 
 enum AppTheme {
     enum ColorToken {
-        static let brand = Color(red: 0.988, green: 0.843, blue: 0.169)
-        /// WCAG-compliant adaptive brand foreground (deep amber `#9A6B00` in Light Mode, bright `#FCD72B` in Dark Mode).
+        /// Vicu brand emerald (`#10B981`), matching the ascending bar of the layered App Icon.
+        static let brand = Color(red: 0.063, green: 0.725, blue: 0.506)
+        /// WCAG-compliant adaptive brand foreground (deep emerald `#059669` in Light Mode, luminous mint `#34D399` in Dark Mode).
         static let brandText = Color.accentColor
-        static let brandForeground = Color(red: 0.220, green: 0.259, blue: 0.282)
-        static let brandAlt = Color(red: 0.855, green: 0.706, blue: 0.000)
-        static let brandDark = Color(red: 0.945, green: 0.780, blue: 0.012)
+        static let brandForeground = Color.white
+        static let brandAlt = Color(red: 0.020, green: 0.588, blue: 0.412)
+        static let brandDark = Color(red: 0.204, green: 0.827, blue: 0.600)
         static let actionPrimary = Color.primary
         static let actionPrimaryForeground = Color(.systemBackground)
         static let positive = Color.green

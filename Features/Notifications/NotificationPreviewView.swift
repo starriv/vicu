@@ -330,15 +330,16 @@ private struct NotificationBannerPreviewCard: View {
                 .frame(width: 38, height: 38)
                 .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         } else {
-            // `AlpacaTabIcon` is an even-odd filled square with the alpaca knocked out:
-            // tinting it brand yellow over a crisp dark/white backing reproduces Vicu's App Icon cleanly.
             ZStack {
-                Color.white
-                Image("AlpacaTabIcon")
-                    .renderingMode(.template)
-                    .resizable()
-                    .scaledToFill()
-                    .foregroundStyle(ActivityDesign.brand)
+                LinearGradient(
+                    colors: colorScheme == .dark
+                        ? [Color(red: 0.14, green: 0.15, blue: 0.18), Color(red: 0.08, green: 0.09, blue: 0.11)]
+                        : [Color(red: 0.98, green: 0.985, blue: 0.995), Color(red: 0.92, green: 0.935, blue: 0.96)],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                VicuBrandMark()
+                    .frame(width: 24, height: 24)
             }
             .frame(width: 38, height: 38)
             .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))

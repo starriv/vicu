@@ -17,11 +17,11 @@
   --border: #e9e6dd;
   --border-strong: #ddd9cd;
 
-  /* Brand — the real product yellow (alpaca mark) + readable amber for text on light */
-  --brand: #fcd72b;
-  --brand-deep: #f2c200;
-  --brand-amber: #9a7400;
-  --on-brand: #2a2406;
+  /* Brand — Vicu emerald (matching the layered V app icon) + deep emerald for WCAG text on light */
+  --brand: #10b981;
+  --brand-deep: #059669;
+  --brand-amber: #047857;
+  --on-brand: #ffffff;
 
   /* Signals */
   --positive: #1f9d57;

@@ -153,8 +153,8 @@ struct HomeChartSkeleton: View {
                 .fill(
                     LinearGradient(
                         colors: [
-                            AppTheme.ColorToken.brand.opacity(0.18),
-                            AppTheme.ColorToken.brand.opacity(0.02)
+                            Color.primary.opacity(0.10),
+                            Color.primary.opacity(0.01)
                         ],
                         startPoint: .top,
                         endPoint: .bottom
@@ -162,7 +162,7 @@ struct HomeChartSkeleton: View {
                 )
 
             HomeChartSkeletonLine()
-                .stroke(AppTheme.ColorToken.brand.opacity(0.72), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                .stroke(Color.primary.opacity(0.22), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
         }
         .padding(.vertical, 18)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -320,7 +320,7 @@ private struct HomeRangePickerSkeleton: View {
     var body: some View {
         HStack(spacing: 8) {
             ForEach(0..<6, id: \.self) { index in
-                HomeSkeletonBlock(width: 42, height: 30, fill: index == 0 ? AppTheme.ColorToken.brand.opacity(0.18) : Color(.secondarySystemFill), cornerRadius: 15)
+                HomeSkeletonBlock(width: 42, height: 30, fill: index == 0 ? Color.primary.opacity(0.14) : Color(.secondarySystemFill), cornerRadius: 15)
             }
         }
     }

@@ -20,7 +20,7 @@ struct AppFilterChip: View {
 
     @available(iOS 26.0, *)
     private var glassLabel: some View {
-        let glassTint: Color? = isSelected ? AppTheme.ColorToken.brand.opacity(0.94) : Color.white.opacity(0.18)
+        let glassTint: Color? = isSelected ? AppTheme.ColorToken.actionPrimary : Color.white.opacity(0.18)
 
         return label
             .glassEffect(
@@ -37,7 +37,7 @@ struct AppFilterChip: View {
     private var fallbackLabel: some View {
         label
             .background(
-                isSelected ? AppTheme.ColorToken.brand : AppTheme.ColorToken.groupedSurface,
+                isSelected ? AppTheme.ColorToken.actionPrimary : AppTheme.ColorToken.groupedSurface,
                 in: Capsule()
             )
             .shadow(
@@ -66,6 +66,6 @@ struct AppFilterChip: View {
     }
 
     private var selectedForeground: Color {
-        .black
+        AppTheme.ColorToken.actionPrimaryForeground
     }
 }
