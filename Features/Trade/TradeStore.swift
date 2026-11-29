@@ -145,6 +145,14 @@ final class TradeStore {
             }
         }
     }
+    /// Whether the active broker execution route supports multi-leg bracket TP/SL orders.
+    private(set) var supportsBracketOrders = true {
+        didSet {
+            if supportsBracketOrders != oldValue {
+                refreshDerivedState()
+            }
+        }
+    }
     var context: TradeContext? {
         didSet { refreshDerivedState() }
     }
@@ -513,8 +521,20 @@ final class TradeStore {
         return 6
     }
 
+    func setSupportsBracketOrders(_ supported: Bool) {
+        guard supportsBracketOrders != supported else { return }
+        supportsBracketOrders = supported
+        if !supported, draft.takeProfitStopLossEnabled {
+            var nextDraft = draft
+            nextDraft.takeProfitStopLossEnabled = false
+            if draft != nextDraft {
+                draft = nextDraft
+            }
+        }
+    }
+
     var canUseTakeProfitStopLoss: Bool {
-        guard draft.orderType == .limit else {
+        guard supportsBracketOrders, draft.orderType == .limit else {
             return false
         }
         switch draft.side {

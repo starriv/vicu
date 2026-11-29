@@ -134,6 +134,46 @@ struct HomeAICopilotSheet: View {
 
     private var emptyStatePrompts: some View {
         VStack(alignment: .leading, spacing: 14) {
+            if !app.isCurrentAccountOAuthAuthorized {
+                HStack(spacing: 12) {
+                    Image(systemName: AppIcon.Alpaca.oauth)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(AppTheme.ColorToken.brandText)
+                        .frame(width: 26)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L10n.VicuOAuth.copilotUpgradeBannerTitle)
+                            .font(AppTypography.detail.weight(.semibold))
+                            .foregroundStyle(.primary)
+
+                        Text(L10n.VicuOAuth.copilotUpgradeBannerSubtitle)
+                            .font(AppTypography.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    Spacer(minLength: 8)
+
+                    Button {
+                        app.presentOAuthUpgradeSheet(reason: .aiTrading)
+                    } label: {
+                        Text(L10n.VicuOAuth.copilotUpgradeBannerAction)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color(.systemBackground))
+                            .padding(.horizontal, 11)
+                            .frame(minHeight: 30)
+                            .background(Color.primary, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .background(
+                    AppTheme.ColorToken.groupedSurface,
+                    in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                )
+            }
+
             VStack(alignment: .leading, spacing: 6) {
                 Text(L10n.HomeAI.copilotWelcomeTitle)
                     .font(.title3.weight(.semibold))

@@ -35,6 +35,13 @@ struct MoreView: View {
                 } label: {
                     AppSettingsRow(
                         title: L10n.More.alpacaRowTitle,
+                        detail: app.activeAccountContext.map { context in
+                            switch context.modeKind {
+                            case .directOnly: L10n.VicuOAuth.modeDirectOnly(locale: locale)
+                            case .hybrid: L10n.VicuOAuth.modeHybrid(locale: locale)
+                            case .vicuManaged: L10n.VicuOAuth.modeManaged(locale: locale)
+                            }
+                        },
                         systemImage: AppIcon.More.alpaca,
                         badgeColor: .teal
                     )

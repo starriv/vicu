@@ -87,6 +87,10 @@ enum AppIcon {
         static let failed = "xmark.octagon.fill"
         static let testing = "hourglass"
         static let missing = "exclamationmark.triangle.fill"
+        static let oauth = "person.badge.key.fill"
+        static let shield = "lock.shield.fill"
+        static let upgrade = "arrow.triangle.2.circlepath.circle.fill"
+        static let cloud = "icloud.fill"
     }
 
     enum Settings {
@@ -96,6 +100,7 @@ enum AppIcon {
         static let tradeMarkers = "arrow.up.arrow.down.circle.fill"
         static let logoDev = "photo.on.rectangle.angled"
         static let apiKey = "key.horizontal.fill"
+        static let oauth = "person.badge.shield.checkmark.fill"
         static let privacyPolicy = "hand.raised.fill"
         static let termsOfUse = "doc.text.fill"
         static let support = "questionmark.circle.fill"
@@ -104,6 +109,19 @@ enum AppIcon {
         static let tradeNotifications = "paperplane.fill"
         static let orderStatusNotifications = "checklist"
         static let accountActivityNotifications = "clock.arrow.circlepath"
+    }
+
+    enum VicuOAuth {
+        static let shield = "checkmark.shield.fill"
+        static let link = "link.badge.plus"
+        static let pie = "chart.pie.fill"
+        static let ai = "sparkles"
+        static let secureEnclave = "lock.shield.fill"
+        static let directKey = "key.fill"
+        static let warning = "exclamationmark.triangle.fill"
+        static let refresh = "arrow.clockwise"
+        static let logout = "rectangle.portrait.and.arrow.right"
+        static let deleteAccount = "person.crop.circle.badge.xmark"
     }
 
     enum Market {

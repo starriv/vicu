@@ -50,18 +50,20 @@ struct AccountView: View {
                 .listRowSeparator(.hidden)
             }
 
-            Section {
-                NavigationLink {
-                    AccountActivityView()
-                } label: {
-                    AppSettingsRow(
-                        title: L10n.AccountActivity.title,
-                        subtitle: L10n.string("account_activity.entry_subtitle", locale: locale),
-                        systemImage: AppIcon.Account.activity,
-                        badgeColor: .blue
-                    )
+            if app.currentBrokerCapabilities.supportsAccountActivities {
+                Section {
+                    NavigationLink {
+                        AccountActivityView()
+                    } label: {
+                        AppSettingsRow(
+                            title: L10n.AccountActivity.title,
+                            subtitle: L10n.string("account_activity.entry_subtitle", locale: locale),
+                            systemImage: AppIcon.Account.activity,
+                            badgeColor: .blue
+                        )
+                    }
+                    .accessibilityHint(L10n.AccountActivity.entryHint)
                 }
-                .accessibilityHint(L10n.AccountActivity.entryHint)
             }
 
             ForEach(sections) { section in

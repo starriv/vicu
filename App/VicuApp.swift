@@ -45,6 +45,20 @@ private struct RootView: View {
         .overlay {
             AppToastOverlay()
         }
+        .sheet(
+            item: Binding(
+                get: { app.oauthUpgradePrompt },
+                set: { nextValue in
+                    if nextValue == nil {
+                        app.dismissOAuthUpgradeSheet(authorized: false)
+                    } else {
+                        app.oauthUpgradePrompt = nextValue
+                    }
+                }
+            )
+        ) { prompt in
+            VicuOAuthUpgradeSheet(prompt: prompt)
+        }
         .onOpenURL { url in
             app.handleDeepLink(url)
         }
@@ -55,6 +69,9 @@ private struct RootView: View {
 
             Task { @MainActor in
                 await app.liveActivities.sceneDidBecomeActive()
+                if app.activeAccountContext?.isVicuManaged == true, app.hasCredentials {
+                    await app.refresh()
+                }
             }
         }
         .environment(\.locale, app.appLanguage.locale)

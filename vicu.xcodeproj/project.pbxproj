@@ -242,6 +242,9 @@
 		0BA000000000000000000108 /* Services/Broker/BrokerGateway.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA000000000000000000208 /* Services/Broker/BrokerGateway.swift */; };
 		0BA000000000000000000109 /* Services/Auth/AlpacaOAuthCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA000000000000000000209 /* Services/Auth/AlpacaOAuthCoordinator.swift */; };
 		0BA00000000000000000010A /* AppModel+OAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA00000000000000000020A /* AppModel+OAuth.swift */; };
+		0BA00000000000000000010B /* Features/Alpaca/VicuOAuthUpgradeSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA00000000000000000020B /* Features/Alpaca/VicuOAuthUpgradeSheet.swift */; };
+		0BA00000000000000000010C /* Features/Settings/VicuOAuthSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA00000000000000000020C /* Features/Settings/VicuOAuthSettingsView.swift */; };
+		0BA00000000000000000010D /* vicuTests/BrokerAbstractionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA00000000000000000020D /* vicuTests/BrokerAbstractionTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -505,6 +508,9 @@
 		0BA000000000000000000208 /* Services/Broker/BrokerGateway.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Broker/BrokerGateway.swift; sourceTree = "<group>"; };
 		0BA000000000000000000209 /* Services/Auth/AlpacaOAuthCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Auth/AlpacaOAuthCoordinator.swift; sourceTree = "<group>"; };
 		0BA00000000000000000020A /* AppModel+OAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppModel+OAuth.swift"; sourceTree = "<group>"; };
+		0BA00000000000000000020B /* Features/Alpaca/VicuOAuthUpgradeSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Alpaca/VicuOAuthUpgradeSheet.swift; sourceTree = "<group>"; };
+		0BA00000000000000000020C /* Features/Settings/VicuOAuthSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Settings/VicuOAuthSettingsView.swift; sourceTree = "<group>"; };
+		0BA00000000000000000020D /* vicuTests/BrokerAbstractionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = vicuTests/BrokerAbstractionTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -755,6 +761,9 @@
 				0BA000000000000000000207 /* Services/VicuServer/VicuMarketStreamClient.swift */,
 				0BA000000000000000000208 /* Services/Broker/BrokerGateway.swift */,
 				0BA000000000000000000209 /* Services/Auth/AlpacaOAuthCoordinator.swift */,
+				0BA00000000000000000020B /* Features/Alpaca/VicuOAuthUpgradeSheet.swift */,
+				0BA00000000000000000020C /* Features/Settings/VicuOAuthSettingsView.swift */,
+				0BA00000000000000000020D /* vicuTests/BrokerAbstractionTests.swift */,
 				0A0000000000000000000232 /* Features/Home/HomeHeroView.swift */,
 				0A0000000000000000000233 /* Features/Home/AccountMetricsView.swift */,
 				0A0000000000000000000234 /* Features/Home/PositionsSummaryView.swift */,
@@ -1172,6 +1181,8 @@
 				0BA000000000000000000108 /* Services/Broker/BrokerGateway.swift in Sources */,
 				0BA000000000000000000109 /* Services/Auth/AlpacaOAuthCoordinator.swift in Sources */,
 				0BA00000000000000000010A /* AppModel+OAuth.swift in Sources */,
+				0BA00000000000000000010B /* Features/Alpaca/VicuOAuthUpgradeSheet.swift in Sources */,
+				0BA00000000000000000010C /* Features/Settings/VicuOAuthSettingsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1204,6 +1215,7 @@
 				0B5A0000000000000000000E /* vicuTests/LiveActivityTests.swift in Sources */,
 				0B7A00000000000000000006 /* vicuTests/NotificationTests.swift in Sources */,
 				0B9A00000000000000000005 /* vicuTests/RequestSigningTests.swift in Sources */,
+				0BA00000000000000000010D /* vicuTests/BrokerAbstractionTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -56,12 +56,16 @@ struct TradeView: View {
         .onAppear {
             store.updateLocale(app.appLanguage.locale)
             store.setAllowsFractionalShares(app.allowsFractionalShares)
+            store.setSupportsBracketOrders(app.currentBrokerCapabilities.supportsBracketOrders)
         }
         .onChange(of: app.appLanguage) { _, language in
             store.updateLocale(language.locale)
         }
         .onChange(of: app.allowsFractionalShares) { _, enabled in
             store.setAllowsFractionalShares(enabled)
+        }
+        .onChange(of: app.activeAccountContext) { _, _ in
+            store.setSupportsBracketOrders(app.currentBrokerCapabilities.supportsBracketOrders)
         }
         .onDisappear {
             guard confirmation == nil else {
