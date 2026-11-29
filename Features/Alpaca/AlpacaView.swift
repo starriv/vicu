@@ -2,11 +2,7 @@ import SwiftUI
 
 struct AlpacaView: View {
     var body: some View {
-        BasicLayout(L10n.Alpaca.title, titleDisplayMode: .inline, style: .form) {
-            AlpacaCredentialConfigurationView()
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .tint(.primary)
+        AlpacaCredentialConfigurationView()
     }
 }
 
@@ -552,15 +548,110 @@ private struct AlpacaCredentialConfigurationView: View {
     @Environment(AppToastCenter.self) private var toastCenter
     @Environment(\.locale) private var locale
 
+    private enum ActiveAlert: Identifiable {
+        case switchEnvironment(TradeEnvironment)
+        case unlinkIdentity(VicuLinkedIdentity)
+        case logout
+        case deleteAccount
+
+        var id: String {
+            switch self {
+            case .switchEnvironment(let env):
+                return "switch-\(env.rawValue)"
+            case .unlinkIdentity(let identity):
+                return "unlink-\(identity.id)"
+            case .logout:
+                return "logout"
+            case .deleteAccount:
+                return "delete-account"
+            }
+        }
+    }
+
+    private enum SessionAction {
+        case logout
+        case deleteAccount
+    }
+
     @State private var keyID = ""
     @State private var secretKey = ""
     @State private var isCurrentCredentialInputVerified = false
     @State private var isRemoveCredentialsConfirmationPresented = false
-    @State private var pendingSwitchEnvironment: TradeEnvironment?
     @State private var pendingConnectEnvironment: TradeEnvironment?
     @State private var isAuthorizationDisclosurePresented = false
+    @State private var activeAlert: ActiveAlert?
+    @State private var activeSessionAction: SessionAction?
+    @State private var identitySwitchFeedbackTrigger = 0
+    @State private var oauthSuccessFeedbackTrigger = 0
     @State private var environmentSummaries: [TradeEnvironment: String] = [:]
     @FocusState private var focusedField: CredentialField?
+
+    private var routeModeText: String {
+        guard let context = app.activeAccountContext else {
+            return L10n.Alpaca.accountStatusNotConfigured(locale: locale)
+        }
+        switch context.modeKind {
+        case .directOnly:
+            return L10n.VicuOAuth.modeDirectOnly(locale: locale)
+        case .hybrid:
+            return L10n.VicuOAuth.modeHybrid(locale: locale)
+        case .vicuManaged:
+            return L10n.VicuOAuth.modeManaged(locale: locale)
+        }
+    }
+
+    private var oauthStatusPresentation: (text: String, tint: Color, dot: Color?) {
+        if app.isCurrentAccountOAuthAuthorized {
+            return (
+                L10n.VicuOAuth.statusAuthorized(locale: locale),
+                AppTheme.ColorToken.positive,
+                AppTheme.ColorToken.positive
+            )
+        }
+        if app.mismatchedOAuthIdentity != nil {
+            return (
+                L10n.VicuOAuth.statusAccountMismatch(locale: locale),
+                AppTheme.ColorToken.warning,
+                AppTheme.ColorToken.warning
+            )
+        }
+        if app.expiredOAuthIdentity != nil {
+            return (
+                L10n.VicuOAuth.statusExpired(locale: locale),
+                AppTheme.ColorToken.warning,
+                AppTheme.ColorToken.warning
+            )
+        }
+        return (
+            L10n.VicuOAuth.statusUnauthorized(locale: locale),
+            .secondary,
+            app.vicuSession != nil ? Color(.tertiaryLabel) : nil
+        )
+    }
+
+    private var allAlpacaIdentities: [VicuLinkedIdentity] {
+        guard let session = app.vicuSession else { return [] }
+        return session.identities
+            .filter(\.isAlpaca)
+            .sorted { lhs, rhs in
+                if lhs.env != rhs.env {
+                    return lhs.env == TradeEnvironment.live.rawValue
+                }
+                return lhs.lastLoginAt > rhs.lastLoginAt
+            }
+    }
+
+    private func isIdentitySelected(_ identity: VicuLinkedIdentity) -> Bool {
+        if let activeID = app.activeAccountContext?.serverOAuthIdentityID {
+            return activeID == identity.id
+        }
+        guard let env = identity.tradeEnvironment else { return false }
+        let preferred = app.preferredConnectedIdentity(
+            in: app.vicuSession?.connectedAlpacaIdentities(for: env) ?? [],
+            for: env
+        )
+        return preferred?.id == identity.id
+    }
 
     private var hasCredentialInput: Bool {
         !keyID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
@@ -579,11 +670,132 @@ private struct AlpacaCredentialConfigurationView: View {
     }
 
     private var isAnyAuthBusy: Bool {
-        app.credentialsStatus.isTesting || app.isOAuthAuthorizing
+        app.credentialsStatus.isTesting || app.isOAuthAuthorizing || activeSessionAction != nil
+    }
+
+    private func alertTitle(for alert: ActiveAlert) -> LocalizedStringKey {
+        switch alert {
+        case .switchEnvironment(let target):
+            return LocalizedStringKey(L10n.Alpaca.switchConfirmTitle(target.titleText(locale: locale), locale: locale))
+        case .unlinkIdentity:
+            return L10n.VicuOAuth.unlinkConfirmTitle
+        case .logout:
+            return L10n.VicuOAuth.logoutConfirmTitle
+        case .deleteAccount:
+            return L10n.VicuOAuth.deleteCloudAccountConfirmTitle
+        }
     }
 
     var body: some View {
-        settingsContent()
+        BasicLayout(L10n.Alpaca.title, titleDisplayMode: .inline, style: .form) {
+            settingsContent()
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .tint(.primary)
+        .refreshable {
+            guard app.vicuSession != nil else { return }
+            do {
+                try await app.refreshVicuUserSession()
+            } catch where error.isRequestCancellation {
+                return
+            } catch {
+                toastCenter.showError(error, locale: locale)
+            }
+        }
+        .task {
+            refreshEnvironmentSummaries()
+            if app.vicuSession != nil {
+                await app.refreshVicuUserSessionSilently()
+            }
+        }
+        .sensoryFeedback(.selection, trigger: identitySwitchFeedbackTrigger)
+        .sensoryFeedback(.success, trigger: oauthSuccessFeedbackTrigger)
+        .onChange(of: app.maskedCredentialKeyID) { _, _ in
+            refreshEnvironmentSummaries()
+        }
+        .onChange(of: app.vicuSession) { _, _ in
+            refreshEnvironmentSummaries()
+        }
+        .onChange(of: app.activeAccountContext) { _, _ in
+            refreshEnvironmentSummaries()
+        }
+        .onChange(of: app.environment) { _, _ in
+            refreshEnvironmentSummaries()
+        }
+        .sheet(isPresented: $isAuthorizationDisclosurePresented) {
+            AlpacaAuthorizationDisclosureSheet(
+                onDeny: {},
+                onAllow: {
+                    connectViaAlpacaOAuth()
+                }
+            )
+        }
+        .sheet(item: $pendingConnectEnvironment) { target in
+            AlpacaConnectEnvironmentSheet(targetEnvironment: target) {
+                refreshEnvironmentSummaries()
+                toastCenter.show(connectedToastMessage(environment: target))
+            }
+        }
+        .alert(
+            activeAlert.map(alertTitle(for:)) ?? "",
+            isPresented: Binding(
+                get: { activeAlert != nil },
+                set: { if !$0 { activeAlert = nil } }
+            ),
+            presenting: activeAlert
+        ) { alert in
+            switch alert {
+            case .switchEnvironment(let target):
+                Button(L10n.Alpaca.switchConfirmAction(locale: locale)) {
+                    activeAlert = nil
+                    handleEnvironmentChange(target)
+                }
+                Button(L10n.Common.cancel, role: .cancel) {
+                    activeAlert = nil
+                }
+            case .unlinkIdentity(let identity):
+                Button(L10n.VicuOAuth.unlinkIdentityAction, role: .destructive) {
+                    activeAlert = nil
+                    Task {
+                        await performUnlink(identity)
+                    }
+                }
+                Button(L10n.Common.cancel, role: .cancel) {
+                    activeAlert = nil
+                }
+            case .logout:
+                Button(L10n.VicuOAuth.logoutAction, role: .destructive) {
+                    activeAlert = nil
+                    Task {
+                        await performLogout()
+                    }
+                }
+                Button(L10n.Common.cancel, role: .cancel) {
+                    activeAlert = nil
+                }
+            case .deleteAccount:
+                Button(L10n.VicuOAuth.deleteCloudAccountConfirmButton, role: .destructive) {
+                    activeAlert = nil
+                    Task {
+                        await performDeleteAccount()
+                    }
+                }
+                Button(L10n.Common.cancel, role: .cancel) {
+                    activeAlert = nil
+                }
+            }
+        } message: { alert in
+            switch alert {
+            case .switchEnvironment(let target):
+                Text(L10n.Alpaca.switchConfirmMessage(target.titleText(locale: locale), locale: locale))
+            case .unlinkIdentity:
+                Text(L10n.VicuOAuth.unlinkConfirmMessage)
+            case .logout:
+                Text(L10n.VicuOAuth.logoutConfirmMessage)
+            case .deleteAccount:
+                Text(L10n.VicuOAuth.deleteCloudAccountConfirmMessage)
+            }
+        }
     }
 
     // MARK: - Settings Mode
@@ -608,70 +820,112 @@ private struct AlpacaCredentialConfigurationView: View {
         } footer: {
             Text(L10n.Alpaca.accountsFooter)
         }
-        .task {
-            refreshEnvironmentSummaries()
-        }
-        .onChange(of: app.maskedCredentialKeyID) { _, _ in
-            refreshEnvironmentSummaries()
-        }
-        .onChange(of: app.vicuSession) { _, _ in
-            refreshEnvironmentSummaries()
-        }
-        .onChange(of: app.activeAccountContext) { _, _ in
-            refreshEnvironmentSummaries()
-        }
-        .onChange(of: app.environment) { _, _ in
-            refreshEnvironmentSummaries()
-        }
-        .sheet(isPresented: $isAuthorizationDisclosurePresented) {
-            AlpacaAuthorizationDisclosureSheet(
-                onDeny: {},
-                onAllow: {
-                    connectViaAlpacaOAuth()
-                }
-            )
-        }
-        .alert(
-            pendingSwitchEnvironment.map {
-                L10n.Alpaca.switchConfirmTitle($0.titleText(locale: locale), locale: locale)
-            } ?? "",
-            isPresented: Binding(
-                get: { pendingSwitchEnvironment != nil },
-                set: { isPresented in
-                    if !isPresented {
-                        pendingSwitchEnvironment = nil
-                    }
-                }
-            ),
-            presenting: pendingSwitchEnvironment
-        ) { target in
-            Button(L10n.Alpaca.switchConfirmAction(locale: locale)) {
-                pendingSwitchEnvironment = nil
-                handleEnvironmentChange(target)
-            }
-            Button(L10n.Common.cancel, role: .cancel) {
-                pendingSwitchEnvironment = nil
-            }
-        } message: { target in
-            Text(L10n.Alpaca.switchConfirmMessage(target.titleText(locale: locale), locale: locale))
-        }
-        .sheet(item: $pendingConnectEnvironment) { target in
-            AlpacaConnectEnvironmentSheet(targetEnvironment: target) {
-                refreshEnvironmentSummaries()
-                toastCenter.show(connectedToastMessage(environment: target))
+
+        connectionSection
+
+        if let diagnostics = app.connectionDiagnostics {
+            Section {
+                ConnectionDiagnosticsView(diagnostics: diagnostics)
+            } header: {
+                Text(L10n.Alpaca.networkDiagnostics)
             }
         }
 
-        Section {
+        if app.vicuSession != nil {
+            linkedIdentitiesSection
+        }
+
+        if app.hasDirectCredentials {
+            savedCredentialsSection
+        } else if app.activeAccountContext?.isVicuManaged != true {
+            credentialInputSection
+        }
+
+        if app.vicuSession != nil {
+            vicuAccountSection
+        }
+    }
+
+    private var connectionSection: some View {
+        let status = oauthStatusPresentation
+
+        return Section {
             ConnectionStatusRow(status: app.credentialsStatus)
 
             if app.vicuSession != nil {
-                NavigationLink {
-                    VicuOAuthSettingsView()
-                } label: {
-                    oauthSettingsEntryRow
-                }
+                AppSettingsRow(
+                    title: L10n.VicuOAuth.oauthGrantLabel,
+                    detail: status.text,
+                    detailColor: status.tint,
+                    detailDotColor: status.dot,
+                    systemImage: AppIcon.Alpaca.oauth,
+                    badgeColor: AppTheme.ColorToken.brand
+                )
                 .accessibilityIdentifier("alpaca.vicuOAuth")
+
+                AppSettingsRow(
+                    title: L10n.VicuOAuth.executionRouteLabel,
+                    detail: routeModeText,
+                    systemImage: app.activeAccountContext?.isVicuManaged == true ? AppIcon.Alpaca.cloud : AppIcon.Alpaca.credential,
+                    badgeColor: .indigo
+                )
+
+                if !app.isCurrentAccountOAuthAuthorized {
+                    Button {
+                        let reason: OAuthUpgradeReason = if app.expiredOAuthIdentity != nil {
+                            .reconnectExpired
+                        } else if app.mismatchedOAuthIdentity != nil {
+                            .accountMismatch
+                        } else {
+                            .upgradeFromDirect
+                        }
+                        if app.hasDirectCredentials || app.expiredOAuthIdentity != nil || app.mismatchedOAuthIdentity != nil {
+                            app.presentOAuthUpgradeSheet(reason: reason)
+                        } else {
+                            Task {
+                                await linkAccount(environment: app.environment)
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 10) {
+                            if app.isOAuthAuthorizing {
+                                ProgressView()
+                                    .controlSize(.small)
+                            } else {
+                                Image(systemName: AppIcon.Alpaca.upgrade)
+                                    .foregroundStyle(AppTheme.ColorToken.brandText)
+                            }
+
+                            Text(
+                                app.expiredOAuthIdentity != nil
+                                    ? L10n.VicuOAuth.reconnectAction
+                                    : L10n.VicuOAuth.authorizeUpgradeAction
+                            )
+                            .font(AppTypography.rowTitle.weight(.medium))
+                            .foregroundStyle(AppTheme.ColorToken.brandText)
+                        }
+                        .frame(minHeight: 36)
+                    }
+                    .disabled(isAnyAuthBusy)
+                }
+
+                if !app.hasDirectCredentials && app.activeAccountContext?.isVicuManaged == true {
+                    Button {
+                        testSavedConnection()
+                    } label: {
+                        if app.credentialsStatus.isTesting {
+                            HStack {
+                                ProgressView()
+                                    .controlSize(.small)
+                                Text(L10n.Alpaca.testingConnection)
+                            }
+                        } else {
+                            Label(L10n.Alpaca.testSavedConnection, systemImage: AppIcon.Alpaca.testConnection)
+                        }
+                    }
+                    .disabled(isAnyAuthBusy)
+                    .accessibilityHint(L10n.Alpaca.testConnectionHint)
+                }
             } else {
                 Button {
                     if app.hasDirectCredentials {
@@ -681,7 +935,14 @@ private struct AlpacaCredentialConfigurationView: View {
                     }
                 } label: {
                     HStack(spacing: 8) {
-                        oauthSettingsEntryRow
+                        AppSettingsRow(
+                            title: L10n.VicuOAuth.settingsRowTitle,
+                            detail: status.text,
+                            detailColor: status.tint,
+                            detailDotColor: status.dot,
+                            systemImage: AppIcon.Alpaca.oauth,
+                            badgeColor: AppTheme.ColorToken.brand
+                        )
 
                         if app.isOAuthAuthorizing {
                             ProgressView()
@@ -705,59 +966,80 @@ private struct AlpacaCredentialConfigurationView: View {
                 Text(L10n.VicuOAuth.authorizeUpgradeFooter)
             }
         }
+    }
 
-        if let diagnostics = app.connectionDiagnostics {
-            Section {
-                ConnectionDiagnosticsView(diagnostics: diagnostics)
-            } header: {
-                Text(L10n.Alpaca.networkDiagnostics)
+    private var linkedIdentitiesSection: some View {
+        let identities = allAlpacaIdentities
+        let canUnlink = (app.vicuSession?.identities.count ?? 0) > 1
+
+        return Section {
+            ForEach(identities) { identity in
+                VicuLinkedIdentityRow(
+                    identity: identity,
+                    isSelected: isIdentitySelected(identity),
+                    locale: locale,
+                    canUnlink: canUnlink,
+                    onSelect: {
+                        guard identity.oauthConnected, let env = identity.tradeEnvironment else {
+                            if let env = identity.tradeEnvironment {
+                                app.presentOAuthUpgradeSheet(reason: .reconnectExpired, targetEnvironment: env)
+                            }
+                            return
+                        }
+                        identitySwitchFeedbackTrigger += 1
+                        Task {
+                            await app.selectPreferredOAuthIdentity(identity.id, for: env)
+                        }
+                    },
+                    onUnlink: {
+                        activeAlert = .unlinkIdentity(identity)
+                    }
+                )
             }
-        }
-
-        if app.hasDirectCredentials {
-            savedCredentialsSection
-        } else if app.activeAccountContext?.isVicuManaged == true {
-            managedConnectionActionsSection
-        } else {
-            credentialInputSection
+        } header: {
+            Text(L10n.VicuOAuth.linkedIdentitiesSection)
+        } footer: {
+            if identities.count > 1 {
+                Text(L10n.VicuOAuth.linkedIdentitiesFooter)
+            }
         }
     }
 
-    private var oauthSettingsEntryRow: some View {
-        let status: (text: String, color: Color, dot: Color?) = if app.isCurrentAccountOAuthAuthorized {
-            (
-                L10n.VicuOAuth.statusAuthorized(locale: locale),
-                AppTheme.ColorToken.positive,
-                AppTheme.ColorToken.positive
-            )
-        } else if app.expiredOAuthIdentity != nil {
-            (
-                L10n.VicuOAuth.statusExpired(locale: locale),
-                AppTheme.ColorToken.warning,
-                AppTheme.ColorToken.warning
-            )
-        } else if app.mismatchedOAuthIdentity != nil {
-            (
-                L10n.VicuOAuth.statusAccountMismatch(locale: locale),
-                AppTheme.ColorToken.warning,
-                AppTheme.ColorToken.warning
-            )
-        } else {
-            (
-                L10n.VicuOAuth.statusUnauthorized(locale: locale),
-                .secondary,
-                nil
-            )
-        }
+    private var vicuAccountSection: some View {
+        Section {
+            Button {
+                activeAlert = .logout
+            } label: {
+                HStack {
+                    Label(L10n.VicuOAuth.logoutAction, systemImage: "rectangle.portrait.and.arrow.right")
+                        .foregroundStyle(.primary)
+                    Spacer(minLength: 8)
+                    if activeSessionAction == .logout {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                }
+            }
+            .disabled(isAnyAuthBusy)
 
-        return AppSettingsRow(
-            title: L10n.VicuOAuth.settingsRowTitle,
-            detail: status.text,
-            detailColor: status.color,
-            detailDotColor: status.dot,
-            systemImage: AppIcon.Alpaca.oauth,
-            badgeColor: AppTheme.ColorToken.brand
-        )
+            Button(role: .destructive) {
+                activeAlert = .deleteAccount
+            } label: {
+                HStack {
+                    Label(L10n.VicuOAuth.deleteCloudAccountAction, systemImage: "trash")
+                    Spacer(minLength: 8)
+                    if activeSessionAction == .deleteAccount {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                }
+            }
+            .disabled(isAnyAuthBusy)
+        } header: {
+            Text(L10n.VicuOAuth.sessionSection)
+        } footer: {
+            Text(L10n.VicuOAuth.sessionFooter)
+        }
     }
 
     private func refreshEnvironmentSummaries() {
@@ -776,7 +1058,7 @@ private struct AlpacaCredentialConfigurationView: View {
         }
 
         if app.isEnvironmentConfigured(target) {
-            pendingSwitchEnvironment = target
+            activeAlert = .switchEnvironment(target)
         } else {
             pendingConnectEnvironment = target
         }
@@ -874,27 +1156,48 @@ private struct AlpacaCredentialConfigurationView: View {
         L10n.Credentials.connected(to: environment.titleText(locale: locale), locale: locale)
     }
 
-    // MARK: - Settings Credential Sections
-
-    private var managedConnectionActionsSection: some View {
-        Section {
-            Button {
-                testSavedConnection()
-            } label: {
-                if app.credentialsStatus.isTesting {
-                    HStack {
-                        ProgressView()
-                            .controlSize(.small)
-                        Text(L10n.Alpaca.testingConnection)
-                    }
-                } else {
-                    Label(L10n.Alpaca.testSavedConnection, systemImage: AppIcon.Alpaca.testConnection)
-                }
-            }
-            .disabled(app.credentialsStatus.isTesting)
-            .accessibilityHint(L10n.Alpaca.testConnectionHint)
+    private func linkAccount(environment targetEnv: TradeEnvironment) async {
+        let result = await app.linkAlpacaOAuthIdentity(environment: targetEnv)
+        switch result {
+        case .success:
+            oauthSuccessFeedbackTrigger += 1
+            toastCenter.show(L10n.VicuOAuth.authorizedSuccessToast(locale: locale))
+        case .failure(let message):
+            toastCenter.showErrorMessage(message)
+        case .cancelled:
+            break
         }
     }
+
+    private func performUnlink(_ identity: VicuLinkedIdentity) async {
+        do {
+            try await app.unlinkOAuthIdentity(identity)
+        } catch where error.isRequestCancellation {
+            return
+        } catch {
+            toastCenter.showError(error, locale: locale)
+        }
+    }
+
+    private func performLogout() async {
+        activeSessionAction = .logout
+        defer { activeSessionAction = nil }
+        await app.logoutVicuSession()
+    }
+
+    private func performDeleteAccount() async {
+        activeSessionAction = .deleteAccount
+        defer { activeSessionAction = nil }
+        do {
+            try await app.deleteVicuAccount()
+        } catch where error.isRequestCancellation {
+            return
+        } catch {
+            toastCenter.showError(error, locale: locale)
+        }
+    }
+
+    // MARK: - Settings Credential Sections
 
     private var savedCredentialsSection: some View {
         Section {
@@ -1005,25 +1308,6 @@ private struct AlpacaCredentialConfigurationView: View {
     }
 }
 
-private struct OnboardingBenefitRow: View {
-    let systemImage: String
-    let title: LocalizedStringKey
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: systemImage)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(AppTheme.ColorToken.brandText)
-                .frame(width: 20)
-
-            Text(title)
-                .font(AppTypography.detail)
-                .foregroundStyle(.primary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-}
-
 private struct AccountEnvironmentRow: View {
     let environment: TradeEnvironment
     let isActive: Bool
@@ -1128,9 +1412,9 @@ private struct AlpacaConnectEnvironmentSheet: View {
         AppActionSheetContainer(
             title: targetEnvironment == .paper ? L10n.Alpaca.connectPaperAction : L10n.Alpaca.connectAction,
             isSubmitting: isSheetBusy,
-            minHeight: 400,
-            maxHeight: 620,
-            fallbackHeight: 460,
+            minHeight: 350,
+            maxHeight: 540,
+            fallbackHeight: 400,
             allowsLargeDetent: true
         ) {
             VStack(spacing: 16) {
@@ -1140,36 +1424,24 @@ private struct AlpacaConnectEnvironmentSheet: View {
                 }
                 .pickerStyle(.segmented)
                 .disabled(isSheetBusy)
-                .padding(.top, 4)
-
-                Text(targetEnvironment == .paper ? L10n.Alpaca.onboardingPaperDescription : L10n.Alpaca.onboardingDescription)
-                    .font(AppTypography.detail)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
 
                 if method == .oauth {
-                    VStack(alignment: .leading, spacing: 10) {
-                        OnboardingBenefitRow(
-                            systemImage: "key.slash",
-                            title: L10n.VicuOAuth.benefitNoSecrets
+                    AppSheetInfoCard(items: [
+                        AppSheetInfoItem(
+                            title: L10n.Alpaca.environment,
+                            value: targetEnvironment.titleText(locale: locale),
+                            tint: targetEnvironment == .live ? AppTheme.ColorToken.brandText : .secondary,
+                            showsStatusDot: true
+                        ),
+                        AppSheetInfoItem(
+                            title: L10n.VicuOAuth.connectSheetAuthMethodLabel,
+                            value: "Alpaca OAuth 2.0"
+                        ),
+                        AppSheetInfoItem(
+                            title: L10n.VicuOAuth.connectSheetSecurityLabel,
+                            value: L10n.VicuOAuth.connectSheetSecurityValue(locale: locale)
                         )
-                        OnboardingBenefitRow(
-                            systemImage: AppIcon.Intelligence.copilot,
-                            title: L10n.VicuOAuth.benefitCloudFeatures
-                        )
-                        OnboardingBenefitRow(
-                            systemImage: "lock.shield",
-                            title: L10n.VicuOAuth.benefitHardwareSigned
-                        )
-                    }
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 16)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(
-                        AppTheme.ColorToken.groupedSurface,
-                        in: RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    )
+                    ])
                 } else {
                     VStack(alignment: .leading, spacing: 12) {
                         HStack(spacing: 12) {
@@ -1246,7 +1518,7 @@ private struct AlpacaConnectEnvironmentSheet: View {
 
                 if method == .oauth {
                     AppSheetActionButton(
-                        title: targetEnvironment == .paper ? L10n.VicuOAuth.authorizePaperAction : L10n.VicuOAuth.authorizeLiveAction,
+                        title: L10n.VicuOAuth.connectSheetContinueOAuthAction,
                         submittingTitle: L10n.string("vicu_oauth.onboarding.authorizing", locale: locale),
                         tint: AppTheme.ColorToken.actionPrimary,
                         isEnabled: !isSheetBusy,
@@ -1255,19 +1527,10 @@ private struct AlpacaConnectEnvironmentSheet: View {
                         focusedField = nil
                         isAuthorizationDisclosurePresented = true
                     }
-                    .padding(.top, 4)
-
-                    HStack(spacing: 5) {
-                        Image(systemName: "checkmark.shield")
-                            .font(.caption2)
-                        Text(L10n.VicuOAuth.hardwareKeyNote)
-                            .font(AppTypography.caption)
-                    }
-                    .foregroundStyle(.tertiary)
-                    .padding(.bottom, 4)
+                    .padding(.top, 2)
                 } else {
                     AppSheetActionButton(
-                        title: targetEnvironment == .paper ? L10n.Alpaca.connectPaperAction : L10n.Alpaca.connectAction,
+                        title: L10n.VicuOAuth.connectSheetVerifyConnectAction,
                         submittingTitle: L10n.string("alpaca.testing_connection", locale: locale),
                         tint: AppTheme.ColorToken.actionPrimary,
                         isEnabled: canConnectAPIKey,
@@ -1275,16 +1538,21 @@ private struct AlpacaConnectEnvironmentSheet: View {
                     ) {
                         await submitAPIKey()
                     }
-                    .padding(.top, 4)
+                    .padding(.top, 2)
 
-                    HStack(spacing: 5) {
-                        Image(systemName: "lock.shield")
-                            .font(.caption2)
-                        Text(L10n.Alpaca.onboardingKeychainNote)
-                            .font(AppTypography.caption)
-                    }
-                    .foregroundStyle(.tertiary)
-                    .padding(.bottom, 4)
+                    Text(L10n.Alpaca.onboardingKeychainNote)
+                        .font(AppTypography.caption)
+                        .foregroundStyle(.tertiary)
+                        .multilineTextAlignment(.center)
+                }
+            }
+            .animation(.easeInOut(duration: 0.16), value: method)
+        }
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button(L10n.Trade.optionDone(locale: locale)) {
+                    focusedField = nil
                 }
             }
         }
@@ -1510,6 +1778,90 @@ private struct ConnectionDiagnosticRow<Value: View>: View {
         }
         .padding(.vertical, 3)
         .accessibilityElement(children: .combine)
+    }
+}
+
+private struct VicuLinkedIdentityRow: View {
+    let identity: VicuLinkedIdentity
+    let isSelected: Bool
+    let locale: Locale
+    let canUnlink: Bool
+    let onSelect: () -> Void
+    let onUnlink: () -> Void
+
+    private var envTitle: String {
+        identity.tradeEnvironment?.titleText(locale: locale) ?? identity.env.uppercased()
+    }
+
+    private var statusText: String {
+        identity.oauthConnected
+            ? L10n.VicuOAuth.statusAuthorized(locale: locale)
+            : L10n.VicuOAuth.statusExpired(locale: locale)
+    }
+
+    private var statusColor: Color {
+        identity.oauthConnected ? AppTheme.ColorToken.positive : AppTheme.ColorToken.warning
+    }
+
+    var body: some View {
+        Button(action: onSelect) {
+            HStack(spacing: 12) {
+                AppSettingsCompactBadge(
+                    systemImage: identity.tradeEnvironment == .paper ? "flask.fill" : "building.columns.fill",
+                    color: .secondary
+                )
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(identity.shortAccountSuffix)
+                        .font(AppTypography.rowTitle.monospacedDigit())
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+
+                    HStack(spacing: 6) {
+                        Text(envTitle)
+                            .font(AppTypography.caption)
+                            .foregroundStyle(.secondary)
+
+                        Text("·")
+                            .font(AppTypography.caption)
+                            .foregroundStyle(.tertiary)
+
+                        AppSettingsStatusDot(color: statusColor, size: 6)
+
+                        Text(statusText)
+                            .font(AppTypography.caption)
+                            .foregroundStyle(statusColor)
+                    }
+                }
+
+                Spacer(minLength: 8)
+
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                }
+            }
+            .padding(.vertical, 3)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            if canUnlink {
+                Button(role: .destructive, action: onUnlink) {
+                    Label(L10n.VicuOAuth.unlinkIdentityAction, systemImage: "trash")
+                }
+            }
+        }
+        .contextMenu {
+            if canUnlink {
+                Button(role: .destructive, action: onUnlink) {
+                    Label(L10n.VicuOAuth.unlinkIdentityAction, systemImage: "trash")
+                }
+            }
+        }
     }
 }
 

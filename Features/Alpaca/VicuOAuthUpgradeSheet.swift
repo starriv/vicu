@@ -272,70 +272,62 @@ struct AlpacaAuthorizationDisclosureSheet: View {
     let onDeny: () -> Void
     let onAllow: () -> Void
 
+    private var disclosureDisclaimerText: AttributedString {
+        let raw = L10n.string("vicu_oauth.disclosure.disclaimer", locale: locale)
+        guard var attributed = try? AttributedString(markdown: raw) else {
+            return AttributedString(raw)
+        }
+        for run in attributed.runs where run.link != nil {
+            attributed[run.range].underlineStyle = .single
+        }
+        return attributed
+    }
+
     var body: some View {
         AppActionSheetContainer(
             title: L10n.VicuOAuth.disclosureTitle(locale: locale),
             isSubmitting: false,
-            minHeight: 400,
-            maxHeight: 600,
-            fallbackHeight: 440,
+            minHeight: 330,
+            maxHeight: 540,
+            fallbackHeight: 370,
             allowsLargeDetent: true
         ) {
-            VStack(spacing: 18) {
-                Image(systemName: "checkmark.shield.fill")
-                    .font(.system(size: 26, weight: .semibold))
-                    .foregroundStyle(AppTheme.ColorToken.brandText)
-                    .frame(width: 56, height: 56)
-                    .background(
-                        AppTheme.ColorToken.brand.opacity(0.12),
-                        in: Circle()
-                    )
+            VStack(alignment: .leading, spacing: 16) {
+                Text(L10n.VicuOAuth.disclosureGrant)
+                    .font(AppTypography.detail)
+                    .foregroundStyle(.secondary)
+                    .lineSpacing(AppTypography.secondaryLineSpacing)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 2)
-                    .accessibilityHidden(true)
 
-                VStack(alignment: .leading, spacing: 14) {
-                    Text(L10n.VicuOAuth.disclosureGrant)
-                        .font(AppTypography.rowTitle)
-                        .foregroundStyle(.primary)
-                        .lineSpacing(AppTypography.secondaryLineSpacing)
-                        .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 0) {
+                    DisclosureScopeRow(
+                        systemImage: "doc.text",
+                        text: L10n.VicuOAuth.disclosureScopeRead
+                    )
 
                     AppSheetDivider()
 
-                    VStack(alignment: .leading, spacing: 10) {
-                        DisclosureScopeRow(
-                            systemImage: "chart.pie.fill",
-                            text: L10n.VicuOAuth.disclosureScopeRead
-                        )
-                        DisclosureScopeRow(
-                            systemImage: "arrow.left.arrow.right.circle.fill",
-                            text: L10n.VicuOAuth.disclosureScopeTrade
-                        )
-                    }
+                    DisclosureScopeRow(
+                        systemImage: "arrow.left.arrow.right",
+                        text: L10n.VicuOAuth.disclosureScopeTrade
+                    )
                 }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 16)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 4)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(
                     AppTheme.ColorToken.groupedSurface,
-                    in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
                 )
 
-                HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: "info.circle")
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 2)
-
-                    Text(L10n.VicuOAuth.disclosureDisclaimer)
-                        .font(AppTypography.caption)
-                        .foregroundStyle(.secondary)
-                        .tint(AppTheme.ColorToken.brandText)
-                        .lineSpacing(AppTypography.secondaryLineSpacing)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 4)
+                Text(disclosureDisclaimerText)
+                    .font(AppTypography.caption)
+                    .foregroundStyle(.tertiary)
+                    .tint(.secondary)
+                    .lineSpacing(AppTypography.secondaryLineSpacing)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 2)
 
                 HStack(spacing: 12) {
                     Button {
@@ -344,14 +336,10 @@ struct AlpacaAuthorizationDisclosureSheet: View {
                     } label: {
                         Text(L10n.VicuOAuth.disclosureDeny)
                             .font(.headline.weight(.semibold))
-                            .foregroundStyle(AppTheme.ColorToken.negative)
+                            .foregroundStyle(.primary)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 52)
-                            .background(AppTheme.ColorToken.negative.opacity(0.12), in: Capsule())
-                            .overlay(
-                                Capsule()
-                                    .strokeBorder(AppTheme.ColorToken.negative.opacity(0.22), lineWidth: 1)
-                            )
+                            .frame(height: 50)
+                            .background(Color(.secondarySystemFill), in: Capsule())
                             .contentShape(Capsule())
                     }
                     .buttonStyle(AppSheetPressButtonStyle())
@@ -363,17 +351,17 @@ struct AlpacaAuthorizationDisclosureSheet: View {
                     } label: {
                         Text(L10n.VicuOAuth.disclosureAllow)
                             .font(.headline.weight(.semibold))
-                            .foregroundStyle(AppTheme.ColorToken.brandForeground)
+                            .foregroundStyle(AppTheme.ColorToken.actionPrimaryForeground)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 52)
-                            .background(AppTheme.ColorToken.brand, in: Capsule())
+                            .frame(height: 50)
+                            .background(AppTheme.ColorToken.actionPrimary, in: Capsule())
                             .contentShape(Capsule())
                     }
                     .buttonStyle(AppSheetPressButtonStyle())
                     .accessibilityIdentifier("oauth.disclosure.allow")
                 }
-                .padding(.top, 2)
-                .padding(.bottom, 8)
+                .padding(.top, 4)
+                .padding(.bottom, 6)
             }
         }
         .accessibilityIdentifier("oauth.disclosure.sheet")
@@ -385,16 +373,17 @@ private struct DisclosureScopeRow: View {
     let text: LocalizedStringKey
 
     var body: some View {
-        HStack(alignment: .center, spacing: 10) {
+        HStack(alignment: .center, spacing: 12) {
             Image(systemName: systemImage)
-                .font(.subheadline)
-                .foregroundStyle(AppTheme.ColorToken.brandText)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.secondary)
                 .frame(width: 20)
 
             Text(text)
-                .font(AppTypography.caption)
-                .foregroundStyle(.secondary)
+                .font(AppTypography.detail)
+                .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
         }
+        .padding(.vertical, 13)
     }
 }

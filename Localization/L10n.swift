@@ -2128,13 +2128,7 @@ enum L10n {
         static var oauthCardBadge: LocalizedStringKey { "vicu_oauth.onboarding.badge" }
         static var oauthCardTitle: LocalizedStringKey { "vicu_oauth.onboarding.title" }
         static var oauthCardSubtitle: LocalizedStringKey { "vicu_oauth.onboarding.subtitle" }
-        static var benefitNoSecrets: LocalizedStringKey { "vicu_oauth.onboarding.benefit.no_secrets" }
-        static var benefitCloudFeatures: LocalizedStringKey { "vicu_oauth.onboarding.benefit.cloud_features" }
-        static var benefitHardwareSigned: LocalizedStringKey { "vicu_oauth.onboarding.benefit.hardware_signed" }
-        static var authorizeLiveAction: LocalizedStringKey { "vicu_oauth.onboarding.authorize_live" }
-        static var authorizePaperAction: LocalizedStringKey { "vicu_oauth.onboarding.authorize_paper" }
         static var authorizingAction: LocalizedStringKey { "vicu_oauth.onboarding.authorizing" }
-        static var hardwareKeyNote: LocalizedStringKey { "vicu_oauth.onboarding.hardware_key_note" }
         static var directSectionToggleTitle: LocalizedStringKey { "vicu_oauth.onboarding.direct_toggle_title" }
         static var directSectionToggleSubtitle: LocalizedStringKey { "vicu_oauth.onboarding.direct_toggle_subtitle" }
 
@@ -2227,29 +2221,19 @@ enum L10n {
         }
 
         // Settings & Brokerage Integration
-        static var settingsSectionTitle: LocalizedStringKey { "vicu_oauth.settings.section_title" }
         static var settingsRowTitle: LocalizedStringKey { "vicu_oauth.settings.row_title" }
-        static var settingsNavTitle: LocalizedStringKey { "vicu_oauth.settings.nav_title" }
-        static var currentRouteSection: LocalizedStringKey { "vicu_oauth.settings.current_route_section" }
         static var executionRouteLabel: LocalizedStringKey { "vicu_oauth.settings.execution_route" }
         static var oauthGrantLabel: LocalizedStringKey { "vicu_oauth.settings.oauth_grant" }
         static var authorizeUpgradeAction: LocalizedStringKey { "vicu_oauth.settings.authorize_upgrade" }
         static var authorizeUpgradeFooter: LocalizedStringKey { "vicu_oauth.settings.authorize_upgrade_footer" }
         static var reconnectAction: LocalizedStringKey { "vicu_oauth.settings.reconnect_action" }
-        static var switchToPureManagedAction: LocalizedStringKey { "vicu_oauth.settings.switch_to_managed_action" }
-        static var switchToPureManagedFooter: LocalizedStringKey { "vicu_oauth.settings.switch_to_managed_footer" }
-        static var switchToPureManagedConfirmTitle: LocalizedStringKey { "vicu_oauth.settings.switch_to_managed_confirm_title" }
-        static var switchToPureManagedConfirmMessage: LocalizedStringKey { "vicu_oauth.settings.switch_to_managed_confirm_message" }
-        static var switchToPureManagedConfirmButton: LocalizedStringKey { "vicu_oauth.settings.switch_to_managed_confirm_button" }
         static var linkedIdentitiesSection: LocalizedStringKey { "vicu_oauth.settings.identities_section" }
         static var linkedIdentitiesFooter: LocalizedStringKey { "vicu_oauth.settings.identities_footer" }
-        static var linkAnotherAccountAction: LocalizedStringKey { "vicu_oauth.settings.link_another_action" }
-        static var activeIdentityBadge: LocalizedStringKey { "vicu_oauth.settings.active_badge" }
         static var unlinkIdentityAction: LocalizedStringKey { "vicu_oauth.settings.unlink_action" }
         static var unlinkConfirmTitle: LocalizedStringKey { "vicu_oauth.settings.unlink_confirm_title" }
         static var unlinkConfirmMessage: LocalizedStringKey { "vicu_oauth.settings.unlink_confirm_message" }
         static var sessionSection: LocalizedStringKey { "vicu_oauth.settings.session_section" }
-        static var refreshStatusAction: LocalizedStringKey { "vicu_oauth.settings.refresh_status_action" }
+        static var sessionFooter: LocalizedStringKey { "vicu_oauth.settings.session_footer" }
         static var logoutAction: LocalizedStringKey { "vicu_oauth.settings.logout_action" }
         static var logoutConfirmTitle: LocalizedStringKey { "vicu_oauth.settings.logout_confirm_title" }
         static var logoutConfirmMessage: LocalizedStringKey { "vicu_oauth.settings.logout_confirm_message" }
@@ -2260,6 +2244,13 @@ enum L10n {
         static var connectSheetModePickerLabel: LocalizedStringKey { "vicu_oauth.connect_sheet.mode_label" }
         static var connectSheetModeOAuth: LocalizedStringKey { "vicu_oauth.connect_sheet.mode_oauth" }
         static var connectSheetModeAPIKey: LocalizedStringKey { "vicu_oauth.connect_sheet.mode_api_key" }
+        static var connectSheetAuthMethodLabel: LocalizedStringKey { "vicu_oauth.connect_sheet.auth_method_label" }
+        static var connectSheetSecurityLabel: LocalizedStringKey { "vicu_oauth.connect_sheet.security_label" }
+        static func connectSheetSecurityValue(locale: Locale = .current) -> String {
+            L10n.string("vicu_oauth.connect_sheet.security_value", locale: locale)
+        }
+        static var connectSheetContinueOAuthAction: LocalizedStringKey { "vicu_oauth.connect_sheet.continue_oauth" }
+        static var connectSheetVerifyConnectAction: LocalizedStringKey { "vicu_oauth.connect_sheet.verify_connect" }
         static var copilotUpgradeBannerTitle: LocalizedStringKey { "vicu_oauth.copilot.banner_title" }
         static var copilotUpgradeBannerSubtitle: LocalizedStringKey { "vicu_oauth.copilot.banner_subtitle" }
         static var copilotUpgradeBannerAction: LocalizedStringKey { "vicu_oauth.copilot.banner_action" }
