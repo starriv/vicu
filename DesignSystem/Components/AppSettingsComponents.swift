@@ -1,3 +1,4 @@
+import SafariServices
 import SwiftUI
 
 struct AppSettingsIconBadge: View {
@@ -193,6 +194,123 @@ enum AppVersionInfo {
             return build
         default:
             return "1.0"
+        }
+    }
+}
+
+// MARK: - In-App Safari Half-Sheet
+
+extension View {
+    /// Intercepts `http`/`https` links within this view hierarchy and presents them
+    /// in an in-app `SFSafariViewController` sheet instead of leaving the app.
+    func inAppWebSheet() -> some View {
+        modifier(InAppWebSheetModifier())
+    }
+}
+
+private struct InAppWebSheetModifier: ViewModifier {
+    @State private var presentedURL: URL?
+
+    func body(content: Content) -> some View {
+        content
+            .environment(
+                \.openURL,
+                OpenURLAction { url in
+                    guard let scheme = url.scheme?.lowercased(),
+                          scheme == "http" || scheme == "https" else {
+                        return .systemAction
+                    }
+                    presentedURL = url
+                    return .handled
+                }
+            )
+            .background {
+                InAppSafariSheetPresenter(url: $presentedURL)
+                    .frame(width: 0, height: 0)
+            }
+    }
+}
+
+@MainActor
+private struct InAppSafariSheetPresenter: UIViewControllerRepresentable {
+    @Binding var url: URL?
+
+    func makeUIViewController(context: Context) -> UIViewController {
+        let controller = UIViewController()
+        controller.view.backgroundColor = .clear
+        controller.view.isUserInteractionEnabled = false
+        return controller
+    }
+
+    func updateUIViewController(_ host: UIViewController, context: Context) {
+        context.coordinator.url = $url
+
+        guard let url else {
+            context.coordinator.dismissIfNeeded(from: host)
+            return
+        }
+
+        context.coordinator.present(url, from: host)
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(url: $url)
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, @MainActor SFSafariViewControllerDelegate, UIAdaptivePresentationControllerDelegate {
+        var url: Binding<URL?>
+        private var presentedURL: URL?
+
+        init(url: Binding<URL?>) {
+            self.url = url
+        }
+
+        func present(_ targetURL: URL, from host: UIViewController) {
+            guard host.view.window != nil, presentedURL != targetURL else {
+                return
+            }
+
+            let presentAction = { [weak self, weak host] in
+                guard let self, let host, host.view.window != nil else {
+                    return
+                }
+
+                let safari = SFSafariViewController(url: targetURL)
+                safari.delegate = self
+                safari.dismissButtonStyle = .close
+                safari.modalPresentationStyle = .pageSheet
+                safari.presentationController?.delegate = self
+
+                host.present(safari, animated: true)
+                self.presentedURL = targetURL
+            }
+
+            if host.presentedViewController != nil {
+                host.dismiss(animated: false, completion: presentAction)
+            } else {
+                presentAction()
+            }
+        }
+
+        func dismissIfNeeded(from host: UIViewController) {
+            guard presentedURL != nil else {
+                return
+            }
+            presentedURL = nil
+            if host.presentedViewController is SFSafariViewController {
+                host.dismiss(animated: true)
+            }
+        }
+
+        func safariViewControllerDidFinish(_ controller: SFSafariViewController) {
+            presentedURL = nil
+            url.wrappedValue = nil
+        }
+
+        func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+            presentedURL = nil
+            url.wrappedValue = nil
         }
     }
 }

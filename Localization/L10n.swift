@@ -1082,6 +1082,7 @@ enum L10n {
 
     enum Settings {
         static var privacyPolicy: LocalizedStringKey { "settings.privacy_policy" }
+        static var termsOfUse: LocalizedStringKey { "settings.terms_of_use" }
         static var support: LocalizedStringKey { "settings.support" }
         static var privacyAndSupport: LocalizedStringKey { "settings.privacy_and_support" }
         static var about: LocalizedStringKey { "settings.about" }

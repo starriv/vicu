@@ -118,8 +118,16 @@ struct SettingsView: View {
 
             Section {
                 AppSettingsLinkRow(
+                    title: L10n.Settings.termsOfUse,
+                    destination: URL(string: "https://vicu.trading/terms/")!,
+                    systemImage: AppIcon.Settings.termsOfUse,
+                    badgeColor: .gray
+                )
+                .accessibilityIdentifier("settings.termsOfUse")
+
+                AppSettingsLinkRow(
                     title: L10n.Settings.privacyPolicy,
-                    destination: URL(string: "https://gist.github.com/starriv/a9184e0b2752f7a3c73204d5229fde1b")!,
+                    destination: URL(string: "https://vicu.trading/privacy/")!,
                     systemImage: AppIcon.Settings.privacyPolicy,
                     badgeColor: .blue
                 )
@@ -152,6 +160,7 @@ struct SettingsView: View {
         .scrollDismissesKeyboard(.interactively)
         .sensoryFeedback(.selection, trigger: app.appearanceMode)
         .sensoryFeedback(.selection, trigger: app.appLanguage)
+        .inAppWebSheet()
         .onChange(of: app.isLogoDevEnabled) { _, isEnabled in
             if !isEnabled {
                 isLogoDevKeyFocused = false

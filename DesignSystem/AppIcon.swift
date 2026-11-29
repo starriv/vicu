@@ -97,6 +97,7 @@ enum AppIcon {
         static let logoDev = "photo.on.rectangle.angled"
         static let apiKey = "key.horizontal.fill"
         static let privacyPolicy = "hand.raised.fill"
+        static let termsOfUse = "doc.text.fill"
         static let support = "questionmark.circle.fill"
         static let version = "info.circle.fill"
         static let notifications = "bell.badge.fill"
