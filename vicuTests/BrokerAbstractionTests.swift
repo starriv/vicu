@@ -514,6 +514,116 @@ final class BrokerAbstractionTests: XCTestCase {
         XCTAssertThrowsError(try PlaceOrderRequestDTO(target: target, payload: payload(limitPrice: "1,23")))
         XCTAssertThrowsError(try PlaceOrderRequestDTO(target: target, payload: payload(limitPrice: "12abc")))
     }
+
+    // MARK: - 6. VicuMarketClient Error Propagation & Partial Detail Fallback
+
+    func testVicuMarketClientErrorPropagationAndPartialDetailFallback() async throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let keyStore = InMemoryDeviceKeyStore()
+        try keyStore.generatePendingKey().commit()
+        let clock = VicuSigningClock(nowProvider: { now })
+        let signer = VicuRequestSigner(keyStore: keyStore, clock: clock)
+        let sessionStore = InMemoryVicuSessionStore(
+            initialSession: VicuSession(
+                accessToken: "valid-token",
+                accessExpiresAt: now.addingTimeInterval(600),
+                refreshToken: "valid-refresh",
+                refreshExpiresAt: now.addingTimeInterval(86_400),
+                userID: "u-1",
+                displayName: "User",
+                identities: []
+            )
+        )
+
+        let transport = PathRoutedConnectTransport()
+        let coordinator = VicuSessionCoordinator(
+            sessionStore: sessionStore,
+            signer: signer,
+            transport: transport,
+            baseURL: URL(string: "https://api.vicu.trading")!
+        )
+        let connect = VicuConnectTransport(
+            baseURL: URL(string: "https://api.vicu.trading")!,
+            transport: transport,
+            signer: signer,
+            sessionCoordinator: coordinator
+        )
+        let marketClient = VicuMarketClient(connect: connect)
+
+        // 1) Market overview must surface server errors instead of silently rendering "--".
+        await transport.setResponse(
+            forPathSuffix: APIPaths.VicuServer.Market.getQuotes,
+            statusCode: 400,
+            json: #"{"code":"failed_precondition","message":"market data is not configured"}"#
+        )
+        do {
+            _ = try await marketClient.fetchMarketOverview()
+            XCTFail("Expected fetchMarketOverview to throw when GetQuotes fails")
+        } catch let error as VicuServerError {
+            XCTAssertEqual(error.statusCode, 400)
+        }
+
+        // 2) Asset detail degrades gracefully when GetQuotes succeeds but GetCandlesticks fails.
+        await transport.setResponse(
+            forPathSuffix: APIPaths.VicuServer.Market.getStaticInfo,
+            statusCode: 200,
+            json: #"{"infos":[{"symbol":"SPY","nameEn":"SPDR S&P 500 ETF Trust","exchange":"ARCA"}]}"#
+        )
+        await transport.setResponse(
+            forPathSuffix: APIPaths.VicuServer.Market.getQuotes,
+            statusCode: 200,
+            json: #"{"quotes":[{"symbol":"SPY","lastDone":602.5,"prevClose":598.0}]}"#
+        )
+        await transport.setResponse(
+            forPathSuffix: APIPaths.VicuServer.Market.getCandlesticks,
+            statusCode: 503,
+            json: #"{"code":"unavailable","message":"candlesticks unavailable"}"#
+        )
+
+        let partial = try await marketClient.fetchAssetDetail(symbol: "SPY", range: .oneDay, feed: .iex)
+        XCTAssertEqual(partial.asset.symbol, "SPY")
+        XCTAssertEqual(partial.stockSnapshot?.latestTrade?.price, 602.5)
+        XCTAssertTrue(partial.bars.isEmpty)
+
+        // 3) Asset detail throws when both GetQuotes and GetCandlesticks fail.
+        await transport.setResponse(
+            forPathSuffix: APIPaths.VicuServer.Market.getQuotes,
+            statusCode: 503,
+            json: #"{"code":"unavailable","message":"quotes unavailable"}"#
+        )
+        do {
+            _ = try await marketClient.fetchAssetDetail(symbol: "SPY", range: .oneDay, feed: .iex)
+            XCTFail("Expected fetchAssetDetail to throw when both quotes and candlesticks fail")
+        } catch let error as VicuServerError {
+            XCTAssertEqual(error.statusCode, 503)
+        }
+    }
+}
+
+private actor PathRoutedConnectTransport: APITransport {
+    struct Response {
+        let statusCode: Int
+        let data: Data
+    }
+
+    private var routes: [String: Response] = [:]
+
+    func setResponse(forPathSuffix suffix: String, statusCode: Int, json: String) {
+        routes[suffix] = Response(statusCode: statusCode, data: Data(json.utf8))
+    }
+
+    func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+        let url = request.url ?? URL(string: "https://api.vicu.trading")!
+        let matched = routes.first { url.path.hasSuffix($0.key) }?.value
+            ?? Response(statusCode: 200, data: Data("{}".utf8))
+        let response = HTTPURLResponse(
+            url: url,
+            statusCode: matched.statusCode,
+            httpVersion: nil,
+            headerFields: ["Content-Type": "application/json"]
+        )!
+        return (matched.data, response)
+    }
 }
 
 // MARK: - Test Doubles

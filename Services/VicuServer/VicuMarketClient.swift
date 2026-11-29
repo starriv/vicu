@@ -92,7 +92,7 @@ struct VicuMarketClient: VicuMarketServicing {
         let leaderEntries = Array(Self.curatedCatalog.prefix(10))
         let symbols = Array(Set(Self.indexProxies.map(\.symbol) + leaderEntries.map(\.symbol)))
 
-        let quotesBySymbol = (try? await getQuotesBySymbol(symbols)) ?? [:]
+        let quotesBySymbol = try await getQuotesBySymbol(symbols)
         let indexQuotes = Self.indexProxies.map { proxy in
             Self.toIndexQuote(title: proxy.title, symbol: proxy.symbol, quote: quotesBySymbol[proxy.symbol])
         }
@@ -203,12 +203,51 @@ struct VicuMarketClient: VicuMarketServicing {
         let schedule = Self.synthesizedMarketSchedule(now: now)
 
         async let assetTask = fetchAsset(symbolOrAssetID: normalized)
-        async let quoteTask = try? getQuotesBySymbol([normalized])
-        async let barsTask = fetchCandlesticks(symbol: normalized, range: range, now: now)
+        async let quoteResultTask: Result<[String: VicuStockQuoteDTO], Error> = {
+            do {
+                return .success(try await getQuotesBySymbol([normalized]))
+            } catch {
+                return .failure(error)
+            }
+        }()
+        async let barsResultTask: Result<[AlpacaMarketBar], Error> = {
+            do {
+                return .success(try await fetchCandlesticks(symbol: normalized, range: range, now: now))
+            } catch {
+                return .failure(error)
+            }
+        }()
 
         let asset = try await assetTask
-        let quote = await quoteTask?[normalized]
-        let bars = try await barsTask
+        let quoteResult = await quoteResultTask
+        let barsResult = await barsResultTask
+
+        let quote: VicuStockQuoteDTO?
+        let quoteError: Error?
+        switch quoteResult {
+        case .success(let bySymbol):
+            quote = bySymbol[normalized]
+            quoteError = nil
+        case .failure(let error):
+            quote = nil
+            quoteError = error
+        }
+
+        let bars: [AlpacaMarketBar]
+        let barsError: Error?
+        switch barsResult {
+        case .success(let loadedBars):
+            bars = loadedBars
+            barsError = nil
+        case .failure(let error):
+            bars = []
+            barsError = error
+        }
+
+        if quote == nil, bars.isEmpty, let failure = barsError ?? quoteError {
+            throw failure
+        }
+
         let stockSnapshot = quote?.toAlpacaStockSnapshot()
 
         let activeInterval = MarketSessionSchedule.activeInterval(at: now, in: schedule.calendar)
@@ -458,7 +497,7 @@ struct VicuMarketClient: VicuMarketServicing {
 
     func fetchMostActiveMarketSymbols(top: Int, sort: MarketMostActiveSort) async throws -> [MarketActiveSymbol] {
         let entries = Array(Self.curatedCatalog.prefix(min(max(top, 1), Self.curatedCatalog.count)))
-        let quotesBySymbol = (try? await getQuotesBySymbol(entries.map(\.symbol))) ?? [:]
+        let quotesBySymbol = try await getQuotesBySymbol(entries.map(\.symbol))
         let items = entries.map { entry in
             Self.toMarketActiveSymbol(
                 symbol: entry.symbol,
