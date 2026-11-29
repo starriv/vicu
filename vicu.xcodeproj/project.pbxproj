@@ -232,6 +232,15 @@
 		0B9A00000000000000000003 /* Services/Signing/SigningAuthError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B8A00000000000000000003 /* Services/Signing/SigningAuthError.swift */; };
 		0B9A00000000000000000004 /* Services/Signing/RequestSigningInterceptor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B8A00000000000000000004 /* Services/Signing/RequestSigningInterceptor.swift */; };
 		0B9A00000000000000000005 /* vicuTests/RequestSigningTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B8A00000000000000000005 /* vicuTests/RequestSigningTests.swift */; };
+		0BA000000000000000000101 /* Models/Credentials/VicuSessionModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA000000000000000000201 /* Models/Credentials/VicuSessionModels.swift */; };
+		0BA000000000000000000102 /* Services/Credentials/KeychainVicuSessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA000000000000000000202 /* Services/Credentials/KeychainVicuSessionStore.swift */; };
+		0BA000000000000000000103 /* Services/VicuServer/VicuServerClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA000000000000000000203 /* Services/VicuServer/VicuServerClient.swift */; };
+		0BA000000000000000000104 /* Services/VicuServer/VicuAuthClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA000000000000000000204 /* Services/VicuServer/VicuAuthClient.swift */; };
+		0BA000000000000000000105 /* Services/VicuServer/VicuTradingClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA000000000000000000205 /* Services/VicuServer/VicuTradingClient.swift */; };
+		0BA000000000000000000106 /* Services/VicuServer/VicuMarketClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA000000000000000000206 /* Services/VicuServer/VicuMarketClient.swift */; };
+		0BA000000000000000000107 /* Services/VicuServer/VicuMarketStreamClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA000000000000000000207 /* Services/VicuServer/VicuMarketStreamClient.swift */; };
+		0BA000000000000000000108 /* Services/Broker/BrokerGateway.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA000000000000000000208 /* Services/Broker/BrokerGateway.swift */; };
+		0BA000000000000000000109 /* Services/Auth/AlpacaOAuthCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA000000000000000000209 /* Services/Auth/AlpacaOAuthCoordinator.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -485,6 +494,15 @@
 		0B8A00000000000000000003 /* Services/Signing/SigningAuthError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Signing/SigningAuthError.swift; sourceTree = "<group>"; };
 		0B8A00000000000000000004 /* Services/Signing/RequestSigningInterceptor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Signing/RequestSigningInterceptor.swift; sourceTree = "<group>"; };
 		0B8A00000000000000000005 /* vicuTests/RequestSigningTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = vicuTests/RequestSigningTests.swift; sourceTree = "<group>"; };
+		0BA000000000000000000201 /* Models/Credentials/VicuSessionModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/Credentials/VicuSessionModels.swift; sourceTree = "<group>"; };
+		0BA000000000000000000202 /* Services/Credentials/KeychainVicuSessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Credentials/KeychainVicuSessionStore.swift; sourceTree = "<group>"; };
+		0BA000000000000000000203 /* Services/VicuServer/VicuServerClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/VicuServer/VicuServerClient.swift; sourceTree = "<group>"; };
+		0BA000000000000000000204 /* Services/VicuServer/VicuAuthClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/VicuServer/VicuAuthClient.swift; sourceTree = "<group>"; };
+		0BA000000000000000000205 /* Services/VicuServer/VicuTradingClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/VicuServer/VicuTradingClient.swift; sourceTree = "<group>"; };
+		0BA000000000000000000206 /* Services/VicuServer/VicuMarketClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/VicuServer/VicuMarketClient.swift; sourceTree = "<group>"; };
+		0BA000000000000000000207 /* Services/VicuServer/VicuMarketStreamClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/VicuServer/VicuMarketStreamClient.swift; sourceTree = "<group>"; };
+		0BA000000000000000000208 /* Services/Broker/BrokerGateway.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Broker/BrokerGateway.swift; sourceTree = "<group>"; };
+		0BA000000000000000000209 /* Services/Auth/AlpacaOAuthCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Auth/AlpacaOAuthCoordinator.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -726,6 +744,15 @@
 				0B8A00000000000000000003 /* Services/Signing/SigningAuthError.swift */,
 				0B8A00000000000000000004 /* Services/Signing/RequestSigningInterceptor.swift */,
 				0B8A00000000000000000005 /* vicuTests/RequestSigningTests.swift */,
+				0BA000000000000000000201 /* Models/Credentials/VicuSessionModels.swift */,
+				0BA000000000000000000202 /* Services/Credentials/KeychainVicuSessionStore.swift */,
+				0BA000000000000000000203 /* Services/VicuServer/VicuServerClient.swift */,
+				0BA000000000000000000204 /* Services/VicuServer/VicuAuthClient.swift */,
+				0BA000000000000000000205 /* Services/VicuServer/VicuTradingClient.swift */,
+				0BA000000000000000000206 /* Services/VicuServer/VicuMarketClient.swift */,
+				0BA000000000000000000207 /* Services/VicuServer/VicuMarketStreamClient.swift */,
+				0BA000000000000000000208 /* Services/Broker/BrokerGateway.swift */,
+				0BA000000000000000000209 /* Services/Auth/AlpacaOAuthCoordinator.swift */,
 				0A0000000000000000000232 /* Features/Home/HomeHeroView.swift */,
 				0A0000000000000000000233 /* Features/Home/AccountMetricsView.swift */,
 				0A0000000000000000000234 /* Features/Home/PositionsSummaryView.swift */,
@@ -1132,6 +1159,15 @@
 				0B9A00000000000000000002 /* Services/Signing/RequestSigner.swift in Sources */,
 				0B9A00000000000000000003 /* Services/Signing/SigningAuthError.swift in Sources */,
 				0B9A00000000000000000004 /* Services/Signing/RequestSigningInterceptor.swift in Sources */,
+				0BA000000000000000000101 /* Models/Credentials/VicuSessionModels.swift in Sources */,
+				0BA000000000000000000102 /* Services/Credentials/KeychainVicuSessionStore.swift in Sources */,
+				0BA000000000000000000103 /* Services/VicuServer/VicuServerClient.swift in Sources */,
+				0BA000000000000000000104 /* Services/VicuServer/VicuAuthClient.swift in Sources */,
+				0BA000000000000000000105 /* Services/VicuServer/VicuTradingClient.swift in Sources */,
+				0BA000000000000000000106 /* Services/VicuServer/VicuMarketClient.swift in Sources */,
+				0BA000000000000000000107 /* Services/VicuServer/VicuMarketStreamClient.swift in Sources */,
+				0BA000000000000000000108 /* Services/Broker/BrokerGateway.swift in Sources */,
+				0BA000000000000000000109 /* Services/Auth/AlpacaOAuthCoordinator.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

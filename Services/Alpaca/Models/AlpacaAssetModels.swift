@@ -38,7 +38,7 @@ struct AlpacaAsset: Codable, Identifiable, Sendable {
     }
 }
 
-struct AlpacaWatchlist: Decodable, Identifiable, Sendable {
+struct AlpacaWatchlist: Codable, Identifiable, Sendable {
     let id: String
     let accountID: String?
     let name: String

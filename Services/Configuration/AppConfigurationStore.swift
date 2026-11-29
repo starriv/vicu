@@ -107,6 +107,44 @@ enum AppConfigurationKeys {
                 defaultValue: []
             )
         }
+
+        static func recentSymbols(context: ActiveAccountContext) -> AppConfigurationKey<[String]> {
+            AppConfigurationKey(
+                namespace: "search",
+                name: "recent_symbols.\(context.configurationAccountKey)",
+                defaultValue: []
+            )
+        }
+    }
+
+    enum Auth {
+        static func preferredIdentityID(for environment: TradeEnvironment) -> AppConfigurationKey<String> {
+            AppConfigurationKey(
+                namespace: "auth",
+                name: "preferred_identity_id.\(environment.rawValue)",
+                defaultValue: ""
+            )
+        }
+
+        /// Set after the user removes a direct API key that had no verified OAuth match: managed mode
+        /// must not silently fall back to some other linked account until the user picks one explicitly.
+        static func requiresExplicitIdentitySelection(for environment: TradeEnvironment) -> AppConfigurationKey<Bool> {
+            AppConfigurationKey(
+                namespace: "auth",
+                name: "requires_explicit_identity_selection.\(environment.rawValue)",
+                defaultValue: false
+            )
+        }
+    }
+
+    enum Watchlists {
+        static func localWatchlists(scope: String) -> AppConfigurationKey<[AlpacaWatchlist]> {
+            AppConfigurationKey(
+                namespace: "watchlists",
+                name: "local.\(scope)",
+                defaultValue: []
+            )
+        }
     }
 
     enum Realtime {

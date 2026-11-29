@@ -13545,23 +13545,6 @@
         }
       }
     },
-    "settings.terms_of_use": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terms of Use"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用条款"
-          }
-        }
-      }
-    },
     "settings.theme.dark": {
       "localizations": {
         "en": {
@@ -16115,6 +16098,1434 @@
         }
       }
     },
+    "vicu_oauth.connect_sheet.mode_api_key": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API Key Direct"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API Key 直连"
+          }
+        }
+      }
+    },
+    "vicu_oauth.connect_sheet.mode_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection Method"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接方式"
+          }
+        }
+      }
+    },
+    "vicu_oauth.connect_sheet.mode_oauth": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alpaca OAuth"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alpaca OAuth 授权"
+          }
+        }
+      }
+    },
+    "vicu_oauth.copilot.banner_action": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authorize"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去授权"
+          }
+        }
+      }
+    },
+    "vicu_oauth.copilot.banner_subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authorize Alpaca OAuth to let Vicu execute automated strategies."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成 Alpaca OAuth 授权即可启用云端组合与智能执行。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.copilot.banner_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable Cloud AI & Pie Execution"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启云端 AI 与 Pie 托管能力"
+          }
+        }
+      }
+    },
+    "vicu_oauth.error.account_mismatch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The authorized Alpaca account does not match your active local API Key account."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "授权的 Alpaca 账户与当前本地 API Key 账户不一致，请切换对应账户重新授权。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.error.feature_unsupported": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This isn't available for accounts connected through Alpaca OAuth yet. Connect with an API key to use it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过 Alpaca OAuth 连接的账户暂不支持此功能，请使用 API Key 直连后再试。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.error.outcome_unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The broker didn't confirm this request, so it may have gone through. Your orders and positions are refreshing. Check them before trying again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "券商未确认此请求，可能已经执行。正在刷新订单和持仓，请核对后再决定是否重试。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.error.bracket_unsupported": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take-profit / stop-loss bracket orders are currently only supported in API Key Direct mode."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前云端托管模式暂不支持附带止盈止损括号单，请使用独立限价单或切换 API Key 直连。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.error.invalid_authorize_url": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid OAuth callback URL returned from Alpaca."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收到的 Alpaca OAuth 授权回调地址无效。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.error.missing_code": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authorization code was missing from the Alpaca callback."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alpaca 授权回调缺少授权码（code），请重试。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.error.reconnect_required_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alpaca OAuth authorization for %@ has expired. Please reconnect."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 环境的 Alpaca OAuth 授权已失效，请重新连接授权。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.error.session_start_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unable to launch the Alpaca authorization browser session."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法启动 Alpaca 系统安全授权窗口，请稍后重试。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.error.state_mismatch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OAuth security state verification failed. Please try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OAuth 安全状态参数（state）校验未通过，请重试。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.mode.direct_only": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API Key Direct"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API Key 直连"
+          }
+        }
+      }
+    },
+    "vicu_oauth.mode.hybrid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direct + OAuth"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直连 + OAuth 托管"
+          }
+        }
+      }
+    },
+    "vicu_oauth.mode.managed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OAuth Managed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OAuth 云端托管"
+          }
+        }
+      }
+    },
+    "vicu_oauth.onboarding.authorize_live": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue with Alpaca"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过 Alpaca 授权连接实盘"
+          }
+        }
+      }
+    },
+    "vicu_oauth.onboarding.authorize_paper": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authorize Paper Account"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过 Alpaca 授权连接模拟盘"
+          }
+        }
+      }
+    },
+    "vicu_oauth.onboarding.authorizing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authorizing with Alpaca…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在请求 Alpaca 授权…"
+          }
+        }
+      }
+    },
+    "vicu_oauth.onboarding.badge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recommended · Cloud Managed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推荐 · 云端安全托管"
+          }
+        }
+      }
+    },
+    "vicu_oauth.onboarding.benefit.cloud_features": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supports Pie rebalancing & cloud AI execution"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支持 Pie 组合调仓与云端 AI 策略执行"
+          }
+        }
+      }
+    },
+    "vicu_oauth.onboarding.benefit.hardware_signed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protected by Secure Enclave P-256 request signing"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由安全隔区 P-256 硬件级设备签名保护"
+          }
+        }
+      }
+    },
+    "vicu_oauth.onboarding.benefit.no_secrets": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zero plaintext API keys stored on device"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "零明文密钥落盘，告别手动复制粘贴"
+          }
+        }
+      }
+    },
+    "vicu_oauth.onboarding.direct_toggle_subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Store API Key & Secret in iOS Keychain for direct local connection"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密钥仅保存在本机 iOS 钥匙串，由客户端直连 Alpaca"
+          }
+        }
+      }
+    },
+    "vicu_oauth.onboarding.direct_toggle_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect Directly with API Key"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 API Key 本地直连"
+          }
+        }
+      }
+    },
+    "vicu_oauth.onboarding.hardware_key_note": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hardware-bound session · Revoke anytime in Alpaca"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "硬件级设备绑定会话 · 可随时在 Alpaca 撤销授权"
+          }
+        }
+      }
+    },
+    "vicu_oauth.onboarding.subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authorize directly in Alpaca without copying API secrets. Unlocks Pie portfolios, AI trading, and multi-account sync."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无需手动复制 API 密钥，直接跳转 Alpaca 官方完成授权，支持 Pie 组合与 AI 智能交易。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.onboarding.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in with Alpaca OAuth"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过 Alpaca OAuth 授权登录"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.active_badge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.authorize_upgrade": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authorize Alpaca OAuth"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "授权开启 Alpaca OAuth 托管"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.authorize_upgrade_footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authorize Alpaca OAuth to unlock Pie portfolios, AI trading, or transition away from local API keys."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成 Alpaca OAuth 授权后可使用 Pie 组合与 AI 交易，也可选择移除本地 API Key 转为纯云端托管。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.current_route_section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current Environment"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前环境状态"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.delete_account_action": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Cloud Account"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "注销云端账户"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.delete_account_confirm_button": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Account"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认注销"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.delete_account_confirm_message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permanently deletes your Vicu cloud user, linked OAuth grants, and active sessions. Your Alpaca brokerage account itself is not affected."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将永久删除您的 Vicu 云端账户、所有已绑定 OAuth 授权及设备会话；您的 Alpaca 券商账户资产不受影响。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.delete_account_confirm_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete Vicu Cloud Account?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认注销 Vicu 云端账户？"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.execution_route": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection Mode"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接模式"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.identities_footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap a connected account to set it as active for its environment. Your last linked account cannot be unlinked—sign out or delete cloud account instead."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻点已授权账户可切换为对应环境的当前账户。最后一个绑定账户不支持单独解绑，如需移除请退出会话或注销云端账户。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.identities_section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linked Alpaca Accounts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已绑定的 Alpaca 账户"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.link_another_action": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link Another Alpaca Account"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "绑定其他 Alpaca 账户"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.logout_action": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign Out of OAuth Session"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出 OAuth 托管会话"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.logout_confirm_message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clears the cloud session and hardware signing key on this device. Local API keys in Keychain are not affected."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将清除本机云端会话与硬件签名密钥；钥匙串中已保存的本地 API Key 不受影响。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.logout_confirm_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign Out of OAuth Session?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出 OAuth 托管会话？"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.nav_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OAuth Connection"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OAuth 连接管理"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.oauth_grant": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloud OAuth Status"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "云端 OAuth 状态"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.reconnect_action": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconnect Alpaca OAuth"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新授权 Alpaca OAuth"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.refresh_status_action": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh Authorization Status"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新授权状态"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.row_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alpaca OAuth Connection"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alpaca OAuth 连接"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.section_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brokerage & OAuth"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "券商与 OAuth 连接"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.session_section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloud Session"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "云端托管会话"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.switch_to_managed_action": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch to Pure OAuth (Remove Local API Key)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "转为纯 OAuth 托管（移除本地 API Key）"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.switch_to_managed_confirm_button": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove Key & Switch"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除本地密钥并切换"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.switch_to_managed_confirm_message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your local API Key & Secret for this environment will be deleted from Keychain. Your Alpaca OAuth connection will remain active."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前环境的本地 API Key 与 Secret 将从本机钥匙串移除，您的 Alpaca OAuth 托管连接将继续保持有效。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.switch_to_managed_confirm_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch to Pure OAuth Managed?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "转为纯 OAuth 云端托管？"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.switch_to_managed_footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removes your local API Key & Secret from this device's Keychain and routes all trading through Vicu Server OAuth."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从本机钥匙串移除 API Key 与 Secret，后续行情与交易统一通过 Vicu 云端 OAuth 安全代理执行。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.unlink_action": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlink Account"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解除绑定"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.unlink_confirm_message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vicu Server will revoke its stored OAuth tokens for this Alpaca account."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解除绑定后，Vicu 云端将立即清理该 Alpaca 账户的 OAuth 授权令牌。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.unlink_confirm_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlink Alpaca Account?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解除该 Alpaca 账户绑定？"
+          }
+        }
+      }
+    },
+    "vicu_oauth.sheet.account_match_hint_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Please sign in to the same Alpaca account (%@) during authorization."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在授权页面登录与当前一致的 Alpaca 账户（%@）。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.sheet.cta.authorize": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authorize"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前往授权"
+          }
+        }
+      }
+    },
+    "vicu_oauth.sheet.cta.later": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not Now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂不开启"
+          }
+        }
+      }
+    },
+    "vicu_oauth.sheet.cta.reconnect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reauthorize"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新授权"
+          }
+        }
+      }
+    },
+    "vicu_oauth.sheet.mismatch_warning_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expected account %1$@, but authorized %2$@. Please sign in to %1$@ on Alpaca."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前直连账户为 %1$@，但授权返回账户为 %2$@。请切换登录 %1$@ 重新授权。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.sheet.preserve_direct.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spot quotes, charts, and manual orders continue using your local Keychain API Key."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "基础行情与手动下单继续优先走本地 API Key 直连，互不干扰。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.sheet.preserve_direct.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keeps Local Direct Speed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留本地直连速度"
+          }
+        }
+      }
+    },
+    "vicu_oauth.sheet.revoke_anytime.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every cloud request is signed by this device's P-256 key and can be unlinked anytime in Settings."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有云端请求均经本机 P-256 私钥签名校验，可随时在设置中解除绑定。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.sheet.revoke_anytime.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hardware-Signed & Revocable"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "硬件级签名且随时可撤销"
+          }
+        }
+      }
+    },
+    "vicu_oauth.sheet.subtitle.ai": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cloud AI workflows require an active Alpaca OAuth grant matching your current brokerage account."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "云端 AI 策略功能需要与当前券商账户一致的 Alpaca OAuth 授权。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.sheet.subtitle.mismatch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Alpaca account authorized in the browser does not match your active local API Key account."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刚才授权的 Alpaca 账户与当前本地 API Key 连接的账户不一致。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.sheet.subtitle.pie": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pie portfolio rebalancing runs on Vicu Server and requires an active Alpaca OAuth grant for this account."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pie 组合调仓由 Vicu 云端服务执行，需要为当前账户完成 Alpaca OAuth 授权。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.sheet.subtitle.reconnect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Alpaca OAuth authorization has expired or been revoked. Reauthorize to restore your connection."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前 Alpaca OAuth 授权已过期或被撤销，请重新授权以恢复连接能力。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.sheet.subtitle.upgrade": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grant Vicu OAuth access to enable Pie portfolios and AI workflows while keeping your fast local connection."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在保留当前本地极速直连的同时，授权 Vicu 连接以启用 Pie 组合与 AI 策略功能。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.sheet.title.ai": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authorize Cloud AI Trading"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "授权开启云端 AI 交易"
+          }
+        }
+      }
+    },
+    "vicu_oauth.sheet.title.mismatch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verify Matching Account"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请授权当前一致的账户"
+          }
+        }
+      }
+    },
+    "vicu_oauth.sheet.title.pie": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authorize Pie Trading"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "授权开启 Pie 智能组合"
+          }
+        }
+      }
+    },
+    "vicu_oauth.sheet.title.reconnect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reconnect Alpaca OAuth"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新授权 Alpaca OAuth"
+          }
+        }
+      }
+    },
+    "vicu_oauth.sheet.title.upgrade": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authorize Alpaca OAuth"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启 Alpaca OAuth 授权"
+          }
+        }
+      }
+    },
+    "vicu_oauth.status.account_mismatch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account Mismatch"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "账号不匹配"
+          }
+        }
+      }
+    },
+    "vicu_oauth.status.authorized": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authorized"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已授权"
+          }
+        }
+      }
+    },
+    "vicu_oauth.status.expired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authorization Expired"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "授权已过期"
+          }
+        }
+      }
+    },
+    "vicu_oauth.status.unauthorized": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not Authorized"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未授权"
+          }
+        }
+      }
+    },
+    "vicu_oauth.toast.authorized_success": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alpaca OAuth connected"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alpaca OAuth 授权已连接"
+          }
+        }
+      }
+    },
     "watchlists.actions.title": {
       "localizations": {
         "en": {
@@ -16765,7 +18176,279 @@
         }
       }
     },
-    "·": {}
+    "·": {},
+    "alpaca.onboarding_subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI clarity for your portfolio.\nBuilt for modern traders."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 驱动的投资组合管理\n与极简交易体验"
+          }
+        }
+      }
+    },
+    "alpaca.login_with_alpaca": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log in with Alpaca"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过 Alpaca 登录"
+          }
+        }
+      }
+    },
+    "alpaca.direct_connect": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direct Connect"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直接连接"
+          }
+        }
+      }
+    },
+    "alpaca.oauth_continue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue to Alpaca"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前往 Alpaca 授权"
+          }
+        }
+      }
+    },
+    "alpaca.connect_submit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接"
+          }
+        }
+      }
+    },
+    "alpaca.account_type": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "账户"
+          }
+        }
+      }
+    },
+    "alpaca.connection_method": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Method"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "方式"
+          }
+        }
+      }
+    },
+    "alpaca.onboarding_legal_consent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By continuing, you agree to the [Terms of Use](https://vicu.trading/terms/) and [Privacy Policy](https://vicu.trading/privacy/)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续即表示同意[使用条款](https://vicu.trading/terms/)和[隐私政策](https://vicu.trading/privacy/)"
+          }
+        }
+      }
+    },
+    "settings.terms_of_use": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terms of Use"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用条款"
+          }
+        }
+      }
+    },
+    "vicu_oauth.disclosure.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authorize Vicu"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "授权 Vicu"
+          }
+        }
+      }
+    },
+    "vicu_oauth.disclosure.grant": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By allowing Vicu to access your Alpaca account, you are granting Vicu access to your account information and authorization to place transactions at your direction."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许 Vicu 访问您的 Alpaca 账户，即表示您授予 Vicu 读取账户信息的权限，并授权其按您的指令提交交易。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.disclosure.disclaimer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alpaca does not warrant or guarantee that Vicu will work as advertised or expected. Before authorizing, [learn more about Vicu](https://vicu.trading)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alpaca 不对 Vicu 是否按宣传或预期运行作出任何保证或担保。授权前，您可先[了解 Vicu 详情](https://vicu.trading)。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.disclosure.scope_read": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read account balances, positions, and order history"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取账户资金余额、持仓与订单历史"
+          }
+        }
+      }
+    },
+    "vicu_oauth.disclosure.scope_trade": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Place, modify, or cancel orders at your direction"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅按您的主动指令提交、修改或撤销订单"
+          }
+        }
+      }
+    },
+    "vicu_oauth.disclosure.deny": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deny"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拒绝"
+          }
+        }
+      }
+    },
+    "vicu_oauth.disclosure.allow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许"
+          }
+        }
+      }
+    }
   },
   "version": "1.0"
 }

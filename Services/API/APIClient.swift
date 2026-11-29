@@ -198,6 +198,23 @@ enum APIClientError: LocalizedError, Equatable, Sendable {
 
 enum APIErrorDisplayMessage {
     static func message(for error: Error, locale: Locale = AppLocale.current) -> String {
+        if let brokerError = error as? BrokerError {
+            return brokerError.errorDescription ?? L10n.API.unexpected(locale: locale)
+        }
+
+        if let serverError = error as? VicuServerError {
+            switch serverError {
+            case .unauthenticatedSession:
+                return L10n.API.credentialsRejected(locale: locale)
+            case .connectError(_, _, let message, _, _):
+                return APIErrorMessageSanitizer.displayMessage(message) ?? L10n.API.unexpected(locale: locale)
+            }
+        }
+
+        if let oauthError = error as? AlpacaOAuthError {
+            return oauthError.errorDescription(locale: locale)
+        }
+
         if let apiError = error as? APIClientError {
             return message(for: apiError, locale: locale)
         }

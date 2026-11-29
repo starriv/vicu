@@ -87,4 +87,80 @@ enum APIPaths {
             }
         }
     }
+
+    enum VicuServer {
+        static let defaultBaseURL = URL(string: "https://api.vicu.trading")!
+        static let defaultCallbackScheme = "vicu"
+
+        static var resolvedBaseURL: URL {
+            #if DEBUG
+            if let override = ProcessInfo.processInfo.environment["VICU_SERVER_URL"]?
+                .trimmingCharacters(in: .whitespacesAndNewlines),
+               !override.isEmpty,
+               let url = URL(string: override) {
+                return url
+            }
+            #endif
+            if let plistURL = (Bundle.main.object(forInfoDictionaryKey: "VicuServerBaseURL") as? String)?
+                .trimmingCharacters(in: .whitespacesAndNewlines),
+               !plistURL.isEmpty,
+               let url = URL(string: plistURL) {
+                return url
+            }
+            return defaultBaseURL
+        }
+
+        static func webSocketBaseURL(from httpBaseURL: URL) -> URL {
+            guard var components = URLComponents(url: httpBaseURL, resolvingAgainstBaseURL: false) else {
+                return URL(string: "wss://api.vicu.trading")!
+            }
+            if components.scheme == "http" {
+                components.scheme = "ws"
+            } else {
+                components.scheme = "wss"
+            }
+            return components.url ?? URL(string: "wss://api.vicu.trading")!
+        }
+
+        static func webSocketQuotesURL(from httpBaseURL: URL) -> URL? {
+            webSocketBaseURL(from: httpBaseURL).appendingPathComponent(Market.quotesWebSocket)
+        }
+
+        enum Auth {
+            static let startAlpacaOAuth = "vicu.auth.v1.AuthService/StartAlpacaOAuth"
+            static let loginWithAlpacaOAuth = "vicu.auth.v1.AuthService/LoginWithAlpacaOAuth"
+            static let startLinkAlpacaOAuth = "vicu.auth.v1.AuthService/StartLinkAlpacaOAuth"
+            static let linkAlpacaOAuth = "vicu.auth.v1.AuthService/LinkAlpacaOAuth"
+            static let unlinkIdentity = "vicu.auth.v1.AuthService/UnlinkIdentity"
+            static let deleteAccount = "vicu.auth.v1.AuthService/DeleteAccount"
+            static let refresh = "vicu.auth.v1.AuthService/Refresh"
+            static let logout = "vicu.auth.v1.AuthService/Logout"
+            static let getMe = "vicu.auth.v1.AuthService/GetMe"
+        }
+
+        enum Trading {
+            static let getAccount = "vicu.app.v1.TradingService/GetAccount"
+            static let getPortfolioHistory = "vicu.app.v1.TradingService/GetPortfolioHistory"
+            static let listPositions = "vicu.app.v1.TradingService/ListPositions"
+            static let closePosition = "vicu.app.v1.TradingService/ClosePosition"
+            static let listOrders = "vicu.app.v1.TradingService/ListOrders"
+            static let getOrder = "vicu.app.v1.TradingService/GetOrder"
+            static let placeOrder = "vicu.app.v1.TradingService/PlaceOrder"
+            static let replaceOrder = "vicu.app.v1.TradingService/ReplaceOrder"
+            static let cancelOrder = "vicu.app.v1.TradingService/CancelOrder"
+        }
+
+        enum Market {
+            static let getQuotes = "vicu.app.v1.MarketService/GetQuotes"
+            static let getCandlesticks = "vicu.app.v1.MarketService/GetCandlesticks"
+            static let getIntraday = "vicu.app.v1.MarketService/GetIntraday"
+            static let getDepth = "vicu.app.v1.MarketService/GetDepth"
+            static let getTrades = "vicu.app.v1.MarketService/GetTrades"
+            static let getStaticInfo = "vicu.app.v1.MarketService/GetStaticInfo"
+            static let getOptionChainExpiries = "vicu.app.v1.MarketService/GetOptionChainExpiries"
+            static let getOptionChain = "vicu.app.v1.MarketService/GetOptionChain"
+            static let getOptionQuotes = "vicu.app.v1.MarketService/GetOptionQuotes"
+            static let quotesWebSocket = "ws/v1/market/quotes"
+        }
+    }
 }

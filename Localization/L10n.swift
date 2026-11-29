@@ -998,6 +998,14 @@ enum L10n {
         static var title: LocalizedStringKey { "alpaca.title" }
         static var bootstrapLoading: LocalizedStringKey { "alpaca.bootstrap_loading" }
         static var onboardingTitle: LocalizedStringKey { "alpaca.onboarding_title" }
+        static var onboardingSubtitle: LocalizedStringKey { "alpaca.onboarding_subtitle" }
+        static var loginWithAlpaca: LocalizedStringKey { "alpaca.login_with_alpaca" }
+        static var directConnect: LocalizedStringKey { "alpaca.direct_connect" }
+        static var oauthContinue: LocalizedStringKey { "alpaca.oauth_continue" }
+        static var connectSubmit: LocalizedStringKey { "alpaca.connect_submit" }
+        static var accountType: LocalizedStringKey { "alpaca.account_type" }
+        static var connectionMethod: LocalizedStringKey { "alpaca.connection_method" }
+        static var onboardingLegalConsent: LocalizedStringKey { "alpaca.onboarding_legal_consent" }
         static var onboardingDescription: LocalizedStringKey { "alpaca.onboarding_description" }
         static var onboardingPaperDescription: LocalizedStringKey { "alpaca.onboarding_paper_description" }
         static var onboardingKeychainNote: LocalizedStringKey { "alpaca.onboarding_keychain_note" }
@@ -2113,5 +2121,176 @@ enum L10n {
         static var settingsPreview: LocalizedStringKey { "live_activity.settings.preview" }
         static var previewTitle: LocalizedStringKey { "live_activity.preview.title" }
         static var previewFootnote: LocalizedStringKey { "live_activity.preview.footnote" }
+    }
+
+    enum VicuOAuth {
+        // Onboarding & Dual Login
+        static var oauthCardBadge: LocalizedStringKey { "vicu_oauth.onboarding.badge" }
+        static var oauthCardTitle: LocalizedStringKey { "vicu_oauth.onboarding.title" }
+        static var oauthCardSubtitle: LocalizedStringKey { "vicu_oauth.onboarding.subtitle" }
+        static var benefitNoSecrets: LocalizedStringKey { "vicu_oauth.onboarding.benefit.no_secrets" }
+        static var benefitCloudFeatures: LocalizedStringKey { "vicu_oauth.onboarding.benefit.cloud_features" }
+        static var benefitHardwareSigned: LocalizedStringKey { "vicu_oauth.onboarding.benefit.hardware_signed" }
+        static var authorizeLiveAction: LocalizedStringKey { "vicu_oauth.onboarding.authorize_live" }
+        static var authorizePaperAction: LocalizedStringKey { "vicu_oauth.onboarding.authorize_paper" }
+        static var authorizingAction: LocalizedStringKey { "vicu_oauth.onboarding.authorizing" }
+        static var hardwareKeyNote: LocalizedStringKey { "vicu_oauth.onboarding.hardware_key_note" }
+        static var directSectionToggleTitle: LocalizedStringKey { "vicu_oauth.onboarding.direct_toggle_title" }
+        static var directSectionToggleSubtitle: LocalizedStringKey { "vicu_oauth.onboarding.direct_toggle_subtitle" }
+
+        // Mandatory Authorization Disclosure
+        static func disclosureTitle(locale: Locale = .current) -> String {
+            L10n.string("vicu_oauth.disclosure.title", locale: locale)
+        }
+        static var disclosureGrant: LocalizedStringKey { "vicu_oauth.disclosure.grant" }
+        static var disclosureDisclaimer: LocalizedStringKey { "vicu_oauth.disclosure.disclaimer" }
+        static var disclosureScopeRead: LocalizedStringKey { "vicu_oauth.disclosure.scope_read" }
+        static var disclosureScopeTrade: LocalizedStringKey { "vicu_oauth.disclosure.scope_trade" }
+        static var disclosureDeny: LocalizedStringKey { "vicu_oauth.disclosure.deny" }
+        static var disclosureAllow: LocalizedStringKey { "vicu_oauth.disclosure.allow" }
+
+        // Mode & Route Badges
+        static func modeDirectOnly(locale: Locale = .current) -> String {
+            L10n.string("vicu_oauth.mode.direct_only", locale: locale)
+        }
+        static func modeHybrid(locale: Locale = .current) -> String {
+            L10n.string("vicu_oauth.mode.hybrid", locale: locale)
+        }
+        static func modeManaged(locale: Locale = .current) -> String {
+            L10n.string("vicu_oauth.mode.managed", locale: locale)
+        }
+        static func statusAuthorized(locale: Locale = .current) -> String {
+            L10n.string("vicu_oauth.status.authorized", locale: locale)
+        }
+        static func statusUnauthorized(locale: Locale = .current) -> String {
+            L10n.string("vicu_oauth.status.unauthorized", locale: locale)
+        }
+        static func statusExpired(locale: Locale = .current) -> String {
+            L10n.string("vicu_oauth.status.expired", locale: locale)
+        }
+        static func statusAccountMismatch(locale: Locale = .current) -> String {
+            L10n.string("vicu_oauth.status.account_mismatch", locale: locale)
+        }
+
+        // Upgrade & Reconnect Sheet
+        static func sheetTitle(for reason: OAuthUpgradeReason, locale: Locale = .current) -> String {
+            switch reason {
+            case .upgradeFromDirect:
+                L10n.string("vicu_oauth.sheet.title.upgrade", locale: locale)
+            case .pieTrading:
+                L10n.string("vicu_oauth.sheet.title.pie", locale: locale)
+            case .aiTrading:
+                L10n.string("vicu_oauth.sheet.title.ai", locale: locale)
+            case .reconnectExpired:
+                L10n.string("vicu_oauth.sheet.title.reconnect", locale: locale)
+            case .accountMismatch:
+                L10n.string("vicu_oauth.sheet.title.mismatch", locale: locale)
+            }
+        }
+        static func sheetSubtitle(for reason: OAuthUpgradeReason, locale: Locale = .current) -> String {
+            switch reason {
+            case .upgradeFromDirect:
+                L10n.string("vicu_oauth.sheet.subtitle.upgrade", locale: locale)
+            case .pieTrading:
+                L10n.string("vicu_oauth.sheet.subtitle.pie", locale: locale)
+            case .aiTrading:
+                L10n.string("vicu_oauth.sheet.subtitle.ai", locale: locale)
+            case .reconnectExpired:
+                L10n.string("vicu_oauth.sheet.subtitle.reconnect", locale: locale)
+            case .accountMismatch:
+                L10n.string("vicu_oauth.sheet.subtitle.mismatch", locale: locale)
+            }
+        }
+        static func sheetPrimaryCTA(for reason: OAuthUpgradeReason, locale: Locale = .current) -> String {
+            switch reason {
+            case .reconnectExpired:
+                L10n.string("vicu_oauth.sheet.cta.reconnect", locale: locale)
+            case .upgradeFromDirect, .pieTrading, .aiTrading, .accountMismatch:
+                L10n.string("vicu_oauth.sheet.cta.authorize", locale: locale)
+            }
+        }
+        static func sheetLaterAction(locale: Locale = .current) -> String {
+            L10n.string("vicu_oauth.sheet.cta.later", locale: locale)
+        }
+        static func sheetAccountMatchHint(accountLabel: String, locale: Locale = .current) -> String {
+            L10n.format("vicu_oauth.sheet.account_match_hint_format", locale: locale, accountLabel)
+        }
+        static func sheetMismatchWarning(expected: String, actual: String, locale: Locale = .current) -> String {
+            L10n.format("vicu_oauth.sheet.mismatch_warning_format", locale: locale, expected, actual)
+        }
+        static var sheetPreserveDirectTitle: LocalizedStringKey { "vicu_oauth.sheet.preserve_direct.title" }
+        static var sheetPreserveDirectDetail: LocalizedStringKey { "vicu_oauth.sheet.preserve_direct.detail" }
+        static var sheetRevokeAnytimeTitle: LocalizedStringKey { "vicu_oauth.sheet.revoke_anytime.title" }
+        static var sheetRevokeAnytimeDetail: LocalizedStringKey { "vicu_oauth.sheet.revoke_anytime.detail" }
+        static func authorizedSuccessToast(locale: Locale = .current) -> String {
+            L10n.string("vicu_oauth.toast.authorized_success", locale: locale)
+        }
+
+        // Settings & Brokerage Integration
+        static var settingsSectionTitle: LocalizedStringKey { "vicu_oauth.settings.section_title" }
+        static var settingsRowTitle: LocalizedStringKey { "vicu_oauth.settings.row_title" }
+        static var settingsNavTitle: LocalizedStringKey { "vicu_oauth.settings.nav_title" }
+        static var currentRouteSection: LocalizedStringKey { "vicu_oauth.settings.current_route_section" }
+        static var executionRouteLabel: LocalizedStringKey { "vicu_oauth.settings.execution_route" }
+        static var oauthGrantLabel: LocalizedStringKey { "vicu_oauth.settings.oauth_grant" }
+        static var authorizeUpgradeAction: LocalizedStringKey { "vicu_oauth.settings.authorize_upgrade" }
+        static var authorizeUpgradeFooter: LocalizedStringKey { "vicu_oauth.settings.authorize_upgrade_footer" }
+        static var reconnectAction: LocalizedStringKey { "vicu_oauth.settings.reconnect_action" }
+        static var switchToPureManagedAction: LocalizedStringKey { "vicu_oauth.settings.switch_to_managed_action" }
+        static var switchToPureManagedFooter: LocalizedStringKey { "vicu_oauth.settings.switch_to_managed_footer" }
+        static var switchToPureManagedConfirmTitle: LocalizedStringKey { "vicu_oauth.settings.switch_to_managed_confirm_title" }
+        static var switchToPureManagedConfirmMessage: LocalizedStringKey { "vicu_oauth.settings.switch_to_managed_confirm_message" }
+        static var switchToPureManagedConfirmButton: LocalizedStringKey { "vicu_oauth.settings.switch_to_managed_confirm_button" }
+        static var linkedIdentitiesSection: LocalizedStringKey { "vicu_oauth.settings.identities_section" }
+        static var linkedIdentitiesFooter: LocalizedStringKey { "vicu_oauth.settings.identities_footer" }
+        static var linkAnotherAccountAction: LocalizedStringKey { "vicu_oauth.settings.link_another_action" }
+        static var activeIdentityBadge: LocalizedStringKey { "vicu_oauth.settings.active_badge" }
+        static var unlinkIdentityAction: LocalizedStringKey { "vicu_oauth.settings.unlink_action" }
+        static var unlinkConfirmTitle: LocalizedStringKey { "vicu_oauth.settings.unlink_confirm_title" }
+        static var unlinkConfirmMessage: LocalizedStringKey { "vicu_oauth.settings.unlink_confirm_message" }
+        static var sessionSection: LocalizedStringKey { "vicu_oauth.settings.session_section" }
+        static var refreshStatusAction: LocalizedStringKey { "vicu_oauth.settings.refresh_status_action" }
+        static var logoutAction: LocalizedStringKey { "vicu_oauth.settings.logout_action" }
+        static var logoutConfirmTitle: LocalizedStringKey { "vicu_oauth.settings.logout_confirm_title" }
+        static var logoutConfirmMessage: LocalizedStringKey { "vicu_oauth.settings.logout_confirm_message" }
+        static var deleteCloudAccountAction: LocalizedStringKey { "vicu_oauth.settings.delete_account_action" }
+        static var deleteCloudAccountConfirmTitle: LocalizedStringKey { "vicu_oauth.settings.delete_account_confirm_title" }
+        static var deleteCloudAccountConfirmMessage: LocalizedStringKey { "vicu_oauth.settings.delete_account_confirm_message" }
+        static var deleteCloudAccountConfirmButton: LocalizedStringKey { "vicu_oauth.settings.delete_account_confirm_button" }
+        static var connectSheetModePickerLabel: LocalizedStringKey { "vicu_oauth.connect_sheet.mode_label" }
+        static var connectSheetModeOAuth: LocalizedStringKey { "vicu_oauth.connect_sheet.mode_oauth" }
+        static var connectSheetModeAPIKey: LocalizedStringKey { "vicu_oauth.connect_sheet.mode_api_key" }
+        static var copilotUpgradeBannerTitle: LocalizedStringKey { "vicu_oauth.copilot.banner_title" }
+        static var copilotUpgradeBannerSubtitle: LocalizedStringKey { "vicu_oauth.copilot.banner_subtitle" }
+        static var copilotUpgradeBannerAction: LocalizedStringKey { "vicu_oauth.copilot.banner_action" }
+
+        // Errors & Unsupported Capabilities
+        static func reconnectRequiredError(environment: String, locale: Locale = .current) -> String {
+            L10n.format("vicu_oauth.error.reconnect_required_format", locale: locale, environment)
+        }
+        static func outcomeUnknownError(locale: Locale = .current) -> String {
+            L10n.string("vicu_oauth.error.outcome_unknown", locale: locale)
+        }
+        static func featureUnsupportedInManaged(locale: Locale = .current) -> String {
+            L10n.string("vicu_oauth.error.feature_unsupported", locale: locale)
+        }
+        static func bracketUnsupportedInManaged(locale: Locale = .current) -> String {
+            L10n.string("vicu_oauth.error.bracket_unsupported", locale: locale)
+        }
+        static func invalidAuthorizeURL(locale: Locale = .current) -> String {
+            L10n.string("vicu_oauth.error.invalid_authorize_url", locale: locale)
+        }
+        static func stateMismatchError(locale: Locale = .current) -> String {
+            L10n.string("vicu_oauth.error.state_mismatch", locale: locale)
+        }
+        static func missingCodeError(locale: Locale = .current) -> String {
+            L10n.string("vicu_oauth.error.missing_code", locale: locale)
+        }
+        static func sessionStartFailedError(locale: Locale = .current) -> String {
+            L10n.string("vicu_oauth.error.session_start_failed", locale: locale)
+        }
+        static func accountMismatchError(locale: Locale = .current) -> String {
+            L10n.string("vicu_oauth.error.account_mismatch", locale: locale)
+        }
     }
 }

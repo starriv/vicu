@@ -1,0 +1,281 @@
+import CryptoKit
+import Foundation
+
+enum BrokerProvider: String, Codable, Sendable, Equatable {
+    case alpaca
+}
+
+/// Execution route for the active `TradeEnvironment` (`Paper` / `Live`).
+enum BrokerExecutionRoute: Sendable, Equatable {
+    /// Client connects directly to Alpaca REST / WebSocket using local Keychain API Key & Secret.
+    case direct(AlpacaCredentials)
+    /// Client connects through `vicu-server` using server-held OAuth credentials (`VICU-SIG-V1` signed).
+    case vicuManaged(provider: BrokerProvider, identityID: String, alpacaAccountID: String)
+}
+
+/// Summary of a brokerage identity linked to the signed-in `vicu-server` user.
+struct VicuLinkedIdentity: Codable, Sendable, Equatable, Identifiable {
+    let id: String            // vicu Identity UUID (passed to AccountTarget.identityId)
+    let provider: String      // "alpaca"
+    let subject: String       // Alpaca Account UUID (matched against local AlpacaAccount.id in hybrid mode)
+    let env: String           // "paper" | "live"
+    let label: String         // e.g. "Alpaca paper ••1234"
+    let createdAt: Date
+    let lastLoginAt: Date
+    /// Whether `vicu-server` holds an active (unrevoked) OAuth access token for this identity.
+    var oauthConnected: Bool
+
+    var tradeEnvironment: TradeEnvironment? {
+        TradeEnvironment(rawValue: env.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+    }
+
+    var isAlpaca: Bool {
+        provider.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == BrokerProvider.alpaca.rawValue
+    }
+
+    var shortAccountSuffix: String {
+        let trimmedLabel = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedLabel.isEmpty {
+            return trimmedLabel
+        }
+        let suffix = subject.suffix(4)
+        return "••••\(suffix)"
+    }
+}
+
+/// Persistent `vicu-server` session stored in Keychain (`com.starriv.vicu.session`).
+struct VicuSession: Codable, Sendable, Equatable {
+    var accessToken: String
+    var accessExpiresAt: Date
+    var refreshToken: String
+    var refreshExpiresAt: Date
+    var userID: String
+    var displayName: String
+    var identities: [VicuLinkedIdentity]
+
+    func alpacaIdentities(for environment: TradeEnvironment) -> [VicuLinkedIdentity] {
+        identities
+            .filter { $0.isAlpaca && $0.tradeEnvironment == environment }
+            .sorted { lhs, rhs in
+                if lhs.lastLoginAt != rhs.lastLoginAt {
+                    return lhs.lastLoginAt > rhs.lastLoginAt
+                }
+                return lhs.createdAt > rhs.createdAt
+            }
+    }
+
+    func connectedAlpacaIdentities(for environment: TradeEnvironment) -> [VicuLinkedIdentity] {
+        alpacaIdentities(for: environment).filter(\.oauthConnected)
+    }
+}
+
+/// High-level connection mode for UI status presentation (`docs/broker-abstraction-and-oauth.md` §2).
+enum AccountConnectionModeKind: Sendable, Equatable {
+    case directOnly
+    case hybrid
+    case vicuManaged
+}
+
+/// Unified active account context replacing raw `AlpacaCredentials` across `PageServices` and `AppModel`.
+struct ActiveAccountContext: Sendable, Equatable {
+    let environment: TradeEnvironment
+    let route: BrokerExecutionRoute
+    /// Linked `vicu-server` Identity UUID when OAuth is authorized and verified for this exact account.
+    let serverOAuthIdentityID: String?
+    /// Masked identifier for display (e.g. `"••••1234"` or `"Alpaca live ••9876"`).
+    let displayLabel: String
+
+    var isOAuthAuthorizedOnServer: Bool {
+        serverOAuthIdentityID != nil
+    }
+
+    var isVicuManaged: Bool {
+        if case .vicuManaged = route {
+            return true
+        }
+        return false
+    }
+
+    var connectionModeKind: AccountConnectionModeKind {
+        switch route {
+        case .direct:
+            isOAuthAuthorizedOnServer ? .hybrid : .directOnly
+        case .vicuManaged:
+            .vicuManaged
+        }
+    }
+
+    var modeKind: AccountConnectionModeKind {
+        connectionModeKind
+    }
+
+    var directCredentials: AlpacaCredentials? {
+        if case .direct(let credentials) = route {
+            return credentials
+        }
+        return nil
+    }
+
+    var cacheScopeKey: String {
+        cacheScopeID
+    }
+
+    /// Deterministic cache & local-watchlist isolation scope.
+    /// Preserves the exact legacy scope hash for `.direct` credentials so upgrades keep cached data,
+    /// and isolates `.vicuManaged` accounts by `alpacaAccountID`.
+    var cacheScopeID: String {
+        let rawValue: String
+        switch route {
+        case .direct(let credentials):
+            rawValue = "\(credentials.environment.rawValue):\(credentials.keyID)"
+        case .vicuManaged(let provider, let identityID, let alpacaAccountID):
+            let accountKey = alpacaAccountID.isEmpty ? identityID : alpacaAccountID
+            rawValue = "\(environment.rawValue):\(provider.rawValue):oauth:\(accountKey)"
+        }
+        let digest = SHA256.hash(data: Data(rawValue.utf8))
+        let fingerprint = digest.map { String(format: "%02x", $0) }.joined()
+        return "\(environment.rawValue).\(fingerprint)"
+    }
+
+    /// Stable key for per-account `AppConfigurationStore` entries (recent searches, local watchlists).
+    var configurationAccountKey: String {
+        switch route {
+        case .direct(let credentials):
+            return "\(credentials.environment.rawValue).\(credentials.keyID)"
+        case .vicuManaged(let provider, let identityID, let alpacaAccountID):
+            let accountKey = alpacaAccountID.isEmpty ? identityID : alpacaAccountID
+            return "\(environment.rawValue).\(provider.rawValue).\(accountKey)"
+        }
+    }
+}
+
+/// Full resolution output from `AccountContextResolver`, including hybrid mismatch diagnostics.
+struct AccountContextResolution: Sendable, Equatable {
+    let context: ActiveAccountContext?
+    /// Non-nil in `.direct` mode when the user has an active server OAuth identity in the same environment,
+    /// but its `subject` (Alpaca Account UUID) does NOT match the local direct `AlpacaAccount.id`.
+    let mismatchedServerIdentity: VicuLinkedIdentity?
+    /// Non-nil when a matching or preferred identity exists in `VicuSession` for this environment,
+    /// but its `oauthConnected` flag is `false` (revoked or expired).
+    let expiredServerIdentity: VicuLinkedIdentity?
+}
+
+/// Pure, deterministic route & anti-cross-account resolver (`docs/broker-abstraction-and-oauth.md` §3.3).
+enum AccountContextResolver {
+    static func resolve(
+        environment: TradeEnvironment,
+        directCredentials: AlpacaCredentials?,
+        localAlpacaAccountID: String?,
+        session: VicuSession?,
+        preferredIdentityID: String?,
+        allowsImplicitIdentityFallback: Bool = true
+    ) -> AccountContextResolution {
+        let normalizedLocalAccountID = localAlpacaAccountID?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let envIdentities = session?.alpacaIdentities(for: environment) ?? []
+        let connectedIdentities = envIdentities.filter(\.oauthConnected)
+
+        // Rule 1: Local API Key exists -> Direct or Hybrid mode.
+        if let directCredentials, directCredentials.environment == environment {
+            var matchedIdentity: VicuLinkedIdentity?
+            var mismatchedIdentity: VicuLinkedIdentity?
+            var expiredIdentity: VicuLinkedIdentity?
+
+            if let localID = normalizedLocalAccountID, !localID.isEmpty {
+                matchedIdentity = connectedIdentities.first {
+                    $0.subject.caseInsensitiveCompare(localID) == .orderedSame
+                }
+                if matchedIdentity == nil {
+                    expiredIdentity = envIdentities.first {
+                        !$0.oauthConnected && $0.subject.caseInsensitiveCompare(localID) == .orderedSame
+                    }
+                    mismatchedIdentity = connectedIdentities.first {
+                        $0.subject.caseInsensitiveCompare(localID) != .orderedSame
+                    }
+                }
+            }
+
+            let context = ActiveAccountContext(
+                environment: environment,
+                route: .direct(directCredentials),
+                serverOAuthIdentityID: matchedIdentity?.id,
+                displayLabel: directCredentials.maskedKeyID
+            )
+            return AccountContextResolution(
+                context: context,
+                mismatchedServerIdentity: mismatchedIdentity,
+                expiredServerIdentity: expiredIdentity
+            )
+        }
+
+        // Rule 2: No local API Key, but `VicuSession` has an active OAuth identity in this environment -> Pure OAuth mode.
+        // When implicit fallback is disabled, only an explicitly preferred identity may become active.
+        let preferredConnected = preferredIdentityID.flatMap { preferredID in
+            connectedIdentities.first(where: { $0.id == preferredID })
+        }
+        let fallbackIdentity = allowsImplicitIdentityFallback ? connectedIdentities.first : nil
+        if let selectedIdentity = preferredConnected ?? fallbackIdentity {
+
+            let context = ActiveAccountContext(
+                environment: environment,
+                route: .vicuManaged(
+                    provider: .alpaca,
+                    identityID: selectedIdentity.id,
+                    alpacaAccountID: selectedIdentity.subject
+                ),
+                serverOAuthIdentityID: selectedIdentity.id,
+                displayLabel: selectedIdentity.shortAccountSuffix
+            )
+            return AccountContextResolution(
+                context: context,
+                mismatchedServerIdentity: nil,
+                expiredServerIdentity: nil
+            )
+        }
+
+        // Rule 3: Neither direct credentials nor an active OAuth grant in this environment.
+        let expired = envIdentities.first { !$0.oauthConnected }
+        return AccountContextResolution(
+            context: nil,
+            mismatchedServerIdentity: nil,
+            expiredServerIdentity: expired
+        )
+    }
+}
+
+/// Reason why the app is prompting the user to complete or refresh Alpaca OAuth authorization.
+enum OAuthUpgradeReason: String, Sendable, Equatable, Identifiable {
+    case upgradeFromDirect
+    case pieTrading
+    case aiTrading
+    case reconnectExpired
+    case accountMismatch
+
+    var id: String { rawValue }
+}
+
+/// Observable presentation payload for `VicuOAuthUpgradeSheet`.
+struct OAuthUpgradePromptRequest: Identifiable, Equatable, Sendable {
+    let id: UUID
+    let environment: TradeEnvironment
+    let reason: OAuthUpgradeReason
+    let expectedAlpacaAccountID: String?
+    let currentAccountLabel: String?
+    let mismatchedIdentityLabel: String?
+
+    init(
+        id: UUID = UUID(),
+        environment: TradeEnvironment,
+        reason: OAuthUpgradeReason,
+        expectedAlpacaAccountID: String? = nil,
+        currentAccountLabel: String? = nil,
+        mismatchedIdentityLabel: String? = nil
+    ) {
+        self.id = id
+        self.environment = environment
+        self.reason = reason
+        self.expectedAlpacaAccountID = expectedAlpacaAccountID
+        self.currentAccountLabel = currentAccountLabel
+        self.mismatchedIdentityLabel = mismatchedIdentityLabel
+    }
+}

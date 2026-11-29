@@ -13,11 +13,59 @@ enum VicuAuthErrorReason: String, CaseIterable, Equatable, Sendable {
     case signatureCheckUnavailable = "SIGNATURE_CHECK_UNAVAILABLE"
 }
 
-/// Parsed `vicu.trading` authentication error detail.
-struct VicuAuthErrorInfo: Equatable, Sendable {
+/// Trading / broker OAuth error reasons returned by `vicu.app.v1.TradingService`
+/// on `FailedPrecondition` (`HTTP 400`) in `google.rpc.ErrorInfo` (`domain = "vicu.trading"`).
+enum VicuTradingErrorReason: String, CaseIterable, Equatable, Sendable {
+    case brokerOAuthRequired = "BROKER_OAUTH_REQUIRED"
+    case brokerOAuthExpired = "BROKER_OAUTH_EXPIRED"
+    case brokerRejected = "BROKER_REJECTED"
+    /// `CodeUnknown`: a write (PlaceOrder / ReplaceOrder / ClosePosition / CancelOrder) may have been
+    /// applied by the broker. Refresh orders and positions; retry PlaceOrder only with the same client_order_id.
+    case brokerOutcomeUnknown = "BROKER_OUTCOME_UNKNOWN"
+
+    var requiresOAuthReconnect: Bool {
+        switch self {
+        case .brokerOAuthRequired, .brokerOAuthExpired:
+            true
+        case .brokerRejected, .brokerOutcomeUnknown:
+            false
+        }
+    }
+}
+
+/// Generic `google.rpc.ErrorInfo` parsed from a `vicu-server` error response.
+struct VicuErrorInfo: Equatable, Sendable {
     static let errorDomain = "vicu.trading"
     static let errorInfoType = "google.rpc.ErrorInfo"
     static let serverTimeMetadataKey = "server_time"
+
+    let reason: String
+    let domain: String
+    let metadata: [String: String]
+
+    var authReason: VicuAuthErrorReason? {
+        guard domain == Self.errorDomain else { return nil }
+        return VicuAuthErrorReason(rawValue: reason)
+    }
+
+    var tradingReason: VicuTradingErrorReason? {
+        guard domain == Self.errorDomain else { return nil }
+        return VicuTradingErrorReason(rawValue: reason)
+    }
+}
+
+/// Parsed ConnectRPC JSON error envelope (`code`, `message`, and optional `vicu.trading` `ErrorInfo`).
+struct VicuConnectErrorEnvelope: Equatable, Sendable {
+    let code: String?
+    let message: String?
+    let errorInfo: VicuErrorInfo?
+}
+
+/// Parsed `vicu.trading` authentication error detail.
+struct VicuAuthErrorInfo: Equatable, Sendable {
+    static let errorDomain = VicuErrorInfo.errorDomain
+    static let errorInfoType = VicuErrorInfo.errorInfoType
+    static let serverTimeMetadataKey = VicuErrorInfo.serverTimeMetadataKey
 
     let reason: VicuAuthErrorReason
     let metadata: [String: String]
@@ -65,50 +113,114 @@ enum VicuAuthErrorParser {
             let debug: DebugInfo?
         }
 
+        let code: String?
+        let message: String?
         let details: [Detail]?
     }
 
     private struct WebSocketErrorResponse: Decodable {
+        let error: String?
         let reason: String?
         let metadata: [String: String]?
     }
 
-    /// Parses either a ConnectRPC JSON error response or a WebSocket upgrade JSON error body.
-    static func parseHTTPResponseBody(_ data: Data) -> VicuAuthErrorInfo? {
+    /// Parses a ConnectRPC or WebSocket JSON error body into its `code`, `message`, and `VicuErrorInfo`.
+    static func parseConnectErrorEnvelope(_ data: Data) -> VicuConnectErrorEnvelope? {
         guard !data.isEmpty else { return nil }
 
         if let connect = try? JSONDecoder().decode(ConnectErrorResponse.self, from: data),
-           let details = connect.details {
-            for detail in details where detail.type == VicuAuthErrorInfo.errorInfoType
-                || detail.type == "type.googleapis.com/\(VicuAuthErrorInfo.errorInfoType)" {
-                if let value = detail.value,
-                   let bytes = decodeBase64Flexible(value),
-                   let parsed = decodeProtobufErrorInfo(bytes) {
-                    return parsed
-                }
-                if let debug = detail.debug,
-                   debug.domain == VicuAuthErrorInfo.errorDomain,
-                   let rawReason = debug.reason,
-                   let reason = VicuAuthErrorReason(rawValue: rawReason) {
-                    return VicuAuthErrorInfo(reason: reason, metadata: debug.metadata ?? [:])
+           connect.code != nil || connect.message != nil || connect.details != nil {
+            var matchedErrorInfo: VicuErrorInfo?
+            if let details = connect.details {
+                for detail in details where detail.type == VicuErrorInfo.errorInfoType
+                    || detail.type == "type.googleapis.com/\(VicuErrorInfo.errorInfoType)" {
+                    if let value = detail.value,
+                       let bytes = decodeBase64Flexible(value),
+                       let parsed = decodeRawProtobufErrorInfo(bytes),
+                       parsed.domain == VicuErrorInfo.errorDomain {
+                        matchedErrorInfo = parsed
+                        break
+                    }
+                    if let debug = detail.debug,
+                       let domain = debug.domain,
+                       domain == VicuErrorInfo.errorDomain,
+                       let rawReason = debug.reason,
+                       !rawReason.isEmpty {
+                        matchedErrorInfo = VicuErrorInfo(
+                            reason: rawReason,
+                            domain: domain,
+                            metadata: debug.metadata ?? [:]
+                        )
+                        break
+                    }
                 }
             }
+            return VicuConnectErrorEnvelope(
+                code: connect.code,
+                message: connect.message,
+                errorInfo: matchedErrorInfo
+            )
         }
 
         if let ws = try? JSONDecoder().decode(WebSocketErrorResponse.self, from: data),
-           let rawReason = ws.reason,
-           let reason = VicuAuthErrorReason(rawValue: rawReason) {
-            return VicuAuthErrorInfo(reason: reason, metadata: ws.metadata ?? [:])
+           ws.error != nil || ws.reason != nil {
+            let errorInfo: VicuErrorInfo?
+            if let rawReason = ws.reason, !rawReason.isEmpty {
+                errorInfo = VicuErrorInfo(
+                    reason: rawReason,
+                    domain: VicuErrorInfo.errorDomain,
+                    metadata: ws.metadata ?? [:]
+                )
+            } else {
+                errorInfo = nil
+            }
+            return VicuConnectErrorEnvelope(
+                code: nil,
+                message: ws.error,
+                errorInfo: errorInfo
+            )
         }
 
         return nil
+    }
+
+    /// Parses either a ConnectRPC JSON error response or a WebSocket upgrade JSON error body for auth/signing reasons.
+    static func parseHTTPResponseBody(_ data: Data) -> VicuAuthErrorInfo? {
+        guard let envelope = parseConnectErrorEnvelope(data),
+              let info = envelope.errorInfo,
+              let reason = info.authReason
+        else {
+            return nil
+        }
+        return VicuAuthErrorInfo(reason: reason, metadata: info.metadata)
+    }
+
+    /// Parses a `vicu.trading` broker/OAuth reason (`BROKER_OAUTH_REQUIRED`, `BROKER_OAUTH_EXPIRED`, `BROKER_REJECTED`).
+    static func parseTradingErrorBody(_ data: Data) -> (reason: VicuTradingErrorReason, message: String?, metadata: [String: String])? {
+        guard let envelope = parseConnectErrorEnvelope(data),
+              let info = envelope.errorInfo,
+              let reason = info.tradingReason
+        else {
+            return nil
+        }
+        return (reason, envelope.message, info.metadata)
+    }
+
+    /// Decodes a raw `google.rpc.ErrorInfo` protobuf message into `VicuAuthErrorInfo`.
+    static func decodeProtobufErrorInfo(_ data: Data) -> VicuAuthErrorInfo? {
+        guard let info = decodeRawProtobufErrorInfo(data),
+              let reason = info.authReason
+        else {
+            return nil
+        }
+        return VicuAuthErrorInfo(reason: reason, metadata: info.metadata)
     }
 
     /// Decodes a raw `google.rpc.ErrorInfo` protobuf message:
     /// - field 1 (length-delimited): `reason` (string)
     /// - field 2 (length-delimited): `domain` (string)
     /// - field 3 (length-delimited): `metadata` (`map<string, string>` entries with key=1, value=2)
-    static func decodeProtobufErrorInfo(_ data: Data) -> VicuAuthErrorInfo? {
+    static func decodeRawProtobufErrorInfo(_ data: Data) -> VicuErrorInfo? {
         var reader = ProtobufWireReader(data: data)
         var rawReason = ""
         var domain = ""
@@ -151,13 +263,11 @@ enum VicuAuthErrorParser {
             }
         }
 
-        guard domain == VicuAuthErrorInfo.errorDomain,
-              let reason = VicuAuthErrorReason(rawValue: rawReason)
-        else {
+        guard !rawReason.isEmpty, !domain.isEmpty else {
             return nil
         }
 
-        return VicuAuthErrorInfo(reason: reason, metadata: metadata)
+        return VicuErrorInfo(reason: rawReason, domain: domain, metadata: metadata)
     }
 
     private static func decodeBase64Flexible(_ string: String) -> Data? {

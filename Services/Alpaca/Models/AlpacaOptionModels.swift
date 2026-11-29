@@ -152,6 +152,20 @@ struct AlpacaOptionSnapshot: Identifiable, Equatable, Sendable {
 
     var id: String { contractSymbol }
 
+    init(
+        contractSymbol: String,
+        latestTrade: AlpacaOptionTrade?,
+        latestQuote: AlpacaOptionQuote?,
+        greeks: AlpacaOptionGreeks?,
+        impliedVolatility: Double?
+    ) {
+        self.contractSymbol = contractSymbol
+        self.latestTrade = latestTrade
+        self.latestQuote = latestQuote
+        self.greeks = greeks
+        self.impliedVolatility = impliedVolatility
+    }
+
     init(contractSymbol: String, payload: AlpacaOptionSnapshotPayload) {
         self.contractSymbol = contractSymbol
         self.latestTrade = payload.latestTrade
@@ -199,6 +213,20 @@ struct AlpacaOptionTrade: Decodable, Equatable, Sendable {
         case price = "p"
         case size = "s"
         case timestamp = "t"
+    }
+
+    init(
+        tradeID: String?,
+        exchange: String?,
+        price: Double?,
+        size: Double?,
+        timestamp: String?
+    ) {
+        self.tradeID = tradeID
+        self.exchange = exchange
+        self.price = price
+        self.size = size
+        self.timestamp = timestamp
     }
 
     init(from decoder: Decoder) throws {

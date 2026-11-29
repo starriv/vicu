@@ -1,0 +1,991 @@
+import Foundation
+
+/// Machine-readable broker errors surfaced by `BrokerGateway` (`docs/broker-abstraction-and-oauth.md` §4.3).
+enum BrokerError: LocalizedError, Equatable, Sendable {
+    case oauthReconnectRequired(environment: TradeEnvironment, identityID: String?, reason: VicuTradingErrorReason)
+    case brokerRejected(message: String)
+    /// The broker may have applied the write; callers must refresh orders/positions before any retry.
+    case outcomeUnknown
+    case unsupportedCapability(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .oauthReconnectRequired(let environment, _, _):
+            L10n.VicuOAuth.reconnectRequiredError(
+                environment: environment.titleText(locale: AppLocale.current),
+                locale: AppLocale.current
+            )
+        case .brokerRejected(let message):
+            message
+        case .outcomeUnknown:
+            L10n.VicuOAuth.outcomeUnknownError(locale: AppLocale.current)
+        case .unsupportedCapability(let message):
+            message
+        }
+    }
+}
+
+struct VicuAccountTargetDTO: Encodable, Sendable, Equatable {
+    let provider: String
+    let env: String
+    let identityId: String?
+
+    init(provider: BrokerProvider = .alpaca, environment: TradeEnvironment, identityID: String?) {
+        self.provider = switch provider {
+        case .alpaca:
+            "BROKER_PROVIDER_ALPACA"
+        }
+        self.env = switch environment {
+        case .paper:
+            "ACCOUNT_ENV_PAPER"
+        case .live:
+            "ACCOUNT_ENV_LIVE"
+        }
+        let trimmedIdentity = identityID?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.identityId = (trimmedIdentity?.isEmpty == false) ? trimmedIdentity : nil
+    }
+}
+
+protocol VicuTradingServicing: Sendable {
+    func getAccount(target: VicuAccountTargetDTO) async throws -> AlpacaAccount
+    func getPortfolioHistory(
+        target: VicuAccountTargetDTO,
+        range: PortfolioHistoryRange,
+        accountCreatedAt: String?
+    ) async throws -> [PortfolioHistoryPoint]
+    func listPositions(target: VicuAccountTargetDTO) async throws -> [AlpacaPosition]
+    func closePosition(target: VicuAccountTargetDTO, symbolOrAssetID: String) async throws -> AlpacaOrder
+    func listOrders(
+        target: VicuAccountTargetDTO,
+        status: String,
+        limit: Int,
+        symbols: [String]?,
+        after: Date?,
+        nested: Bool
+    ) async throws -> [AlpacaOrder]
+    func getOrder(target: VicuAccountTargetDTO, orderID: String, nested: Bool) async throws -> AlpacaOrder
+    func placeOrder(target: VicuAccountTargetDTO, draft: OrderDraft, clientOrderID: String?) async throws -> AlpacaOrder
+    func replaceOrder(
+        target: VicuAccountTargetDTO,
+        orderID: String,
+        request: AlpacaReplaceOrderRequest
+    ) async throws -> AlpacaOrder
+    func cancelOrder(target: VicuAccountTargetDTO, orderID: String) async throws
+}
+
+/// Client for all 9 RPCs of `vicu.app.v1.TradingService` (`docs/broker-abstraction-and-oauth.md` §5.3).
+struct VicuTradingClient: VicuTradingServicing {
+    let connect: VicuConnectTransport
+    let sessionCoordinator: VicuSessionCoordinator
+    let onOAuthReconnectRequired: (@Sendable (TradeEnvironment, String?) -> Void)?
+
+    init(
+        connect: VicuConnectTransport,
+        sessionCoordinator: VicuSessionCoordinator,
+        onOAuthReconnectRequired: (@Sendable (TradeEnvironment, String?) -> Void)? = nil
+    ) {
+        self.connect = connect
+        self.sessionCoordinator = sessionCoordinator
+        self.onOAuthReconnectRequired = onOAuthReconnectRequired
+    }
+
+    func getAccount(target: VicuAccountTargetDTO) async throws -> AlpacaAccount {
+        let response: GetAccountResponseDTO = try await sendTradingRPC(
+            path: APIPaths.VicuServer.Trading.getAccount,
+            body: TargetOnlyRequestDTO(target: target),
+            target: target
+        )
+        guard let account = response.account else {
+            throw APIClientError.invalidResponse
+        }
+        return account.toAlpacaAccount()
+    }
+
+    func getPortfolioHistory(
+        target: VicuAccountTargetDTO,
+        range: PortfolioHistoryRange,
+        accountCreatedAt: String?
+    ) async throws -> [PortfolioHistoryPoint] {
+        let request = Self.makePortfolioHistoryRequest(target: target, range: range, now: connect.signer.clock.serverNow())
+        let response: GetPortfolioHistoryResponseDTO = try await sendTradingRPC(
+            path: APIPaths.VicuServer.Trading.getPortfolioHistory,
+            body: request,
+            target: target
+        )
+        return response.toPortfolioHistoryPoints()
+    }
+
+    func listPositions(target: VicuAccountTargetDTO) async throws -> [AlpacaPosition] {
+        let response: ListPositionsResponseDTO = try await sendTradingRPC(
+            path: APIPaths.VicuServer.Trading.listPositions,
+            body: TargetOnlyRequestDTO(target: target),
+            target: target
+        )
+        return response.positions.map { $0.toAlpacaPosition() }
+    }
+
+    func closePosition(target: VicuAccountTargetDTO, symbolOrAssetID: String) async throws -> AlpacaOrder {
+        let request = ClosePositionRequestDTO(
+            target: target,
+            symbolOrAssetId: symbolOrAssetID,
+            // Match direct mode (`DELETE /v2/positions/{symbol}`), which never cancels the user's
+            // other open orders on the symbol (e.g. resting take-profit / stop-loss orders).
+            cancelOrders: false
+        )
+        let response: OrderEnvelopeResponseDTO = try await sendTradingRPC(
+            path: APIPaths.VicuServer.Trading.closePosition,
+            body: request,
+            target: target
+        )
+        guard let order = response.order else {
+            throw APIClientError.invalidResponse
+        }
+        return order.toAlpacaOrder()
+    }
+
+    func listOrders(
+        target: VicuAccountTargetDTO,
+        status: String,
+        limit: Int,
+        symbols: [String]?,
+        after: Date?,
+        nested: Bool
+    ) async throws -> [AlpacaOrder] {
+        let protoStatus: String = switch status.lowercased() {
+        case "open":
+            "ORDER_STATUS_FILTER_OPEN"
+        case "closed":
+            "ORDER_STATUS_FILTER_CLOSED"
+        default:
+            "ORDER_STATUS_FILTER_ALL"
+        }
+
+        let normalizedSymbols = (symbols ?? [])
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() }
+            .filter { !$0.isEmpty }
+
+        let request = ListOrdersRequestDTO(
+            target: target,
+            status: protoStatus,
+            limit: min(max(limit, 1), 500),
+            symbols: normalizedSymbols.isEmpty ? nil : normalizedSymbols,
+            after: after.map(VicuProtoJSON.formatTimestamp),
+            nested: nested ? true : nil
+        )
+
+        let response: ListOrdersResponseDTO = try await sendTradingRPC(
+            path: APIPaths.VicuServer.Trading.listOrders,
+            body: request,
+            target: target
+        )
+        return response.orders.map { $0.toAlpacaOrder() }
+    }
+
+    func getOrder(target: VicuAccountTargetDTO, orderID: String, nested: Bool) async throws -> AlpacaOrder {
+        let request = GetOrderRequestDTO(target: target, orderId: orderID, nested: nested)
+        let response: OrderEnvelopeResponseDTO = try await sendTradingRPC(
+            path: APIPaths.VicuServer.Trading.getOrder,
+            body: request,
+            target: target
+        )
+        guard let order = response.order else {
+            throw APIClientError.invalidResponse
+        }
+        return order.toAlpacaOrder()
+    }
+
+    func placeOrder(target: VicuAccountTargetDTO, draft: OrderDraft, clientOrderID: String?) async throws -> AlpacaOrder {
+        let alpacaPayload = try draft.requestPayload(clientOrderID: clientOrderID)
+        if alpacaPayload.order_class != nil || alpacaPayload.take_profit != nil || alpacaPayload.stop_loss != nil {
+            throw BrokerError.unsupportedCapability(
+                L10n.VicuOAuth.bracketUnsupportedInManaged(locale: AppLocale.current)
+            )
+        }
+
+        let request = try PlaceOrderRequestDTO(target: target, payload: alpacaPayload)
+        let response: OrderEnvelopeResponseDTO = try await sendTradingRPC(
+            path: APIPaths.VicuServer.Trading.placeOrder,
+            body: request,
+            target: target
+        )
+        guard let order = response.order else {
+            throw APIClientError.invalidResponse
+        }
+        return order.toAlpacaOrder()
+    }
+
+    func replaceOrder(
+        target: VicuAccountTargetDTO,
+        orderID: String,
+        request: AlpacaReplaceOrderRequest
+    ) async throws -> AlpacaOrder {
+        let dto = try ReplaceOrderRequestDTO(target: target, orderID: orderID, payload: request)
+        let response: OrderEnvelopeResponseDTO = try await sendTradingRPC(
+            path: APIPaths.VicuServer.Trading.replaceOrder,
+            body: dto,
+            target: target
+        )
+        guard let order = response.order else {
+            throw APIClientError.invalidResponse
+        }
+        return order.toAlpacaOrder()
+    }
+
+    func cancelOrder(target: VicuAccountTargetDTO, orderID: String) async throws {
+        let _: EmptyAPIResponse = try await sendTradingRPC(
+            path: APIPaths.VicuServer.Trading.cancelOrder,
+            body: CancelOrderRequestDTO(target: target, orderId: orderID),
+            target: target
+        )
+    }
+
+    // MARK: - Error Mapping (`BROKER_OAUTH_*` vs `BROKER_REJECTED`)
+
+    private func sendTradingRPC<Request: Encodable & Sendable, Response: Decodable & Sendable>(
+        path: String,
+        body: Request,
+        target: VicuAccountTargetDTO
+    ) async throws -> Response {
+        let environment: TradeEnvironment = target.env == "ACCOUNT_ENV_PAPER" ? .paper : .live
+        do {
+            return try await connect.post(path: path, body: body, auth: .requiredAppSession)
+        } catch let serverError as VicuServerError {
+            if let reason = serverError.tradingReason {
+                switch reason {
+                case .brokerOAuthRequired, .brokerOAuthExpired:
+                    _ = await sessionCoordinator.markIdentityOAuthDisconnected(
+                        environment: environment,
+                        identityID: target.identityId
+                    )
+                    onOAuthReconnectRequired?(environment, target.identityId)
+                    throw BrokerError.oauthReconnectRequired(
+                        environment: environment,
+                        identityID: target.identityId,
+                        reason: reason
+                    )
+                case .brokerRejected:
+                    // Normal broker business rejection (buying power, PDT, market closed):
+                    // NEVER mutate OAuth connection state.
+                    throw BrokerError.brokerRejected(message: serverError.localizedDescription)
+                case .brokerOutcomeUnknown:
+                    throw BrokerError.outcomeUnknown
+                }
+            }
+            if case .connectError(let statusCode, _, let message, _, _) = serverError, statusCode == 400 {
+                throw BrokerError.brokerRejected(message: message)
+            }
+            throw serverError
+        }
+    }
+
+    static func makePortfolioHistoryRequest(
+        target: VicuAccountTargetDTO,
+        range: PortfolioHistoryRange,
+        now: Date = Date()
+    ) -> GetPortfolioHistoryRequestDTO {
+        switch range {
+        case .oneDay:
+            return GetPortfolioHistoryRequestDTO(
+                target: target,
+                period: "1D",
+                timeframe: "5Min",
+                start: nil,
+                end: nil,
+                intradayReporting: "continuous",
+                pnlReset: nil
+            )
+        case .oneWeek:
+            return GetPortfolioHistoryRequestDTO(
+                target: target,
+                period: "1W",
+                timeframe: "1H",
+                start: nil,
+                end: nil,
+                intradayReporting: "continuous",
+                pnlReset: "no_reset"
+            )
+        case .oneMonth, .threeMonths, .oneYear, .yearToDate:
+            let window = range.calendarWindow(now: now)
+            return GetPortfolioHistoryRequestDTO(
+                target: target,
+                period: nil,
+                timeframe: "1D",
+                start: VicuProtoJSON.formatTimestamp(window.lowerBound),
+                end: VicuProtoJSON.formatTimestamp(window.upperBound),
+                intradayReporting: nil,
+                pnlReset: "no_reset"
+            )
+        }
+    }
+}
+
+// MARK: - Connect-JSON Request & Response DTOs
+
+struct TargetOnlyRequestDTO: Encodable, Sendable {
+    let target: VicuAccountTargetDTO
+}
+
+struct GetPortfolioHistoryRequestDTO: Encodable, Sendable, Equatable {
+    let target: VicuAccountTargetDTO
+    let period: String?
+    let timeframe: String?
+    let start: String?
+    let end: String?
+    let intradayReporting: String?
+    let pnlReset: String?
+}
+
+private struct ClosePositionRequestDTO: Encodable, Sendable {
+    let target: VicuAccountTargetDTO
+    let symbolOrAssetId: String
+    let cancelOrders: Bool
+}
+
+private struct ListOrdersRequestDTO: Encodable, Sendable {
+    let target: VicuAccountTargetDTO
+    let status: String
+    let limit: Int
+    let symbols: [String]?
+    let after: String?
+    let nested: Bool?
+}
+
+private struct GetOrderRequestDTO: Encodable, Sendable {
+    let target: VicuAccountTargetDTO
+    let orderId: String
+    let nested: Bool
+}
+
+private struct CancelOrderRequestDTO: Encodable, Sendable {
+    let target: VicuAccountTargetDTO
+    let orderId: String
+}
+
+/// Encodes `PlaceOrderRequest` strictly respecting Protobuf `oneof size` (never emitting both `qty` and `notional`).
+struct PlaceOrderRequestDTO: Encodable, Sendable, Equatable {
+    let target: VicuAccountTargetDTO
+    let symbol: String
+    let side: String
+    let orderType: String
+    let timeInForce: String
+    let qty: String?
+    let notional: String?
+    let limitPrice: String?
+    let stopPrice: String?
+    let trailPrice: String?
+    let trailPercent: String?
+    let extendedHours: Bool?
+    let clientOrderId: String?
+    let positionIntent: String?
+
+    init(target: VicuAccountTargetDTO, payload: AlpacaOrderRequest) throws {
+        // `PlaceOrderRequest` has no bracket / OTO / OCO legs. Refuse instead of placing a bare
+        // entry order that silently lost its take-profit or stop-loss.
+        let orderClass = payload.order_class?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if (orderClass != nil && orderClass != "" && orderClass != "simple")
+            || payload.take_profit != nil
+            || payload.stop_loss != nil {
+            throw BrokerError.unsupportedCapability(
+                L10n.VicuOAuth.featureUnsupportedInManaged(locale: AppLocale.current)
+            )
+        }
+
+        let validQty = try VicuProtoJSON.requestDecimalString(payload.qty)
+        let validNotional = try VicuProtoJSON.requestDecimalString(payload.notional)
+        guard (validQty != nil) != (validNotional != nil) else {
+            throw OrderDraftError.conflictingSize
+        }
+
+        // Fail closed: an unrecognized side, type or time-in-force must never be sent as a different order.
+        guard let side = Self.protoSide(payload.side),
+              let orderType = Self.protoOrderType(payload.type),
+              let timeInForce = Self.protoTimeInForce(payload.time_in_force)
+        else {
+            throw APIClientError.underlying(L10n.API.unexpected(locale: AppLocale.current))
+        }
+
+        self.target = target
+        self.symbol = payload.symbol
+        self.side = side
+        self.orderType = orderType
+        self.timeInForce = timeInForce
+        self.qty = validQty
+        self.notional = validNotional
+        self.limitPrice = try VicuProtoJSON.requestDecimalString(payload.limit_price)
+        self.stopPrice = try VicuProtoJSON.requestDecimalString(payload.stop_price)
+        self.trailPrice = try VicuProtoJSON.requestDecimalString(payload.trail_price)
+        self.trailPercent = try VicuProtoJSON.requestDecimalString(payload.trail_percent)
+        self.extendedHours = payload.extended_hours == true ? true : nil
+        self.clientOrderId = VicuProtoJSON.nonEmptyString(payload.client_order_id)
+        if let rawIntent = VicuProtoJSON.nonEmptyString(payload.position_intent) {
+            guard let intent = Self.protoPositionIntent(rawIntent) else {
+                throw APIClientError.underlying(L10n.API.unexpected(locale: AppLocale.current))
+            }
+            self.positionIntent = intent
+        } else {
+            self.positionIntent = nil
+        }
+    }
+
+    static func protoSide(_ raw: String) -> String? {
+        switch raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "buy":
+            "ORDER_SIDE_BUY"
+        case "sell":
+            "ORDER_SIDE_SELL"
+        default:
+            nil
+        }
+    }
+
+    static func protoOrderType(_ raw: String) -> String? {
+        switch raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "market":
+            "ORDER_TYPE_MARKET"
+        case "limit":
+            "ORDER_TYPE_LIMIT"
+        case "stop":
+            "ORDER_TYPE_STOP"
+        case "stop_limit":
+            "ORDER_TYPE_STOP_LIMIT"
+        case "trailing_stop":
+            "ORDER_TYPE_TRAILING_STOP"
+        default:
+            nil
+        }
+    }
+
+    static func protoTimeInForce(_ raw: String?) -> String? {
+        guard let normalized = raw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+              !normalized.isEmpty
+        else {
+            return nil
+        }
+        return switch normalized {
+        case "day": "TIME_IN_FORCE_DAY"
+        case "gtc": "TIME_IN_FORCE_GTC"
+        case "opg": "TIME_IN_FORCE_OPG"
+        case "cls": "TIME_IN_FORCE_CLS"
+        case "ioc": "TIME_IN_FORCE_IOC"
+        case "fok": "TIME_IN_FORCE_FOK"
+        default: nil
+        }
+    }
+
+    static func protoPositionIntent(_ raw: String?) -> String? {
+        guard let normalized = raw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+              !normalized.isEmpty
+        else {
+            return nil
+        }
+        return switch normalized {
+        case "buy_to_open": "POSITION_INTENT_BUY_TO_OPEN"
+        case "buy_to_close": "POSITION_INTENT_BUY_TO_CLOSE"
+        case "sell_to_open": "POSITION_INTENT_SELL_TO_OPEN"
+        case "sell_to_close": "POSITION_INTENT_SELL_TO_CLOSE"
+        default: nil
+        }
+    }
+}
+
+private struct ReplaceOrderRequestDTO: Encodable, Sendable {
+    let target: VicuAccountTargetDTO
+    let orderId: String
+    let qty: String?
+    let timeInForce: String?
+    let limitPrice: String?
+    let stopPrice: String?
+    let trail: String?
+    let clientOrderId: String?
+
+    init(target: VicuAccountTargetDTO, orderID: String, payload: AlpacaReplaceOrderRequest) throws {
+        // `ReplaceOrderRequest` has no notional field: refuse rather than drop the requested change.
+        if VicuProtoJSON.nonEmptyString(payload.notional) != nil {
+            throw APIClientError.underlying(L10n.API.unexpected(locale: AppLocale.current))
+        }
+        self.target = target
+        self.orderId = orderID
+        self.qty = try VicuProtoJSON.requestDecimalString(payload.qty)
+        if VicuProtoJSON.nonEmptyString(payload.time_in_force) != nil {
+            guard let timeInForce = PlaceOrderRequestDTO.protoTimeInForce(payload.time_in_force) else {
+                throw APIClientError.underlying(L10n.API.unexpected(locale: AppLocale.current))
+            }
+            self.timeInForce = timeInForce
+        } else {
+            self.timeInForce = nil
+        }
+        self.limitPrice = try VicuProtoJSON.requestDecimalString(payload.limit_price)
+        self.stopPrice = try VicuProtoJSON.requestDecimalString(payload.stop_price)
+        self.trail = try VicuProtoJSON.requestDecimalString(payload.trail)
+        self.clientOrderId = VicuProtoJSON.nonEmptyString(payload.client_order_id)
+    }
+}
+
+struct GetAccountResponseDTO: Decodable, Sendable {
+    let account: VicuTradingAccountDTO?
+}
+
+struct VicuTradingAccountDTO: Decodable, Sendable {
+    let id: String
+    let accountNumber: String?
+    let status: String?
+    let currency: String?
+    let cash: String?
+    let buyingPower: String?
+    let equity: String?
+    let lastEquity: String?
+    let portfolioValue: String?
+    let longMarketValue: String?
+    let shortMarketValue: String?
+    let daytradeCount: Int?
+    let patternDayTrader: Bool
+    let tradingBlocked: Bool
+    let transfersBlocked: Bool
+    let accountBlocked: Bool
+    let createdAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case accountNumber
+        case status
+        case currency
+        case cash
+        case buyingPower
+        case equity
+        case lastEquity
+        case portfolioValue
+        case longMarketValue
+        case shortMarketValue
+        case daytradeCount
+        case patternDayTrader
+        case tradingBlocked
+        case transfersBlocked
+        case accountBlocked
+        case createdAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+        accountNumber = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .accountNumber))
+        status = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .status))
+        currency = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .currency))
+        cash = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .cash))
+        buyingPower = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .buyingPower))
+        equity = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .equity))
+        lastEquity = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .lastEquity))
+        portfolioValue = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .portfolioValue))
+        longMarketValue = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .longMarketValue))
+        shortMarketValue = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .shortMarketValue))
+        daytradeCount = try c.decodeIfPresent(Int.self, forKey: .daytradeCount) ?? 0
+        patternDayTrader = try c.decodeIfPresent(Bool.self, forKey: .patternDayTrader) ?? false
+        tradingBlocked = try c.decodeIfPresent(Bool.self, forKey: .tradingBlocked) ?? false
+        transfersBlocked = try c.decodeIfPresent(Bool.self, forKey: .transfersBlocked) ?? false
+        accountBlocked = try c.decodeIfPresent(Bool.self, forKey: .accountBlocked) ?? false
+        createdAt = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .createdAt))
+    }
+
+    func toAlpacaAccount() -> AlpacaAccount {
+        AlpacaAccount(
+            id: id,
+            accountNumber: accountNumber,
+            createdAt: createdAt,
+            status: status,
+            currency: currency ?? "USD",
+            buyingPower: buyingPower,
+            regtBuyingPower: nil,
+            daytradingBuyingPower: nil,
+            effectiveBuyingPower: buyingPower,
+            nonMarginableBuyingPower: nil,
+            optionsBuyingPower: nil,
+            bodDtbp: nil,
+            cash: cash,
+            accruedFees: nil,
+            portfolioValue: portfolioValue,
+            patternDayTrader: patternDayTrader,
+            tradingBlocked: tradingBlocked,
+            transfersBlocked: transfersBlocked,
+            accountBlocked: accountBlocked,
+            tradeSuspendedByUser: nil,
+            multiplier: nil,
+            shortingEnabled: nil,
+            equity: equity,
+            lastEquity: lastEquity,
+            longMarketValue: longMarketValue,
+            shortMarketValue: shortMarketValue,
+            positionMarketValue: nil,
+            initialMargin: nil,
+            maintenanceMargin: nil,
+            lastMaintenanceMargin: nil,
+            sma: nil,
+            daytradeCount: daytradeCount,
+            balanceAsOf: nil,
+            cryptoStatus: nil,
+            optionsApprovedLevel: nil,
+            optionsTradingLevel: nil,
+            cryptoTier: nil,
+            intradayAdjustments: nil,
+            pendingRegTAFFees: nil
+        )
+    }
+}
+
+struct GetPortfolioHistoryResponseDTO: Decodable, Sendable {
+    struct PointDTO: Decodable, Sendable {
+        let timestamp: Int64?
+        let equity: Double?
+        let profitLoss: Double?
+        let profitLossPct: Double?
+
+        enum CodingKeys: String, CodingKey {
+            case timestamp
+            case equity
+            case profitLoss
+            case profitLossPct
+        }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            timestamp = c.decodeProtoInt64IfPresent(forKey: .timestamp)
+            equity = c.decodeProtoDoubleIfPresent(forKey: .equity)
+            profitLoss = c.decodeProtoDoubleIfPresent(forKey: .profitLoss)
+            profitLossPct = c.decodeProtoDoubleIfPresent(forKey: .profitLossPct)
+        }
+    }
+
+    let points: [PointDTO]
+
+    enum CodingKeys: String, CodingKey {
+        case points
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        points = try c.decodeIfPresent([PointDTO].self, forKey: .points) ?? []
+    }
+
+    func toPortfolioHistoryPoints() -> [PortfolioHistoryPoint] {
+        var byTimestamp: [Int64: PortfolioHistoryPoint] = [:]
+        byTimestamp.reserveCapacity(points.count)
+        for p in points {
+            guard let ts = p.timestamp, ts > 0 else { continue }
+            let equityValue = p.equity ?? 0
+            guard equityValue.isFinite else { continue }
+            byTimestamp[ts] = PortfolioHistoryPoint(
+                date: Date(timeIntervalSince1970: TimeInterval(ts)),
+                equity: equityValue,
+                profitLoss: p.profitLoss ?? 0,
+                profitLossPercent: p.profitLossPct ?? 0
+            )
+        }
+        return byTimestamp.values.sorted { $0.date < $1.date }
+    }
+}
+
+struct ListPositionsResponseDTO: Decodable, Sendable {
+    let positions: [VicuPositionDTO]
+
+    enum CodingKeys: String, CodingKey {
+        case positions
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        positions = try c.decodeIfPresent([VicuPositionDTO].self, forKey: .positions) ?? []
+    }
+}
+
+struct VicuPositionDTO: Decodable, Sendable {
+    let assetId: String?
+    let symbol: String
+    let exchange: String?
+    let assetClass: String?
+    let side: String?
+    let qty: String?
+    let qtyAvailable: String?
+    let avgEntryPrice: String?
+    let currentPrice: String?
+    let lastdayPrice: String?
+    let marketValue: String?
+    let costBasis: String?
+    let unrealizedPl: String?
+    let unrealizedPlpc: String?
+    let unrealizedIntradayPl: String?
+    let unrealizedIntradayPlpc: String?
+    let changeToday: String?
+
+    enum CodingKeys: String, CodingKey {
+        case assetId
+        case symbol
+        case exchange
+        case assetClass
+        case side
+        case qty
+        case qtyAvailable
+        case avgEntryPrice
+        case currentPrice
+        case lastdayPrice
+        case marketValue
+        case costBasis
+        case unrealizedPl
+        case unrealizedPlpc
+        case unrealizedIntradayPl
+        case unrealizedIntradayPlpc
+        case changeToday
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        assetId = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .assetId))
+        symbol = try c.decodeIfPresent(String.self, forKey: .symbol) ?? ""
+        exchange = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .exchange))
+        assetClass = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .assetClass))
+        side = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .side))
+        qty = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .qty))
+        qtyAvailable = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .qtyAvailable))
+        avgEntryPrice = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .avgEntryPrice))
+        currentPrice = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .currentPrice))
+        lastdayPrice = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .lastdayPrice))
+        marketValue = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .marketValue))
+        costBasis = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .costBasis))
+        unrealizedPl = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .unrealizedPl))
+        unrealizedPlpc = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .unrealizedPlpc))
+        unrealizedIntradayPl = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .unrealizedIntradayPl))
+        unrealizedIntradayPlpc = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .unrealizedIntradayPlpc))
+        changeToday = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .changeToday))
+    }
+
+    func toAlpacaPosition() -> AlpacaPosition {
+        AlpacaPosition(
+            assetID: assetId,
+            symbol: symbol,
+            exchange: exchange,
+            assetClass: assetClass,
+            assetMarginable: nil,
+            quantity: qty,
+            quantityAvailable: qtyAvailable,
+            averageEntryPrice: avgEntryPrice,
+            side: side,
+            marketValue: marketValue,
+            costBasis: costBasis,
+            unrealizedPL: unrealizedPl,
+            unrealizedPLPC: unrealizedPlpc,
+            unrealizedIntradayPL: unrealizedIntradayPl,
+            unrealizedIntradayPLPC: unrealizedIntradayPlpc,
+            currentPrice: currentPrice,
+            lastDayPrice: lastdayPrice,
+            changeToday: changeToday
+        )
+    }
+}
+
+struct ListOrdersResponseDTO: Decodable, Sendable {
+    let orders: [VicuOrderDTO]
+
+    enum CodingKeys: String, CodingKey {
+        case orders
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        orders = try c.decodeIfPresent([VicuOrderDTO].self, forKey: .orders) ?? []
+    }
+}
+
+struct OrderEnvelopeResponseDTO: Decodable, Sendable {
+    let order: VicuOrderDTO?
+}
+
+struct VicuOrderDTO: Decodable, Sendable {
+    let id: String
+    let clientOrderId: String?
+    let symbol: String
+    let assetId: String?
+    let assetClass: String?
+    let side: String?
+    let orderType: String?
+    let timeInForce: String?
+    let status: String?
+    let qty: String?
+    let notional: String?
+    let filledQty: String?
+    let filledAvgPrice: String?
+    let limitPrice: String?
+    let stopPrice: String?
+    let extendedHours: Bool
+    let createdAt: String?
+    let submittedAt: String?
+    let updatedAt: String?
+    let filledAt: String?
+    let canceledAt: String?
+    let expiredAt: String?
+    let trailPrice: String?
+    let trailPercent: String?
+    let positionIntent: String?
+    let replacedBy: String?
+    let replaces: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case clientOrderId
+        case symbol
+        case assetId
+        case assetClass
+        case side
+        case orderType
+        case timeInForce
+        case status
+        case qty
+        case notional
+        case filledQty
+        case filledAvgPrice
+        case limitPrice
+        case stopPrice
+        case extendedHours
+        case createdAt
+        case submittedAt
+        case updatedAt
+        case filledAt
+        case canceledAt
+        case expiredAt
+        case trailPrice
+        case trailPercent
+        case positionIntent
+        case replacedBy
+        case replaces
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+        clientOrderId = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .clientOrderId))
+        symbol = try c.decodeIfPresent(String.self, forKey: .symbol) ?? ""
+        assetId = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .assetId))
+        assetClass = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .assetClass))
+        side = Self.domainSide(try c.decodeIfPresent(String.self, forKey: .side))
+        orderType = Self.domainOrderType(try c.decodeIfPresent(String.self, forKey: .orderType))
+        timeInForce = Self.domainTimeInForce(try c.decodeIfPresent(String.self, forKey: .timeInForce))
+        status = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .status))
+        qty = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .qty))
+        notional = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .notional))
+        filledQty = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .filledQty))
+        filledAvgPrice = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .filledAvgPrice))
+        limitPrice = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .limitPrice))
+        stopPrice = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .stopPrice))
+        extendedHours = try c.decodeIfPresent(Bool.self, forKey: .extendedHours) ?? false
+        createdAt = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .createdAt))
+        submittedAt = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .submittedAt))
+        updatedAt = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .updatedAt))
+        filledAt = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .filledAt))
+        canceledAt = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .canceledAt))
+        expiredAt = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .expiredAt))
+        trailPrice = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .trailPrice))
+        trailPercent = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .trailPercent))
+        positionIntent = Self.domainPositionIntent(try c.decodeIfPresent(String.self, forKey: .positionIntent))
+        replacedBy = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .replacedBy))
+        replaces = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .replaces))
+    }
+
+    func toAlpacaOrder() -> AlpacaOrder {
+        AlpacaOrder(
+            id: id,
+            clientOrderID: clientOrderId,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            submittedAt: submittedAt,
+            filledAt: filledAt,
+            expiredAt: expiredAt,
+            canceledAt: canceledAt,
+            failedAt: nil,
+            replacedAt: nil,
+            replacedBy: replacedBy,
+            replaces: replaces,
+            assetID: assetId,
+            symbol: symbol,
+            assetClass: assetClass,
+            quantity: qty,
+            filledQuantity: filledQty,
+            filledAveragePrice: filledAvgPrice,
+            notional: notional,
+            orderClass: "simple",
+            orderType: orderType,
+            side: side,
+            type: orderType,
+            positionIntent: positionIntent,
+            timeInForce: timeInForce,
+            limitPrice: limitPrice,
+            stopPrice: stopPrice,
+            status: status,
+            extendedHours: extendedHours,
+            legs: nil,
+            trailPercent: trailPercent,
+            trailPrice: trailPrice,
+            highWaterMark: nil,
+            subtag: nil,
+            source: nil,
+            expiresAt: expiredAt
+        )
+    }
+
+    private static func domainSide(_ raw: String?) -> String? {
+        switch raw {
+        case "ORDER_SIDE_BUY", "buy":
+            "buy"
+        case "ORDER_SIDE_SELL", "sell":
+            "sell"
+        default:
+            nil
+        }
+    }
+
+    private static func domainOrderType(_ raw: String?) -> String? {
+        switch raw {
+        case "ORDER_TYPE_MARKET", "market":
+            "market"
+        case "ORDER_TYPE_LIMIT", "limit":
+            "limit"
+        case "ORDER_TYPE_STOP", "stop":
+            "stop"
+        case "ORDER_TYPE_STOP_LIMIT", "stop_limit":
+            "stop_limit"
+        case "ORDER_TYPE_TRAILING_STOP", "trailing_stop":
+            "trailing_stop"
+        default:
+            nil
+        }
+    }
+
+    private static func domainTimeInForce(_ raw: String?) -> String? {
+        switch raw {
+        case "TIME_IN_FORCE_DAY", "day":
+            "day"
+        case "TIME_IN_FORCE_GTC", "gtc":
+            "gtc"
+        case "TIME_IN_FORCE_OPG", "opg":
+            "opg"
+        case "TIME_IN_FORCE_CLS", "cls":
+            "cls"
+        case "TIME_IN_FORCE_IOC", "ioc":
+            "ioc"
+        case "TIME_IN_FORCE_FOK", "fok":
+            "fok"
+        default:
+            nil
+        }
+    }
+
+    private static func domainPositionIntent(_ raw: String?) -> String? {
+        switch raw {
+        case "POSITION_INTENT_BUY_TO_OPEN", "buy_to_open":
+            "buy_to_open"
+        case "POSITION_INTENT_BUY_TO_CLOSE", "buy_to_close":
+            "buy_to_close"
+        case "POSITION_INTENT_SELL_TO_OPEN", "sell_to_open":
+            "sell_to_open"
+        case "POSITION_INTENT_SELL_TO_CLOSE", "sell_to_close":
+            "sell_to_close"
+        default:
+            nil
+        }
+    }
+}
