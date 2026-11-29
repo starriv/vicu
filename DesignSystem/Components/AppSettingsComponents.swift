@@ -119,6 +119,7 @@ struct AppSettingsRow: View {
                     .font(AppTypography.rowTitle)
                     .foregroundStyle(.primary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.85)
 
                 if let subtitle, !subtitle.isEmpty {
                     Text(subtitle)

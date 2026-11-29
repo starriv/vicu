@@ -9,8 +9,13 @@ enum AppTheme {
         static let brandForeground = Color.white
         static let brandAlt = Color(red: 0.020, green: 0.588, blue: 0.412)
         static let brandDark = Color(red: 0.204, green: 0.827, blue: 0.600)
-        static let actionPrimary = Color.primary
-        static let actionPrimaryForeground = Color(.systemBackground)
+        /// Solid high-contrast monochrome CTA fill (immune to iOS 26 Liquid Glass sheet vibrancy dimming).
+        static let actionPrimary = Color(
+            uiColor: UIColor { $0.userInterfaceStyle == .dark ? .white : .black }
+        )
+        static let actionPrimaryForeground = Color(
+            uiColor: UIColor { $0.userInterfaceStyle == .dark ? .black : .white }
+        )
         static let positive = Color.green
         static let negative = Color.red
         static let warning = Color.orange

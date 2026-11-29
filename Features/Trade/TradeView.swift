@@ -639,7 +639,8 @@ private struct TradeSimpleOrderCard: View {
                     Text(L10n.Trade.simpleExtendedHoursProtectiveHint(locale: locale))
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
@@ -1385,7 +1386,8 @@ private struct TradeLimitTakeProfitStopLossCard: View {
                     Text(L10n.Trade.limitTakeProfitStopLossHint(locale: locale))
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
@@ -1764,7 +1766,8 @@ private struct TradeLimitOptionsBar: View {
                         Text(L10n.Trade.limitTakeProfitStopLossRegularHoursOnly(locale: locale))
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
 
@@ -2179,6 +2182,7 @@ struct TradeSimpleActionButton: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.72)
             }
+            .padding(.horizontal, 16)
             .foregroundStyle(foregroundColor)
             .frame(maxWidth: .infinity)
             .frame(height: 52)

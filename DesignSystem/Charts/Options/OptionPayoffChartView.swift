@@ -44,11 +44,15 @@ struct OptionPayoffChartCard: View {
                     Text(L10n.Trade.optionPayoffTitle(locale: locale))
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
 
                     if spec.isSimulatedPreview {
                         Text(L10n.Trade.optionPayoffPreviewBadge(locale: locale))
                             .font(.caption2.weight(.semibold))
                             .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
                             .background(Color(.tertiarySystemFill), in: Capsule())
@@ -64,11 +68,13 @@ struct OptionPayoffChartCard: View {
                     .font(.caption.monospacedDigit())
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.85)
                 } else {
                     Text(L10n.Trade.optionPayoffScrubHint(locale: locale))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
             }
 
