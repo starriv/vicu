@@ -2,7 +2,7 @@ import Foundation
 
 extension AppModel {
     func refresh() async {
-        guard let activeCredentials = credentials else {
+        guard let activeContext = activeAccountContext else {
             credentialsStatus = .missing
             connectionDiagnostics = nil
             portfolio.clear()
@@ -30,7 +30,7 @@ extension AppModel {
         await withTaskGroup(of: PortfolioRefreshResult.self) { group in
             group.addTask {
                 do {
-                    return .account(try await portfolioService.fetchAccount(credentials: activeCredentials))
+                    return .account(try await portfolioService.fetchAccount(context: activeContext))
                 } catch {
                     return .failure(.init(segment: .account, error: error))
                 }
@@ -38,7 +38,7 @@ extension AppModel {
 
             group.addTask {
                 do {
-                    return .positions(try await portfolioService.fetchPositions(credentials: activeCredentials))
+                    return .positions(try await portfolioService.fetchPositions(context: activeContext))
                 } catch {
                     return .failure(.init(segment: .positions, error: error))
                 }
@@ -46,7 +46,7 @@ extension AppModel {
 
             group.addTask {
                 do {
-                    return .orders(try await ordersService.fetchRecentOrders(credentials: activeCredentials))
+                    return .orders(try await ordersService.fetchRecentOrders(context: activeContext))
                 } catch {
                     return .failure(.init(segment: .orders, error: error))
                 }
@@ -59,7 +59,7 @@ extension AppModel {
                         try await portfolioService.fetchPortfolioHistory(
                             range: historyRange,
                             accountCreatedAt: accountCreatedAt,
-                            credentials: activeCredentials
+                            context: activeContext
                         )
                     )
                 } catch {
@@ -72,7 +72,7 @@ extension AppModel {
             }
 
             for await result in group {
-                guard isCurrentCredentialContext(activeCredentials) else {
+                guard isCurrentAccountContext(activeContext) else {
                     group.cancelAll()
                     return
                 }
@@ -80,8 +80,13 @@ extension AppModel {
                 switch result {
                 case .account(let account):
                     portfolio.applyAccount(account)
-                    credentialsStatus = .connected(activeCredentials.environment)
-                    startAccountEventListeners(credentials: activeCredentials)
+                    if activeContext.directCredentials != nil {
+                        recordVerifiedDirectAccountID(account.id, for: activeContext.environment)
+                    }
+                    credentialsStatus = .connected(activeContext.environment)
+                    if let directCreds = activeContext.directCredentials {
+                        startAccountEventListeners(credentials: directCreds)
+                    }
                     lastError = nil
                     didReceiveValue = true
                 case .positions(let positions):
@@ -113,18 +118,18 @@ extension AppModel {
             }
         }
 
-        guard isCurrentCredentialContext(activeCredentials) else {
+        guard isCurrentAccountContext(activeContext) else {
             return
         }
 
         if let authenticationFailure {
-            applyPortfolioRefreshFailure(authenticationFailure, credentials: activeCredentials)
+            applyPortfolioRefreshFailure(authenticationFailure, context: activeContext)
         } else if didReceiveValue {
-            credentialsStatus = .connected(activeCredentials.environment)
+            credentialsStatus = .connected(activeContext.environment)
             lastError = nil
             await refreshFavoriteMarketSymbols()
         } else if let firstFailure {
-            applyPortfolioRefreshFailure(firstFailure, credentials: activeCredentials)
+            applyPortfolioRefreshFailure(firstFailure, context: activeContext)
         }
 
         await liveActivities.start()
@@ -132,7 +137,7 @@ extension AppModel {
     }
 
     func refreshPositions() async throws {
-        guard let activeCredentials = credentials else {
+        guard let activeContext = activeAccountContext else {
             credentialsStatus = .missing
             connectionDiagnostics = nil
             portfolio.clear()
@@ -143,28 +148,31 @@ extension AppModel {
         defer { portfolio.isRefreshing = false }
 
         do {
-            async let accountRequest = services.portfolio.fetchAccount(credentials: activeCredentials)
-            async let positionsRequest = services.portfolio.fetchPositions(credentials: activeCredentials)
+            async let accountRequest = services.portfolio.fetchAccount(context: activeContext)
+            async let positionsRequest = services.portfolio.fetchPositions(context: activeContext)
             let (account, positions) = try await (accountRequest, positionsRequest)
-            guard isCurrentCredentialContext(activeCredentials) else {
+            guard isCurrentAccountContext(activeContext) else {
                 return
             }
 
             portfolio.applyAccount(account)
+            if activeContext.directCredentials != nil {
+                recordVerifiedDirectAccountID(account.id, for: activeContext.environment)
+            }
             portfolio.applyPositions(positions)
-            credentialsStatus = .connected(activeCredentials.environment)
+            credentialsStatus = .connected(activeContext.environment)
             lastError = nil
         } catch where error.isRequestCancellation {
             throw error
         } catch {
-            guard isCurrentCredentialContext(activeCredentials) else {
+            guard isCurrentAccountContext(activeContext) else {
                 return
             }
 
             if error.isAuthenticationFailure {
-                credentialsStatus = .failed(activeCredentials.environment, message: error.localizedDescription)
+                credentialsStatus = .failed(activeContext.environment, message: error.localizedDescription)
             } else if !credentialsStatus.isConnected {
-                credentialsStatus = .connected(activeCredentials.environment)
+                credentialsStatus = .connected(activeContext.environment)
             }
             lastError = error.localizedDescription
             throw error
@@ -195,7 +203,7 @@ extension AppModel {
         isUserInitiated: Bool = false
     ) async {
         let requestedRange = targetRange ?? portfolio.historyRange
-        guard let activeCredentials = credentials else {
+        guard let activeContext = activeAccountContext else {
             portfolio.history = []
             portfolio.historyLoadedRange = nil
             portfolio.hasLoadedHistory = false
@@ -228,10 +236,10 @@ extension AppModel {
                 let history = try await portfolioService.fetchPortfolioHistory(
                     range: requestedRange,
                     accountCreatedAt: accountCreatedAt,
-                    credentials: activeCredentials
+                    context: activeContext
                 )
                 guard !Task.isCancelled,
-                      self.isCurrentCredentialContext(activeCredentials) else {
+                      self.isCurrentAccountContext(activeContext) else {
                     return
                 }
 
@@ -244,7 +252,7 @@ extension AppModel {
                 return
             } catch {
                 guard !Task.isCancelled,
-                      self.isCurrentCredentialContext(activeCredentials) else {
+                      self.isCurrentAccountContext(activeContext) else {
                     return
                 }
 
@@ -294,33 +302,36 @@ extension AppModel {
     }
 
     func fetchAccountDetails() async throws -> AlpacaAccount {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
-        let account = try await services.home.fetchAccount(credentials: credentials)
+        let account = try await services.home.fetchAccount(context: activeContext)
         portfolio.applyAccount(account)
+        if activeContext.directCredentials != nil {
+            recordVerifiedDirectAccountID(account.id, for: activeContext.environment)
+        }
         return account
     }
 
     func fetchAccountActivities(pageSize: Int = 100, pageToken: String? = nil) async throws -> AlpacaAccountActivitiesPage {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
         return try await services.home.fetchAccountActivities(
             pageSize: pageSize,
             pageToken: pageToken,
-            credentials: credentials
+            context: activeContext
         )
     }
 
     func fetchOrderDetail(orderID: String) async throws -> AlpacaOrder {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
-        let order = try await services.orders.fetchOrder(id: orderID, nested: true, credentials: credentials)
+        let order = try await services.orders.fetchOrder(id: orderID, nested: true, context: activeContext)
         mergePortfolioOrder(order)
         return order
     }
@@ -362,7 +373,7 @@ extension AppModel {
         after: Date? = nil,
         forceRefresh: Bool = false
     ) async throws -> [AlpacaOrder] {
-        guard let activeCredentials = credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
@@ -371,8 +382,6 @@ extension AppModel {
             return []
         }
 
-        // Key by the requested window too, so callers with different `after` dates
-        // don't get each other's results. Rounded to the day to keep the key stable.
         let afterDayKey = after.map { String(Int($0.timeIntervalSince1970 / 86_400)) } ?? "all"
         let cacheKey = "\(normalizedSymbol)|\(afterDayKey)"
         let now = Date()
@@ -386,9 +395,9 @@ extension AppModel {
             symbol: normalizedSymbol,
             after: after,
             limit: AppModel.symbolOrdersFetchLimit,
-            credentials: activeCredentials
+            context: activeContext
         )
-        guard isCurrentCredentialContext(activeCredentials) else {
+        guard isCurrentAccountContext(activeContext) else {
             return []
         }
 
@@ -413,11 +422,13 @@ extension AppModel {
             throw APIClientError.underlying(L10n.Orders.actionNotCancelable(locale: appLanguage.locale))
         }
 
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
-        try await services.orders.cancelOrder(id: order.id, credentials: credentials)
+        try await refreshingAfterUncertainWrite {
+            try await services.orders.cancelOrder(id: order.id, context: activeContext)
+        }
         lastError = nil
         await refresh()
     }
@@ -429,14 +440,16 @@ extension AppModel {
             throw APIClientError.underlying(L10n.PositionDetail.closeUnavailable(locale: appLanguage.locale))
         }
 
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
-        let order = try await services.portfolio.closeOpenPosition(
-            symbolOrAssetID: symbolOrAssetID,
-            credentials: credentials
-        )
+        let order = try await refreshingAfterUncertainWrite {
+            try await services.portfolio.closeOpenPosition(
+                symbolOrAssetID: symbolOrAssetID,
+                context: activeContext
+            )
+        }
         mergePortfolioOrder(order)
         await liveActivities.orderDidChange(order)
         lastError = nil
@@ -456,14 +469,18 @@ extension AppModel {
 
         let price = try normalizedOrderPrice(priceText)
         let request = AlpacaReplaceOrderRequest.priceUpdate(price, field: field)
-        let replacedOrder: AlpacaOrder
 
-        if let credentials {
-            replacedOrder = try await services.orders.replaceOrder(id: order.id, request: request, credentials: credentials)
-        } else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
+        let replacedOrder = try await refreshingAfterUncertainWrite {
+            try await services.orders.replaceOrder(
+                id: order.id,
+                request: request,
+                context: activeContext
+            )
+        }
         replacePortfolioOrder(oldID: order.id, with: replacedOrder)
         await liveActivities.orderDidChange(replacedOrder)
         lastError = nil
@@ -471,25 +488,27 @@ extension AppModel {
     }
 
     func submit(_ draft: OrderDraft, clientOrderID: String?, confirmedEnvironment: TradeEnvironment) async -> TradeSubmitResult {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             let message = L10n.Trade.addCredentialsBeforeOrder(locale: appLanguage.locale)
             lastError = message
             return .failure(message)
         }
 
-        guard environment == confirmedEnvironment, credentials.environment == confirmedEnvironment else {
+        guard environment == confirmedEnvironment, activeContext.environment == confirmedEnvironment else {
             let message = L10n.string("trade.confirm.environment_changed", locale: appLanguage.locale)
             lastError = message
             return .failure(message)
         }
 
         do {
-            let submittedOrder = try await services.trade.submitOrder(
-                draft,
-                clientOrderID: clientOrderID,
-                credentials: credentials
-            )
-            guard isCurrentCredentialContext(credentials) else { return .success(submittedOrder) }
+            let submittedOrder = try await refreshingAfterUncertainWrite {
+                try await services.trade.submitOrder(
+                    draft,
+                    clientOrderID: clientOrderID,
+                    context: activeContext
+                )
+            }
+            guard isCurrentAccountContext(activeContext) else { return .success(submittedOrder) }
             mergePortfolioOrder(submittedOrder)
             await liveActivities.orderDidChange(submittedOrder)
             let appNotifier = services.appNotifier
@@ -514,12 +533,26 @@ extension AppModel {
         }
     }
 
+    /// Runs a broker write and, when the broker could not confirm the outcome (`BROKER_OUTCOME_UNKNOWN`),
+    /// refreshes orders and positions so the user sees whether it was applied before retrying.
+    private func refreshingAfterUncertainWrite<T: Sendable>(
+        _ operation: () async throws -> T
+    ) async throws -> T {
+        do {
+            return try await operation()
+        } catch let error as BrokerError where error == .outcomeUnknown {
+            Task { @MainActor [weak self] in
+                await self?.refresh()
+            }
+            throw error
+        }
+    }
+
     private func localizedErrorDescription(_ error: Error, locale: Locale) -> String {
         if let orderError = error as? OrderDraftError {
             return orderError.errorDescription(locale: locale)
         }
-
-        return error.localizedDescription
+        return APIErrorDisplayMessage.message(for: error, locale: locale)
     }
 
     private func mergePortfolioOrder(_ order: AlpacaOrder) {
@@ -573,13 +606,13 @@ extension AppModel {
 
     private func applyPortfolioRefreshFailure(
         _ failure: PortfolioRefreshFailure,
-        credentials: AlpacaCredentials
+        context: ActiveAccountContext
     ) {
         if failure.isAuthenticationFailure {
-            credentialsStatus = .failed(credentials.environment, message: failure.message)
+            credentialsStatus = .failed(context.environment, message: failure.message)
             stopAccountEventListeners()
         } else if !credentialsStatus.isConnected {
-            credentialsStatus = .connected(credentials.environment)
+            credentialsStatus = .connected(context.environment)
         }
 
         lastError = failure.message
@@ -623,9 +656,12 @@ private enum PortfolioRefreshResult: Sendable {
 private extension Error {
     /// HTTP 5xx from the API: the request was valid but the server failed to serve it.
     var isServerError: Bool {
-        guard let statusCode = (self as? APIClientError)?.statusCode else {
-            return false
+        if let statusCode = (self as? APIClientError)?.statusCode {
+            return (500...599).contains(statusCode)
         }
-        return (500...599).contains(statusCode)
+        if let statusCode = (self as? VicuServerError)?.statusCode {
+            return (500...599).contains(statusCode)
+        }
+        return false
     }
 }

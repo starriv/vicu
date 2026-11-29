@@ -19,6 +19,13 @@ final class AppModel: AssetDetailServicing {
     var isCredentialBootstrapComplete = false
     var credentialsStatus: CredentialsStatus = .missing
     var connectionDiagnostics: ConnectionDiagnostics?
+    var vicuSession: VicuSession?
+    var activeAccountContext: ActiveAccountContext?
+    var mismatchedOAuthIdentity: VicuLinkedIdentity?
+    var expiredOAuthIdentity: VicuLinkedIdentity?
+    var oauthUpgradePrompt: OAuthUpgradePromptRequest?
+    var isOAuthAuthorizing = false
+
     var appearanceMode: AppearanceMode = .system {
         didSet {
             services.configurationStore.setValue(appearanceMode, for: AppConfigurationKeys.App.appearanceMode)
@@ -90,7 +97,18 @@ final class AppModel: AssetDetailServicing {
 
     @ObservationIgnored static let favoritesWatchlistName = "favorites"
     @ObservationIgnored let services: AppServices
-    @ObservationIgnored var credentials: AlpacaCredentials?
+    @ObservationIgnored var isInternalCredentialSync = false
+    @ObservationIgnored var credentials: AlpacaCredentials? {
+        didSet {
+            guard !isInternalCredentialSync else { return }
+            if let newValue = credentials, environment != newValue.environment {
+                environment = newValue.environment
+            }
+            recomputeActiveAccountContext()
+        }
+    }
+    @ObservationIgnored var verifiedDirectAccountIDs: [TradeEnvironment: String] = [:]
+    @ObservationIgnored var oauthUpgradeContinuations: [UUID: CheckedContinuation<Bool, Never>] = [:]
     @ObservationIgnored var verifiedCredentialFingerprint: String?
     @ObservationIgnored var favoritesWatchlist: AlpacaWatchlist?
     @ObservationIgnored let marketCacheQueue = DispatchQueue(label: "vicu.market-page-cache", qos: .utility)
@@ -129,16 +147,46 @@ final class AppModel: AssetDetailServicing {
         self.allowsFractionalShares = configurationStore.value(for: AppConfigurationKeys.Trading.allowsFractionalShares)
         self.notificationPreferences = AppNotificationPreferences.load(from: configurationStore)
         self.liveActivitySettings = LiveActivitySettings.load(from: configurationStore)
+        self.vicuSession = try? services.vicuSessionStore.load()
 
         if let notificationCenter = services.appNotifier as? AppNotificationCenter {
             notificationCenter.setResponseHandler { [weak self] route in
                 self?.handleNotificationRoute(route)
             }
         }
+
+        let coordinator = services.sessionCoordinator
+        Task { [weak self] in
+            await coordinator.setSessionInvalidationHandler { [weak self] in
+                Task { @MainActor [weak self] in
+                    await self?.handleServerSessionInvalidated()
+                }
+            }
+            await coordinator.setOAuthReconnectHandler { [weak self] env, identityID in
+                Task { @MainActor [weak self] in
+                    self?.handleServerOAuthReconnectRequired(environment: env, identityID: identityID)
+                }
+            }
+        }
     }
 
     var canUseAlpacaAPI: Bool {
         hasCredentials && credentialsStatus.isConnected
+    }
+
+    var hasDirectCredentials: Bool {
+        credentials != nil
+    }
+
+    var isCurrentAccountOAuthAuthorized: Bool {
+        activeAccountContext?.isOAuthAuthorizedOnServer == true
+    }
+
+    var currentBrokerCapabilities: BrokerCapabilities {
+        guard let activeAccountContext else {
+            return .directAlpaca
+        }
+        return services.broker.capabilities(for: activeAccountContext)
     }
 
     var credentialGateState: CredentialGateState {
@@ -154,6 +202,10 @@ final class AppModel: AssetDetailServicing {
     }
 
     var maskedCredentialKeyID: String? {
+        credentials?.maskedKeyID ?? activeAccountContext?.displayLabel
+    }
+
+    var directMaskedCredentialKeyID: String? {
         credentials?.maskedKeyID
     }
 

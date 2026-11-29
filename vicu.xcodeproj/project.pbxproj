@@ -241,6 +241,7 @@
 		0BA000000000000000000107 /* Services/VicuServer/VicuMarketStreamClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA000000000000000000207 /* Services/VicuServer/VicuMarketStreamClient.swift */; };
 		0BA000000000000000000108 /* Services/Broker/BrokerGateway.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA000000000000000000208 /* Services/Broker/BrokerGateway.swift */; };
 		0BA000000000000000000109 /* Services/Auth/AlpacaOAuthCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA000000000000000000209 /* Services/Auth/AlpacaOAuthCoordinator.swift */; };
+		0BA00000000000000000010A /* AppModel+OAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA00000000000000000020A /* AppModel+OAuth.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -503,6 +504,7 @@
 		0BA000000000000000000207 /* Services/VicuServer/VicuMarketStreamClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/VicuServer/VicuMarketStreamClient.swift; sourceTree = "<group>"; };
 		0BA000000000000000000208 /* Services/Broker/BrokerGateway.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Broker/BrokerGateway.swift; sourceTree = "<group>"; };
 		0BA000000000000000000209 /* Services/Auth/AlpacaOAuthCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Auth/AlpacaOAuthCoordinator.swift; sourceTree = "<group>"; };
+		0BA00000000000000000020A /* AppModel+OAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppModel+OAuth.swift"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -795,6 +797,7 @@
 				0A00000000000000000002FB /* AppModel+Realtime.swift */,
 				0A00000000000000000002FC /* AppModel+Utilities.swift */,
 				0A7777777777777777777801 /* AppModel+Watchlists.swift */,
+				0BA00000000000000000020A /* AppModel+OAuth.swift */,
 			);
 			path = AppModel;
 			sourceTree = "<group>";
@@ -1168,6 +1171,7 @@
 				0BA000000000000000000107 /* Services/VicuServer/VicuMarketStreamClient.swift in Sources */,
 				0BA000000000000000000108 /* Services/Broker/BrokerGateway.swift in Sources */,
 				0BA000000000000000000109 /* Services/Auth/AlpacaOAuthCoordinator.swift in Sources */,
+				0BA00000000000000000010A /* AppModel+OAuth.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -2,20 +2,24 @@ import Foundation
 
 extension AppModel {
     func fetchWatchlists() async throws -> [AlpacaWatchlist] {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
-        let summaries = try await services.watchlists.fetchWatchlists(credentials: credentials)
+        let summaries = try await services.watchlists.fetchWatchlists(context: activeContext)
         guard !summaries.isEmpty else {
             return []
+        }
+
+        if activeContext.isVicuManaged {
+            return summaries
         }
 
         let watchlists = services.watchlists
         return try await withThrowingTaskGroup(of: (Int, AlpacaWatchlist).self) { group in
             for (index, summary) in summaries.enumerated() {
                 group.addTask {
-                    let detail = try await watchlists.fetchWatchlist(id: summary.id, credentials: credentials)
+                    let detail = try await watchlists.fetchWatchlist(id: summary.id, context: activeContext)
                     return (index, detail)
                 }
             }
@@ -30,7 +34,7 @@ extension AppModel {
     }
 
     func createWatchlist(name: String, symbols: [String]) async throws -> AlpacaWatchlist {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
@@ -42,14 +46,14 @@ extension AppModel {
         let watchlist = try await services.watchlists.createWatchlist(
             name: resolvedName,
             symbols: symbols,
-            credentials: credentials
+            context: activeContext
         )
-        synchronizeFavoritesWatchlistAfterUpsert(watchlist, credentials: credentials)
+        synchronizeFavoritesWatchlistAfterUpsert(watchlist, context: activeContext)
         return watchlist
     }
 
     func updateWatchlist(id: String, name: String, symbols: [String], previousName: String? = nil) async throws -> AlpacaWatchlist {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
@@ -62,30 +66,30 @@ extension AppModel {
             id: id,
             name: resolvedName,
             symbols: symbols,
-            credentials: credentials
+            context: activeContext
         )
         if previousName?.caseInsensitiveCompare(Self.favoritesWatchlistName) == .orderedSame,
            watchlist.name.caseInsensitiveCompare(Self.favoritesWatchlistName) != .orderedSame {
-            invalidateFavoritesWatchlist(credentials: credentials)
+            invalidateFavoritesWatchlist(context: activeContext)
         } else {
-            synchronizeFavoritesWatchlistAfterUpsert(watchlist, credentials: credentials)
+            synchronizeFavoritesWatchlistAfterUpsert(watchlist, context: activeContext)
         }
         return watchlist
     }
 
     func deleteWatchlist(_ watchlist: AlpacaWatchlist) async throws {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
-        try await services.watchlists.deleteWatchlist(id: watchlist.id, credentials: credentials)
+        try await services.watchlists.deleteWatchlist(id: watchlist.id, context: activeContext)
         if isFavoritesWatchlist(watchlist) {
-            invalidateFavoritesWatchlist(credentials: credentials)
+            invalidateFavoritesWatchlist(context: activeContext)
         }
     }
 
     func addSymbol(_ symbol: String, to watchlist: AlpacaWatchlist) async throws -> AlpacaWatchlist {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
@@ -97,14 +101,14 @@ extension AppModel {
         let updatedWatchlist = try await services.watchlists.addSymbol(
             normalizedSymbol,
             toWatchlist: watchlist.id,
-            credentials: credentials
+            context: activeContext
         )
-        synchronizeFavoritesWatchlistAfterUpsert(updatedWatchlist, credentials: credentials)
+        synchronizeFavoritesWatchlistAfterUpsert(updatedWatchlist, context: activeContext)
         return updatedWatchlist
     }
 
     func removeSymbol(_ symbol: String, from watchlist: AlpacaWatchlist) async throws -> AlpacaWatchlist {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
@@ -116,14 +120,14 @@ extension AppModel {
         let updatedWatchlist = try await services.watchlists.removeSymbol(
             normalizedSymbol,
             fromWatchlist: watchlist.id,
-            credentials: credentials
+            context: activeContext
         )
-        synchronizeFavoritesWatchlistAfterUpsert(updatedWatchlist, credentials: credentials)
+        synchronizeFavoritesWatchlistAfterUpsert(updatedWatchlist, context: activeContext)
         return updatedWatchlist
     }
 
     func searchWatchlistAssets(query: String, limit: Int = 16) async throws -> [AlpacaAsset] {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
@@ -132,14 +136,14 @@ extension AppModel {
             return []
         }
 
-        let assets = try await watchlistAssets(credentials: credentials)
+        let assets = try await watchlistAssets(context: activeContext)
         return await Task.detached(priority: .userInitiated) {
             Self.rankMarketAssets(assets, query: normalizedQuery, limit: limit)
         }.value
     }
 
-    private func synchronizeFavoritesWatchlistAfterUpsert(_ watchlist: AlpacaWatchlist, credentials: AlpacaCredentials) {
-        guard isCurrentCredentialContext(credentials) else { return }
+    private func synchronizeFavoritesWatchlistAfterUpsert(_ watchlist: AlpacaWatchlist, context: ActiveAccountContext) {
+        guard isCurrentAccountContext(context) else { return }
         let wasFavorites = favoritesWatchlist?.id == watchlist.id
         let isFavoritesName = watchlist.name.caseInsensitiveCompare(Self.favoritesWatchlistName) == .orderedSame
         guard wasFavorites || isFavoritesName else {
@@ -147,7 +151,7 @@ extension AppModel {
         }
 
         guard isFavoritesName else {
-            invalidateFavoritesWatchlist(credentials: credentials)
+            invalidateFavoritesWatchlist(context: context)
             return
         }
 
@@ -160,7 +164,7 @@ extension AppModel {
         isLoadingFavoriteMarketSymbols = false
         favoriteMarketSymbolsError = nil
         updateFavoriteMarketSymbols(from: watchlist)
-        persistFavoriteMarketSymbolsCache(credentials: credentials)
+        persistFavoriteMarketSymbolsCache(context: context)
     }
 
     private func isFavoritesWatchlist(_ watchlist: AlpacaWatchlist) -> Bool {
@@ -168,14 +172,14 @@ extension AppModel {
             || watchlist.name.caseInsensitiveCompare(Self.favoritesWatchlistName) == .orderedSame
     }
 
-    private func watchlistAssets(credentials: AlpacaCredentials) async throws -> [AlpacaAsset] {
+    private func watchlistAssets(context: ActiveAccountContext) async throws -> [AlpacaAsset] {
         if let cached = assetCache.watchlistAssets,
            let cacheDate = assetCache.watchlistAssetsDate,
            Date().timeIntervalSince(cacheDate) < assetCache.watchlistAssetsTTL {
             return cached
         }
 
-        let fetchedAssets = try await services.watchlists.fetchAssets(assetClass: nil, credentials: credentials)
+        let fetchedAssets = try await services.watchlists.fetchAssets(assetClass: nil, context: context)
         let assets = fetchedAssets.filter { asset in
             !asset.symbol.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 && asset.status?.lowercased() == "active"

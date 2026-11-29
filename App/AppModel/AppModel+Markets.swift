@@ -2,12 +2,12 @@ import Foundation
 
 extension AppModel {
     func hydrateCachedMarketsFromDisk() async {
-        guard let activeCredentials = credentials else {
+        guard let activeContext = activeAccountContext else {
             return
         }
 
-        let overviewKey = AppPageCacheKeys.marketOverview(credentials: activeCredentials)
-        let favoritesKey = AppPageCacheKeys.marketFavorites(credentials: activeCredentials)
+        let overviewKey = AppPageCacheKeys.marketOverview(context: activeContext)
+        let favoritesKey = AppPageCacheKeys.marketFavorites(context: activeContext)
 
         let pageCache = services.pageCache
         let revision = favoriteCacheRevision
@@ -18,7 +18,7 @@ extension AppModel {
                 continuation.resume(returning: (overview, favorites))
             }
         }
-        guard isCurrentCredentialContext(activeCredentials) else {
+        guard isCurrentAccountContext(activeContext) else {
             return
         }
 
@@ -38,14 +38,14 @@ extension AppModel {
     }
 
     func prewarmMarketsIfNeeded() {
-        guard let activeCredentials = credentials else {
+        guard let activeContext = activeAccountContext else {
             return
         }
 
         Task { @MainActor [weak self] in
             guard let self else { return }
             await self.hydrateCachedMarketsFromDisk()
-            guard self.isCurrentCredentialContext(activeCredentials) else {
+            guard self.isCurrentAccountContext(activeContext) else {
                 return
             }
 
@@ -59,15 +59,15 @@ extension AppModel {
     }
 
     func prewarmSearchIndexIfNeeded() async {
-        guard let activeCredentials = credentials else {
+        guard let activeContext = activeAccountContext else {
             return
         }
 
         if assetCache.searchIndex == nil {
-            await hydrateSearchIndexFromDisk(credentials: activeCredentials)
+            await hydrateSearchIndexFromDisk(context: activeContext)
         }
 
-        guard isCurrentCredentialContext(activeCredentials) else {
+        guard isCurrentAccountContext(activeContext) else {
             return
         }
 
@@ -76,12 +76,12 @@ extension AppModel {
             || assetCache.searchIndexDate.map { Date().timeIntervalSince($0) >= assetCache.marketAssetsTTL } ?? true
 
         if needsNetworkRefresh {
-            _ = try? await ensureSearchIndex(credentials: activeCredentials, allowStaleReturn: false)
+            _ = try? await ensureSearchIndex(context: activeContext, allowStaleReturn: false)
         }
     }
 
-    func hydrateSearchIndexFromDisk(credentials activeCredentials: AlpacaCredentials? = nil) async {
-        guard let activeCredentials = activeCredentials ?? credentials else {
+    func hydrateSearchIndexFromDisk(context: ActiveAccountContext? = nil) async {
+        guard let activeContext = context ?? activeAccountContext else {
             return
         }
 
@@ -89,7 +89,7 @@ extension AppModel {
             return
         }
 
-        let cacheKey = AppPageCacheKeys.marketAssets(credentials: activeCredentials)
+        let cacheKey = AppPageCacheKeys.marketAssets(context: activeContext)
         let pageCache = services.pageCache
         let lookup: PageCacheLookup<[SearchableAssetRecord]>? = await withCheckedContinuation { continuation in
             marketCacheQueue.async {
@@ -97,14 +97,14 @@ extension AppModel {
                 continuation.resume(returning: value)
             }
         }
-        guard isCurrentCredentialContext(activeCredentials), let lookup, !lookup.value.isEmpty else {
+        guard isCurrentAccountContext(activeContext), let lookup, !lookup.value.isEmpty else {
             return
         }
 
         let index = await Task.detached(priority: .userInitiated) {
             MarketSearchIndex(records: lookup.value)
         }.value
-        guard isCurrentCredentialContext(activeCredentials), assetCache.searchIndex == nil else {
+        guard isCurrentAccountContext(activeContext), assetCache.searchIndex == nil else {
             return
         }
 
@@ -343,7 +343,7 @@ extension AppModel {
     }
 
     func fetchSearchQuotes(forSymbols symbols: [String]) async -> [String: MarketActiveSymbol] {
-        guard let activeCredentials = credentials else {
+        guard let activeContext = activeAccountContext else {
             return [:]
         }
 
@@ -369,8 +369,8 @@ extension AppModel {
             return resolved
         }
 
-        let fetched = (try? await services.markets.fetchMarketSymbols(symbols: missing, credentials: activeCredentials)) ?? []
-        guard isCurrentCredentialContext(activeCredentials) else {
+        let fetched = (try? await services.markets.fetchMarketSymbols(symbols: missing, context: activeContext)) ?? []
+        guard isCurrentAccountContext(activeContext) else {
             return resolved
         }
 
@@ -387,7 +387,7 @@ extension AppModel {
     }
 
     func fetchDirectSearchAsset(symbol: String) async -> SearchableAssetRecord? {
-        guard let activeCredentials = credentials else {
+        guard let activeContext = activeAccountContext else {
             return nil
         }
 
@@ -402,7 +402,7 @@ extension AppModel {
 
         guard let asset = try? await services.markets.fetchAsset(
             symbolOrAssetID: normalized,
-            credentials: activeCredentials
+            context: activeContext
         ) else {
             return nil
         }
@@ -414,15 +414,15 @@ extension AppModel {
     }
 
     func ensureSearchIndex(
-        credentials activeCredentials: AlpacaCredentials? = nil,
+        context: ActiveAccountContext? = nil,
         allowStaleReturn: Bool = true
     ) async throws -> MarketSearchIndex {
-        guard let activeCredentials = activeCredentials ?? credentials else {
+        guard let activeContext = context ?? activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
         if assetCache.searchIndex == nil {
-            await hydrateSearchIndexFromDisk(credentials: activeCredentials)
+            await hydrateSearchIndexFromDisk(context: activeContext)
         }
 
         if let existing = assetCache.searchIndex, !existing.isEmpty {
@@ -434,28 +434,28 @@ extension AppModel {
             if allowStaleReturn {
                 if assetCache.inFlightSearchIndexTask == nil {
                     Task { @MainActor [weak self] in
-                        _ = try? await self?.refreshSearchIndexFromNetwork(credentials: activeCredentials)
+                        _ = try? await self?.refreshSearchIndexFromNetwork(context: activeContext)
                     }
                 }
                 return existing
             }
         }
 
-        return try await refreshSearchIndexFromNetwork(credentials: activeCredentials)
+        return try await refreshSearchIndexFromNetwork(context: activeContext)
     }
 
-    private func refreshSearchIndexFromNetwork(credentials activeCredentials: AlpacaCredentials) async throws -> MarketSearchIndex {
+    private func refreshSearchIndexFromNetwork(context activeContext: ActiveAccountContext) async throws -> MarketSearchIndex {
         if let existingTask = assetCache.inFlightSearchIndexTask {
             return try await existingTask.value
         }
 
         let marketsService = services.markets
         let pageCache = services.pageCache
-        let cacheKey = AppPageCacheKeys.marketAssets(credentials: activeCredentials)
+        let cacheKey = AppPageCacheKeys.marketAssets(context: activeContext)
         let cacheQueue = marketCacheQueue
 
         let task = Task<MarketSearchIndex, Error> { @MainActor [weak self] in
-            let fetchedAssets = try await marketsService.fetchMarketAssets(credentials: activeCredentials)
+            let fetchedAssets = try await marketsService.fetchMarketAssets(context: activeContext)
             try Task.checkCancellation()
 
             let (index, records) = await Task.detached(priority: .userInitiated) {
@@ -464,7 +464,7 @@ extension AppModel {
             }.value
             try Task.checkCancellation()
 
-            guard let self, self.isCurrentCredentialContext(activeCredentials) else {
+            guard let self, self.isCurrentAccountContext(activeContext) else {
                 throw CancellationError()
             }
 
@@ -489,14 +489,14 @@ extension AppModel {
     }
 
     func recentSearchSymbols() -> [String] {
-        guard let credentials else { return [] }
+        guard let activeContext = activeAccountContext else { return [] }
         return Self.normalizedMarketSymbols(
-            services.configurationStore.value(for: AppConfigurationKeys.Search.recentSymbols(credentials: credentials))
+            services.configurationStore.value(for: AppConfigurationKeys.Search.recentSymbols(context: activeContext))
         )
     }
 
     func recordRecentSearchSymbol(_ symbol: String) {
-        guard let credentials else { return }
+        guard let activeContext = activeAccountContext else { return }
         let normalized = normalizedMarketSymbol(symbol)
         guard !normalized.isEmpty else { return }
 
@@ -507,24 +507,24 @@ extension AppModel {
         }
         services.configurationStore.setValue(
             symbols,
-            for: AppConfigurationKeys.Search.recentSymbols(credentials: credentials)
+            for: AppConfigurationKeys.Search.recentSymbols(context: activeContext)
         )
     }
 
     func removeRecentSearchSymbol(_ symbol: String) {
-        guard let credentials else { return }
+        guard let activeContext = activeAccountContext else { return }
         let normalized = normalizedMarketSymbol(symbol)
         let updated = recentSearchSymbols().filter { $0 != normalized }
         services.configurationStore.setValue(
             updated,
-            for: AppConfigurationKeys.Search.recentSymbols(credentials: credentials)
+            for: AppConfigurationKeys.Search.recentSymbols(context: activeContext)
         )
     }
 
     func clearRecentSearchSymbols() {
-        guard let credentials else { return }
+        guard let activeContext = activeAccountContext else { return }
         services.configurationStore.removeValue(
-            for: AppConfigurationKeys.Search.recentSymbols(credentials: credentials)
+            for: AppConfigurationKeys.Search.recentSymbols(context: activeContext)
         )
     }
 
@@ -536,14 +536,14 @@ extension AppModel {
     }
 
     func refreshFavoriteMarketSymbols(forceReload: Bool = false) async {
-        guard let activeCredentials = credentials else {
+        guard let activeContext = activeAccountContext else {
             resetFavoriteMarketSymbols()
             return
         }
 
         if !hasLoadedFavoriteMarketSymbols {
             await hydrateCachedMarketsFromDisk()
-            guard isCurrentCredentialContext(activeCredentials) else {
+            guard isCurrentAccountContext(activeContext) else {
                 return
             }
         }
@@ -562,9 +562,7 @@ extension AppModel {
 
         let task = Task { @MainActor [weak self] in
             guard let self else { return }
-            await self.performFavoriteMarketSymbolsRefresh(
-                credentials: activeCredentials
-            )
+            await self.performFavoriteMarketSymbolsRefresh(context: activeContext)
         }
         inFlightFavoriteSymbolsTask = task
         await task.value
@@ -574,7 +572,7 @@ extension AppModel {
     }
 
     private func performFavoriteMarketSymbolsRefresh(
-        credentials activeCredentials: AlpacaCredentials
+        context activeContext: ActiveAccountContext
     ) async {
         let revision = favoriteCacheRevision
         let mutationGeneration = favoriteMutationGeneration
@@ -587,38 +585,36 @@ extension AppModel {
         }
 
         do {
-            let watchlist = try await ensureFavoritesWatchlist(credentials: activeCredentials, reload: true)
+            let watchlist = try await ensureFavoritesWatchlist(context: activeContext, reload: true)
             try Task.checkCancellation()
-            guard revision == favoriteCacheRevision, isCurrentCredentialContext(activeCredentials) else { return }
-            // A favorite toggle finished or started while this fetch was in flight;
-            // its result is newer than this snapshot, so do not apply or persist it.
+            guard revision == favoriteCacheRevision, isCurrentAccountContext(activeContext) else { return }
             guard mutationGeneration == favoriteMutationGeneration else { return }
             updateFavoriteMarketSymbols(from: watchlist)
             hasLoadedFavoriteMarketSymbols = true
             favoriteMarketSymbolsUpdatedAt = Date()
             favoriteMarketSymbolsError = nil
 
-            async let assetHydration: Void = hydrateFavoriteMarketAssetDetailsIfNeeded(credentials: activeCredentials)
-            async let quoteRefresh: Void = refreshFavoriteMarketQuotes(credentials: activeCredentials)
+            async let assetHydration: Void = hydrateFavoriteMarketAssetDetailsIfNeeded(context: activeContext)
+            async let quoteRefresh: Void = refreshFavoriteMarketQuotes(context: activeContext)
             _ = await (assetHydration, quoteRefresh)
 
-            guard revision == favoriteCacheRevision, isCurrentCredentialContext(activeCredentials) else {
+            guard revision == favoriteCacheRevision, isCurrentAccountContext(activeContext) else {
                 return
             }
 
             guard !Task.isCancelled, mutationGeneration == favoriteMutationGeneration else { return }
             favoriteMarketSymbolsUpdatedAt = Date()
-            persistFavoriteMarketSymbolsCache(credentials: activeCredentials)
+            persistFavoriteMarketSymbolsCache(context: activeContext)
         } catch where error.isRequestCancellation {
             return
         } catch {
-            guard revision == favoriteCacheRevision, isCurrentCredentialContext(activeCredentials) else { return }
+            guard revision == favoriteCacheRevision, isCurrentAccountContext(activeContext) else { return }
             favoriteMarketSymbolsError = APIErrorDisplayMessage.message(for: error, locale: appLanguage.locale)
         }
     }
 
     func toggleFavoriteMarketSymbol(_ symbol: String) async {
-        guard let activeCredentials = credentials else {
+        guard let activeContext = activeAccountContext else {
             lastError = L10n.Credentials.apiKeyRequired(locale: appLanguage.locale)
             return
         }
@@ -635,7 +631,6 @@ extension AppModel {
         let previousQuotesBySymbol = favoriteMarketQuotesBySymbol
         let isRemoving = favoriteMarketSymbols.contains(normalizedSymbol)
 
-        // Optimistic UI update immediately before awaiting network round-trips.
         if let index = favoriteMarketSymbols.firstIndex(of: normalizedSymbol) {
             favoriteMarketSymbols.remove(at: index)
             favoriteMarketAssetBySymbol.removeValue(forKey: normalizedSymbol)
@@ -646,17 +641,25 @@ extension AppModel {
         hasLoadedFavoriteMarketSymbols = true
 
         do {
-            let watchlist = try await ensureFavoritesWatchlist(credentials: activeCredentials)
-            guard revision == favoriteCacheRevision, isCurrentCredentialContext(activeCredentials) else { return }
+            let watchlist = try await ensureFavoritesWatchlist(context: activeContext)
+            guard revision == favoriteCacheRevision, isCurrentAccountContext(activeContext) else { return }
             let updatedWatchlist: AlpacaWatchlist
 
             if isRemoving {
-                updatedWatchlist = try await services.watchlists.removeSymbol(normalizedSymbol, fromWatchlist: watchlist.id, credentials: activeCredentials)
+                updatedWatchlist = try await services.watchlists.removeSymbol(
+                    normalizedSymbol,
+                    fromWatchlist: watchlist.id,
+                    context: activeContext
+                )
             } else {
-                updatedWatchlist = try await services.watchlists.addSymbol(normalizedSymbol, toWatchlist: watchlist.id, credentials: activeCredentials)
+                updatedWatchlist = try await services.watchlists.addSymbol(
+                    normalizedSymbol,
+                    toWatchlist: watchlist.id,
+                    context: activeContext
+                )
             }
 
-            guard revision == favoriteCacheRevision, isCurrentCredentialContext(activeCredentials) else {
+            guard revision == favoriteCacheRevision, isCurrentAccountContext(activeContext) else {
                 return
             }
 
@@ -667,23 +670,23 @@ extension AppModel {
             favoriteMarketSymbolsError = nil
             lastError = nil
 
-            async let assetHydration: Void = hydrateFavoriteMarketAssetDetailsIfNeeded(credentials: activeCredentials)
-            async let quoteRefresh: Void = refreshFavoriteMarketQuotes(credentials: activeCredentials)
+            async let assetHydration: Void = hydrateFavoriteMarketAssetDetailsIfNeeded(context: activeContext)
+            async let quoteRefresh: Void = refreshFavoriteMarketQuotes(context: activeContext)
             _ = await (assetHydration, quoteRefresh)
 
-            guard revision == favoriteCacheRevision, isCurrentCredentialContext(activeCredentials) else {
+            guard revision == favoriteCacheRevision, isCurrentAccountContext(activeContext) else {
                 return
             }
 
-            persistFavoriteMarketSymbolsCache(credentials: activeCredentials)
+            persistFavoriteMarketSymbolsCache(context: activeContext)
         } catch where error.isRequestCancellation {
-            guard revision == favoriteCacheRevision, isCurrentCredentialContext(activeCredentials) else { return }
+            guard revision == favoriteCacheRevision, isCurrentAccountContext(activeContext) else { return }
             favoriteMarketSymbols = previousSymbols
             favoriteMarketAssetBySymbol = previousAssetsBySymbol
             favoriteMarketQuotesBySymbol = previousQuotesBySymbol
             favoriteMarketSymbolsError = nil
         } catch {
-            guard revision == favoriteCacheRevision, isCurrentCredentialContext(activeCredentials) else { return }
+            guard revision == favoriteCacheRevision, isCurrentAccountContext(activeContext) else { return }
             favoriteMarketSymbols = previousSymbols
             favoriteMarketAssetBySymbol = previousAssetsBySymbol
             favoriteMarketQuotesBySymbol = previousQuotesBySymbol
@@ -694,13 +697,13 @@ extension AppModel {
     }
 
     func fetchMarketOverview(forceRefresh: Bool = false) async throws -> MarketOverview {
-        guard let activeCredentials = credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
         if !forceRefresh, cachedMarketOverview == nil {
             await hydrateCachedMarketsFromDisk()
-            guard isCurrentCredentialContext(activeCredentials) else {
+            guard isCurrentAccountContext(activeContext) else {
                 throw CancellationError()
             }
         }
@@ -722,14 +725,14 @@ extension AppModel {
                 if !Task.isCancelled { inFlightMarketOverviewTask = nil }
             }
             do {
-                let overview = try await services.markets.fetchMarketOverview(credentials: activeCredentials)
+                let overview = try await services.markets.fetchMarketOverview(context: activeContext)
                 try Task.checkCancellation()
-                guard isCurrentCredentialContext(activeCredentials) else { throw CancellationError() }
+                guard isCurrentAccountContext(activeContext) else { throw CancellationError() }
 
                 cachedMarketOverview = overview
                 cachedMarketOverviewAt = Date()
                 isMarketOverviewFromStaleCache = false
-                let cacheKey = AppPageCacheKeys.marketOverview(credentials: activeCredentials)
+                let cacheKey = AppPageCacheKeys.marketOverview(context: activeContext)
                 let pageCache = services.pageCache
                 marketCacheQueue.async {
                     pageCache.setValue(overview, for: cacheKey, policy: .marketOverview)
@@ -737,7 +740,7 @@ extension AppModel {
                 return overview
             } catch {
                 try Task.checkCancellation()
-                guard isCurrentCredentialContext(activeCredentials) else { throw CancellationError() }
+                guard isCurrentAccountContext(activeContext) else { throw CancellationError() }
                 isMarketOverviewFromStaleCache = cachedMarketOverview != nil
                 throw error
             }
@@ -746,13 +749,13 @@ extension AppModel {
         return try await task.value
     }
 
-    func persistFavoriteMarketSymbolsCache(credentials activeCredentials: AlpacaCredentials) {
+    func persistFavoriteMarketSymbolsCache(context activeContext: ActiveAccountContext) {
         let snapshot = MarketFavoritesCacheSnapshot(
             symbols: favoriteMarketSymbols,
             assetsBySymbol: favoriteMarketAssetBySymbol,
             quotesBySymbol: favoriteMarketQuotesBySymbol
         )
-        let cacheKey = AppPageCacheKeys.marketFavorites(credentials: activeCredentials)
+        let cacheKey = AppPageCacheKeys.marketFavorites(context: activeContext)
         let pageCache = services.pageCache
         marketCacheQueue.async {
             pageCache.setValue(snapshot, for: cacheKey, policy: .marketFavorites)
@@ -760,21 +763,21 @@ extension AppModel {
     }
 
     func fetchMarketIndexQuotes(feed: AlpacaMarketDataFeed = .iex) async throws -> [MarketIndexQuote] {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
-        return try await services.markets.fetchMarketIndexQuotes(feed: feed, credentials: credentials)
+        return try await services.markets.fetchMarketIndexQuotes(feed: feed, context: activeContext)
     }
 
     func fetchAsset(symbolOrAssetID: String) async throws -> AlpacaAsset {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
         let asset = try await services.markets.fetchAsset(
             symbolOrAssetID: symbolOrAssetID,
-            credentials: credentials
+            context: activeContext
         )
         if let name = asset.name?.trimmingCharacters(in: .whitespacesAndNewlines),
            !name.isEmpty,
@@ -796,7 +799,7 @@ extension AppModel {
         range: AssetChartRange,
         feed: AlpacaMarketDataFeed = .iex
     ) async throws -> AssetDetailSnapshot {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
@@ -804,12 +807,12 @@ extension AppModel {
             symbol: symbol,
             range: range,
             feed: feed,
-            credentials: credentials
+            context: activeContext
         )
     }
 
     func fetchAssetSnapshot(symbol: String, feed: AlpacaMarketDataFeed = .iex) async throws -> AlpacaStockSnapshot? {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
@@ -817,21 +820,21 @@ extension AppModel {
             return try await fetchResolvedAssetSnapshot(symbol: symbol, feed: feed).snapshot
         }
 
-        return try await services.markets.fetchStockSnapshot(symbol: symbol, feed: feed, credentials: credentials)
+        return try await services.markets.fetchStockSnapshot(symbol: symbol, feed: feed, context: activeContext)
     }
 
     func fetchResolvedAssetSnapshot(
         symbol: String,
         feed: AlpacaMarketDataFeed = .iex
     ) async throws -> AlpacaResolvedStockSnapshot {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
         return try await services.markets.fetchCurrentStockSnapshot(
             symbol: symbol,
             feed: feed,
-            credentials: credentials
+            context: activeContext
         )
     }
 
@@ -839,14 +842,14 @@ extension AppModel {
         symbol: String,
         feed: AlpacaMarketDataFeed = .iex
     ) async throws -> AlpacaMarketBar? {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
         return try await services.markets.fetchLatestStockBar(
             symbol: symbol,
             feed: feed,
-            credentials: credentials
+            context: activeContext
         )
     }
 
@@ -859,7 +862,7 @@ extension AppModel {
         pageToken: String? = nil,
         sort: AlpacaSortDirection = .desc
     ) async throws -> AlpacaStockQuotesPage {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
@@ -871,7 +874,7 @@ extension AppModel {
             limit: limit,
             pageToken: pageToken,
             sort: sort,
-            credentials: credentials
+            context: activeContext
         )
     }
 
@@ -883,7 +886,7 @@ extension AppModel {
         pageToken: String? = nil,
         forceReload: Bool = false
     ) async throws -> AlpacaOptionChainPage {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
@@ -914,7 +917,7 @@ extension AppModel {
             expirationDate: expirationDate,
             limit: resolvedLimit,
             pageToken: pageToken,
-            credentials: credentials
+            context: activeContext
         )
         optionCache.chainPageCache[cacheKey] = TimedCacheEntry(value: page, cachedAt: Date())
         return page
@@ -924,7 +927,7 @@ extension AppModel {
         symbol: String,
         forceReload: Bool = false
     ) async throws -> [String] {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
@@ -957,7 +960,7 @@ extension AppModel {
                 expirationDateLTE: endDate,
                 limit: Self.optionExpirationPageSize,
                 pageToken: pageToken,
-                credentials: credentials
+                context: activeContext
             )
 
             for contract in page.contracts {
@@ -981,7 +984,7 @@ extension AppModel {
         symbol: String,
         forceReload: Bool = false
     ) async throws -> AlpacaOptionSnapshot? {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
@@ -1002,7 +1005,7 @@ extension AppModel {
             feed: .indicative,
             limit: 1,
             pageToken: nil,
-            credentials: credentials
+            context: activeContext
         )
         let snapshot = page.snapshots.first { $0.contractSymbol == normalizedSymbol } ?? page.snapshots.first
         optionCache.snapshotCache[cacheKey] = TimedCacheEntry(value: snapshot, cachedAt: Date())
@@ -1013,7 +1016,7 @@ extension AppModel {
         symbol: String,
         forceReload: Bool = false
     ) async throws -> AlpacaOptionTrade? {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
@@ -1032,7 +1035,7 @@ extension AppModel {
         let trades = try await services.markets.fetchLatestOptionTrades(
             symbols: [normalizedSymbol],
             feed: .indicative,
-            credentials: credentials
+            context: activeContext
         )
         let trade = trades[normalizedSymbol] ?? trades.values.first
         optionCache.latestTradeCache[cacheKey] = TimedCacheEntry(value: trade, cachedAt: Date())
@@ -1046,7 +1049,7 @@ extension AppModel {
         pageToken: String? = nil,
         forceReload: Bool = false
     ) async throws -> AlpacaOptionBarsPage {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
@@ -1066,19 +1069,8 @@ extension AppModel {
         if !forceReload,
            let cachedEntry = optionCache.barsPageCache[cacheKey],
            Date().timeIntervalSince(cachedEntry.cachedAt) < optionCache.barsPageCacheTTL {
-            #if DEBUG
-            print(
-                "[OptionChart][AppModel] cache-hit symbol=\(normalizedSymbol) range=\(range.title) bars=\(cachedEntry.value.bars.count) nextPageToken=\(cachedEntry.value.nextPageToken ?? "nil") first={\(cachedEntry.value.bars.first?.debugSummary ?? "nil")} last={\(cachedEntry.value.bars.last?.debugSummary ?? "nil")}"
-            )
-            #endif
             return cachedEntry.value
         }
-
-        #if DEBUG
-        print(
-            "[OptionChart][AppModel] fetch symbol=\(normalizedSymbol) range=\(range.title) limit=\(resolvedLimit) pageToken=\(pageToken ?? "nil") forceReload=\(forceReload)"
-        )
-        #endif
 
         let page = try await services.markets.fetchOptionBars(
             symbol: normalizedSymbol,
@@ -1087,13 +1079,8 @@ extension AppModel {
             limit: resolvedLimit,
             pageToken: pageToken,
             sort: .asc,
-            credentials: credentials
+            context: activeContext
         )
-        #if DEBUG
-        print(
-            "[OptionChart][AppModel] fetched symbol=\(normalizedSymbol) range=\(range.title) bars=\(page.bars.count) nextPageToken=\(page.nextPageToken ?? "nil") first={\(page.bars.first?.debugSummary ?? "nil")} last={\(page.bars.last?.debugSummary ?? "nil")}"
-        )
-        #endif
         optionCache.barsPageCache[cacheKey] = TimedCacheEntry(value: page, cachedAt: Date())
         return page
     }
@@ -1105,7 +1092,7 @@ extension AppModel {
         pageToken: String? = nil,
         forceReload: Bool = false
     ) async throws -> AlpacaOptionTradesPage {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
@@ -1135,7 +1122,7 @@ extension AppModel {
             limit: resolvedLimit,
             pageToken: pageToken,
             sort: .desc,
-            credentials: credentials
+            context: activeContext
         )
         optionCache.tradesPageCache[cacheKey] = TimedCacheEntry(value: page, cachedAt: Date())
         return page
@@ -1148,7 +1135,7 @@ extension AppModel {
         pageToken: String? = nil,
         forceReload: Bool = false
     ) async throws -> AlpacaNewsPage {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
@@ -1177,14 +1164,14 @@ extension AppModel {
             end: nil,
             limit: resolvedLimit,
             pageToken: pageToken,
-            credentials: credentials
+            context: activeContext
         )
         newsCache.pageCache[cacheKey] = TimedCacheEntry(value: page, cachedAt: Date())
         return page
     }
 
     func fetchOpenPosition(symbol: String) async throws -> AlpacaPosition? {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
@@ -1195,7 +1182,7 @@ extension AppModel {
 
         return try await services.trade.fetchOpenPosition(
             symbolOrAssetID: normalizedSymbol,
-            credentials: credentials
+            context: activeContext
         )
     }
 
@@ -1217,7 +1204,7 @@ extension AppModel {
     }
 
     func fetchTradeCoreContext(symbol: String, feed: AlpacaMarketDataFeed = .iex) async throws -> TradeContext {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
@@ -1226,12 +1213,12 @@ extension AppModel {
             throw APIClientError.underlying(L10n.Order.missingSymbol(locale: appLanguage.locale))
         }
 
-        async let accountRequest = services.trade.fetchAccount(credentials: credentials)
+        async let accountRequest = services.trade.fetchAccount(context: activeContext)
         async let positionRequest = services.trade.fetchOpenPosition(
             symbolOrAssetID: normalizedSymbol,
-            credentials: credentials
+            context: activeContext
         )
-        async let assetRequest = services.markets.fetchAsset(symbolOrAssetID: normalizedSymbol, credentials: credentials)
+        async let assetRequest = services.markets.fetchAsset(symbolOrAssetID: normalizedSymbol, context: activeContext)
 
         let (account, position, asset) = try await (
             accountRequest,
@@ -1250,7 +1237,7 @@ extension AppModel {
     }
 
     func fetchTradeSnapshot(symbol: String, feed: AlpacaMarketDataFeed = .iex) async throws -> AlpacaResolvedStockSnapshot {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
@@ -1262,12 +1249,12 @@ extension AppModel {
         return try await services.markets.fetchCurrentStockSnapshot(
             symbol: normalizedSymbol,
             feed: feed,
-            credentials: credentials
+            context: activeContext
         )
     }
 
     func fetchSearchPopularMarketSymbols(limit: Int = 12, sort: MarketMostActiveSort = .volume) async throws -> [MarketActiveSymbol] {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
@@ -1278,9 +1265,13 @@ extension AppModel {
             return Array(enriched.prefix(limit))
         }
 
-        let rankedSymbols = try await services.markets.fetchMostActiveMarketSymbols(top: limit, sort: sort, credentials: credentials)
+        let rankedSymbols = try await services.markets.fetchMostActiveMarketSymbols(
+            top: limit,
+            sort: sort,
+            context: activeContext
+        )
         try Task.checkCancellation()
-        guard isCurrentCredentialContext(credentials) else { throw CancellationError() }
+        guard isCurrentAccountContext(activeContext) else { throw CancellationError() }
         let symbols = Self.normalizedMarketSymbols(rankedSymbols.map(\.symbol))
         guard !symbols.isEmpty else {
             searchCache.popularSymbolsCache[sort] = []
@@ -1288,9 +1279,9 @@ extension AppModel {
             return []
         }
 
-        async let quotesRequest = services.markets.fetchMarketSymbols(symbols: symbols, credentials: credentials)
+        async let quotesRequest = services.markets.fetchMarketSymbols(symbols: symbols, context: activeContext)
         if assetCache.searchIndex == nil {
-            await hydrateSearchIndexFromDisk(credentials: credentials)
+            await hydrateSearchIndexFromDisk(context: activeContext)
         }
 
         let quotes = (try? await quotesRequest) ?? []
@@ -1325,7 +1316,7 @@ extension AppModel {
         }
 
         try Task.checkCancellation()
-        guard isCurrentCredentialContext(credentials) else { throw CancellationError() }
+        guard isCurrentAccountContext(activeContext) else { throw CancellationError() }
         searchCache.popularSymbolsCache[sort] = popularSymbols
         searchCache.popularSymbolsCacheDate[sort] = Date()
         return popularSymbols
@@ -1362,13 +1353,11 @@ extension AppModel {
             ?? searchPlaceholderFallbackSymbol
     }
 
-    private func ensureFavoritesWatchlist(credentials: AlpacaCredentials, reload: Bool = false) async throws -> AlpacaWatchlist {
+    private func ensureFavoritesWatchlist(context: ActiveAccountContext, reload: Bool = false) async throws -> AlpacaWatchlist {
         if !reload, let favoritesWatchlist {
             return favoritesWatchlist
         }
 
-        // Share one lookup/create across concurrent callers (refresh + toggle) so a
-        // new account never ends up with two favorites watchlists.
         if let existingTask = inFlightFavoritesWatchlistTask {
             return try await existingTask.value
         }
@@ -1376,8 +1365,8 @@ extension AppModel {
         let revision = favoriteCacheRevision
         let task = Task<AlpacaWatchlist, Error> { @MainActor [weak self] in
             guard let self else { throw CancellationError() }
-            let watchlist = try await self.loadOrCreateFavoritesWatchlist(credentials: credentials, revision: revision)
-            if revision == self.favoriteCacheRevision, self.isCurrentCredentialContext(credentials) {
+            let watchlist = try await self.loadOrCreateFavoritesWatchlist(context: context, revision: revision)
+            if revision == self.favoriteCacheRevision, self.isCurrentAccountContext(context) {
                 self.favoritesWatchlist = watchlist
             }
             return watchlist
@@ -1391,14 +1380,14 @@ extension AppModel {
         return try await task.value
     }
 
-    private func loadOrCreateFavoritesWatchlist(credentials: AlpacaCredentials, revision: Int) async throws -> AlpacaWatchlist {
-        let watchlists = try await services.watchlists.fetchWatchlists(credentials: credentials)
+    private func loadOrCreateFavoritesWatchlist(context: ActiveAccountContext, revision: Int) async throws -> AlpacaWatchlist {
+        let watchlists = try await services.watchlists.fetchWatchlists(context: context)
         try Task.checkCancellation()
-        guard revision == favoriteCacheRevision, isCurrentCredentialContext(credentials) else { throw CancellationError() }
+        guard revision == favoriteCacheRevision, isCurrentAccountContext(context) else { throw CancellationError() }
         if let existing = watchlists.first(where: { $0.name.caseInsensitiveCompare(Self.favoritesWatchlistName) == .orderedSame }) {
-            let watchlist = try await services.watchlists.fetchWatchlist(id: existing.id, credentials: credentials)
+            let watchlist = try await services.watchlists.fetchWatchlist(id: existing.id, context: context)
             try Task.checkCancellation()
-            guard revision == favoriteCacheRevision, isCurrentCredentialContext(credentials),
+            guard revision == favoriteCacheRevision, isCurrentAccountContext(context),
                   watchlist.name.caseInsensitiveCompare(Self.favoritesWatchlistName) == .orderedSame else { throw CancellationError() }
             return watchlist
         }
@@ -1406,7 +1395,7 @@ extension AppModel {
         return try await services.watchlists.createWatchlist(
             name: Self.favoritesWatchlistName,
             symbols: [],
-            credentials: credentials
+            context: context
         )
     }
 
@@ -1464,11 +1453,11 @@ extension AppModel {
             .map(\.asset)
     }
 
-    func invalidateFavoritesWatchlist(credentials: AlpacaCredentials) {
-        let cacheKey = AppPageCacheKeys.marketFavorites(credentials: credentials)
+    func invalidateFavoritesWatchlist(context: ActiveAccountContext) {
+        let cacheKey = AppPageCacheKeys.marketFavorites(context: context)
         let pageCache = services.pageCache
         marketCacheQueue.async { pageCache.removeValue(for: cacheKey) }
-        if isCurrentCredentialContext(credentials) {
+        if isCurrentAccountContext(context) {
             resetFavoriteMarketSymbols()
         }
     }
@@ -1557,7 +1546,7 @@ extension AppModel {
 
     private static let favoriteAssetHydrationConcurrency = 4
 
-    private func hydrateFavoriteMarketAssetDetailsIfNeeded(credentials: AlpacaCredentials) async {
+    private func hydrateFavoriteMarketAssetDetailsIfNeeded(context: ActiveAccountContext) async {
         let revision = favoriteCacheRevision
         let missingSymbols = favoriteMarketSymbols.filter { symbol in
             let assetName = favoriteMarketAssetBySymbol[symbol]?.name?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1577,12 +1566,10 @@ extension AppModel {
             func enqueueNext() {
                 guard let symbol = pendingSymbols.popFirst() else { return }
                 group.addTask {
-                    try? await marketsService.fetchAsset(symbolOrAssetID: symbol, credentials: credentials)
+                    try? await marketsService.fetchAsset(symbolOrAssetID: symbol, context: context)
                 }
             }
 
-            // Sliding window keeps the asset lookups under Alpaca's rate limit
-            // even for large favorites lists.
             for _ in 0..<maxConcurrentRequests {
                 enqueueNext()
             }
@@ -1600,7 +1587,7 @@ extension AppModel {
             return assets
         }
 
-        guard !Task.isCancelled, revision == favoriteCacheRevision, isCurrentCredentialContext(credentials) else { return }
+        guard !Task.isCancelled, revision == favoriteCacheRevision, isCurrentAccountContext(context) else { return }
 
         for asset in fetchedAssets {
             let normalizedSymbol = normalizedMarketSymbol(asset.symbol)
@@ -1612,7 +1599,7 @@ extension AppModel {
         }
     }
 
-    private func refreshFavoriteMarketQuotes(credentials: AlpacaCredentials) async {
+    private func refreshFavoriteMarketQuotes(context: ActiveAccountContext) async {
         let revision = favoriteCacheRevision
         guard !favoriteMarketSymbols.isEmpty else {
             favoriteMarketQuotesBySymbol = [:]
@@ -1622,9 +1609,9 @@ extension AppModel {
         do {
             let quotes = try await services.markets.fetchMarketSymbols(
                 symbols: favoriteMarketSymbols,
-                credentials: credentials
+                context: context
             )
-            guard !Task.isCancelled, revision == favoriteCacheRevision, isCurrentCredentialContext(credentials) else { return }
+            guard !Task.isCancelled, revision == favoriteCacheRevision, isCurrentAccountContext(context) else { return }
             favoriteMarketQuotesBySymbol = quotes.reduce(into: [:]) { quotesBySymbol, quote in
                 let normalizedSymbol = normalizedMarketSymbol(quote.symbol)
                 guard favoriteMarketSymbols.contains(normalizedSymbol) else { return }

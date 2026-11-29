@@ -1,11 +1,11 @@
-import Foundation
 import CryptoKit
+import Foundation
 
 extension AppModel {
     func bootstrap() async {
         isCredentialBootstrapComplete = false
         let generation = nextCredentialOperationGeneration()
-        await loadCredentials(for: environment, generation: generation, completesBootstrap: true)
+        await loadAccountState(for: environment, generation: generation, completesBootstrap: true)
     }
 
     @discardableResult
@@ -119,7 +119,9 @@ extension AppModel {
             if let previousCredentials {
                 services.stockStream.reset(credentials: previousCredentials)
             }
-            setCredentials(newCredentials)
+            services.vicuMarketStream.reset()
+            verifiedDirectAccountIDs[newCredentials.environment] = nil
+            setDirectCredentials(newCredentials)
             isCredentialBootstrapComplete = true
             selectedTab = .home
             resetMarketOverviewCache()
@@ -151,6 +153,37 @@ extension AppModel {
             return credentials.maskedKeyID
         }
         return (try? services.credentialStore.load(environment: targetEnvironment))?.maskedKeyID
+    }
+
+    func isEnvironmentConfigured(_ targetEnvironment: TradeEnvironment) -> Bool {
+        if storedMaskedKeyID(for: targetEnvironment) != nil {
+            return true
+        }
+        if let session = vicuSession, !session.connectedAlpacaIdentities(for: targetEnvironment).isEmpty {
+            return true
+        }
+        return false
+    }
+
+    func environmentConnectionDisplaySummary(for targetEnvironment: TradeEnvironment, locale: Locale) -> String? {
+        let maskedDirect = storedMaskedKeyID(for: targetEnvironment)
+        let connectedOAuth = vicuSession?.connectedAlpacaIdentities(for: targetEnvironment) ?? []
+
+        if let maskedDirect {
+            if targetEnvironment == environment, isCurrentAccountOAuthAuthorized {
+                return "\(L10n.VicuOAuth.modeHybrid(locale: locale)) · \(maskedDirect)"
+            }
+            if !connectedOAuth.isEmpty {
+                return "\(L10n.VicuOAuth.modeDirectOnly(locale: locale)) · \(maskedDirect)"
+            }
+            return "\(L10n.VicuOAuth.modeDirectOnly(locale: locale)) · \(maskedDirect)"
+        }
+
+        if let preferred = preferredConnectedIdentity(in: connectedOAuth, for: targetEnvironment) {
+            return "\(L10n.VicuOAuth.modeManaged(locale: locale)) · \(preferred.shortAccountSuffix)"
+        }
+
+        return nil
     }
 
     @discardableResult
@@ -185,7 +218,8 @@ extension AppModel {
             try services.credentialStore.save(newCredentials)
             await resetActiveSessionState(clearingStockStreamFor: previousCredentials)
             environment = targetEnvironment
-            setCredentials(newCredentials)
+            verifiedDirectAccountIDs[targetEnvironment] = nil
+            setDirectCredentials(newCredentials)
             isCredentialBootstrapComplete = true
             selectedTab = .home
             credentialsStatus = .connected(targetEnvironment)
@@ -210,15 +244,16 @@ extension AppModel {
         let previousCredentials = credentials
         environment = newEnvironment
         await resetActiveSessionState(clearingStockStreamFor: previousCredentials)
-        await loadCredentials(for: newEnvironment, generation: generation)
+        await loadAccountState(for: newEnvironment, generation: generation)
     }
 
-    private func resetActiveSessionState(clearingStockStreamFor oldCredentials: AlpacaCredentials?) async {
+    func resetActiveSessionState(clearingStockStreamFor oldCredentials: AlpacaCredentials?) async {
         portfolioHistoryTask?.cancel()
         portfolioHistoryTask = nil
         if let oldCredentials {
             services.stockStream.reset(credentials: oldCredentials)
         }
+        services.vicuMarketStream.reset()
         stopAccountEventListeners()
         await liveActivities.stop()
         realtimeCoordinator.clearDeduplicationState()
@@ -246,23 +281,48 @@ extension AppModel {
     }
 
     func testSavedConnection() async {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             credentialsStatus = .missing
             return
         }
 
         let generation = nextCredentialOperationGeneration()
-        await verifyStoredCredentials(credentials, generation: generation)
+        switch activeContext.route {
+        case .direct(let credentials):
+            await verifyStoredCredentials(credentials, generation: generation)
+        case .vicuManaged:
+            await verifyManagedAccountContext(activeContext, generation: generation)
+        }
     }
 
     func clearCredentials() async {
         let generation = nextCredentialOperationGeneration()
         let credentialsToClear = credentials
+        // Only the OAuth identity verified for this exact key's account may take over in managed mode.
+        let matchedIdentityID = activeAccountContext?.directCredentials != nil
+            ? activeAccountContext?.serverOAuthIdentityID
+            : nil
         do {
             try services.credentialStore.delete(environment: environment)
+            if let matchedIdentityID {
+                setPreferredIdentity(matchedIdentityID, for: environment)
+            } else if credentialsToClear != nil {
+                services.configurationStore.removeValue(
+                    for: AppConfigurationKeys.Auth.preferredIdentityID(for: environment)
+                )
+                services.configurationStore.setValue(
+                    true,
+                    for: AppConfigurationKeys.Auth.requiresExplicitIdentitySelection(for: environment)
+                )
+            }
+            verifiedDirectAccountIDs[environment] = nil
             await resetActiveSessionState(clearingStockStreamFor: credentialsToClear)
-            setCredentials(nil)
-            credentialsStatus = .missing
+            setDirectCredentials(nil)
+            if activeAccountContext != nil {
+                await loadAccountState(for: environment, generation: generation)
+            } else {
+                credentialsStatus = .missing
+            }
         } catch {
             guard isCurrentCredentialOperation(generation, environment: environment) else {
                 return
@@ -271,44 +331,63 @@ extension AppModel {
         }
     }
 
-    private func loadCredentials(
+    func loadAccountState(
         for environment: TradeEnvironment,
         generation: Int,
         completesBootstrap: Bool = false
     ) async {
         do {
-            if let stored = try services.credentialStore.load(environment: environment) {
-                guard isCurrentCredentialOperation(generation, environment: environment) else {
-                    return
-                }
-                setCredentials(stored)
+            vicuSession = try? services.vicuSessionStore.load()
+            let storedDirect = try services.credentialStore.load(environment: environment)
+            guard isCurrentCredentialOperation(generation, environment: environment) else {
+                completeCredentialBootstrapIfNeeded(completesBootstrap)
+                return
+            }
+
+            setDirectCredentials(storedDirect)
+
+            if let activeContext = activeAccountContext {
                 await hydrateCachedMarketsFromDisk()
-                // Always finish the initial bootstrap: a newer operation started during the
-                // disk read (e.g. an environment switch) does not complete it on its own.
                 completeCredentialBootstrapIfNeeded(completesBootstrap)
                 guard isCurrentCredentialOperation(generation, environment: environment) else {
                     return
                 }
-                await verifyStoredCredentials(stored, generation: generation)
-            } else {
-                guard isCurrentCredentialOperation(generation, environment: environment) else {
-                    return
+                switch activeContext.route {
+                case .direct(let stored):
+                    if vicuSession != nil {
+                        Task { @MainActor [weak self] in
+                            await self?.refreshVicuUserSessionSilently()
+                        }
+                    }
+                    await verifyStoredCredentials(stored, generation: generation)
+                case .vicuManaged:
+                    await verifyManagedAccountContext(activeContext, generation: generation)
                 }
-                setCredentials(nil)
+            } else {
                 connectionDiagnostics = nil
                 resetMarketOverviewCache()
                 credentialsStatus = .missing
                 portfolio.clear()
                 resetFavoriteMarketSymbols()
                 verifiedCredentialFingerprint = nil
-                clearCredentialMessage()
+                if expiredOAuthIdentity != nil {
+                    setCredentialMessage(
+                        L10n.VicuOAuth.reconnectRequiredError(
+                            environment: environment.titleText(locale: appLanguage.locale),
+                            locale: appLanguage.locale
+                        )
+                    )
+                } else {
+                    clearCredentialMessage()
+                }
                 completeCredentialBootstrapIfNeeded(completesBootstrap)
             }
         } catch {
             guard isCurrentCredentialOperation(generation, environment: environment) else {
+                completeCredentialBootstrapIfNeeded(completesBootstrap)
                 return
             }
-            setCredentials(nil)
+            setDirectCredentials(nil)
             connectionDiagnostics = nil
             resetMarketOverviewCache()
             credentialsStatus = .missing
@@ -320,17 +399,17 @@ extension AppModel {
         }
     }
 
-    private func setCredentialMessage(_ message: String) {
+    func setCredentialMessage(_ message: String) {
         credentialMessage = message
         lastError = message
     }
 
-    private func clearCredentialMessage() {
+    func clearCredentialMessage() {
         credentialMessage = nil
         lastError = nil
     }
 
-    private func credentialErrorMessage(for error: Error) -> String {
+    func credentialErrorMessage(for error: Error) -> String {
         APIErrorDisplayMessage.message(for: error, locale: appLanguage.locale)
     }
 
@@ -342,28 +421,45 @@ extension AppModel {
         isCredentialBootstrapComplete = true
     }
 
-    private func setCredentials(_ newCredentials: AlpacaCredentials?) {
+    func setDirectCredentials(_ newCredentials: AlpacaCredentials?) {
         if credentials != newCredentials {
+            // A different key may belong to a different Alpaca account: drop the verified id so the
+            // hybrid OAuth match waits for this key's own account fetch.
+            if let previousEnvironment = credentials?.environment {
+                verifiedDirectAccountIDs[previousEnvironment] = nil
+            }
+            if let newEnvironment = newCredentials?.environment {
+                verifiedDirectAccountIDs[newEnvironment] = nil
+            }
             stopAccountEventListeners()
             realtimeCoordinator.clearDeduplicationState()
             resetMarketSearchCaches()
         }
 
+        isInternalCredentialSync = true
         credentials = newCredentials
-        hasCredentials = newCredentials != nil
+        isInternalCredentialSync = false
+        recomputeActiveAccountContext()
     }
 
-    private func nextCredentialOperationGeneration() -> Int {
+    func nextCredentialOperationGeneration() -> Int {
         credentialOperationGeneration += 1
         return credentialOperationGeneration
     }
 
-    private func isCurrentCredentialOperation(_ generation: Int, environment: TradeEnvironment) -> Bool {
+    func isCurrentCredentialOperation(_ generation: Int, environment: TradeEnvironment) -> Bool {
         credentialOperationGeneration == generation && self.environment == environment
     }
 
     func isCurrentCredentialContext(_ credentials: AlpacaCredentials) -> Bool {
         self.credentials == credentials && environment == credentials.environment
+    }
+
+    func isCurrentAccountContext(_ context: ActiveAccountContext) -> Bool {
+        guard let current = activeAccountContext else {
+            return false
+        }
+        return current.environment == context.environment && current.route == context.route
     }
 
     private func makeCredentials(keyID: String, secretKey: String) -> AlpacaCredentials? {
@@ -428,6 +524,68 @@ extension AppModel {
         }
     }
 
+    func verifyManagedAccountContext(_ context: ActiveAccountContext, generation: Int) async {
+        guard isCurrentCredentialOperation(generation, environment: context.environment) else {
+            return
+        }
+        credentialsStatus = .testing(context.environment)
+        connectionDiagnostics = nil
+        verifiedCredentialFingerprint = nil
+        clearCredentialMessage()
+
+        let startedAt = Date()
+        let endpoint = APIPaths.VicuServer.resolvedBaseURL
+            .appendingPathComponent(APIPaths.VicuServer.Trading.getAccount)
+            .absoluteString
+
+        do {
+            async let refreshUserTask: Void = refreshVicuUserSessionSilently()
+            let account = try await services.portfolio.fetchAccount(context: context)
+            _ = await refreshUserTask
+
+            guard isCurrentCredentialOperation(generation, environment: context.environment) else {
+                return
+            }
+            recordConnectionDiagnostics(
+                environment: context.environment,
+                endpoint: endpoint,
+                startedAt: startedAt,
+                statusCode: 200,
+                succeeded: true
+            )
+            portfolio.applyAccount(account)
+            credentialsStatus = .connected(context.environment)
+            clearCredentialMessage()
+            prewarmMarketsIfNeeded()
+            await refresh()
+        } catch where error.isRequestCancellation {
+            guard isCurrentCredentialOperation(generation, environment: context.environment) else {
+                return
+            }
+            credentialsStatus = .untested(context.environment)
+        } catch {
+            guard isCurrentCredentialOperation(generation, environment: context.environment) else {
+                return
+            }
+            recordConnectionDiagnostics(
+                environment: context.environment,
+                endpoint: endpoint,
+                startedAt: startedAt,
+                statusCode: apiStatusCode(from: error),
+                succeeded: false
+            )
+            let message = credentialErrorMessage(for: error)
+            if error.isAuthenticationFailure {
+                vicuSession = try? services.vicuSessionStore.load()
+                recomputeActiveAccountContext()
+                credentialsStatus = .failed(context.environment, message: message)
+            } else {
+                credentialsStatus = .untested(context.environment)
+            }
+            setCredentialMessage(message)
+        }
+    }
+
     private func testAlpacaConnection(credentials: AlpacaCredentials, generation: Int) async throws {
         let startedAt = Date()
 
@@ -435,7 +593,8 @@ extension AppModel {
             try await services.credentialConnection.testConnection(credentials: credentials)
             if isCurrentCredentialOperation(generation, environment: credentials.environment) {
                 recordConnectionDiagnostics(
-                    credentials: credentials,
+                    environment: credentials.environment,
+                    endpoint: credentials.environment.accountEndpoint,
                     startedAt: startedAt,
                     statusCode: 200,
                     succeeded: true
@@ -444,7 +603,8 @@ extension AppModel {
         } catch {
             if isCurrentCredentialOperation(generation, environment: credentials.environment) {
                 recordConnectionDiagnostics(
-                    credentials: credentials,
+                    environment: credentials.environment,
+                    endpoint: credentials.environment.accountEndpoint,
                     startedAt: startedAt,
                     statusCode: apiStatusCode(from: error),
                     succeeded: false
@@ -455,7 +615,8 @@ extension AppModel {
     }
 
     private func recordConnectionDiagnostics(
-        credentials: AlpacaCredentials,
+        environment: TradeEnvironment,
+        endpoint: String,
         startedAt: Date,
         statusCode: Int?,
         succeeded: Bool
@@ -463,8 +624,8 @@ extension AppModel {
         let completedAt = Date()
         let latency = max(0, Int((completedAt.timeIntervalSince(startedAt) * 1_000).rounded()))
         connectionDiagnostics = ConnectionDiagnostics(
-            environment: credentials.environment,
-            endpoint: credentials.environment.accountEndpoint,
+            environment: environment,
+            endpoint: endpoint,
             latencyMilliseconds: latency,
             httpStatusCode: statusCode,
             checkedAt: completedAt,
@@ -476,7 +637,9 @@ extension AppModel {
         if let apiError = error as? APIClientError {
             return apiError.statusCode
         }
-
+        if let serverError = error as? VicuServerError {
+            return serverError.statusCode
+        }
         return nil
     }
 }

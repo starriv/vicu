@@ -1,26 +1,34 @@
 import Foundation
 
 protocol HomeServicing: Sendable {
-    func fetchAccount(credentials: AlpacaCredentials) async throws -> AlpacaAccount
-    func fetchAccountActivities(pageSize: Int, pageToken: String?, credentials: AlpacaCredentials) async throws -> AlpacaAccountActivitiesPage
+    func fetchAccount(context: ActiveAccountContext) async throws -> AlpacaAccount
+    func fetchAccountActivities(
+        pageSize: Int,
+        pageToken: String?,
+        context: ActiveAccountContext
+    ) async throws -> AlpacaAccountActivitiesPage
 }
 
 struct HomeService: HomeServicing {
-    private let alpaca: any AlpacaServicing
+    private let broker: any BrokerGateway
 
-    init(alpaca: any AlpacaServicing) {
-        self.alpaca = alpaca
+    init(broker: any BrokerGateway) {
+        self.broker = broker
     }
 
-    func fetchAccount(credentials: AlpacaCredentials) async throws -> AlpacaAccount {
-        try await alpaca.fetchAccount(credentials: credentials)
+    func fetchAccount(context: ActiveAccountContext) async throws -> AlpacaAccount {
+        try await broker.fetchAccount(context: context)
     }
 
     func fetchAccountActivities(
         pageSize: Int,
         pageToken: String?,
-        credentials: AlpacaCredentials
+        context: ActiveAccountContext
     ) async throws -> AlpacaAccountActivitiesPage {
-        try await alpaca.fetchAccountActivities(pageSize: pageSize, pageToken: pageToken, credentials: credentials)
+        try await broker.fetchAccountActivities(
+            pageSize: pageSize,
+            pageToken: pageToken,
+            context: context
+        )
     }
 }

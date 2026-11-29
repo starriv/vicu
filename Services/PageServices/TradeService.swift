@@ -1,49 +1,55 @@
 import Foundation
 
 protocol TradeServicing: Sendable {
-    func fetchAccount(credentials: AlpacaCredentials) async throws -> AlpacaAccount
-    func fetchAsset(symbolOrAssetID: String, credentials: AlpacaCredentials) async throws -> AlpacaAsset
-    func fetchOpenPosition(symbolOrAssetID: String, credentials: AlpacaCredentials) async throws -> AlpacaPosition?
+    func fetchAccount(context: ActiveAccountContext) async throws -> AlpacaAccount
+    func fetchAsset(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaAsset
+    func fetchOpenPosition(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaPosition?
     func fetchCurrentStockSnapshot(
         symbol: String,
         feed: AlpacaMarketDataFeed,
-        credentials: AlpacaCredentials
+        context: ActiveAccountContext
     ) async throws -> AlpacaResolvedStockSnapshot
-    func submitOrder(_ draft: OrderDraft, clientOrderID: String?, credentials: AlpacaCredentials) async throws -> AlpacaOrder
+    func submitOrder(
+        _ draft: OrderDraft,
+        clientOrderID: String?,
+        context: ActiveAccountContext
+    ) async throws -> AlpacaOrder
 }
 
 struct TradeService: TradeServicing {
-    private let alpaca: any AlpacaServicing
+    private let broker: any BrokerGateway
+    private let markets: any MarketsServicing
 
-    init(alpaca: any AlpacaServicing) {
-        self.alpaca = alpaca
+    init(broker: any BrokerGateway, markets: any MarketsServicing) {
+        self.broker = broker
+        self.markets = markets
     }
 
-    func fetchAccount(credentials: AlpacaCredentials) async throws -> AlpacaAccount {
-        try await alpaca.fetchAccount(credentials: credentials)
+    func fetchAccount(context: ActiveAccountContext) async throws -> AlpacaAccount {
+        try await broker.fetchAccount(context: context)
     }
 
-    func fetchAsset(symbolOrAssetID: String, credentials: AlpacaCredentials) async throws -> AlpacaAsset {
-        try await alpaca.fetchAsset(symbolOrAssetID: symbolOrAssetID, credentials: credentials)
+    func fetchAsset(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaAsset {
+        try await markets.fetchAsset(symbolOrAssetID: symbolOrAssetID, context: context)
     }
 
-    func fetchOpenPosition(symbolOrAssetID: String, credentials: AlpacaCredentials) async throws -> AlpacaPosition? {
-        try await alpaca.fetchOpenPosition(symbolOrAssetID: symbolOrAssetID, credentials: credentials)
+    func fetchOpenPosition(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaPosition? {
+        try await broker.fetchOpenPosition(symbolOrAssetID: symbolOrAssetID, context: context)
     }
 
     func fetchCurrentStockSnapshot(
         symbol: String,
         feed: AlpacaMarketDataFeed,
-        credentials: AlpacaCredentials
+        context: ActiveAccountContext
     ) async throws -> AlpacaResolvedStockSnapshot {
-        try await alpaca.fetchCurrentStockSnapshot(symbol: symbol, feed: feed, credentials: credentials)
+        try await markets.fetchCurrentStockSnapshot(symbol: symbol, feed: feed, context: context)
     }
 
     func submitOrder(
         _ draft: OrderDraft,
         clientOrderID: String?,
-        credentials: AlpacaCredentials
+        context: ActiveAccountContext
     ) async throws -> AlpacaOrder {
-        try await alpaca.submitOrder(draft, clientOrderID: clientOrderID, credentials: credentials)
+        try await broker.submitOrder(draft, clientOrderID: clientOrderID, context: context)
     }
 }

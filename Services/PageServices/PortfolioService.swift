@@ -1,49 +1,49 @@
 import Foundation
 
 protocol PortfolioServicing: Sendable {
-    func fetchAccount(credentials: AlpacaCredentials) async throws -> AlpacaAccount
-    func fetchPositions(credentials: AlpacaCredentials) async throws -> [AlpacaPosition]
-    func fetchOpenPosition(symbolOrAssetID: String, credentials: AlpacaCredentials) async throws -> AlpacaPosition?
-    func closeOpenPosition(symbolOrAssetID: String, credentials: AlpacaCredentials) async throws -> AlpacaOrder
+    func fetchAccount(context: ActiveAccountContext) async throws -> AlpacaAccount
+    func fetchPositions(context: ActiveAccountContext) async throws -> [AlpacaPosition]
+    func fetchOpenPosition(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaPosition?
+    func closeOpenPosition(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaOrder
     func fetchPortfolioHistory(
         range: PortfolioHistoryRange,
         accountCreatedAt: String?,
-        credentials: AlpacaCredentials
+        context: ActiveAccountContext
     ) async throws -> [PortfolioHistoryPoint]
 }
 
 struct PortfolioService: PortfolioServicing {
-    private let alpaca: any AlpacaServicing
+    private let broker: any BrokerGateway
 
-    init(alpaca: any AlpacaServicing) {
-        self.alpaca = alpaca
+    init(broker: any BrokerGateway) {
+        self.broker = broker
     }
 
-    func fetchAccount(credentials: AlpacaCredentials) async throws -> AlpacaAccount {
-        try await alpaca.fetchAccount(credentials: credentials)
+    func fetchAccount(context: ActiveAccountContext) async throws -> AlpacaAccount {
+        try await broker.fetchAccount(context: context)
     }
 
-    func fetchPositions(credentials: AlpacaCredentials) async throws -> [AlpacaPosition] {
-        try await alpaca.fetchPositions(credentials: credentials)
+    func fetchPositions(context: ActiveAccountContext) async throws -> [AlpacaPosition] {
+        try await broker.fetchPositions(context: context)
     }
 
-    func fetchOpenPosition(symbolOrAssetID: String, credentials: AlpacaCredentials) async throws -> AlpacaPosition? {
-        try await alpaca.fetchOpenPosition(symbolOrAssetID: symbolOrAssetID, credentials: credentials)
+    func fetchOpenPosition(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaPosition? {
+        try await broker.fetchOpenPosition(symbolOrAssetID: symbolOrAssetID, context: context)
     }
 
-    func closeOpenPosition(symbolOrAssetID: String, credentials: AlpacaCredentials) async throws -> AlpacaOrder {
-        try await alpaca.closeOpenPosition(symbolOrAssetID: symbolOrAssetID, credentials: credentials)
+    func closeOpenPosition(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaOrder {
+        try await broker.closeOpenPosition(symbolOrAssetID: symbolOrAssetID, context: context)
     }
 
     func fetchPortfolioHistory(
         range: PortfolioHistoryRange,
         accountCreatedAt: String?,
-        credentials: AlpacaCredentials
+        context: ActiveAccountContext
     ) async throws -> [PortfolioHistoryPoint] {
-        try await alpaca.fetchPortfolioHistory(
+        try await broker.fetchPortfolioHistory(
             range: range,
             accountCreatedAt: accountCreatedAt,
-            credentials: credentials
+            context: context
         )
     }
 }

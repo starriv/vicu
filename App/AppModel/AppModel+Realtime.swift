@@ -7,16 +7,21 @@ extension AppModel {
         feed: AlpacaMarketDataFeed = .iex,
         channels: Set<AlpacaRealtimeChannel> = AlpacaRealtimeChannel.assetDetail
     ) throws -> Observable<AssetRealtimeEvent> {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
-        return services.stockStream.stream(
-            symbol: symbol,
-            feed: feed,
-            channels: channels,
-            credentials: credentials
-        )
+        switch activeContext.route {
+        case .direct(let credentials):
+            return services.stockStream.stream(
+                symbol: symbol,
+                feed: feed,
+                channels: channels,
+                credentials: credentials
+            )
+        case .vicuManaged:
+            return services.vicuMarketStream.stream(symbol: symbol)
+        }
     }
 
     func streamAssetMarketData(
@@ -24,7 +29,7 @@ extension AppModel {
         feed: AlpacaMarketDataFeed = .iex,
         channels: Set<AlpacaRealtimeChannel> = AlpacaRealtimeChannel.assetDetail
     ) throws -> Observable<AssetRealtimeEvent> {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
@@ -34,8 +39,14 @@ extension AppModel {
             .filter { symbol in
                 !symbol.isEmpty && seenSymbols.insert(symbol).inserted
             }
-        let streams = normalizedSymbols
-            .map { symbol in
+
+        guard !normalizedSymbols.isEmpty else {
+            return Observable.empty()
+        }
+
+        let streams: [Observable<AssetRealtimeEvent>] = switch activeContext.route {
+        case .direct(let credentials):
+            normalizedSymbols.map { symbol in
                 services.stockStream.stream(
                     symbol: symbol,
                     feed: feed,
@@ -43,25 +54,31 @@ extension AppModel {
                     credentials: credentials
                 )
             }
-
-        guard !streams.isEmpty else {
-            return Observable.empty()
+        case .vicuManaged:
+            normalizedSymbols.map { symbol in
+                services.vicuMarketStream.stream(symbol: symbol)
+            }
         }
 
         return Observable.merge(streams)
     }
 
     func streamTradeQuoteEvents(symbol: String, feed: AlpacaMarketDataFeed = .iex) throws -> Observable<AssetRealtimeEvent> {
-        guard let credentials else {
+        guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
-        return services.stockStream.stream(
-            symbol: symbol,
-            feed: feed,
-            channels: AlpacaRealtimeChannel.tradeQuote,
-            credentials: credentials
-        )
+        switch activeContext.route {
+        case .direct(let credentials):
+            return services.stockStream.stream(
+                symbol: symbol,
+                feed: feed,
+                channels: AlpacaRealtimeChannel.tradeQuote,
+                credentials: credentials
+            )
+        case .vicuManaged:
+            return services.vicuMarketStream.stream(symbol: symbol)
+        }
     }
 
     func startAccountEventListeners(credentials activeCredentials: AlpacaCredentials) {
