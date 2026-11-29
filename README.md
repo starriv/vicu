@@ -25,55 +25,55 @@ Current UI, captured on iPhone 17 Pro (iOS 26.5). Portfolio and trading screensh
 
 | Light | Dark |
 |:---:|:---:|
-| <img src="docs/screenshots/light/account-sign-in.png" width="250" alt="Alpaca sign-in — Light"> | <img src="docs/screenshots/dark/account-sign-in.png" width="250" alt="Alpaca sign-in — Dark"> |
+| <img src="assets/screenshots/light/account-sign-in.png" width="250" alt="Alpaca sign-in — Light"> | <img src="assets/screenshots/dark/account-sign-in.png" width="250" alt="Alpaca sign-in — Dark"> |
 
 ### Home / 首页
 
 | Light | Dark |
 |:---:|:---:|
-| <img src="docs/screenshots/light/home-1.png" width="250" alt="Portfolio overview — Light"> | <img src="docs/screenshots/dark/home-1.png" width="250" alt="Portfolio overview — Dark"> |
-| <img src="docs/screenshots/light/home-2.png" width="250" alt="Allocation, positions and recent orders — Light"> | <img src="docs/screenshots/dark/home-2.png" width="250" alt="Allocation, positions and recent orders — Dark"> |
-| <img src="docs/screenshots/light/copilot.png" width="250" alt="Portfolio Copilot — Light"> | <img src="docs/screenshots/dark/copilot.png" width="250" alt="Portfolio Copilot — Dark"> |
+| <img src="assets/screenshots/light/home-1.png" width="250" alt="Portfolio overview — Light"> | <img src="assets/screenshots/dark/home-1.png" width="250" alt="Portfolio overview — Dark"> |
+| <img src="assets/screenshots/light/home-2.png" width="250" alt="Allocation, positions and recent orders — Light"> | <img src="assets/screenshots/dark/home-2.png" width="250" alt="Allocation, positions and recent orders — Dark"> |
+| <img src="assets/screenshots/light/copilot.png" width="250" alt="Portfolio Copilot — Light"> | <img src="assets/screenshots/dark/copilot.png" width="250" alt="Portfolio Copilot — Dark"> |
 
 ### Markets / 行情
 
 | Light | Dark |
 |:---:|:---:|
-| <img src="docs/screenshots/light/markets.png" width="250" alt="Markets — Light"> | <img src="docs/screenshots/dark/markets.png" width="250" alt="Markets — Dark"> |
-| <img src="docs/screenshots/light/search.png" width="250" alt="Symbol search and most active stocks — Light"> | <img src="docs/screenshots/dark/search.png" width="250" alt="Symbol search and most active stocks — Dark"> |
+| <img src="assets/screenshots/light/markets.png" width="250" alt="Markets — Light"> | <img src="assets/screenshots/dark/markets.png" width="250" alt="Markets — Dark"> |
+| <img src="assets/screenshots/light/search.png" width="250" alt="Symbol search and most active stocks — Light"> | <img src="assets/screenshots/dark/search.png" width="250" alt="Symbol search and most active stocks — Dark"> |
 
 ### Assets & Positions / 资产与持仓
 
 | Light | Dark |
 |:---:|:---:|
-| <img src="docs/screenshots/light/asset-detail.png" width="250" alt="Asset charts and quotes — Light"> | <img src="docs/screenshots/dark/asset-detail.png" width="250" alt="Asset charts and quotes — Dark"> |
-| <img src="docs/screenshots/light/position.png" width="250" alt="Position details — Light"> | <img src="docs/screenshots/dark/position.png" width="250" alt="Position details — Dark"> |
-| <img src="docs/screenshots/light/news.png" width="250" alt="Asset news — Light"> | <img src="docs/screenshots/dark/news.png" width="250" alt="Asset news — Dark"> |
+| <img src="assets/screenshots/light/asset-detail.png" width="250" alt="Asset charts and quotes — Light"> | <img src="assets/screenshots/dark/asset-detail.png" width="250" alt="Asset charts and quotes — Dark"> |
+| <img src="assets/screenshots/light/position.png" width="250" alt="Position details — Light"> | <img src="assets/screenshots/dark/position.png" width="250" alt="Position details — Dark"> |
+| <img src="assets/screenshots/light/news.png" width="250" alt="Asset news — Light"> | <img src="assets/screenshots/dark/news.png" width="250" alt="Asset news — Dark"> |
 
 ### Trade & Options / 交易与期权
 
 | Light | Dark |
 |:---:|:---:|
-| <img src="docs/screenshots/light/stock-market-entry.png" width="250" alt="Stock market order entry — Light"> | <img src="docs/screenshots/dark/stock-market-entry.png" width="250" alt="Stock market order entry — Dark"> |
-| <img src="docs/screenshots/light/stock-limit-entry.png" width="250" alt="Stock limit order with bid, mid and ask — Light"> | <img src="docs/screenshots/dark/stock-limit-entry.png" width="250" alt="Stock limit order with bid, mid and ask — Dark"> |
-| <img src="docs/screenshots/light/stock-order-review.png" width="250" alt="Stock order review and Paper environment — Light"> | <img src="docs/screenshots/dark/stock-order-review.png" width="250" alt="Stock order review and Paper environment — Dark"> |
-| <img src="docs/screenshots/light/option-chain.png" width="250" alt="Options chain by expiration — Light"> | <img src="docs/screenshots/dark/option-chain.png" width="250" alt="Options chain by expiration — Dark"> |
-| <img src="docs/screenshots/light/option-order-payoff.png" width="250" alt="Option order with expiration payoff chart — Light"> | <img src="docs/screenshots/dark/option-order-payoff.png" width="250" alt="Option order with expiration payoff chart — Dark"> |
-| <img src="docs/screenshots/light/option-order-review.png" width="250" alt="Option contract and order review — Light"> | <img src="docs/screenshots/dark/option-order-review.png" width="250" alt="Option contract and order review — Dark"> |
+| <img src="assets/screenshots/light/stock-market-entry.png" width="250" alt="Stock market order entry — Light"> | <img src="assets/screenshots/dark/stock-market-entry.png" width="250" alt="Stock market order entry — Dark"> |
+| <img src="assets/screenshots/light/stock-limit-entry.png" width="250" alt="Stock limit order with bid, mid and ask — Light"> | <img src="assets/screenshots/dark/stock-limit-entry.png" width="250" alt="Stock limit order with bid, mid and ask — Dark"> |
+| <img src="assets/screenshots/light/stock-order-review.png" width="250" alt="Stock order review and Paper environment — Light"> | <img src="assets/screenshots/dark/stock-order-review.png" width="250" alt="Stock order review and Paper environment — Dark"> |
+| <img src="assets/screenshots/light/option-chain.png" width="250" alt="Options chain by expiration — Light"> | <img src="assets/screenshots/dark/option-chain.png" width="250" alt="Options chain by expiration — Dark"> |
+| <img src="assets/screenshots/light/option-order-payoff.png" width="250" alt="Option order with expiration payoff chart — Light"> | <img src="assets/screenshots/dark/option-order-payoff.png" width="250" alt="Option order with expiration payoff chart — Dark"> |
+| <img src="assets/screenshots/light/option-order-review.png" width="250" alt="Option contract and order review — Light"> | <img src="assets/screenshots/dark/option-order-review.png" width="250" alt="Option contract and order review — Dark"> |
 
 ### Orders / 订单
 
 | Light | Dark |
 |:---:|:---:|
-| <img src="docs/screenshots/light/order-list.png" width="250" alt="Orders — Light"> | <img src="docs/screenshots/dark/order-list.png" width="250" alt="Orders — Dark"> |
-| <img src="docs/screenshots/light/order-detail.png" width="250" alt="Order details — Light"> | <img src="docs/screenshots/dark/order-detail.png" width="250" alt="Order details — Dark"> |
+| <img src="assets/screenshots/light/order-list.png" width="250" alt="Orders — Light"> | <img src="assets/screenshots/dark/order-list.png" width="250" alt="Orders — Dark"> |
+| <img src="assets/screenshots/light/order-detail.png" width="250" alt="Order details — Light"> | <img src="assets/screenshots/dark/order-detail.png" width="250" alt="Order details — Dark"> |
 
 ### More & Settings / 更多与设置
 
 | Light | Dark |
 |:---:|:---:|
-| <img src="docs/screenshots/light/more.png" width="250" alt="More — Light"> | <img src="docs/screenshots/dark/more.png" width="250" alt="More — Dark"> |
-| <img src="docs/screenshots/light/settings.png" width="250" alt="Appearance and settings — Light"> | <img src="docs/screenshots/dark/settings.png" width="250" alt="Appearance and settings — Dark"> |
+| <img src="assets/screenshots/light/more.png" width="250" alt="More — Light"> | <img src="assets/screenshots/dark/more.png" width="250" alt="More — Dark"> |
+| <img src="assets/screenshots/light/settings.png" width="250" alt="Appearance and settings — Light"> | <img src="assets/screenshots/dark/settings.png" width="250" alt="Appearance and settings — Dark"> |
 
 ---
 
