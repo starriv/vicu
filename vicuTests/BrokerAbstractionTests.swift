@@ -597,6 +597,23 @@ final class BrokerAbstractionTests: XCTestCase {
         } catch let error as VicuServerError {
             XCTAssertEqual(error.statusCode, 503)
         }
+
+        // 4) An empty-but-successful bars response (pre-open, holiday) is not a failure,
+        //    even when GetQuotes fails: the page still renders asset metadata.
+        await transport.setResponse(
+            forPathSuffix: APIPaths.VicuServer.Market.getCandlesticks,
+            statusCode: 200,
+            json: #"{"candlesticks":[]}"#
+        )
+        let emptyBars = try await marketClient.fetchAssetDetail(symbol: "SPY", range: .oneDay, feed: .iex)
+        XCTAssertEqual(emptyBars.asset.symbol, "SPY")
+        XCTAssertNil(emptyBars.stockSnapshot)
+        XCTAssertTrue(emptyBars.bars.isEmpty)
+
+        // 5) Most-active discovery keeps the curated list when GetQuotes fails.
+        let mostActive = try await marketClient.fetchMostActiveMarketSymbols(top: 5, sort: .volume)
+        XCTAssertEqual(mostActive.count, 5)
+        XCTAssertTrue(mostActive.allSatisfy { $0.price == nil })
     }
 }
 

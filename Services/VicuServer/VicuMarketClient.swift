@@ -244,8 +244,11 @@ struct VicuMarketClient: VicuMarketServicing {
             barsError = error
         }
 
-        if quote == nil, bars.isEmpty, let failure = barsError ?? quoteError {
-            throw failure
+        // Fail only when the bars request itself failed and no quote is available.
+        // An empty-but-successful bars response (pre-open, holiday) still renders
+        // the asset metadata instead of an error.
+        if quote == nil, let barsError {
+            throw barsError
         }
 
         let stockSnapshot = quote?.toAlpacaStockSnapshot()
@@ -497,7 +500,16 @@ struct VicuMarketClient: VicuMarketServicing {
 
     func fetchMostActiveMarketSymbols(top: Int, sort: MarketMostActiveSort) async throws -> [MarketActiveSymbol] {
         let entries = Array(Self.curatedCatalog.prefix(min(max(top, 1), Self.curatedCatalog.count)))
-        let quotesBySymbol = try await getQuotesBySymbol(entries.map(\.symbol))
+        // The ranking source is the local curated catalog, so a quote failure only
+        // drops prices/volume; the discovery list itself stays usable.
+        let quotesBySymbol: [String: VicuStockQuoteDTO]
+        do {
+            quotesBySymbol = try await getQuotesBySymbol(entries.map(\.symbol))
+        } catch where error.isRequestCancellation {
+            throw error
+        } catch {
+            quotesBySymbol = [:]
+        }
         let items = entries.map { entry in
             Self.toMarketActiveSymbol(
                 symbol: entry.symbol,
