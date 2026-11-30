@@ -579,6 +579,7 @@ private struct AlpacaCredentialConfigurationView: View {
     @State private var isRemoveCredentialsConfirmationPresented = false
     @State private var pendingConnectEnvironment: TradeEnvironment?
     @State private var isAuthorizationDisclosurePresented = false
+    @State private var pendingLinkDisclosureEnvironment: TradeEnvironment?
     @State private var activeAlert: ActiveAlert?
     @State private var activeSessionAction: SessionAction?
     @State private var identitySwitchFeedbackTrigger = 0
@@ -727,6 +728,16 @@ private struct AlpacaCredentialConfigurationView: View {
                 onDeny: {},
                 onAllow: {
                     connectViaAlpacaOAuth()
+                }
+            )
+        }
+        .sheet(item: $pendingLinkDisclosureEnvironment) { target in
+            AlpacaAuthorizationDisclosureSheet(
+                onDeny: {},
+                onAllow: {
+                    Task {
+                        await linkAccount(environment: target)
+                    }
                 }
             )
         }
@@ -882,9 +893,7 @@ private struct AlpacaCredentialConfigurationView: View {
                         if app.hasDirectCredentials || app.expiredOAuthIdentity != nil || app.mismatchedOAuthIdentity != nil {
                             app.presentOAuthUpgradeSheet(reason: reason)
                         } else {
-                            Task {
-                                await linkAccount(environment: app.environment)
-                            }
+                            pendingLinkDisclosureEnvironment = app.environment
                         }
                     } label: {
                         HStack(spacing: 10) {
