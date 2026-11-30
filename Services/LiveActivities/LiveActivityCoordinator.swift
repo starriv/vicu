@@ -240,6 +240,20 @@ final class LiveActivityCoordinator {
             lastMarketOverviewFetch = Date()
             snapshot = try? await app.fetchMarketOverview()
         }
+        if snapshot == nil, app.activeAccountContext?.isVicuManaged == true {
+            // The managed route's session schedule is synthesized locally, so the
+            // session card must not depend on quotes being available.
+            let schedule = VicuMarketClient.synthesizedMarketSchedule(now: Date())
+            snapshot = MarketOverview(
+                clock: schedule.clock,
+                calendar: schedule.calendar,
+                overnightCalendar: [],
+                indexQuotes: [],
+                gainers: [],
+                losers: [],
+                mostActive: []
+            )
+        }
 
         guard let snapshot else {
             return
