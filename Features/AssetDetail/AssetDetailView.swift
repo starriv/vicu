@@ -3,11 +3,9 @@ import SwiftUI
 struct AssetDetailView: View {
     @Environment(AppModel.self) private var app
     @Environment(AppToastCenter.self) private var toastCenter
-    @Environment(\.dismiss) private var dismiss
 
     @State private var store: AssetDetailStore
     @State private var scrollChrome = AssetDetailScrollChromeState()
-    @State private var hasPerformedInitialScroll = false
     @State private var showsQuoteHistory = false
     @State private var showsNews = false
     @State private var showsOptions = false
@@ -23,67 +21,61 @@ struct AssetDetailView: View {
     }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    Color.clear
-                        .frame(height: 0)
-                        .id(Self.topAnchorID)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                AssetIdentityHeader(store: store)
 
-                    AssetIdentityHeader(store: store)
+                AssetDetailMarketDataContent(
+                    store: store,
+                    showQuoteHistory: { showsQuoteHistory = true },
+                    showOptions: { showsOptions = true },
+                    sharePosition: { position in
+                        positionSharePayload = AssetPositionSharePayload(
+                            symbol: store.symbol,
+                            displayName: store.displayName,
+                            exchange: store.exchangeText,
+                            position: position
+                        )
+                    }
+                )
 
-                    AssetDetailMarketDataContent(
-                        store: store,
-                        showQuoteHistory: { showsQuoteHistory = true },
-                        showOptions: { showsOptions = true },
-                        sharePosition: { position in
-                            positionSharePayload = AssetPositionSharePayload(
-                                symbol: store.symbol,
-                                displayName: store.displayName,
-                                exchange: store.exchangeText,
-                                position: position
-                            )
-                        }
-                    )
-
-                    AssetDetailTradeBarBottomSpacer(store: store)
-                }
-                .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
-                .padding(.top, AppTheme.Spacing.pageTop)
-                .padding(.bottom, AppTheme.Spacing.pageBottom)
+                AssetDetailTradeBarBottomSpacer(store: store)
             }
-            .onScrollPhaseChange { _, newPhase in
-                scrollChrome.updateScrollPhase(newPhase)
-            }
-            .onScrollGeometryChange(for: AssetDetailScrollMetrics.self) { geometry in
-                AssetDetailScrollMetrics(geometry: geometry)
-            } action: { _, metrics in
-                scrollChrome.update(metrics: metrics)
-            }
-            .onAppear {
-                scrollChrome.reset()
-                if !hasPerformedInitialScroll {
-                    hasPerformedInitialScroll = true
-                    proxy.scrollTo(Self.topAnchorID, anchor: .top)
-                }
-            }
+            .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
+            .padding(.top, AppTheme.Spacing.pageTop)
+            .padding(.bottom, AppTheme.Spacing.pageBottom)
+        }
+        .onScrollPhaseChange { _, newPhase in
+            scrollChrome.updateScrollPhase(newPhase)
+        }
+        .onScrollGeometryChange(for: AssetDetailScrollMetrics.self) { geometry in
+            AssetDetailScrollMetrics(geometry: geometry)
+        } action: { _, metrics in
+            scrollChrome.update(metrics: metrics)
+        }
+        .onAppear {
+            scrollChrome.reset()
         }
         .background(Color(.systemBackground).ignoresSafeArea())
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(true)
-        .toolbar(.hidden, for: .navigationBar)
-        .toolbarBackground(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
-        .restoreInteractivePopGesture()
-        .safeAreaInset(edge: .top, spacing: 0) {
-            AssetDetailHeaderContainer(
-                store: store,
-                scrollChrome: scrollChrome,
-                isPreparingShare: isPreparingAssetShare,
-                dismiss: { dismiss() },
-                share: prepareAssetShare
-            )
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                AssetDetailNavPrincipalView(
+                    store: store,
+                    scrollChrome: scrollChrome
+                )
+            }
+
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                AssetDetailShareToolbarButton(
+                    isPreparingShare: isPreparingAssetShare,
+                    action: prepareAssetShare
+                )
+
+                AssetDetailFavoriteToolbarButton(symbol: store.symbol)
+            }
         }
         .overlay(alignment: .bottom) {
             AssetDetailTradeBarContainer(
@@ -160,7 +152,6 @@ struct AssetDetailView: View {
         }
     }
 
-    private static let topAnchorID = "asset-detail-top"
     private static let newsSheetCompactFraction = 0.67
 
     private func showSubmittedOrder(_: AlpacaOrder) {
