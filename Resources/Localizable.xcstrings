@@ -1,129 +1,6 @@
 {
   "sourceLanguage": "en",
   "strings": {
-    "": {},
-    "$": {},
-    "$0.00": {},
-    "%@  %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "%1$@  %2$@"
-          }
-        }
-      }
-    },
-    "%@  %@  %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "%1$@  %2$@  %3$@"
-          }
-        }
-      }
-    },
-    "%@ %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "%1$@ %2$@"
-          }
-        }
-      }
-    },
-    "%@ News": {},
-    "%@ Options": {},
-    "%lld": {},
-    "%lld / %lld": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "%1$lld / %2$lld"
-          }
-        }
-      }
-    },
-    "%lld available": {},
-    "%lld quotes": {},
-    "(%@)": {},
-    ".": {},
-    "@Vicu": {},
-    "Add alert": {},
-    "All expirations": {},
-    "Asset data unavailable": {},
-    "Bid size %@, ask size %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "Bid size %1$@, ask size %2$@"
-          }
-        }
-      }
-    },
-    "Chart style": {},
-    "Close": {},
-    "Delayed": {},
-    "Delayed quotes": {},
-    "Done": {},
-    "Floor": {},
-    "High": {},
-    "Indicative quote": {},
-    "Latest quote": {},
-    "Limit Price": {},
-    "Loading news": {},
-    "Low": {},
-    "More": {},
-    "More actions": {},
-    "News": {},
-    "No %@ contracts were returned for %@.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "new",
-            "value": "No %1$@ contracts were returned for %2$@."
-          }
-        }
-      }
-    },
-    "No data": {},
-    "No news": {},
-    "No options": {},
-    "No quote history": {},
-    "No recent %@ headlines.": {},
-    "No recent delayed option trades were returned for this range.": {},
-    "No trades": {},
-    "Open": {},
-    "Opens options": {},
-    "Option Order": {},
-    "Option quotes and trades are delayed.": {},
-    "Options": {},
-    "Options quotes are delayed": {},
-    "Orders": {},
-    "Point": {},
-    "Portfolio chart data": {},
-    "Price": {},
-    "Quote history": {},
-    "Quote range": {},
-    "Quote stream": {},
-    "Review Option Order": {},
-    "Selected": {},
-    "Selected Point": {},
-    "Selected Price": {},
-    "Selected Value": {},
-    "Spread": {},
-    "Spread %@": {},
-    "Spread flow": {},
-    "This %@ order will be submitted as a DAY limit option order.": {},
-    "Time": {},
-    "Trading capabilities": {},
-    "Type": {},
-    "Updated %@": {},
-    "Value": {},
     "account.buying_power": {
       "localizations": {
         "en": {
@@ -285,7 +162,7 @@
       }
     },
     "account_activity.kind.corporate_action": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -302,7 +179,7 @@
       }
     },
     "account_activity.kind.dividend": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -319,7 +196,7 @@
       }
     },
     "account_activity.kind.fee": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -336,7 +213,7 @@
       }
     },
     "account_activity.kind.option_event": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -353,7 +230,7 @@
       }
     },
     "account_activity.kind.trade_fill": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -370,7 +247,7 @@
       }
     },
     "account_activity.kind.transfer": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -835,7 +712,7 @@
       }
     },
     "account_detail.no": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1172,7 +1049,7 @@
       }
     },
     "account_detail.yes": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1188,76 +1065,8 @@
         }
       }
     },
-    "activity_notification.body.amount_format": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ posted. Net %@."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 已入账，净额 %@。"
-          }
-        }
-      }
-    },
-    "activity_notification.body.generic_format": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ posted."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 已入账。"
-          }
-        }
-      }
-    },
-    "activity_notification.body.subject_amount_format": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@: %@. Net %@."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@：%@，净额 %@。"
-          }
-        }
-      }
-    },
-    "activity_notification.body.subject_format": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@: %@."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@：%@。"
-          }
-        }
-      }
-    },
     "activity_notification.kind.generic": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1273,110 +1082,8 @@
         }
       }
     },
-    "activity_notification.order_submitted.body_format": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ %@ of %@ · %@ order"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ %@ %@ · %@"
-          }
-        }
-      }
-    },
-    "activity_notification.order_submitted.quantity_size_format": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ shares"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 股"
-          }
-        }
-      }
-    },
-    "activity_notification.order_submitted.title": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Order sent"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "订单已发送"
-          }
-        }
-      }
-    },
-    "activity_notification.title": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alpaca activity"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alpaca 账户活动"
-          }
-        }
-      }
-    },
-    "activity_notification.trade_event.body_format": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ %@ of %@ · %@ order%@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ %@ %@ · %@%@"
-          }
-        }
-      }
-    },
-    "activity_notification.trade_event.price_suffix_format": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " @ %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": " @ %@"
-          }
-        }
-      }
-    },
     "activity_notification.trade_event.status.accepted": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1393,7 +1100,7 @@
       }
     },
     "activity_notification.trade_event.status.accepted_for_bidding": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1410,7 +1117,7 @@
       }
     },
     "activity_notification.trade_event.status.calculated": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1427,7 +1134,7 @@
       }
     },
     "activity_notification.trade_event.status.canceled": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1444,7 +1151,7 @@
       }
     },
     "activity_notification.trade_event.status.done_for_day": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1461,7 +1168,7 @@
       }
     },
     "activity_notification.trade_event.status.expired": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1478,7 +1185,7 @@
       }
     },
     "activity_notification.trade_event.status.fill": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1495,7 +1202,7 @@
       }
     },
     "activity_notification.trade_event.status.new": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1512,7 +1219,7 @@
       }
     },
     "activity_notification.trade_event.status.order_cancel_rejected": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1529,7 +1236,7 @@
       }
     },
     "activity_notification.trade_event.status.order_replace_rejected": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1546,7 +1253,7 @@
       }
     },
     "activity_notification.trade_event.status.partial_fill": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1563,7 +1270,7 @@
       }
     },
     "activity_notification.trade_event.status.pending_cancel": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1580,7 +1287,7 @@
       }
     },
     "activity_notification.trade_event.status.pending_new": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1597,7 +1304,7 @@
       }
     },
     "activity_notification.trade_event.status.pending_replace": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1614,7 +1321,7 @@
       }
     },
     "activity_notification.trade_event.status.rejected": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1631,7 +1338,7 @@
       }
     },
     "activity_notification.trade_event.status.replaced": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1648,7 +1355,7 @@
       }
     },
     "activity_notification.trade_event.status.stopped": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1665,7 +1372,7 @@
       }
     },
     "activity_notification.trade_event.status.suspended": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1682,7 +1389,7 @@
       }
     },
     "activity_notification.trade_event.status.trade_bust": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1699,7 +1406,7 @@
       }
     },
     "activity_notification.trade_event.status.trade_correct": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1711,23 +1418,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "成交更正"
-          }
-        }
-      }
-    },
-    "activity_notification.trade_event.title_format": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Order %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "订单%@"
           }
         }
       }
@@ -1991,22 +1681,6 @@
         }
       }
     },
-    "alpaca.connected_description": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Portfolio data will load from Alpaca."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "投资组合数据将从 Alpaca 加载。"
-          }
-        }
-      }
-    },
     "alpaca.connection": {
       "localizations": {
         "en": {
@@ -2121,22 +1795,6 @@
         }
       }
     },
-    "alpaca.last_message": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Last Message"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "最后消息"
-          }
-        }
-      }
-    },
     "alpaca.latency": {
       "localizations": {
         "en": {
@@ -2186,22 +1844,6 @@
         }
       }
     },
-    "alpaca.not_connected_description": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Save Alpaca credentials to load live account data."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存 Alpaca 凭证后加载真实账户数据。"
-          }
-        }
-      }
-    },
     "alpaca.oauth_continue": {
       "extractionState": "manual",
       "localizations": {
@@ -2215,22 +1857,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "前往 Alpaca 授权"
-          }
-        }
-      }
-    },
-    "alpaca.onboarding_description": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign in with your Alpaca API credentials."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用您的 Alpaca API 凭证登录。"
           }
         }
       }
@@ -2265,38 +1891,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "继续即表示同意[使用条款](https://vicu.trading/terms/)和[隐私政策](https://vicu.trading/privacy/)"
-          }
-        }
-      }
-    },
-    "alpaca.onboarding_paper_description": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign in with your Alpaca Paper Account credentials."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用 Alpaca 模拟账户 API 凭证登录。"
-          }
-        }
-      }
-    },
-    "alpaca.onboarding_saved_footer": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This saved key is required before the app can continue."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "App 继续使用前需要一组可用的已保存 Key。"
           }
         }
       }
@@ -2576,38 +2170,6 @@
         }
       }
     },
-    "alpaca.switch_to_live": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Switch to Live"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "切换至真实账户"
-          }
-        }
-      }
-    },
-    "alpaca.switch_to_paper": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Switch to Paper"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "切换至模拟账户"
-          }
-        }
-      }
-    },
     "alpaca.test_connection": {
       "localizations": {
         "en": {
@@ -2705,7 +2267,7 @@
       }
     },
     "api.cancelled": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2722,7 +2284,7 @@
       }
     },
     "api.decoding_failed_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2739,7 +2301,7 @@
       }
     },
     "api.empty_response": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2756,7 +2318,7 @@
       }
     },
     "api.error.credentials_rejected": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2773,7 +2335,7 @@
       }
     },
     "api.error.network_request_failed": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2790,7 +2352,7 @@
       }
     },
     "api.error.network_unavailable": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2807,7 +2369,7 @@
       }
     },
     "api.error.permission_denied": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2824,7 +2386,7 @@
       }
     },
     "api.error.rate_limited": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2841,7 +2403,7 @@
       }
     },
     "api.error.request_rejected": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2858,7 +2420,7 @@
       }
     },
     "api.error.resource_unavailable": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2875,7 +2437,7 @@
       }
     },
     "api.error.service_unavailable": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2892,7 +2454,7 @@
       }
     },
     "api.error.timeout": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2909,7 +2471,7 @@
       }
     },
     "api.error.unexpected": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2926,7 +2488,7 @@
       }
     },
     "api.invalid_response": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2943,7 +2505,7 @@
       }
     },
     "api.invalid_url": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2960,7 +2522,7 @@
       }
     },
     "api.request_failed_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2977,7 +2539,7 @@
       }
     },
     "api.transport_failed_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2989,6 +2551,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "网络请求失败：%@"
+          }
+        }
+      }
+    },
+    "asset_detail.capabilities.available_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld available"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支持 %lld 项"
+          }
+        }
+      }
+    },
+    "asset_detail.capabilities.opens_options_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens options"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开期权链"
+          }
+        }
+      }
+    },
+    "asset_detail.capabilities.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trading capabilities"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "交易能力"
           }
         }
       }
@@ -3121,6 +2734,23 @@
         }
       }
     },
+    "asset_detail.l1.bid_ask_size_accessibility_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bid size %@, ask size %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "买盘数量 %@，卖盘数量 %@"
+          }
+        }
+      }
+    },
     "asset_detail.l1.indicative_quote": {
       "extractionState": "manual",
       "localizations": {
@@ -3217,6 +2847,295 @@
           "stringUnit": {
             "state": "translated",
             "value": "资讯"
+          }
+        }
+      }
+    },
+    "asset_detail.news.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading news"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加载资讯"
+          }
+        }
+      }
+    },
+    "asset_detail.news.title_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ News"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 资讯"
+          }
+        }
+      }
+    },
+    "asset_detail.option_detail.delayed_notice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Option quotes and trades are delayed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "期权报价与成交数据存在延迟。"
+          }
+        }
+      }
+    },
+    "asset_detail.option_detail.updated_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updated %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新于 %@"
+          }
+        }
+      }
+    },
+    "asset_detail.options.all_expirations": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All expirations"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部到期日"
+          }
+        }
+      }
+    },
+    "asset_detail.options.delayed_quotes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delayed quotes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "延迟报价"
+          }
+        }
+      }
+    },
+    "asset_detail.options.delayed_quotes_accessibility": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Options quotes are delayed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "期权报价存在延迟"
+          }
+        }
+      }
+    },
+    "asset_detail.options.more": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多"
+          }
+        }
+      }
+    },
+    "asset_detail.options.title_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ Options"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 期权"
+          }
+        }
+      }
+    },
+    "asset_detail.options.type": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "类型"
+          }
+        }
+      }
+    },
+    "asset_detail.quote_history.latest_quote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latest quote"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最新报价"
+          }
+        }
+      }
+    },
+    "asset_detail.quote_history.no_history": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No quote history"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无报价历史"
+          }
+        }
+      }
+    },
+    "asset_detail.quote_history.quotes_count_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld quotes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 条报价"
+          }
+        }
+      }
+    },
+    "asset_detail.quote_history.range": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quote range"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "时间范围"
+          }
+        }
+      }
+    },
+    "asset_detail.quote_history.spread_flow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spread flow"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "价差走势"
+          }
+        }
+      }
+    },
+    "asset_detail.quote_history.stream": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quote stream"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "报价明细"
+          }
+        }
+      }
+    },
+    "asset_detail.quote_history.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quote history"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "报价历史"
           }
         }
       }
@@ -3336,23 +3255,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "上一常规交易时段"
-          }
-        }
-      }
-    },
-    "asset_detail.status_sheet.closed_footnote": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "US equity markets are currently closed. The 1D chart displays the most recent completed regular trading session in neutral gray."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "美股当前处于休市状态，分时图以中性灰色展示最近一个已完成常规交易时段的走势。"
           }
         }
       }
@@ -3527,24 +3429,8 @@
         }
       }
     },
-    "asset_position_share.done": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Done"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "完成"
-          }
-        }
-      }
-    },
     "asset_position_share.entry_price": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3577,7 +3463,7 @@
       }
     },
     "asset_position_share.latest_price": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3594,7 +3480,7 @@
       }
     },
     "asset_position_share.ok": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3611,7 +3497,7 @@
       }
     },
     "asset_position_share.open_settings": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3628,7 +3514,7 @@
       }
     },
     "asset_position_share.photo_access_needed.message": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3645,7 +3531,7 @@
       }
     },
     "asset_position_share.photo_access_needed.title": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3662,7 +3548,7 @@
       }
     },
     "asset_position_share.photo_access_off.message": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3679,7 +3565,7 @@
       }
     },
     "asset_position_share.photo_access_off.title": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3696,7 +3582,7 @@
       }
     },
     "asset_position_share.photo_access_restricted.message": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3713,7 +3599,7 @@
       }
     },
     "asset_position_share.photo_access_restricted.title": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3746,7 +3632,7 @@
       }
     },
     "asset_position_share.prepare_failed": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3763,7 +3649,7 @@
       }
     },
     "asset_position_share.preparing_image": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3796,7 +3682,7 @@
       }
     },
     "asset_position_share.preview_title_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3813,7 +3699,7 @@
       }
     },
     "asset_position_share.save": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3830,7 +3716,7 @@
       }
     },
     "asset_position_share.save_failed": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3847,7 +3733,7 @@
       }
     },
     "asset_position_share.saved": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3864,7 +3750,7 @@
       }
     },
     "asset_position_share.saving": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3881,7 +3767,7 @@
       }
     },
     "asset_position_share.share": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3914,7 +3800,7 @@
       }
     },
     "asset_share.high": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3931,7 +3817,7 @@
       }
     },
     "asset_share.low": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3948,7 +3834,7 @@
       }
     },
     "asset_share.market_snapshot": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3965,7 +3851,7 @@
       }
     },
     "asset_share.open": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3998,7 +3884,7 @@
       }
     },
     "asset_share.preview_title_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4031,7 +3917,7 @@
       }
     },
     "asset_share.volume": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4455,23 +4341,6 @@
         }
       }
     },
-    "chart.trade_markers.section": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chart"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "图表"
-          }
-        }
-      }
-    },
     "chart.trade_markers.title": {
       "extractionState": "manual",
       "localizations": {
@@ -4554,7 +4423,7 @@
       }
     },
     "common.copied_to_clipboard": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4635,7 +4504,7 @@
       }
     },
     "common.no_response_body": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4716,7 +4585,7 @@
       }
     },
     "credentials.api_key_required": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4733,7 +4602,7 @@
       }
     },
     "credentials.connected_description": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4750,7 +4619,7 @@
       }
     },
     "credentials.connected_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4767,7 +4636,7 @@
       }
     },
     "credentials.failed_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4800,7 +4669,7 @@
       }
     },
     "credentials.not_connected_description": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4817,7 +4686,7 @@
       }
     },
     "credentials.test_required": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4834,7 +4703,7 @@
       }
     },
     "credentials.testing_description": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4851,7 +4720,7 @@
       }
     },
     "credentials.testing_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4868,7 +4737,7 @@
       }
     },
     "credentials.untested_description": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4885,7 +4754,7 @@
       }
     },
     "credentials.untested_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4902,7 +4771,7 @@
       }
     },
     "credentials.verified_description": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4919,7 +4788,7 @@
       }
     },
     "credentials.verified_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -5287,38 +5156,6 @@
         }
       }
     },
-    "home_ai.actions.section_title": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI Action Plan"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI 策略建议"
-          }
-        }
-      }
-    },
-    "home_ai.ask_ai_button": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ask AI"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "问 AI"
-          }
-        }
-      }
-    },
     "home_ai.ask_placeholder": {
       "localizations": {
         "en": {
@@ -5331,54 +5168,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "问 AI 风险、再平衡或任意持仓…"
-          }
-        }
-      }
-    },
-    "home_ai.attribution.top_contributors": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Top Contributors"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "主要盈利贡献"
-          }
-        }
-      }
-    },
-    "home_ai.attribution.top_detractors": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Top Detractors"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "主要拖累持仓"
-          }
-        }
-      }
-    },
-    "home_ai.attribution.total_unrealized_pl": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unrealized P/L"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "累计浮动盈亏"
           }
         }
       }
@@ -5623,22 +5412,6 @@
         }
       }
     },
-    "home_ai.briefing.title": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI Portfolio Brief"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI 组合诊断"
-          }
-        }
-      }
-    },
     "home_ai.briefing.top_holding_format": {
       "localizations": {
         "en": {
@@ -5783,22 +5556,6 @@
         }
       }
     },
-    "home_ai.copilot.reply.rebalance_format": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ is your largest position at %2$@ weight, giving a diversification score of %3$d/100. Trimming roughly %4$@ would align it closer to a 25%% single-position ceiling."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ 是你的第一大重仓（占比 %2$@），当前分散度评分 %3$d/100。若减仓约 %4$@，可将其权重收敛至 25%% 左右的稳健单票上限。"
-          }
-        }
-      }
-    },
     "home_ai.copilot.title": {
       "localizations": {
         "en": {
@@ -5939,102 +5696,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "部分止盈/减仓 %@"
-          }
-        }
-      }
-    },
-    "home_ai.engine_badge": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quant Engine"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "量化引擎"
-          }
-        }
-      }
-    },
-    "home_ai.grade.at_risk": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Elevated Risk"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "风险偏高"
-          }
-        }
-      }
-    },
-    "home_ai.grade.balanced": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Balanced Posture"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "均衡配置"
-          }
-        }
-      }
-    },
-    "home_ai.grade.caution": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Needs Attention"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "需要关注"
-          }
-        }
-      }
-    },
-    "home_ai.grade.empty": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Awaiting Portfolio Data"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "等待组合数据"
-          }
-        }
-      }
-    },
-    "home_ai.grade.strong": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Strong Structure"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "结构稳健"
           }
         }
       }
@@ -6407,22 +6068,6 @@
         }
       }
     },
-    "home_ai.structure.section_title": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Portfolio Structure"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "组合结构"
-          }
-        }
-      }
-    },
     "home_ai.structure.tab.allocation": {
       "localizations": {
         "en": {
@@ -6435,54 +6080,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "资产配置"
-          }
-        }
-      }
-    },
-    "home_ai.structure.tab.attribution": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Attribution"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "归因"
-          }
-        }
-      }
-    },
-    "home_ai.structure.tab.liquidity": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Liquidity"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "资金"
-          }
-        }
-      }
-    },
-    "home_ai.structure.view_full_account": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Full Account & Margin Details"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "查看完整账户与保证金明细"
           }
         }
       }
@@ -7303,38 +6900,6 @@
         }
       }
     },
-    "markets.category.crypto": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Crypto"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "加密货币"
-          }
-        }
-      }
-    },
-    "markets.category.equity": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Equity"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "股票"
-          }
-        }
-      }
-    },
     "markets.category.etf": {
       "localizations": {
         "en": {
@@ -7363,38 +6928,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "休市"
-          }
-        }
-      }
-    },
-    "markets.connect_alpaca": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connect Alpaca"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "连接 Alpaca"
-          }
-        }
-      }
-    },
-    "markets.credential_required": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Market data requires your Alpaca API credentials."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "市场数据需要你的 Alpaca API 凭证。"
           }
         }
       }
@@ -7442,7 +6975,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Favorites"
+            "value": "收藏"
           }
         }
       }
@@ -7527,22 +7060,6 @@
         }
       }
     },
-    "markets.loading_data": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Loading market data"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在加载市场数据"
-          }
-        }
-      }
-    },
     "markets.market_closed": {
       "localizations": {
         "en": {
@@ -7555,22 +7072,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "市场休市"
-          }
-        }
-      }
-    },
-    "markets.most_active": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Most Active"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "最活跃"
           }
         }
       }
@@ -7619,54 +7120,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "暂无活跃度数据"
-          }
-        }
-      }
-    },
-    "markets.no_favorites": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No favorites yet"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "暂无 Favorites"
-          }
-        }
-      }
-    },
-    "markets.no_favorites_description": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use Search to add symbols."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用搜索添加标的。"
-          }
-        }
-      }
-    },
-    "markets.no_screener_data": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No screener data available"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "暂无筛选数据"
           }
         }
       }
@@ -7831,38 +7284,6 @@
         }
       }
     },
-    "markets.search_placeholder": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Symbol or company name"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "股票代码或公司名称"
-          }
-        }
-      }
-    },
-    "markets.search_popular_subtitle": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Most active today"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "今日活跃标的"
-          }
-        }
-      }
-    },
     "markets.search_popular_subtitle.trades": {
       "localizations": {
         "en": {
@@ -7895,54 +7316,6 @@
         }
       }
     },
-    "markets.search_popular_title": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Most Active"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "热门交易"
-          }
-        }
-      }
-    },
-    "markets.search_popular_unavailable": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Popular symbols unavailable"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "热门标的暂不可用"
-          }
-        }
-      }
-    },
-    "markets.search_symbols": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Search symbols"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "搜索标的"
-          }
-        }
-      }
-    },
     "markets.search_title": {
       "localizations": {
         "en": {
@@ -7955,22 +7328,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "搜索"
-          }
-        }
-      }
-    },
-    "markets.searching": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Searching"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "搜索中"
           }
         }
       }
@@ -8023,38 +7380,6 @@
         }
       }
     },
-    "markets.status": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Market Status"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "市场状态"
-          }
-        }
-      }
-    },
-    "markets.timestamp_unavailable": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Timestamp unavailable"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "时间戳不可用"
-          }
-        }
-      }
-    },
     "markets.title": {
       "localizations": {
         "en": {
@@ -8067,38 +7392,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "市场"
-          }
-        }
-      }
-    },
-    "markets.top_gainers": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Top Gainers"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "涨幅榜"
-          }
-        }
-      }
-    },
-    "markets.top_losers": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Top Losers"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "跌幅榜"
           }
         }
       }
@@ -8152,7 +7445,7 @@
       }
     },
     "more.alpaca.title": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8200,25 +7493,8 @@
         }
       }
     },
-    "more.notifications.subtitle": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Order alerts and account activity"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "订单提醒与账户活动"
-          }
-        }
-      }
-    },
     "more.notifications.title": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8230,108 +7506,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "通知"
-          }
-        }
-      }
-    },
-    "more.orders.subtitle": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Order history and status"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "订单历史和状态"
-          }
-        }
-      }
-    },
-    "more.orders.title": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Orders"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "订单"
-          }
-        }
-      }
-    },
-    "more.risk.kill_switch_active": {
-      "extractionState": "stale",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "熔断开关已启用"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kill switch enabled"
-          }
-        }
-      }
-    },
-    "more.risk.live_trading_locked": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live Account trading locked"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "真实账户交易已锁定"
-          }
-        }
-      }
-    },
-    "more.risk.static_checks_enabled": {
-      "extractionState": "stale",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "静态风控检查已启用"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Static risk checks enabled"
-          }
-        }
-      }
-    },
-    "more.risk.title": {
-      "extractionState": "stale",
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "风控"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Risk Controls"
           }
         }
       }
@@ -8368,25 +7542,8 @@
         }
       }
     },
-    "more.settings.subtitle_format": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Theme: %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "主题：%@"
-          }
-        }
-      }
-    },
     "more.settings.title": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8466,6 +7623,40 @@
         }
       }
     },
+    "notifications.permission_denied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications are turned off in iOS Settings."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统通知权限已关闭，请前往「设置」开启。"
+          }
+        }
+      }
+    },
+    "notifications.preview": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notification Preview"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通知样式预览"
+          }
+        }
+      }
+    },
     "notifications.title": {
       "localizations": {
         "en": {
@@ -8515,7 +7706,7 @@
       }
     },
     "order.error.conflicting_size": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8532,7 +7723,7 @@
       }
     },
     "order.error.extended_hours_requires_limit_day_or_gtc": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8549,7 +7740,7 @@
       }
     },
     "order.error.invalid_limit_price": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8566,7 +7757,7 @@
       }
     },
     "order.error.invalid_limit_price_increment": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8583,7 +7774,7 @@
       }
     },
     "order.error.invalid_notional": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8600,7 +7791,7 @@
       }
     },
     "order.error.invalid_quantity": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8617,7 +7808,7 @@
       }
     },
     "order.error.invalid_quantity_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8702,7 +7893,7 @@
       }
     },
     "order.error.missing_limit_price": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8719,7 +7910,7 @@
       }
     },
     "order.error.missing_size": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8736,7 +7927,7 @@
       }
     },
     "order.error.missing_symbol": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8770,7 +7961,7 @@
       }
     },
     "order.error.notional_requires_day": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8923,7 +8114,7 @@
       }
     },
     "order.side.buy": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8940,7 +8131,7 @@
       }
     },
     "order.side.sell": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8957,7 +8148,7 @@
       }
     },
     "order.type.limit": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8974,7 +8165,7 @@
       }
     },
     "order.type.market": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8991,7 +8182,7 @@
       }
     },
     "orders.action.cancel": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9008,7 +8199,7 @@
       }
     },
     "orders.action.menu": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9025,7 +8216,7 @@
       }
     },
     "orders.action.replace_price": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9042,7 +8233,7 @@
       }
     },
     "orders.action.save_price": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9058,75 +8249,8 @@
         }
       }
     },
-    "orders.cancel.confirm.message_format": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cancel the %@ order?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "确认取消 %@ 订单？"
-          }
-        }
-      }
-    },
-    "orders.cancel.confirm.title": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cancel Order?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "取消订单？"
-          }
-        }
-      }
-    },
-    "orders.cancel.sheet.hold_action": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hold to Cancel"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "长按取消订单"
-          }
-        }
-      }
-    },
-    "orders.cancel.sheet.hold_progress": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keep Holding"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "继续按住"
-          }
-        }
-      }
-    },
     "orders.cancel.sheet.hold_submitting": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9143,7 +8267,7 @@
       }
     },
     "orders.cancel.sheet.title": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9172,22 +8296,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "更多信息"
-          }
-        }
-      }
-    },
-    "orders.detail.asset": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Asset"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "标的"
           }
         }
       }
@@ -9425,22 +8533,6 @@
         }
       }
     },
-    "orders.detail.duration": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Duration"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "期限"
-          }
-        }
-      }
-    },
     "orders.detail.error_title": {
       "localizations": {
         "en": {
@@ -9453,22 +8545,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "详情刷新失败"
-          }
-        }
-      }
-    },
-    "orders.detail.execution": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Execution"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "执行"
           }
         }
       }
@@ -9537,54 +8613,6 @@
         }
       }
     },
-    "orders.detail.fill_details": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fill Details"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "成交明细"
-          }
-        }
-      }
-    },
-    "orders.detail.fill_price": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fill Price"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "成交价格"
-          }
-        }
-      }
-    },
-    "orders.detail.fill_time": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fill Time"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "成交时间"
-          }
-        }
-      }
-    },
     "orders.detail.filled_amount": {
       "extractionState": "manual",
       "localizations": {
@@ -9618,39 +8646,6 @@
         }
       }
     },
-    "orders.detail.filled_average_price": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Average Fill Price"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "平均成交价"
-          }
-        }
-      }
-    },
-    "orders.detail.filled_progress_format": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ / %@ filled"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ / %@ 已成交"
-          }
-        }
-      }
-    },
     "orders.detail.filled_quantity": {
       "extractionState": "manual",
       "localizations": {
@@ -9664,22 +8659,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "成交数量"
-          }
-        }
-      }
-    },
-    "orders.detail.filled_quantity_average_price": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filled Qty / Avg Price"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "成交数量/均价"
           }
         }
       }
@@ -9801,38 +8780,6 @@
         }
       }
     },
-    "orders.detail.metadata": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Metadata"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "元数据"
-          }
-        }
-      }
-    },
-    "orders.detail.name_code": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Name / Symbol"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "名称代码"
-          }
-        }
-      }
-    },
     "orders.detail.navigation_title": {
       "extractionState": "manual",
       "localizations": {
@@ -9851,7 +8798,7 @@
       }
     },
     "orders.detail.no": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9863,22 +8810,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "否"
-          }
-        }
-      }
-    },
-    "orders.detail.no_fill_details": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No fill details yet."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "暂无成交明细。"
           }
         }
       }
@@ -10034,55 +8965,6 @@
         }
       }
     },
-    "orders.detail.order_pl": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "P&L"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "盈亏"
-          }
-        }
-      }
-    },
-    "orders.detail.order_quantity_price": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Order Qty / Price"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "订单数量/价格"
-          }
-        }
-      }
-    },
-    "orders.detail.order_status": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Order Status"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "订单状态"
-          }
-        }
-      }
-    },
     "orders.detail.order_type": {
       "localizations": {
         "en": {
@@ -10100,7 +8982,7 @@
       }
     },
     "orders.detail.order_type.limit": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10117,7 +8999,7 @@
       }
     },
     "orders.detail.order_type.market": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10134,7 +9016,7 @@
       }
     },
     "orders.detail.order_type.stop": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10151,7 +9033,7 @@
       }
     },
     "orders.detail.order_type.stop_limit": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10168,7 +9050,7 @@
       }
     },
     "orders.detail.order_type.trailing_stop": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10180,22 +9062,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "跟踪止损单"
-          }
-        }
-      }
-    },
-    "orders.detail.placed_at": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Placed At"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "下单时间"
           }
         }
       }
@@ -10281,22 +9147,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "卖出开仓"
-          }
-        }
-      }
-    },
-    "orders.detail.price_conditions": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Price Conditions"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "价格条件"
           }
         }
       }
@@ -10434,7 +9284,7 @@
       }
     },
     "orders.detail.session.extended": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10451,7 +9301,7 @@
       }
     },
     "orders.detail.session.regular": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10484,7 +9334,7 @@
       }
     },
     "orders.detail.side.buy": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10501,7 +9351,7 @@
       }
     },
     "orders.detail.side.sell": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10550,7 +9400,7 @@
       }
     },
     "orders.detail.status.accepted": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10567,7 +9417,7 @@
       }
     },
     "orders.detail.status.canceled": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10584,7 +9434,7 @@
       }
     },
     "orders.detail.status.expired": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10601,7 +9451,7 @@
       }
     },
     "orders.detail.status.failed": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10618,7 +9468,7 @@
       }
     },
     "orders.detail.status.filled": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10652,7 +9502,7 @@
       }
     },
     "orders.detail.status.partially_filled": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10854,7 +9704,7 @@
       }
     },
     "orders.detail.time_in_force.cls": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10871,7 +9721,7 @@
       }
     },
     "orders.detail.time_in_force.day": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10888,7 +9738,7 @@
       }
     },
     "orders.detail.time_in_force.fok": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10905,7 +9755,7 @@
       }
     },
     "orders.detail.time_in_force.gtc": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10922,7 +9772,7 @@
       }
     },
     "orders.detail.time_in_force.ioc": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10939,7 +9789,7 @@
       }
     },
     "orders.detail.time_in_force.opg": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10955,24 +9805,8 @@
         }
       }
     },
-    "orders.detail.timeline": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Timeline"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "生命周期"
-          }
-        }
-      }
-    },
     "orders.detail.timezone.et": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -10984,38 +9818,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "(美东)"
-          }
-        }
-      }
-    },
-    "orders.detail.title": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Order Details"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "订单详情"
-          }
-        }
-      }
-    },
-    "orders.detail.trade_direction": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Side"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "交易方向"
           }
         }
       }
@@ -11086,7 +9888,7 @@
       }
     },
     "orders.detail.yes": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11135,7 +9937,7 @@
       }
     },
     "orders.error.invalid_price": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11152,7 +9954,7 @@
       }
     },
     "orders.error.not_cancelable": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11169,7 +9971,7 @@
       }
     },
     "orders.error.not_replaceable": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11186,7 +9988,7 @@
       }
     },
     "orders.extended_hours_tag": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11203,7 +10005,7 @@
       }
     },
     "orders.filter.active_count_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11220,7 +10022,7 @@
       }
     },
     "orders.filter.all": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11237,7 +10039,7 @@
       }
     },
     "orders.filter.all_symbols": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11269,25 +10071,8 @@
         }
       }
     },
-    "orders.filter.button": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filter"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "筛选"
-          }
-        }
-      }
-    },
     "orders.filter.canceled": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11320,7 +10105,7 @@
       }
     },
     "orders.filter.filled": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11353,7 +10138,7 @@
       }
     },
     "orders.filter.open": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11370,7 +10155,7 @@
       }
     },
     "orders.filter.other": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11402,22 +10187,6 @@
         }
       }
     },
-    "orders.filter.results": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Results"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "结果"
-          }
-        }
-      }
-    },
     "orders.filter.side": {
       "localizations": {
         "en": {
@@ -11435,7 +10204,7 @@
       }
     },
     "orders.filter.side.all": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11452,7 +10221,7 @@
       }
     },
     "orders.filter.side.buy": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11469,7 +10238,7 @@
       }
     },
     "orders.filter.side.sell": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11518,7 +10287,7 @@
       }
     },
     "orders.filter.symbol_no_matches": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11535,7 +10304,7 @@
       }
     },
     "orders.filter.symbol_search_placeholder": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11552,7 +10321,7 @@
       }
     },
     "orders.filter.symbol_selection_count_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11601,7 +10370,7 @@
       }
     },
     "orders.filter.time.all": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11618,7 +10387,7 @@
       }
     },
     "orders.filter.time.custom": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11635,7 +10404,7 @@
       }
     },
     "orders.filter.time.last_month": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11652,7 +10421,7 @@
       }
     },
     "orders.filter.time.last_three_months": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11669,7 +10438,7 @@
       }
     },
     "orders.filter.time.last_week": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11734,7 +10503,7 @@
       }
     },
     "orders.notional_prefix": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11766,24 +10535,8 @@
         }
       }
     },
-    "orders.price.symbol": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Symbol"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "标的"
-          }
-        }
-      }
-    },
     "orders.quantity_prefix": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11931,7 +10684,7 @@
       }
     },
     "orders.toast.cancel_requested_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11948,7 +10701,7 @@
       }
     },
     "orders.toast.price_replaced_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -11996,22 +10749,6 @@
         }
       }
     },
-    "portfolio.empty.connect_action": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connect"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "去连接"
-          }
-        }
-      }
-    },
     "portfolio.empty.connect_alpaca": {
       "localizations": {
         "en": {
@@ -12040,38 +10777,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "连接 Alpaca 后会同步账户净值和历史走势。"
-          }
-        }
-      }
-    },
-    "portfolio.empty.history_description": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your account is connected. History will appear here once Alpaca returns portfolio data."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "账户已连接，Alpaca 返回投资组合历史后会显示在这里。"
-          }
-        }
-      }
-    },
-    "portfolio.empty.no_history": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No history yet"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "还没有历史数据"
           }
         }
       }
@@ -12125,7 +10830,7 @@
       }
     },
     "portfolio.range.accessibility_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12141,56 +10846,8 @@
         }
       }
     },
-    "portfolio.refresh_accessibility": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Refresh portfolio"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "刷新投资组合"
-          }
-        }
-      }
-    },
-    "portfolio.title": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Portfolio"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "投资组合"
-          }
-        }
-      }
-    },
-    "portfolio.your_portfolio": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your Portfolio"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你的投资组合"
-          }
-        }
-      }
-    },
     "position.category.crypto.chip": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12207,7 +10864,7 @@
       }
     },
     "position.category.crypto.empty_title": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12224,7 +10881,7 @@
       }
     },
     "position.category.crypto.title": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12241,7 +10898,7 @@
       }
     },
     "position.category.etf.chip": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12258,7 +10915,7 @@
       }
     },
     "position.category.etf.empty_title": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12275,7 +10932,7 @@
       }
     },
     "position.category.etf.title": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12292,7 +10949,7 @@
       }
     },
     "position.category.option.chip": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12309,7 +10966,7 @@
       }
     },
     "position.category.option.empty_title": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12326,7 +10983,7 @@
       }
     },
     "position.category.option.title": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12343,7 +11000,7 @@
       }
     },
     "position.category.stock.chip": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12360,7 +11017,7 @@
       }
     },
     "position.category.stock.empty_title": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12377,7 +11034,7 @@
       }
     },
     "position.category.stock.title": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12522,7 +11179,7 @@
       }
     },
     "position_detail.close_action": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12539,7 +11196,7 @@
       }
     },
     "position_detail.close_confirm_action": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12556,7 +11213,7 @@
       }
     },
     "position_detail.close_sheet_message_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12573,7 +11230,7 @@
       }
     },
     "position_detail.close_sheet_title": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12590,7 +11247,7 @@
       }
     },
     "position_detail.close_submitted_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12607,7 +11264,7 @@
       }
     },
     "position_detail.close_unavailable": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12667,22 +11324,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "当前价格"
-          }
-        }
-      }
-    },
-    "position_detail.error_title": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Position refresh failed"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "持仓刷新失败"
           }
         }
       }
@@ -12800,7 +11441,7 @@
       }
     },
     "position_detail.long": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12833,7 +11474,7 @@
       }
     },
     "position_detail.no": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12866,7 +11507,7 @@
       }
     },
     "position_detail.not_found_description": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12947,7 +11588,7 @@
       }
     },
     "position_detail.quantity_unit.contract": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12964,7 +11605,7 @@
       }
     },
     "position_detail.quantity_unit.contracts": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12981,7 +11622,7 @@
       }
     },
     "position_detail.quantity_unit.share": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -12998,7 +11639,7 @@
       }
     },
     "position_detail.quantity_unit.shares": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13015,7 +11656,7 @@
       }
     },
     "position_detail.quantity_unit.unit": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13032,7 +11673,7 @@
       }
     },
     "position_detail.quantity_unit.units": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13065,7 +11706,7 @@
       }
     },
     "position_detail.short": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13194,7 +11835,7 @@
       }
     },
     "position_detail.yes": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13227,7 +11868,7 @@
       }
     },
     "positions.category.accessibility_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13436,7 +12077,7 @@
       }
     },
     "positions.view_all.accessibility_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13453,7 +12094,7 @@
       }
     },
     "positions_share.allocation": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13470,7 +12111,7 @@
       }
     },
     "positions_share.asset_code": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13487,7 +12128,7 @@
       }
     },
     "positions_share.entry_price": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13504,7 +12145,7 @@
       }
     },
     "positions_share.holdings": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13521,7 +12162,7 @@
       }
     },
     "positions_share.latest_price": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13538,7 +12179,7 @@
       }
     },
     "positions_share.more_positions_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13555,7 +12196,7 @@
       }
     },
     "positions_share.other": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13572,7 +12213,7 @@
       }
     },
     "positions_share.portfolio_snapshot": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13589,7 +12230,7 @@
       }
     },
     "positions_share.position_count_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13622,7 +12263,7 @@
       }
     },
     "positions_share.preview_title_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13655,7 +12296,7 @@
       }
     },
     "positions_share.unrealized_pl": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13672,7 +12313,7 @@
       }
     },
     "risk.decision.account_missing_static": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13689,7 +12330,7 @@
       }
     },
     "risk.decision.checks_passed": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13706,7 +12347,7 @@
       }
     },
     "risk.decision.kill_switch": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13723,7 +12364,7 @@
       }
     },
     "risk.decision.live_locked": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -13740,7 +12381,7 @@
       }
     },
     "risk.decision.max_order_exceeded": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14286,22 +12927,6 @@
         }
       }
     },
-    "settings.logo_dev_api_key": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "API Key"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "API Key"
-          }
-        }
-      }
-    },
     "settings.logo_dev_api_key_placeholder": {
       "localizations": {
         "en": {
@@ -14633,22 +13258,6 @@
         }
       }
     },
-    "settings.theme_mode": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Theme Mode"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "主题模式"
-          }
-        }
-      }
-    },
     "settings.theme_mode_footer": {
       "localizations": {
         "en": {
@@ -14778,40 +13387,8 @@
         }
       }
     },
-    "tab.search": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Search"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "搜索"
-          }
-        }
-      }
-    },
-    "tab.trade": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trade"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "交易"
-          }
-        }
-      }
-    },
     "trade.add_credentials_before_order": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14823,40 +13400,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "下单前请先添加 Alpaca 凭证。"
-          }
-        }
-      }
-    },
-    "trade.confirm.amount": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Amount"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "金额"
-          }
-        }
-      }
-    },
-    "trade.confirm.environment": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Environment"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "环境"
           }
         }
       }
@@ -14878,7 +13421,7 @@
       }
     },
     "trade.confirm.estimated_price": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14894,42 +13437,8 @@
         }
       }
     },
-    "trade.confirm.hold_action_format": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hold to %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "长按%@"
-          }
-        }
-      }
-    },
-    "trade.confirm.hold_progress": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keep Holding"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "继续按住"
-          }
-        }
-      }
-    },
     "trade.confirm.limit_price": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -14979,23 +13488,6 @@
         }
       }
     },
-    "trade.confirm.order_type": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Order type"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "订单类型"
-          }
-        }
-      }
-    },
     "trade.confirm.protective_limit_price": {
       "extractionState": "manual",
       "localizations": {
@@ -15013,25 +13505,8 @@
         }
       }
     },
-    "trade.confirm.quantity": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quantity"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "数量"
-          }
-        }
-      }
-    },
     "trade.confirm.session": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15048,7 +13523,7 @@
       }
     },
     "trade.confirm.short_sell_tag": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15065,7 +13540,7 @@
       }
     },
     "trade.confirm.short_sell_warning": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15077,23 +13552,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "该订单可能卖出超过当前持仓的股数，并打开或增加空头持仓。"
-          }
-        }
-      }
-    },
-    "trade.confirm.side": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Side"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "方向"
           }
         }
       }
@@ -15184,7 +13642,7 @@
       }
     },
     "trade.confirm.time_in_force": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15200,42 +13658,8 @@
         }
       }
     },
-    "trade.confirm_message_format": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "vicu will send this order to your %@ Alpaca account."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "vicu 会将此订单发送到你的 %@ Alpaca 账户。"
-          }
-        }
-      }
-    },
-    "trade.confirm_title_format": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Submit order for %@?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "提交 %@ 订单？"
-          }
-        }
-      }
-    },
     "trade.error.account_trading_blocked": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15252,7 +13676,7 @@
       }
     },
     "trade.error.asset_not_fractionable": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15269,7 +13693,7 @@
       }
     },
     "trade.error.asset_not_tradable": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15286,7 +13710,7 @@
       }
     },
     "trade.error.buy_exceeds_buying_power": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15303,7 +13727,7 @@
       }
     },
     "trade.error.context_not_loaded": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15320,7 +13744,7 @@
       }
     },
     "trade.error.fractional_requires_day": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15337,7 +13761,7 @@
       }
     },
     "trade.error.fractional_short_unsupported": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15349,23 +13773,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "暂不支持碎股卖空。"
-          }
-        }
-      }
-    },
-    "trade.error.market_extended_hours_unsupported": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Market orders cannot be marked extended-hours."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "市价单不能标记为盘前盘后订单。"
           }
         }
       }
@@ -15405,7 +13812,7 @@
       }
     },
     "trade.error.notional_requires_day": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15422,7 +13829,7 @@
       }
     },
     "trade.error.sell_exceeds_position": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15439,7 +13846,7 @@
       }
     },
     "trade.error.short_exceeds_buying_power": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15456,7 +13863,7 @@
       }
     },
     "trade.limit.ask": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15472,25 +13879,8 @@
         }
       }
     },
-    "trade.limit.at_market": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "At market"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "等于现价"
-          }
-        }
-      }
-    },
     "trade.limit.bid": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15502,23 +13892,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "买价"
-          }
-        }
-      }
-    },
-    "trade.limit.bid_ask_format": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bid %@ · Ask %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "买价 %@ · 卖价 %@"
           }
         }
       }
@@ -15609,7 +13982,7 @@
       }
     },
     "trade.limit.mid": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15626,7 +13999,7 @@
       }
     },
     "trade.limit.number_of_shares": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15660,7 +14033,7 @@
       }
     },
     "trade.limit.price": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15706,23 +14079,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "设置止盈或止损价"
-          }
-        }
-      }
-    },
-    "trade.limit.shares_available_format": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ shares available"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "可用 %@ 股"
           }
         }
       }
@@ -15830,7 +14186,7 @@
       }
     },
     "trade.limit.title_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -15859,40 +14215,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "较现价 %@"
-          }
-        }
-      }
-    },
-    "trade.margin.chip_buy": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Margin"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "融资"
-          }
-        }
-      }
-    },
-    "trade.margin.chip_sell": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Short"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "做空"
           }
         }
       }
@@ -16476,7 +14798,7 @@
       }
     },
     "trade.order_submitted": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16488,23 +14810,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "订单已提交。"
-          }
-        }
-      }
-    },
-    "trade.simple.available": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Available"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "可用"
           }
         }
       }
@@ -16526,40 +14831,6 @@
         }
       }
     },
-    "trade.simple.buying_power": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Buying power"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "可用购买力"
-          }
-        }
-      }
-    },
-    "trade.simple.buying_power_available_format": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ buying power available"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "可用购买力 %@"
-          }
-        }
-      }
-    },
     "trade.simple.cash_buying_power": {
       "extractionState": "manual",
       "localizations": {
@@ -16577,42 +14848,8 @@
         }
       }
     },
-    "trade.simple.close_trade": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Close trade"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关闭交易"
-          }
-        }
-      }
-    },
-    "trade.simple.continue": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Continue"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "继续"
-          }
-        }
-      }
-    },
     "trade.simple.decimal_point": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16629,7 +14866,7 @@
       }
     },
     "trade.simple.delete": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16645,25 +14882,8 @@
         }
       }
     },
-    "trade.simple.dollars": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dollars"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "金额"
-          }
-        }
-      }
-    },
     "trade.simple.enter_amount": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16680,7 +14900,7 @@
       }
     },
     "trade.simple.estimated_credit": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16697,7 +14917,7 @@
       }
     },
     "trade.simple.estimated_debit": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16713,42 +14933,8 @@
         }
       }
     },
-    "trade.simple.estimated_price": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Est. price"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "预估价"
-          }
-        }
-      }
-    },
-    "trade.simple.estimated_shares": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Est. shares"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "预估股数"
-          }
-        }
-      }
-    },
     "trade.simple.exceeds_position": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16782,7 +14968,7 @@
       }
     },
     "trade.simple.insufficient_buying_power": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16816,7 +15002,7 @@
       }
     },
     "trade.simple.market_order": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16833,7 +15019,7 @@
       }
     },
     "trade.simple.max": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16884,7 +15070,7 @@
       }
     },
     "trade.simple.order_type_title_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16901,7 +15087,7 @@
       }
     },
     "trade.simple.order_unavailable": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -16917,76 +15103,8 @@
         }
       }
     },
-    "trade.simple.position_available_format": {
-      "extractionState": "stale",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ shares · %@ position value"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "持有 %@ 股 · 持仓市值 %@"
-          }
-        }
-      }
-    },
-    "trade.simple.price_source_ask": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Est. ask"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "预估卖一价"
-          }
-        }
-      }
-    },
-    "trade.simple.price_source_bid": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Est. bid"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "预估买一价"
-          }
-        }
-      }
-    },
-    "trade.simple.price_source_last": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Est. last"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "预估最新价"
-          }
-        }
-      }
-    },
     "trade.simple.review_order": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -17020,7 +15138,7 @@
       }
     },
     "trade.simple.shares": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -17054,7 +15172,7 @@
       }
     },
     "trade.simple.short_unavailable": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -17071,7 +15189,7 @@
       }
     },
     "trade.simple.submitting": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -17122,7 +15240,7 @@
       }
     },
     "trade.warning.execution_price_unavailable": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -17665,91 +15783,6 @@
         }
       }
     },
-    "vicu_oauth.onboarding.badge": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recommended · Cloud Managed"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "推荐 · 云端安全托管"
-          }
-        }
-      }
-    },
-    "vicu_oauth.onboarding.direct_toggle_subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Store API Key & Secret in iOS Keychain for direct local connection"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "密钥仅保存在本机 iOS 钥匙串，由客户端直连 Alpaca"
-          }
-        }
-      }
-    },
-    "vicu_oauth.onboarding.direct_toggle_title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connect Directly with API Key"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用 API Key 本地直连"
-          }
-        }
-      }
-    },
-    "vicu_oauth.onboarding.subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Authorize directly in Alpaca without copying API secrets. Unlocks Pie portfolios, AI trading, and multi-account sync."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无需手动复制 API 密钥，直接跳转 Alpaca 官方完成授权，支持 Pie 组合与 AI 智能交易。"
-          }
-        }
-      }
-    },
-    "vicu_oauth.onboarding.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign in with Alpaca OAuth"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "通过 Alpaca OAuth 授权登录"
-          }
-        }
-      }
-    },
     "vicu_oauth.settings.authorize_upgrade": {
       "extractionState": "manual",
       "localizations": {
@@ -18107,57 +16140,6 @@
         }
       }
     },
-    "vicu_oauth.sheet.cta.authorize": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Authorize"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "前往授权"
-          }
-        }
-      }
-    },
-    "vicu_oauth.sheet.cta.later": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not Now"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "暂不开启"
-          }
-        }
-      }
-    },
-    "vicu_oauth.sheet.cta.reconnect": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reauthorize"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重新授权"
-          }
-        }
-      }
-    },
     "vicu_oauth.sheet.mismatch_warning_format": {
       "extractionState": "manual",
       "localizations": {
@@ -18171,244 +16153,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "当前直连账户为 %1$@，但授权返回账户为 %2$@。请切换登录 %1$@ 重新授权。"
-          }
-        }
-      }
-    },
-    "vicu_oauth.sheet.preserve_direct.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spot quotes, charts, and manual orders continue using your local Keychain API Key."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "基础行情与手动下单继续优先走本地 API Key 直连，互不干扰。"
-          }
-        }
-      }
-    },
-    "vicu_oauth.sheet.preserve_direct.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keeps Local Direct Speed"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保留本地直连速度"
-          }
-        }
-      }
-    },
-    "vicu_oauth.sheet.revoke_anytime.detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Every cloud request is signed by this device's P-256 key and can be unlinked anytime in Settings."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "所有云端请求均经本机 P-256 私钥签名校验，可随时在设置中解除绑定。"
-          }
-        }
-      }
-    },
-    "vicu_oauth.sheet.revoke_anytime.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hardware-Signed & Revocable"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "硬件级签名且随时可撤销"
-          }
-        }
-      }
-    },
-    "vicu_oauth.sheet.subtitle.ai": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cloud AI workflows require an active Alpaca OAuth grant matching your current brokerage account."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "云端 AI 策略功能需要与当前券商账户一致的 Alpaca OAuth 授权。"
-          }
-        }
-      }
-    },
-    "vicu_oauth.sheet.subtitle.mismatch": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The Alpaca account authorized in the browser does not match your active local API Key account."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "刚才授权的 Alpaca 账户与当前本地 API Key 连接的账户不一致。"
-          }
-        }
-      }
-    },
-    "vicu_oauth.sheet.subtitle.pie": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pie portfolio rebalancing runs on Vicu Server and requires an active Alpaca OAuth grant for this account."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pie 组合调仓由 Vicu 云端服务执行，需要为当前账户完成 Alpaca OAuth 授权。"
-          }
-        }
-      }
-    },
-    "vicu_oauth.sheet.subtitle.reconnect": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your Alpaca OAuth authorization has expired or been revoked. Reauthorize to restore your connection."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当前 Alpaca OAuth 授权已过期或被撤销，请重新授权以恢复连接能力。"
-          }
-        }
-      }
-    },
-    "vicu_oauth.sheet.subtitle.upgrade": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Grant Vicu OAuth access to enable Pie portfolios and AI workflows while keeping your fast local connection."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在保留当前本地极速直连的同时，授权 Vicu 连接以启用 Pie 组合与 AI 策略功能。"
-          }
-        }
-      }
-    },
-    "vicu_oauth.sheet.title.ai": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Authorize Cloud AI Trading"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "授权开启云端 AI 交易"
-          }
-        }
-      }
-    },
-    "vicu_oauth.sheet.title.mismatch": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verify Matching Account"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请授权当前一致的账户"
-          }
-        }
-      }
-    },
-    "vicu_oauth.sheet.title.pie": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Authorize Pie Trading"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "授权开启 Pie 智能组合"
-          }
-        }
-      }
-    },
-    "vicu_oauth.sheet.title.reconnect": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reconnect Alpaca OAuth"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重新授权 Alpaca OAuth"
-          }
-        }
-      }
-    },
-    "vicu_oauth.sheet.title.upgrade": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Authorize Alpaca OAuth"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "开启 Alpaca OAuth 授权"
           }
         }
       }
@@ -18514,22 +16258,6 @@
         }
       }
     },
-    "watchlists.add_symbol.action": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Add"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "添加"
-          }
-        }
-      }
-    },
     "watchlists.add_symbol.title": {
       "localizations": {
         "en": {
@@ -18547,7 +16275,7 @@
       }
     },
     "watchlists.asset_count_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -18575,22 +16303,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "搜索当前或 Alpaca 资产"
-          }
-        }
-      }
-    },
-    "watchlists.assets.title": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Assets"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "资产"
           }
         }
       }
@@ -18676,7 +16388,7 @@
       }
     },
     "watchlists.delete.confirm.message_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -18709,7 +16421,7 @@
       }
     },
     "watchlists.duplicate_symbol_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -18774,7 +16486,7 @@
       }
     },
     "watchlists.invalid_symbol": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -18786,38 +16498,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "请输入有效标的代码。"
-          }
-        }
-      }
-    },
-    "watchlists.missing.description": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pull to refresh the latest watchlists."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "下拉刷新最新自选列表。"
-          }
-        }
-      }
-    },
-    "watchlists.missing.title": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Watchlist Unavailable"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自选列表不可用"
           }
         }
       }
@@ -18839,7 +16519,7 @@
       }
     },
     "watchlists.name.required": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -18967,86 +16647,6 @@
         }
       }
     },
-    "watchlists.symbol.placeholder": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AAPL"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AAPL"
-          }
-        }
-      }
-    },
-    "watchlists.symbol.title": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Symbol"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "标的代码"
-          }
-        }
-      }
-    },
-    "watchlists.symbols.footer": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Separate symbols with commas, spaces, or new lines."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "用逗号、空格或换行分隔多个标的代码。"
-          }
-        }
-      }
-    },
-    "watchlists.symbols.placeholder": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AAPL, MSFT, NVDA"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AAPL, MSFT, NVDA"
-          }
-        }
-      }
-    },
-    "watchlists.symbols.title": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Symbols"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "标的"
-          }
-        }
-      }
-    },
     "watchlists.title": {
       "localizations": {
         "en": {
@@ -19064,7 +16664,7 @@
       }
     },
     "watchlists.toast.created_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -19081,7 +16681,7 @@
       }
     },
     "watchlists.toast.deleted_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -19098,7 +16698,7 @@
       }
     },
     "watchlists.toast.symbol_added_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -19115,7 +16715,7 @@
       }
     },
     "watchlists.toast.symbol_removed_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -19132,7 +16732,7 @@
       }
     },
     "watchlists.toast.updated_format": {
-      "extractionState": "stale",
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -19147,8 +16747,7 @@
           }
         }
       }
-    },
-    "·": {}
+    }
   },
   "version": "1.0"
 }

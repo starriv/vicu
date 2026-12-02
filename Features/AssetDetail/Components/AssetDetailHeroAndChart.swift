@@ -14,7 +14,7 @@ struct AssetIdentityHeader: View {
                     .foregroundStyle(.primary)
 
                 if let exchangeText {
-                    Text("·")
+                    Text(verbatim: "·")
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(Color(.tertiaryLabel))
 

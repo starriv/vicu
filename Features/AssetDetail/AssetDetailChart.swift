@@ -366,7 +366,7 @@ struct AssetChartTradeSelectionLine: View {
         HStack(spacing: 8) {
             ForEach(Array(markers.enumerated()), id: \.element.id) { index, marker in
                 if index > 0 {
-                    Text("·")
+                    Text(verbatim: "·")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(.tertiary)
                 }

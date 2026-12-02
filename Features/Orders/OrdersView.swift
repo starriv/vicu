@@ -615,7 +615,7 @@ struct OrderPriceReplacementSheet: View {
             }
 
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text("$")
+                Text(verbatim: "$")
                     .font(.system(size: 30, weight: .bold, design: .rounded))
                     .foregroundStyle(.secondary)
 

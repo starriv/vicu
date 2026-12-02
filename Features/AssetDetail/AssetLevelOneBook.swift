@@ -67,7 +67,7 @@ struct AssetLevelOneBook: View {
                         }
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Quote history")
+                .accessibilityLabel(L10n.AssetDetail.quoteHistoryTitle)
             }
             .font(.caption2.weight(.medium))
             .foregroundStyle(.secondary)

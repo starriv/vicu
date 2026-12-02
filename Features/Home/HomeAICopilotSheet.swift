@@ -93,7 +93,7 @@ struct HomeAICopilotSheet: View {
             .font(AppTypography.detail.weight(.semibold).monospacedDigit())
             .foregroundStyle(.primary)
 
-            Text("·")
+            Text(verbatim: "·")
                 .foregroundStyle(.tertiary)
 
             Text(

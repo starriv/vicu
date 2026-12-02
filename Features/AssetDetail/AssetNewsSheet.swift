@@ -28,7 +28,7 @@ struct AssetNewsSheet: View {
         NavigationStack {
             content
                 .background(Color(.systemBackground))
-                .navigationTitle("\(symbol) News")
+                .navigationTitle(L10n.AssetDetail.newsTitle(symbol: symbol, locale: app.appLanguage.locale))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -390,7 +390,7 @@ private struct AssetNewsLoadingView: View {
             ProgressView()
                 .controlSize(.regular)
 
-            Text("Loading news")
+            Text(L10n.AssetDetail.newsLoading)
                 .font(AppTypography.detail)
                 .foregroundStyle(.secondary)
         }
@@ -421,7 +421,7 @@ private struct AssetNewsSymbolHeader: View {
 
             Spacer(minLength: 12)
 
-            Text("\(count)")
+            Text(verbatim: "\(count)")
                 .font(.caption.monospacedDigit().weight(.semibold))
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 9)

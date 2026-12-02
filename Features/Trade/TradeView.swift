@@ -1076,7 +1076,7 @@ private struct TradeLimitPriceCard: View {
                 .disabled(!canStepPrice)
 
                 HStack(alignment: .center, spacing: 2) {
-                    Text("$")
+                    Text(verbatim: "$")
                         .font(.system(size: 20, weight: .semibold, design: .rounded))
                         .foregroundStyle(hasPrice ? .secondary : Color(.tertiaryLabel))
                         .fixedSize(horizontal: true, vertical: false)
@@ -1614,7 +1614,7 @@ private struct TradeLimitBracketPriceRow: View {
                 ZStack {
                     HStack(alignment: .center, spacing: 2) {
                         if hasValue || isFocused {
-                            Text("$")
+                            Text(verbatim: "$")
                                 .font(.system(size: 16, weight: .semibold, design: .rounded))
                                 .foregroundStyle(hasValue ? .secondary : Color(.tertiaryLabel))
                                 .fixedSize(horizontal: true, vertical: false)
@@ -2465,7 +2465,7 @@ private struct TradeNumberPadKeyLabel: View {
                 Text(value)
                     .font(.system(size: 28, weight: .medium, design: .rounded).monospacedDigit())
             case .decimal:
-                Text(".")
+                Text(verbatim: ".")
                     .font(.system(size: 28, weight: .bold, design: .rounded))
             case .backspace, .clear:
                 Image(systemName: "delete.left")

@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct QuoteSizeRatioBar: View {
+    @Environment(\.locale) private var locale
     let bidSize: Double?
     let askSize: Double?
     var centerText: String?
@@ -59,7 +60,7 @@ struct QuoteSizeRatioBar: View {
     }
 
     private var accessibilityText: Text {
-        Text("Bid size \(sizeText(bidSize)), ask size \(sizeText(askSize))")
+        Text(L10n.AssetDetail.bidAskSizeAccessibility(bid: sizeText(bidSize), ask: sizeText(askSize), locale: locale))
     }
 
     private func barMetrics(totalWidth: CGFloat) -> (bidWidth: CGFloat, askWidth: CGFloat, labelWidth: CGFloat) {

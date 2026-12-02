@@ -45,7 +45,7 @@ struct AssetQuoteHistorySheet: View {
                 .padding(.bottom, 28)
             }
             .background(AppTheme.ColorToken.pageBackground.ignoresSafeArea())
-            .navigationTitle("Quote history")
+            .navigationTitle(L10n.AssetDetail.quoteHistoryTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -280,7 +280,7 @@ private struct QuoteHistoryRowModel: Identifiable, Equatable, Sendable {
         self.askPrice = askPrice
         self.bidSize = bidSize
         self.askSize = askSize
-        self.spreadText = "Spread \(AppFormatter.money(spread))"
+        self.spreadText = L10n.MarketDataStatus.spread(AppFormatter.money(spread))
         self.spread = spread
     }
 }
@@ -289,7 +289,7 @@ private struct QuoteHistoryRangePicker: View {
     @Binding var selection: QuoteHistoryRange
 
     var body: some View {
-        Picker("Quote range", selection: $selection) {
+        Picker(L10n.AssetDetail.quoteHistoryRange, selection: $selection) {
             ForEach(QuoteHistoryRange.allCases) { range in
                 Text(range.title)
                     .tag(range)
@@ -305,7 +305,7 @@ private struct QuoteHistoryCurrentCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Label("Latest quote", systemImage: "waveform.path.ecg")
+                Label(L10n.AssetDetail.quoteHistoryLatestQuote, systemImage: "waveform.path.ecg")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.primary)
 
@@ -330,16 +330,17 @@ private struct QuoteHistoryCurrentCard: View {
 }
 
 private struct QuoteHistorySpreadCard: View {
+    @Environment(\.locale) private var locale
     let series: FinancialChartSeries?
     let quoteCount: Int
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Spread flow")
+                Text(L10n.AssetDetail.quoteHistorySpreadFlow)
                     .font(.subheadline.weight(.semibold))
                 Spacer()
-                Text("\(quoteCount) quotes")
+                Text(L10n.AssetDetail.quoteHistoryQuotesCount(quoteCount, locale: locale))
                     .font(.caption.monospacedDigit().weight(.medium))
                     .foregroundStyle(.secondary)
             }
@@ -360,7 +361,7 @@ private struct QuoteHistorySpreadCard: View {
                 )
                 .frame(height: 84)
             } else {
-                Text("No data")
+                Text(L10n.Common.noData)
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 84)
@@ -382,7 +383,7 @@ private struct QuoteHistoryRowsCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("Quote stream")
+                Text(L10n.AssetDetail.quoteHistoryStream)
                     .font(.subheadline.weight(.semibold))
 
                 Spacer()
@@ -397,7 +398,7 @@ private struct QuoteHistoryRowsCard: View {
             .padding(.bottom, 8)
 
             if rows.isEmpty, !isLoading {
-                Text(hasLoadError ? "No quote history" : "No data")
+                Text(hasLoadError ? L10n.AssetDetail.quoteHistoryNoHistory : L10n.Common.noData)
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 120)
@@ -463,7 +464,7 @@ private struct QuoteHistoryLoadMoreRow: View {
                 ProgressView()
                     .controlSize(.small)
             } else {
-                Text("More")
+                Text(L10n.AssetDetail.optionsMore)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
             }

@@ -1201,7 +1201,7 @@ private struct OptionTradePriceCard: View {
                 .disabled(!canStepPrice)
 
                 HStack(alignment: .center, spacing: 2) {
-                    Text("$")
+                    Text(verbatim: "$")
                         .font(.system(size: 20, weight: .semibold, design: .rounded))
                         .foregroundStyle(hasPrice ? .secondary : Color(.tertiaryLabel))
                         .fixedSize(horizontal: true, vertical: false)

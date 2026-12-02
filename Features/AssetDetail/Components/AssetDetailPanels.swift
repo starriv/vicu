@@ -175,11 +175,13 @@ private struct AssetAboutPanel: View {
 }
 
 private struct AssetCapabilitiesEntryRow: View {
+    @Environment(\.locale) private var locale
     let asset: AlpacaAsset?
     let action: () -> Void
 
     var body: some View {
         let count = AssetCapabilityItem.enabledCount(for: asset)
+        let availableText = L10n.AssetDetail.capabilitiesAvailable(count, locale: locale)
 
         Button(action: action) {
             HStack(spacing: 12) {
@@ -189,11 +191,11 @@ private struct AssetCapabilitiesEntryRow: View {
                     .frame(width: 24, height: 24)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Trading capabilities")
+                    Text(L10n.AssetDetail.capabilitiesTitle)
                         .font(AppTypography.detail.weight(.semibold))
                         .foregroundStyle(.primary)
 
-                    Text("\(count) available")
+                    Text(availableText)
                         .font(AppTypography.caption.weight(.medium))
                         .foregroundStyle(.secondary)
                 }
@@ -211,12 +213,13 @@ private struct AssetCapabilitiesEntryRow: View {
         .overlay(alignment: .bottom) {
             Divider()
         }
-        .accessibilityLabel("Trading capabilities")
-        .accessibilityValue("\(count) available")
+        .accessibilityLabel(L10n.AssetDetail.capabilitiesTitle)
+        .accessibilityValue(availableText)
     }
 }
 
 private struct AssetCapabilitiesSheet: View {
+    @Environment(\.locale) private var locale
     let asset: AlpacaAsset?
     let openOptions: () -> Void
 
@@ -224,7 +227,7 @@ private struct AssetCapabilitiesSheet: View {
         let items = AssetCapabilityItem.items(for: asset)
 
         AppActionSheetContainer(
-            title: "Trading capabilities",
+            title: L10n.AssetDetail.capabilitiesTitleText(locale: locale),
             minHeight: 420,
             maxHeight: 640,
             fallbackHeight: 500,
@@ -350,7 +353,7 @@ private struct AssetCapabilitySheetRow: View {
                 rowContent
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Opens options")
+            .accessibilityHint(L10n.AssetDetail.capabilitiesOpensOptionsHint)
         } else {
             rowContent
         }

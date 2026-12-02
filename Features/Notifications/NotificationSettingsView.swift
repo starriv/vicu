@@ -51,7 +51,7 @@ struct NotificationSettingsView: View {
                 NavigationLink {
                     NotificationPreviewView()
                 } label: {
-                    Text(app.appLanguage.locale.identifier.hasPrefix("zh") ? "通知样式预览" : "Notification Preview")
+                    Text(L10n.NotificationSettings.preview)
                 }
                 #endif
             } footer: {
@@ -61,11 +61,7 @@ struct NotificationSettingsView: View {
                     if notificationAuthStatus == .denied {
                         VStack(alignment: .leading, spacing: 6) {
                             Label {
-                                Text(
-                                    app.appLanguage.locale.identifier.hasPrefix("zh")
-                                        ? "系统通知权限已关闭，请前往「设置」开启。"
-                                        : "Notifications are turned off in iOS Settings."
-                                )
+                                Text(L10n.NotificationSettings.permissionDenied)
                             } icon: {
                                 Image(systemName: "exclamationmark.triangle.fill")
                             }

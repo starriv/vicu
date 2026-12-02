@@ -22,7 +22,7 @@ struct AssetOptionsSheet: View {
                 )
             }
             .background(Color(.systemBackground))
-            .navigationTitle("\(store.symbol) Options")
+            .navigationTitle(L10n.AssetDetail.optionsTitle(symbol: store.symbol, locale: app.appLanguage.locale))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -77,7 +77,7 @@ private struct AssetOptionsFilterBar: View {
 
                 Spacer(minLength: 12)
 
-                Label("Delayed quotes", systemImage: "clock.badge.exclamationmark")
+                Label(L10n.AssetDetail.optionsDelayedQuotes, systemImage: "clock.badge.exclamationmark")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -85,10 +85,10 @@ private struct AssetOptionsFilterBar: View {
                     .padding(.horizontal, 9)
                     .frame(height: 24)
                     .background(Color(.tertiarySystemGroupedBackground), in: Capsule())
-                    .accessibilityLabel("Options quotes are delayed")
+                    .accessibilityLabel(L10n.AssetDetail.optionsDelayedQuotesAccessibility)
             }
 
-            Picker("Type", selection: Binding(
+            Picker(L10n.AssetDetail.optionsType, selection: Binding(
                 get: { store.selectedFilter },
                 set: { store.selectFilter($0) }
             )) {
@@ -142,7 +142,7 @@ private struct AssetOptionsFilterBar: View {
             Button {
                 store.selectExpiration(.all)
             } label: {
-                Label("All expirations", systemImage: store.selectedExpiration == .all ? "checkmark" : "calendar")
+                Label(L10n.AssetDetail.optionsAllExpirations, systemImage: store.selectedExpiration == .all ? "checkmark" : "calendar")
             }
 
             ForEach(store.expirationMenuGroups) { group in
@@ -161,7 +161,7 @@ private struct AssetOptionsFilterBar: View {
             }
         } label: {
             HStack(spacing: 5) {
-                Text("More")
+                Text(L10n.AssetDetail.optionsMore)
                 Image(systemName: "chevron.down")
                     .font(.caption2.weight(.bold))
             }

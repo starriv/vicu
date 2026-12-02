@@ -121,7 +121,7 @@ private struct OptionDetailHeader: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.68)
 
-                    Text("\(model.descriptor.expirationText)  \(model.descriptor.strikeText)")
+                    Text(verbatim: "\(model.descriptor.expirationText)  \(model.descriptor.strikeText)")
                         .font(AppTypography.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -136,7 +136,7 @@ private struct OptionDetailHeader: View {
                     .background(model.typeTint.opacity(0.10), in: Capsule())
             }
 
-            Label("Option quotes and trades are delayed.", systemImage: "clock.badge.exclamationmark")
+            Label(L10n.AssetDetail.optionDelayedNotice, systemImage: "clock.badge.exclamationmark")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -191,7 +191,7 @@ private struct OptionPriceHeroSection: View {
                         isPositive: periodChange.isPositive
                     )
                 } else {
-                    Text("Updated \(store.snapshotModel.updatedText)")
+                    Text(L10n.AssetDetail.optionUpdated(store.snapshotModel.updatedText, locale: locale))
                         .font(AppTypography.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -271,6 +271,7 @@ private struct OptionChartSection: View {
 }
 
 private struct OptionQuoteSection: View {
+    @Environment(\.locale) private var locale
     let model: OptionDetailSnapshotModel
 
     var body: some View {
@@ -287,7 +288,7 @@ private struct OptionQuoteSection: View {
                 )
 
                 HStack {
-                    Text("Indicative quote")
+                    Text(L10n.MarketDataStatus.indicativeQuote(locale: locale))
                     Spacer()
                     Text(model.updatedText)
                 }

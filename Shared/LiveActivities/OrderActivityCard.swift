@@ -172,7 +172,7 @@ struct OrderActivityLockScreenCard: View {
                 .lineLimit(1)
 
             if !model.detailLine.isEmpty {
-                Text("·")
+                Text(verbatim: "·")
                     .font(.system(size: 12))
                     .foregroundStyle(.tertiary)
 

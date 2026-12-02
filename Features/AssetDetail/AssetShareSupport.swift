@@ -356,7 +356,7 @@ struct ShareCardFooter: View {
                     .fill(AppTheme.ColorToken.brand)
                     .frame(width: 8, height: 8)
 
-                Text("@Vicu")
+                Text(verbatim: "@Vicu")
                     .font(.system(size: 17, weight: .black, design: .rounded))
                     .foregroundStyle(style.primaryText)
             }

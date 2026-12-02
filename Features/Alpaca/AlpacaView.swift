@@ -1848,7 +1848,7 @@ private struct VicuLinkedIdentityRow: View {
                             .font(AppTypography.caption)
                             .foregroundStyle(.secondary)
 
-                        Text("·")
+                        Text(verbatim: "·")
                             .font(AppTypography.caption)
                             .foregroundStyle(.tertiary)
 
