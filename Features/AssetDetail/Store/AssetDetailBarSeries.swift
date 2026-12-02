@@ -8,8 +8,35 @@ struct AssetDetailBarSeries: Sendable {
     private(set) var untimedBars: [AlpacaMarketBar] = []
     private(set) var overnightSupplementEntries: [AssetParsedMarketBar] = []
 
+    private static let easternCalendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/New_York") ?? .current
+        return calendar
+    }()
+
     var latestClose: Double? {
         entries.last?.bar.close ?? untimedBars.last?.close
+    }
+
+    /// Close of the most recent bar strictly inside US regular trading hours (09:30–16:00 ET).
+    /// Prevents pre-market, after-hours, and overnight bars from overwriting the regular close
+    /// used as the extended-hours P&L baseline.
+    var latestRegularSessionClose: Double? {
+        for entry in entries.reversed() {
+            guard let close = entry.bar.close,
+                  AssetIntradaySessionMapper.hasValidMarketPrice(close) else {
+                continue
+            }
+            let components = Self.easternCalendar.dateComponents([.hour, .minute], from: entry.date)
+            guard let hour = components.hour, let minute = components.minute else {
+                continue
+            }
+            let minutes = hour * 60 + minute
+            if minutes >= 9 * 60 + 30 && minutes < 16 * 60 {
+                return close
+            }
+        }
+        return nil
     }
 
     var latestEntry: AssetParsedMarketBar? {

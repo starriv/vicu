@@ -115,7 +115,10 @@ final class AssetDetailStore {
     }
 
     var coreSessionPrice: Double? {
-        latestCoreSessionClose ?? dailyBar?.close
+        if feed == .vicuServer, let dailyClose = dailyBar?.close, Self.hasValidMarketPrice(dailyClose) {
+            return dailyClose
+        }
+        return latestCoreSessionClose ?? dailyBar?.close
     }
 
     var previousClose: Double? {
@@ -188,11 +191,61 @@ final class AssetDetailStore {
     }
 
     var extendedSessionTitle: String? {
+        extendedSessionTitle(locale: .current)
+    }
+
+    func extendedSessionTitle(locale: Locale) -> String? {
         if let activeExtendedSession {
-            return activeExtendedSession.title
+            return activeExtendedSession.title(locale: locale)
         }
 
-        return completedExtendedSession?.completedTitle
+        return completedExtendedSession?.completedTitle(locale: locale)
+    }
+
+    var marketDataStatus: AssetMarketDataStatus? {
+        guard hasMarketData || !isLoading else {
+            return nil
+        }
+
+        let currentFeed = feed
+        let currentSessionProgress = sessionProgress
+        let latestTradeDate = latestTrade != nil ? parsedLatestTradeDate : nil
+
+        guard let currentSessionProgress else {
+            return hasRecentMarketData ? .liveRegular(feed: currentFeed) : .closed
+        }
+
+        guard let activeInterval = cachedActiveReferenceInterval ?? AssetIntradaySessionMapper.activeReferenceInterval(in: currentSessionProgress) else {
+            return .closed
+        }
+
+        switch activeInterval.session {
+        case .regular:
+            return .liveRegular(feed: currentFeed)
+        case .preMarket, .afterHours, .overnight:
+            guard let extendedSession = activeInterval.session.extendedTradingSession else {
+                return .closed
+            }
+            let latestChartPointDate = selectedRange == .oneDay ? chartRenderModels.line.points.last?.date : nil
+            let latestOvernightDate = activeInterval.session == .overnight
+                ? AlpacaDateParser.date(latestOvernightBar?.timestamp)
+                : nil
+
+            let hasActiveSessionData = [latestTradeDate, latestChartPointDate, latestOvernightDate]
+                .compactMap { $0 }
+                .contains { date in
+                    date >= activeInterval.start && date <= activeInterval.end
+                }
+
+            if hasActiveSessionData {
+                return .liveExtended(session: extendedSession, feed: currentFeed)
+            }
+            return .extendedUnavailable(session: extendedSession, feed: currentFeed)
+        }
+    }
+
+    var isOneDayLive: Bool {
+        marketDataStatus?.isLive ?? false
     }
 
     var extendedPriceChange: Double? {
@@ -1098,6 +1151,7 @@ final class AssetDetailStore {
 
             if let trade = batch.latestTrade,
                Self.hasValidMarketPrice(trade.price),
+               shouldAcceptRealtimeTrade(trade),
                latestTrade != trade {
                 let priceChanged = latestTrade?.price != trade.price || latestTrade?.timestamp != trade.timestamp
                 latestTrade = trade
@@ -1127,12 +1181,13 @@ final class AssetDetailStore {
             }
 
             if didChangeChart {
-                latestCoreSessionClose = barSeries.latestClose ?? latestCoreSessionClose
+                latestCoreSessionClose = barSeries.latestRegularSessionClose ?? latestCoreSessionClose
                 updateChartRenderModels()
             }
         } else {
             if let trade = batch.latestTrade,
                Self.hasValidMarketPrice(trade.price),
+               shouldAcceptRealtimeTrade(trade),
                latestTrade != trade {
                 latestTrade = trade
             }
@@ -1237,7 +1292,7 @@ final class AssetDetailStore {
         }
 
         if didChangeChart {
-            latestCoreSessionClose = barSeries.latestClose ?? latestCoreSessionClose
+            latestCoreSessionClose = barSeries.latestRegularSessionClose ?? latestCoreSessionClose
             updateChartRenderModels()
             lastUpdatedAt = Date()
         }
@@ -1256,7 +1311,7 @@ final class AssetDetailStore {
         }
         let didChange = barSeries.merge(bar)
         if didChange {
-            latestCoreSessionClose = barSeries.latestClose ?? latestCoreSessionClose
+            latestCoreSessionClose = barSeries.latestRegularSessionClose ?? latestCoreSessionClose
         }
         return didChange
     }
@@ -1314,7 +1369,7 @@ final class AssetDetailStore {
                 var resolvedCoreClose = fallbackCoreClose
 
                 if range == .oneDay {
-                    resolvedCoreClose = nextSeries.latestClose ?? resolvedCoreClose
+                    resolvedCoreClose = nextSeries.latestRegularSessionClose ?? resolvedCoreClose
                     if snapshotFeed == .overnight {
                         nextSeries.resetOvernightSupplementBars(with: latestBar)
                         let overnightContext = AssetIntradaySessionContext(
@@ -1324,21 +1379,16 @@ final class AssetDetailStore {
                             latestTrade: context.latestTrade,
                             quote: context.quote,
                             latestOvernightBar: context.latestOvernightBar,
-                            overnightSupplementEntries: nextSeries.overnightSupplementEntries,
-                            previousClose: context.previousClose,
-                            dayOpen: context.dayOpen,
-                            latestCoreSessionClose: resolvedCoreClose,
-                            currentPrice: context.currentPrice
+                            overnightSupplementEntries: nextSeries.overnightSupplementEntries
                         )
-                        if let synthesized = AssetIntradaySessionMapper.latestOvernightChartBar(
-                            referenceBar: nextSeries.latestEntry?.bar,
+                        if let resolvedOvernightBar = AssetIntradaySessionMapper.latestOvernightChartBar(
                             context: overnightContext
                         ) {
-                            nextSeries.mergeOvernightSupplementBar(synthesized)
+                            nextSeries.mergeOvernightSupplementBar(resolvedOvernightBar)
                         }
                     } else if let latestBar, AssetIntradaySessionMapper.hasValidMarketPrice(latestBar.close) {
                         nextSeries.merge(latestBar)
-                        resolvedCoreClose = nextSeries.latestClose ?? resolvedCoreClose
+                        resolvedCoreClose = nextSeries.latestRegularSessionClose ?? resolvedCoreClose
                     }
                 }
 
@@ -1349,11 +1399,7 @@ final class AssetDetailStore {
                     latestTrade: context.latestTrade,
                     quote: context.quote,
                     latestOvernightBar: context.latestOvernightBar,
-                    overnightSupplementEntries: nextSeries.overnightSupplementEntries,
-                    previousClose: context.previousClose,
-                    dayOpen: context.dayOpen,
-                    latestCoreSessionClose: resolvedCoreClose,
-                    currentPrice: context.currentPrice
+                    overnightSupplementEntries: nextSeries.overnightSupplementEntries
                 )
 
                 let renderInput = AssetIntradaySessionMapper.makeRenderInput(
@@ -1420,7 +1466,7 @@ final class AssetDetailStore {
                     if self.feed == .overnight, let latestOvernightBar = self.latestOvernightBar {
                         self.barSeries.mergeOvernightSupplementBar(latestOvernightBar)
                     }
-                    self.latestCoreSessionClose = self.barSeries.latestClose ?? self.latestCoreSessionClose
+                    self.latestCoreSessionClose = self.barSeries.latestRegularSessionClose ?? self.latestCoreSessionClose
                     self.updateChartRenderModels()
                 }
             }
@@ -1523,7 +1569,7 @@ final class AssetDetailStore {
         barSeries = cached.barSeries
         chartRenderModels = cached.renderModels
         if range == .oneDay {
-            latestCoreSessionClose = barSeries.latestClose ?? latestCoreSessionClose
+            latestCoreSessionClose = barSeries.latestRegularSessionClose ?? latestCoreSessionClose
         }
         return true
     }
@@ -1542,11 +1588,7 @@ final class AssetDetailStore {
             latestTrade: latestTrade,
             quote: quote,
             latestOvernightBar: latestOvernightBar,
-            overnightSupplementEntries: overnightEntries,
-            previousClose: previousClose,
-            dayOpen: dayOpen,
-            latestCoreSessionClose: latestCoreSessionClose,
-            currentPrice: currentPrice
+            overnightSupplementEntries: overnightEntries
         )
     }
 
@@ -1557,10 +1599,7 @@ final class AssetDetailStore {
 
         let context = makeIntradaySessionContext(overnightEntries: barSeries.overnightSupplementEntries)
         barSeries.mergeOvernightSupplementBar(
-            AssetIntradaySessionMapper.latestOvernightChartBar(
-                referenceBar: barSeries.latestEntry?.bar,
-                context: context
-            )
+            AssetIntradaySessionMapper.latestOvernightChartBar(context: context)
         )
     }
 
@@ -1580,6 +1619,14 @@ final class AssetDetailStore {
         default:
             chartBaselines[selectedRange] ?? chartRenderModels.line.priceChangeBaseline ?? fallback
         }
+    }
+
+    private func shouldAcceptRealtimeTrade(_ incoming: AlpacaRealtimeTrade) -> Bool {
+        guard let existingDate = parsedLatestTradeDate,
+              let incomingDate = AlpacaDateParser.date(incoming.timestamp) else {
+            return true
+        }
+        return incomingDate >= existingDate
     }
 
     private static func hasValidMarketPrice(_ price: Double?) -> Bool {

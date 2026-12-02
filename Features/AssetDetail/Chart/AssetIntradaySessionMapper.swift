@@ -33,64 +33,6 @@ struct AssetIntradaySessionContext: Sendable {
     let quote: AlpacaRealtimeQuote?
     let latestOvernightBar: AlpacaMarketBar?
     let overnightSupplementEntries: [AssetParsedMarketBar]
-    let previousClose: Double?
-    let dayOpen: Double?
-    let latestCoreSessionClose: Double?
-    let currentPrice: Double?
-
-    init(
-        symbol: String,
-        feed: AlpacaMarketDataFeed,
-        sessionProgress: MarketSessionProgress?,
-        latestTrade: AlpacaRealtimeTrade?,
-        quote: AlpacaRealtimeQuote?,
-        latestOvernightBar: AlpacaMarketBar?,
-        overnightSupplementEntries: [AssetParsedMarketBar],
-        previousClose: Double?,
-        dayOpen: Double?,
-        latestCoreSessionClose: Double?,
-        currentPrice: Double?
-    ) {
-        self.symbol = symbol
-        self.feed = feed
-        self.sessionProgress = sessionProgress
-        self.latestTrade = latestTrade
-        self.quote = quote
-        self.latestOvernightBar = latestOvernightBar
-        self.overnightSupplementEntries = overnightSupplementEntries
-        self.previousClose = previousClose
-        self.dayOpen = dayOpen
-        self.latestCoreSessionClose = latestCoreSessionClose
-        self.currentPrice = currentPrice
-    }
-
-    init(
-        symbol: String,
-        feed: AlpacaMarketDataFeed,
-        sessionProgress: MarketSessionProgress?,
-        latestTrade: AlpacaRealtimeTrade?,
-        quote: AlpacaRealtimeQuote?,
-        latestOvernightBar: AlpacaMarketBar?,
-        overnightSupplementBars: [AlpacaMarketBar],
-        previousClose: Double?,
-        dayOpen: Double?,
-        latestCoreSessionClose: Double?,
-        currentPrice: Double?
-    ) {
-        self.init(
-            symbol: symbol,
-            feed: feed,
-            sessionProgress: sessionProgress,
-            latestTrade: latestTrade,
-            quote: quote,
-            latestOvernightBar: latestOvernightBar,
-            overnightSupplementEntries: overnightSupplementBars.compactMap(AssetParsedMarketBar.init(bar:)),
-            previousClose: previousClose,
-            dayOpen: dayOpen,
-            latestCoreSessionClose: latestCoreSessionClose,
-            currentPrice: currentPrice
-        )
-    }
 }
 
 /// Pure, testable mapper that translates raw Alpaca bars + intraday session schedules
@@ -156,11 +98,7 @@ enum AssetIntradaySessionMapper {
         )
         guard !overnightBars.isEmpty,
               let latestOvernightDate = overnightBars.last?.date else {
-            return overnightFallbackInput(
-                from: indexedSourceBars,
-                priceChangeBaseline: priceChangeBaseline,
-                context: context
-            ) ?? AssetChartRenderInput(
+            return AssetChartRenderInput(
                 bars: indexedSourceBars,
                 xDomain: nil,
                 priceChangeBaseline: priceChangeBaseline
@@ -258,18 +196,9 @@ enum AssetIntradaySessionMapper {
     }
 
     static func latestOvernightChartBar(
-        referenceBar: AlpacaMarketBar?,
         context: AssetIntradaySessionContext
     ) -> AlpacaMarketBar? {
-        let baseBar = context.latestOvernightBar ?? makeSyntheticChartBar(
-            symbol: context.symbol,
-            price: referenceBar?.close ?? context.latestCoreSessionClose ?? 0,
-            timestamp: nil,
-            referenceBar: referenceBar,
-            latestCoreSessionClose: context.latestCoreSessionClose
-        )
-
-        guard let baseBar else {
+        guard let baseBar = context.latestOvernightBar else {
             return nil
         }
 
@@ -286,28 +215,6 @@ enum AssetIntradaySessionMapper {
         parsedBars.enumerated().map { offset, item in
             AssetChartInputBar(bar: item.bar, date: item.date, xPosition: Double(offset))
         }
-    }
-
-    private static func overnightFallbackInput(
-        from sourceInputBars: [AssetChartInputBar],
-        priceChangeBaseline: Double?,
-        context: AssetIntradaySessionContext
-    ) -> AssetChartRenderInput? {
-        guard !sourceInputBars.isEmpty,
-              let interval = activeOvernightInterval(
-                for: context.sessionProgress?.referenceDate ?? Date(),
-                sessionProgress: context.sessionProgress
-              ) else {
-            return nil
-        }
-
-        let sourceCount = sourceInputBars.count
-        let totalUnits = oneDaySlotMetrics(for: interval.end, in: interval).totalUnits
-        return AssetChartRenderInput(
-            bars: sourceInputBars,
-            xDomain: 0...max(Double(sourceCount) + totalUnits, Double(sourceCount), 1),
-            priceChangeBaseline: priceChangeBaseline
-        )
     }
 
     private static func extendedSessionFallbackInput(
@@ -348,6 +255,10 @@ enum AssetIntradaySessionMapper {
                 ),
                 in: &overlayInputBars
             )
+        }
+
+        guard !overlayInputBars.isEmpty else {
+            return nil
         }
 
         overlayInputBars.sort { lhs, rhs in
@@ -401,16 +312,6 @@ enum AssetIntradaySessionMapper {
             upsertNewerChartInputBar(realtimeInputBar, in: &resolvedInputBars)
         }
 
-        if resolvedInputBars.count < 2,
-           let openingInputBar = openingActiveSessionInputBar(
-            in: interval,
-            inputBars: resolvedInputBars,
-            priceChangeBaseline: priceChangeBaseline,
-            context: context
-           ) {
-            appendUniqueChartInputBar(openingInputBar, to: &resolvedInputBars)
-        }
-
         resolvedInputBars.sort { lhs, rhs in
             if lhs.xPosition == rhs.xPosition {
                 return (lhs.date ?? .distantPast) < (rhs.date ?? .distantPast)
@@ -461,40 +362,6 @@ enum AssetIntradaySessionMapper {
         )
     }
 
-    private static func openingActiveSessionInputBar(
-        in interval: MarketSessionInterval,
-        inputBars: [AssetChartInputBar],
-        priceChangeBaseline: Double?,
-        context: AssetIntradaySessionContext
-    ) -> AssetChartInputBar? {
-        let price = priceChangeBaseline
-            ?? context.previousClose
-            ?? inputBars.first?.bar.open
-            ?? inputBars.first?.bar.close
-            ?? context.dayOpen
-            ?? context.latestCoreSessionClose
-            ?? context.currentPrice
-        guard hasValidMarketPrice(price) else {
-            return nil
-        }
-
-        return AssetChartInputBar(
-            bar: AlpacaMarketBar(
-                symbol: context.symbol,
-                open: price,
-                high: price,
-                low: price,
-                close: price,
-                volume: 0,
-                vwap: nil,
-                tradeCount: nil,
-                timestamp: formatISO8601(interval.start)
-            ),
-            date: interval.start,
-            xPosition: oneDayXPosition(for: interval.start, in: interval)
-        )
-    }
-
     private static func upsertNewerChartInputBar(
         _ inputBar: AssetChartInputBar,
         in inputBars: inout [AssetChartInputBar]
@@ -521,27 +388,6 @@ enum AssetIntradaySessionMapper {
         }
     }
 
-    private static func appendUniqueChartInputBar(
-        _ inputBar: AssetChartInputBar,
-        to inputBars: inout [AssetChartInputBar]
-    ) {
-        guard let inputDate = inputBar.date ?? AlpacaDateParser.date(inputBar.bar.timestamp) else {
-            inputBars.append(inputBar)
-            return
-        }
-
-        let inputKey = Int(floor(inputDate.timeIntervalSince1970 / 60))
-        let exists = inputBars.contains { existing in
-            guard let existingDate = existing.date ?? AlpacaDateParser.date(existing.bar.timestamp) else {
-                return false
-            }
-            return Int(floor(existingDate.timeIntervalSince1970 / 60)) == inputKey
-        }
-        if !exists {
-            inputBars.append(inputBar)
-        }
-    }
-
     private static func overnightChartBars(
         referenceBar: AssetParsedMarketBar?,
         context: AssetIntradaySessionContext
@@ -556,7 +402,7 @@ enum AssetIntradaySessionMapper {
             barsByKey[entry.minuteKey] = entry
         }
 
-        if let latestBar = latestOvernightChartBar(referenceBar: referenceBar?.bar, context: context) {
+        if let latestBar = latestOvernightChartBar(context: context) {
             storeOvernightBar(latestBar, in: &barsByKey)
         }
 
@@ -671,36 +517,6 @@ enum AssetIntradaySessionMapper {
         case (false, false):
             return nil
         }
-    }
-
-    private static func makeSyntheticChartBar(
-        symbol: String,
-        price: Double,
-        timestamp: String?,
-        referenceBar: AlpacaMarketBar?,
-        latestCoreSessionClose: Double?
-    ) -> AlpacaMarketBar? {
-        guard price > 0 else { return nil }
-
-        let referenceClose = referenceBar?.close ?? latestCoreSessionClose ?? price
-        let timestamp = timestamp ?? formatISO8601(Date())
-        let eventDate = AlpacaDateParser.date(timestamp)
-        let referenceDate = AlpacaDateParser.date(referenceBar?.timestamp)
-        if let eventDate, let referenceDate, eventDate <= referenceDate {
-            return nil
-        }
-
-        return AlpacaMarketBar(
-            symbol: symbol,
-            open: referenceClose,
-            high: max(referenceClose, price),
-            low: min(referenceClose, price),
-            close: price,
-            volume: 0,
-            vwap: nil,
-            tradeCount: nil,
-            timestamp: timestamp
-        )
     }
 
     private static func overnightLatestXPosition(

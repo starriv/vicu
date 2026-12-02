@@ -480,7 +480,7 @@ private struct AssetShareCard: View {
                     style: style
                 )
 
-                Text(verbatim: "\(payload.range.title) · \(payload.range.performanceLabel)")
+                Text(verbatim: "\(payload.range.title) · \(payload.range.performanceLabel(locale: locale))")
                     .font(.system(size: 14, weight: .semibold, design: .rounded))
                     .foregroundStyle(style.tertiaryText)
                     .lineLimit(1)

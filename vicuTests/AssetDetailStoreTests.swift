@@ -555,6 +555,451 @@ final class AssetDetailStoreTests: XCTestCase {
 
         store.stop()
     }
+
+    func testMarketSessionTimelineTracksPriorDaySessionWithPriorCycleFlag() throws {
+        var nyCalendar = Calendar(identifier: .gregorian)
+        nyCalendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+
+        func nyDate(_ year: Int, _ month: Int, _ day: Int, _ hour: Int, _ minute: Int) throws -> Date {
+            try XCTUnwrap(
+                nyCalendar.date(
+                    from: DateComponents(
+                        timeZone: nyCalendar.timeZone,
+                        year: year,
+                        month: month,
+                        day: day,
+                        hour: hour,
+                        minute: minute
+                    )
+                )
+            )
+        }
+
+        let mondayPreReference = try nyDate(2026, 11, 30, 4, 44)
+        let mondayRegularStart = try nyDate(2026, 11, 30, 9, 30)
+        let mondayRegularEnd = try nyDate(2026, 11, 30, 16, 0)
+        let intervals: [MarketSessionInterval] = [
+            MarketSessionInterval(
+                session: .overnight,
+                start: try nyDate(2026, 11, 29, 20, 0),
+                end: try nyDate(2026, 11, 30, 4, 0),
+                marketDate: "2026-11-30"
+            ),
+            MarketSessionInterval(
+                session: .preMarket,
+                start: try nyDate(2026, 11, 30, 4, 0),
+                end: mondayRegularStart,
+                marketDate: "2026-11-30"
+            ),
+            MarketSessionInterval(
+                session: .regular,
+                start: mondayRegularStart,
+                end: mondayRegularEnd,
+                marketDate: "2026-11-30"
+            ),
+            MarketSessionInterval(
+                session: .afterHours,
+                start: mondayRegularEnd,
+                end: try nyDate(2026, 11, 30, 20, 0),
+                marketDate: "2026-11-30"
+            )
+        ]
+
+        let timeline = try XCTUnwrap(
+            MarketSessionTimeline(
+                progress: MarketSessionProgress(intervals: intervals, referenceDate: mondayPreReference)
+            )
+        )
+
+        // Idle (not scrubbing): reflects today's live Pre-Market session without prior-cycle flag.
+        XCTAssertFalse(timeline.isPriorCycle(nil))
+        XCTAssertEqual(timeline.markerDate(for: nil), mondayPreReference)
+        XCTAssertEqual(timeline.activeSession(for: nil), .preMarket)
+
+        // Prior-day (Friday) regular bars scrubbed during Monday pre-market:
+        // flagged as prior cycle ("Prev") while accurately tracking Regular session position.
+        let fridayEarlierRegular = try nyDate(2026, 11, 27, 10, 30)
+        let fridayLaterRegular = try nyDate(2026, 11, 27, 12, 20)
+        XCTAssertTrue(timeline.isPriorCycle(fridayEarlierRegular))
+        XCTAssertTrue(timeline.isPriorCycle(fridayLaterRegular))
+        XCTAssertEqual(timeline.activeSession(for: fridayEarlierRegular), .regular)
+        XCTAssertEqual(timeline.activeSession(for: fridayLaterRegular), .regular)
+
+        let earlierMarker = timeline.markerDate(for: fridayEarlierRegular)
+        let laterMarker = timeline.markerDate(for: fridayLaterRegular)
+        XCTAssertGreaterThanOrEqual(earlierMarker, mondayRegularStart)
+        XCTAssertLessThan(earlierMarker, laterMarker)
+        XCTAssertLessThanOrEqual(laterMarker, mondayRegularEnd)
+
+        // Same-cycle pre-market bar clears prior-cycle flag and tracks exact scrubbed date.
+        let mondayPreBar = try nyDate(2026, 11, 30, 4, 20)
+        XCTAssertFalse(timeline.isPriorCycle(mondayPreBar))
+        XCTAssertTrue(timeline.isWithinCycle(mondayPreBar))
+        XCTAssertEqual(timeline.markerDate(for: mondayPreBar), mondayPreBar)
+        XCTAssertEqual(timeline.activeSession(for: mondayPreBar), .preMarket)
+    }
+
+    func testMarketDataStatusDistinguishesLiveExtendedUnavailableAndClosed() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/New_York")!
+        func nyDate(_ year: Int, _ month: Int, _ day: Int, _ hour: Int, _ minute: Int) throws -> Date {
+            try XCTUnwrap(
+                calendar.date(
+                    from: DateComponents(
+                        timeZone: calendar.timeZone,
+                        year: year,
+                        month: month,
+                        day: day,
+                        hour: hour,
+                        minute: minute
+                    )
+                )
+            )
+        }
+
+        let overnightStart = try nyDate(2026, 12, 1, 20, 0)
+        let overnightEnd = try nyDate(2026, 12, 2, 4, 0)
+        let regularStart = try nyDate(2026, 12, 2, 9, 30)
+        let regularEnd = try nyDate(2026, 12, 2, 16, 0)
+        let intervals: [MarketSessionInterval] = [
+            MarketSessionInterval(session: .overnight, start: overnightStart, end: overnightEnd, marketDate: "2026-12-02"),
+            MarketSessionInterval(session: .regular, start: regularStart, end: regularEnd, marketDate: "2026-12-02")
+        ]
+
+        let store = AssetDetailStore(symbol: "GOOGL")
+        store.dailyBar = AlpacaMarketBar(
+            symbol: "GOOGL",
+            open: 295,
+            high: 301,
+            low: 294,
+            close: 300,
+            volume: 100_000,
+            vwap: 298,
+            tradeCount: 1_000,
+            timestamp: "2026-12-01T21:00:00Z"
+        )
+
+        // 1. Overnight without live overnight data (last trade was prior after-hours at 16:00:56 ET)
+        store.feed = .overnight
+        store.sessionProgress = MarketSessionProgress(
+            intervals: intervals,
+            referenceDate: try nyDate(2026, 12, 1, 22, 47)
+        )
+        store.latestTrade = AlpacaRealtimeTrade(
+            symbol: "GOOGL",
+            price: 298.20,
+            size: 10,
+            exchange: "V",
+            timestamp: "2026-12-01T21:00:56Z",
+            conditions: nil,
+            tape: nil
+        )
+        XCTAssertEqual(store.marketDataStatus, .extendedUnavailable(session: .overnight, feed: .overnight))
+        XCTAssertFalse(store.isOneDayLive)
+
+        // 2. Overnight WITH live overnight trade inside active interval
+        store.latestTrade = AlpacaRealtimeTrade(
+            symbol: "GOOGL",
+            price: 299.10,
+            size: 5,
+            exchange: "B",
+            timestamp: "2026-12-02T03:40:00Z",
+            conditions: nil,
+            tape: nil
+        )
+        XCTAssertEqual(store.marketDataStatus, .liveExtended(session: .overnight, feed: .overnight))
+        XCTAssertTrue(store.isOneDayLive)
+
+        // 3. Regular session open on IEX
+        store.feed = .iex
+        store.sessionProgress = MarketSessionProgress(
+            intervals: intervals,
+            referenceDate: try nyDate(2026, 12, 2, 11, 0)
+        )
+        XCTAssertEqual(store.marketDataStatus, .liveRegular(feed: .iex))
+        XCTAssertTrue(store.isOneDayLive)
+
+        // 4. Market closed (referenceDate outside all intervals)
+        store.sessionProgress = MarketSessionProgress(
+            intervals: intervals,
+            referenceDate: try nyDate(2026, 12, 2, 18, 0)
+        )
+        XCTAssertEqual(store.marketDataStatus, .closed)
+        XCTAssertFalse(store.isOneDayLive)
+    }
+
+    func testOneDaySessionMapperNeverSynthesizesFakeBarsOrEmptyDomains() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/New_York")!
+        func nyDate(_ year: Int, _ month: Int, _ day: Int, _ hour: Int, _ minute: Int) throws -> Date {
+            try XCTUnwrap(
+                calendar.date(
+                    from: DateComponents(
+                        timeZone: calendar.timeZone,
+                        year: year,
+                        month: month,
+                        day: day,
+                        hour: hour,
+                        minute: minute
+                    )
+                )
+            )
+        }
+
+        let prevBar1 = AlpacaMarketBar(
+            symbol: "GOOGL",
+            open: 295,
+            high: 296,
+            low: 294,
+            close: 295.5,
+            volume: 1_000,
+            vwap: 295.2,
+            tradeCount: 10,
+            timestamp: "2026-12-01T15:00:00Z"
+        )
+        let prevBar2 = AlpacaMarketBar(
+            symbol: "GOOGL",
+            open: 295.5,
+            high: 300,
+            low: 295,
+            close: 300,
+            volume: 2_000,
+            vwap: 298,
+            tradeCount: 20,
+            timestamp: "2026-12-01T20:55:00Z"
+        )
+
+        let overnightInterval = MarketSessionInterval(
+            session: .overnight,
+            start: try nyDate(2026, 12, 1, 20, 0),
+            end: try nyDate(2026, 12, 2, 4, 0),
+            marketDate: "2026-12-02"
+        )
+        let preMarketInterval = MarketSessionInterval(
+            session: .preMarket,
+            start: try nyDate(2026, 12, 2, 4, 0),
+            end: try nyDate(2026, 12, 2, 9, 30),
+            marketDate: "2026-12-02"
+        )
+        let regularInterval = MarketSessionInterval(
+            session: .regular,
+            start: try nyDate(2026, 12, 2, 9, 30),
+            end: try nyDate(2026, 12, 2, 16, 0),
+            marketDate: "2026-12-02"
+        )
+
+        // 1. Overnight without overnight bars: must not synthesize a fake bar or stretch xDomain.
+        let overnightContext = AssetIntradaySessionContext(
+            symbol: "GOOGL",
+            feed: .overnight,
+            sessionProgress: MarketSessionProgress(
+                intervals: [overnightInterval, preMarketInterval, regularInterval],
+                referenceDate: try nyDate(2026, 12, 1, 22, 47)
+            ),
+            latestTrade: nil,
+            quote: nil,
+            latestOvernightBar: nil,
+            overnightSupplementEntries: []
+        )
+        let overnightInput = AssetIntradaySessionMapper.makeRenderInput(
+            from: [prevBar1, prevBar2],
+            range: .oneDay,
+            priceChangeBaseline: 294,
+            context: overnightContext
+        )
+        XCTAssertEqual(overnightInput.bars.count, 2)
+        XCTAssertNil(overnightInput.xDomain)
+
+        // 2. Pre-market without pre-market bars: must not stretch xDomain into empty void.
+        let preMarketContext = AssetIntradaySessionContext(
+            symbol: "GOOGL",
+            feed: .iex,
+            sessionProgress: MarketSessionProgress(
+                intervals: [overnightInterval, preMarketInterval, regularInterval],
+                referenceDate: try nyDate(2026, 12, 2, 6, 0)
+            ),
+            latestTrade: nil,
+            quote: nil,
+            latestOvernightBar: nil,
+            overnightSupplementEntries: []
+        )
+        let preMarketInput = AssetIntradaySessionMapper.makeRenderInput(
+            from: [prevBar1, prevBar2],
+            range: .oneDay,
+            priceChangeBaseline: 294,
+            context: preMarketContext
+        )
+        XCTAssertEqual(preMarketInput.bars.count, 2)
+        XCTAssertNil(preMarketInput.xDomain)
+
+        // 3. Regular session with only 1 real bar: must not synthesize a 2nd opening point.
+        let singleRegularBar = AlpacaMarketBar(
+            symbol: "GOOGL",
+            open: 301,
+            high: 302,
+            low: 300.5,
+            close: 301.5,
+            volume: 500,
+            vwap: 301.2,
+            tradeCount: 5,
+            timestamp: "2026-12-02T14:35:00Z"
+        )
+        let regularContext = AssetIntradaySessionContext(
+            symbol: "GOOGL",
+            feed: .iex,
+            sessionProgress: MarketSessionProgress(
+                intervals: [overnightInterval, preMarketInterval, regularInterval],
+                referenceDate: try nyDate(2026, 12, 2, 9, 36)
+            ),
+            latestTrade: nil,
+            quote: nil,
+            latestOvernightBar: nil,
+            overnightSupplementEntries: []
+        )
+        let regularInput = AssetIntradaySessionMapper.makeRenderInput(
+            from: [singleRegularBar],
+            range: .oneDay,
+            priceChangeBaseline: 300,
+            context: regularContext
+        )
+        XCTAssertEqual(regularInput.bars.count, 1)
+        XCTAssertNil(regularInput.xDomain)
+    }
+
+    func testSundayEveningOvernightClockAndSessionMatching() throws {
+        // Sunday 2026-12-06 20:30 ET (Dec 6 23/5 launch evening): Sunday is not a regular market day,
+        // so the exchange clock may report `isMarketDay == false` while phase is "overnight".
+        let sundayOvernightClock = AlpacaMarketClock(
+            timestamp: "2026-12-06T20:30:00-05:00",
+            isMarketDay: false,
+            isOpen: false,
+            nextOpen: "2026-12-07T09:30:00-05:00",
+            nextClose: "2026-12-07T16:00:00-05:00",
+            phase: "overnight",
+            phaseUntil: "2026-12-07T04:00:00-05:00"
+        )
+        XCTAssertEqual(sundayOvernightClock.activeSession, .overnight)
+
+        // Non-overnight phases still require `isMarketDay == true`.
+        let holidayPreClock = AlpacaMarketClock(
+            timestamp: "2026-12-06T08:00:00-05:00",
+            isMarketDay: false,
+            isOpen: false,
+            nextOpen: "2026-12-07T09:30:00-05:00",
+            nextClose: "2026-12-07T16:00:00-05:00",
+            phase: "pre_market",
+            phaseUntil: nil
+        )
+        XCTAssertNil(holidayPreClock.activeSession)
+
+        // AlpacaClient session matching allows scheduled `.overnight` when NYSE clock is closed (`nil`),
+        // but keeps NYSE clock authoritative for daytime sessions.
+        XCTAssertTrue(AlpacaClient.matchesActiveSession(clockSession: nil, scheduledSession: .overnight))
+        XCTAssertTrue(AlpacaClient.matchesActiveSession(clockSession: .overnight, scheduledSession: .overnight))
+        XCTAssertFalse(AlpacaClient.matchesActiveSession(clockSession: nil, scheduledSession: .regular))
+        XCTAssertFalse(AlpacaClient.matchesActiveSession(clockSession: nil, scheduledSession: .preMarket))
+        XCTAssertFalse(AlpacaClient.matchesActiveSession(clockSession: nil, scheduledSession: .afterHours))
+
+        // Verify MarketSessionSchedule resolves Sunday 20:30 ET & 21:30 ET to Monday's overnight interval.
+        let mondayDay = AlpacaCalendarDay(
+            date: "2026-12-07",
+            coreStart: "2026-12-07T09:30:00-05:00",
+            coreEnd: "2026-12-07T16:00:00-05:00",
+            preStart: "2026-12-07T04:00:00-05:00",
+            preEnd: "2026-12-07T09:30:00-05:00",
+            postStart: "2026-12-07T16:00:00-05:00",
+            postEnd: "2026-12-07T20:00:00-05:00",
+            settlementDate: nil
+        )
+        let sundayMaintenanceTime = try XCTUnwrap(AlpacaDateParser.date("2026-12-06T20:30:00-05:00"))
+        let sundayNMSOvernightTime = try XCTUnwrap(AlpacaDateParser.date("2026-12-06T21:30:00-05:00"))
+        let intervalAt2030 = try XCTUnwrap(MarketSessionSchedule.activeInterval(at: sundayMaintenanceTime, in: [mondayDay]))
+        let intervalAt2130 = try XCTUnwrap(MarketSessionSchedule.activeInterval(at: sundayNMSOvernightTime, in: [mondayDay]))
+        XCTAssertEqual(intervalAt2030.session, .overnight)
+        XCTAssertEqual(intervalAt2030.marketDate, "2026-12-07")
+        XCTAssertEqual(intervalAt2130.session, .overnight)
+        XCTAssertEqual(intervalAt2130.marketDate, "2026-12-07")
+    }
+
+    func testMarketDataSourcePreferenceResolutionAcrossRoutesAndSessions() {
+        let directRoute = BrokerExecutionRoute.direct(
+            AlpacaCredentials(keyID: "PK123", secretKey: "SECRET", environment: .paper)
+        )
+        let managedRoute = BrokerExecutionRoute.vicuManaged(
+            provider: .alpaca,
+            identityID: "id-1",
+            alpacaAccountID: "acct-1"
+        )
+
+        // Pure OAuth accounts always use Vicu Server regardless of preference.
+        XCTAssertTrue(MarketDataSourcePreference.auto.resolvesToVicuServer(route: managedRoute, hasVicuSession: true))
+        XCTAssertTrue(MarketDataSourcePreference.vicuServer.resolvesToVicuServer(route: managedRoute, hasVicuSession: true))
+        XCTAssertTrue(MarketDataSourcePreference.alpacaDirect.resolvesToVicuServer(route: managedRoute, hasVicuSession: true))
+
+        // Direct API key accounts honor preference and require a Vicu session for vicu-server.
+        XCTAssertTrue(MarketDataSourcePreference.auto.resolvesToVicuServer(route: directRoute, hasVicuSession: true))
+        XCTAssertFalse(MarketDataSourcePreference.auto.resolvesToVicuServer(route: directRoute, hasVicuSession: false))
+        XCTAssertTrue(MarketDataSourcePreference.vicuServer.resolvesToVicuServer(route: directRoute, hasVicuSession: true))
+        XCTAssertFalse(MarketDataSourcePreference.vicuServer.resolvesToVicuServer(route: directRoute, hasVicuSession: false))
+        XCTAssertFalse(MarketDataSourcePreference.alpacaDirect.resolvesToVicuServer(route: directRoute, hasVicuSession: true))
+        XCTAssertFalse(MarketDataSourcePreference.alpacaDirect.resolvesToVicuServer(route: directRoute, hasVicuSession: false))
+    }
+
+    func testRegularSessionCloseIgnoresOvernightAndAfterHoursBars() {
+        let regularBar = AlpacaMarketBar(
+            symbol: "GOOG",
+            open: 180.0,
+            high: 181.0,
+            low: 179.5,
+            close: 180.50,
+            volume: 1000,
+            vwap: nil,
+            tradeCount: nil,
+            timestamp: "2026-12-01T15:55:00-05:00"
+        )
+        let afterHoursBar = AlpacaMarketBar(
+            symbol: "GOOG",
+            open: 180.40,
+            high: 180.40,
+            low: 179.00,
+            close: 179.20,
+            volume: 200,
+            vwap: nil,
+            tradeCount: nil,
+            timestamp: "2026-12-01T17:30:00-05:00"
+        )
+        let overnightBar = AlpacaMarketBar(
+            symbol: "GOOG",
+            open: 177.80,
+            high: 177.90,
+            low: 177.50,
+            close: 177.65,
+            volume: 100,
+            vwap: nil,
+            tradeCount: nil,
+            timestamp: "2026-12-02T00:05:00-05:00"
+        )
+
+        let series = AssetDetailBarSeries.normalized(from: [regularBar, afterHoursBar, overnightBar])
+        XCTAssertEqual(series.latestClose, 177.65)
+        XCTAssertEqual(series.latestRegularSessionClose, 180.50)
+
+        let store = AssetDetailStore(symbol: "GOOG")
+        store.feed = .vicuServer
+        store.dailyBar = AlpacaMarketBar(
+            symbol: "GOOG",
+            open: 180.0,
+            high: 181.5,
+            low: 179.5,
+            close: 180.50,
+            volume: 50000,
+            vwap: nil,
+            tradeCount: nil,
+            timestamp: "2026-12-01T16:00:00-05:00"
+        )
+        store.latestCoreSessionClose = 177.65 // even if stale, vicuServer prefers authoritative dailyBar.close
+        XCTAssertEqual(store.coreSessionPrice, 180.50)
+    }
 }
 
 @MainActor

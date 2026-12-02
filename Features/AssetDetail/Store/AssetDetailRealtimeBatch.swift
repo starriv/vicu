@@ -91,24 +91,85 @@ enum AssetExtendedTradingSession: Equatable, Sendable {
     case overnight
 
     var title: String {
+        title(locale: .current)
+    }
+
+    func title(locale: Locale) -> String {
         switch self {
         case .preMarket:
-            "Pre-market"
+            L10n.Chart.sessionPreMarket(locale: locale)
         case .afterHours:
-            "After-hours"
+            L10n.Chart.sessionAfterHours(locale: locale)
         case .overnight:
-            "Overnight"
+            L10n.Chart.sessionOvernight(locale: locale)
         }
     }
 
     var completedTitle: String {
+        completedTitle(locale: .current)
+    }
+
+    func completedTitle(locale: Locale) -> String {
         switch self {
         case .preMarket:
-            "Last pre-market"
+            L10n.Chart.sessionLastPreMarket(locale: locale)
         case .afterHours:
-            "Last after-hours"
+            L10n.Chart.sessionLastAfterHours(locale: locale)
         case .overnight:
-            "Last overnight"
+            L10n.Chart.sessionLastOvernight(locale: locale)
+        }
+    }
+}
+
+enum AssetMarketDataStatus: Equatable, Sendable {
+    case liveRegular(feed: AlpacaMarketDataFeed)
+    case liveExtended(session: AssetExtendedTradingSession, feed: AlpacaMarketDataFeed)
+    case extendedUnavailable(session: AssetExtendedTradingSession, feed: AlpacaMarketDataFeed)
+    case closed
+
+    var isLive: Bool {
+        switch self {
+        case .liveRegular, .liveExtended:
+            true
+        case .extendedUnavailable, .closed:
+            false
+        }
+    }
+
+    var feed: AlpacaMarketDataFeed? {
+        switch self {
+        case .liveRegular(let feed),
+             .liveExtended(_, let feed),
+             .extendedUnavailable(_, let feed):
+            feed
+        case .closed:
+            nil
+        }
+    }
+
+    func pillTitle(locale: Locale) -> String {
+        switch self {
+        case .liveRegular(let feed):
+            feed == .iex
+                ? L10n.MarketDataStatus.liveRegularIEX(locale: locale)
+                : L10n.MarketDataStatus.liveRegular(locale: locale)
+        case .liveExtended(let session, _):
+            session.title(locale: locale)
+        case .extendedUnavailable(let session, _):
+            L10n.MarketDataStatus.noLive(session: session.title(locale: locale), locale: locale)
+        case .closed:
+            L10n.MarketDataStatus.closed(locale: locale)
+        }
+    }
+
+    func sessionDisplayTitle(locale: Locale) -> String {
+        switch self {
+        case .liveRegular:
+            L10n.Chart.timelineRegular(locale: locale)
+        case .liveExtended(let session, _), .extendedUnavailable(let session, _):
+            session.title(locale: locale)
+        case .closed:
+            L10n.MarketDataStatus.closed(locale: locale)
         }
     }
 }

@@ -1,27 +1,57 @@
 import SwiftUI
 
 struct AssetLevelOneBook: View {
+    @Environment(\.locale) private var locale
     let bidPrice: Double?
     let askPrice: Double?
     let bidSize: Double?
     let askSize: Double?
     let spread: Double?
     let quoteTime: String?
+    var isLive: Bool = true
     let showHistory: () -> Void
+
+    private var sanitizedBidPrice: Double? {
+        Self.validPrice(bidPrice)
+    }
+
+    private var sanitizedAskPrice: Double? {
+        Self.validPrice(askPrice)
+    }
+
+    private var sanitizedBidSize: Double? {
+        sanitizedBidPrice != nil ? bidSize : nil
+    }
+
+    private var sanitizedAskSize: Double? {
+        sanitizedAskPrice != nil ? askSize : nil
+    }
+
+    private var sanitizedSpread: Double? {
+        guard sanitizedBidPrice != nil, sanitizedAskPrice != nil else {
+            return nil
+        }
+        return spread
+    }
 
     var body: some View {
         VStack(spacing: 12) {
             AssetLevelOneQuoteContent(
-                bidPrice: bidPrice,
-                askPrice: askPrice,
-                bidSize: bidSize,
-                askSize: askSize,
-                spread: spread,
-                sizeUnit: "shares"
+                bidPrice: sanitizedBidPrice,
+                askPrice: sanitizedAskPrice,
+                bidSize: sanitizedBidSize,
+                askSize: sanitizedAskSize,
+                spread: sanitizedSpread,
+                sizeUnit: L10n.MarketDataStatus.sharesUnit(locale: locale),
+                isLive: isLive
             )
 
             HStack {
-                Text("Indicative quote")
+                Text(
+                    isLive
+                        ? L10n.MarketDataStatus.indicativeQuote(locale: locale)
+                        : L10n.MarketDataStatus.lastIndicativeQuote(locale: locale)
+                )
                 Spacer()
                 Text(AssetQuoteTimeFormatter.shortTime(quoteTime) ?? AppFormatter.placeholder)
 
@@ -45,15 +75,24 @@ struct AssetLevelOneBook: View {
         .padding(14)
         .background(AppTheme.ColorToken.groupedSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
+
+    private static func validPrice(_ value: Double?) -> Double? {
+        guard let value, value.isFinite, value > 0 else {
+            return nil
+        }
+        return value
+    }
 }
 
 struct AssetLevelOneQuoteContent: View {
+    @Environment(\.locale) private var locale
     let bidPrice: Double?
     let askPrice: Double?
     let bidSize: Double?
     let askSize: Double?
     let spread: Double?
     let sizeUnit: String
+    let isLive: Bool
     let priceFormatter: (Double?) -> String
 
     init(
@@ -63,6 +102,7 @@ struct AssetLevelOneQuoteContent: View {
         askSize: Double?,
         spread: Double?,
         sizeUnit: String = "shares",
+        isLive: Bool = true,
         priceFormatter: @escaping (Double?) -> String = { AppFormatter.money($0) }
     ) {
         self.bidPrice = bidPrice
@@ -71,6 +111,7 @@ struct AssetLevelOneQuoteContent: View {
         self.askSize = askSize
         self.spread = spread
         self.sizeUnit = sizeUnit
+        self.isLive = isLive
         self.priceFormatter = priceFormatter
     }
 
@@ -83,13 +124,15 @@ struct AssetLevelOneQuoteContent: View {
                 sizeUnit: sizeUnit,
                 priceFormatter: priceFormatter,
                 alignment: .leading,
-                tint: AppTheme.ColorToken.positive
+                tint: bidPrice != nil ? AppTheme.ColorToken.positive : .secondary
             )
 
             AssetOrderSizeBalance(
                 bidSize: bidSize,
                 askSize: askSize,
                 spread: spread,
+                isLive: isLive,
+                locale: locale,
                 priceFormatter: priceFormatter
             )
             .frame(width: 92)
@@ -101,7 +144,7 @@ struct AssetLevelOneQuoteContent: View {
                 sizeUnit: sizeUnit,
                 priceFormatter: priceFormatter,
                 alignment: .trailing,
-                tint: AppTheme.ColorToken.negative
+                tint: askPrice != nil ? AppTheme.ColorToken.negative : .secondary
             )
         }
         .frame(maxWidth: .infinity)
@@ -134,13 +177,20 @@ private struct AssetBookQuoteSide: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.82)
 
-            Text("\(AssetQuoteNumber.format(size)) \(sizeUnit)")
+            Text(sizeText)
                 .font(.caption.monospacedDigit().weight(.semibold))
-                .foregroundStyle(.primary)
+                .foregroundStyle(size != nil ? .primary : .secondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.82)
         }
         .frame(maxWidth: .infinity, alignment: frameAlignment)
+    }
+
+    private var sizeText: String {
+        guard let size else {
+            return AppFormatter.placeholder
+        }
+        return "\(AssetQuoteNumber.format(size)) \(sizeUnit)"
     }
 
     private var horizontalAlignment: HorizontalAlignment {
@@ -156,6 +206,8 @@ private struct AssetOrderSizeBalance: View {
     let bidSize: Double?
     let askSize: Double?
     let spread: Double?
+    let isLive: Bool
+    let locale: Locale
     let priceFormatter: (Double?) -> String
 
     var body: some View {
@@ -166,11 +218,11 @@ private struct AssetOrderSizeBalance: View {
                 height: 30,
                 spacing: 2,
                 cornerRadius: 3,
-                bidOpacity: 0.62,
-                askOpacity: 0.62
+                bidOpacity: isLive ? 0.62 : 0.32,
+                askOpacity: isLive ? 0.62 : 0.32
             )
 
-            Text("Spread \(priceFormatter(spread))")
+            Text(L10n.MarketDataStatus.spread(priceFormatter(spread), locale: locale))
                 .font(.caption2.monospacedDigit().weight(.medium))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)

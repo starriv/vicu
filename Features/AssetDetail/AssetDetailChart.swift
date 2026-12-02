@@ -223,6 +223,8 @@ struct AssetPriceChart: View {
     let model: AssetChartRenderModel
     let isLoading: Bool
     let range: AssetChartRange
+    var isLive: Bool = true
+    var usesMutedHistoricalTintWhenNotLive: Bool = false
     var tradeMarkers: AssetChartTradeMarkerSet = .empty
     @Binding var selection: AssetChartSelection?
     @Binding var isScrubbing: Bool
@@ -231,7 +233,10 @@ struct AssetPriceChart: View {
 
     var body: some View {
         let series = model.makeFinancialSeries(for: range, tradeMarkers: tradeMarkers)
-        let activeTint: Color = if let selection, model.mode == .line {
+        let isMutedHistoricalOneDay = range == .oneDay && !isLive && usesMutedHistoricalTintWhenNotLive
+        let activeTint: Color = if isMutedHistoricalOneDay {
+            Color(.systemGray)
+        } else if let selection, model.mode == .line {
             selection.isPositive ? AppTheme.ColorToken.positive : AppTheme.ColorToken.negative
         } else {
             model.periodTint
@@ -241,17 +246,17 @@ struct AssetPriceChart: View {
             positiveColor: AppTheme.ColorToken.positive,
             negativeColor: AppTheme.ColorToken.negative,
             areaFillStyle: .dotMatrix(spacing: 4.5, dotDiameter: 1.5),
-            areaTopOpacity: 0.20,
+            areaTopOpacity: isMutedHistoricalOneDay ? 0.14 : 0.20,
             areaBottomOpacity: 0.0,
             lineWidth: 2.0,
             glowRadius: 5.0,
-            glowOpacity: 0.45,
+            glowOpacity: isMutedHistoricalOneDay ? 0.0 : 0.45,
             referenceLineColor: Color(.tertiaryLabel).opacity(0.45),
             crosshairColor: Color(.tertiaryLabel).opacity(0.90),
             volumeOpacity: 0.28,
             showsGrid: false,
             showsVolume: model.mode == .candles,
-            showsEndpointPulse: model.mode == .line && !isLoading,
+            showsEndpointPulse: model.mode == .line && !isLoading && range == .oneDay && isLive,
             showsHighLowCallouts: model.mode == .candles,
             interpolation: .monotone
         )
@@ -628,19 +633,23 @@ private final class LockedAssetChartDateFormatter: @unchecked Sendable {
 
 extension AssetChartRange {
     var performanceLabel: String {
+        performanceLabel(locale: .current)
+    }
+
+    func performanceLabel(locale: Locale) -> String {
         switch self {
         case .oneDay:
-            "Today"
+            L10n.Chart.rangeToday(locale: locale)
         case .oneWeek:
-            "Past week"
+            L10n.Chart.rangePastWeek(locale: locale)
         case .oneMonth:
-            "Past month"
+            L10n.Chart.rangePastMonth(locale: locale)
         case .threeMonths:
-            "Past 3 months"
+            L10n.Chart.rangePastThreeMonths(locale: locale)
         case .oneYear:
-            "Past year"
+            L10n.Chart.rangePastYear(locale: locale)
         case .yearToDate:
-            "Year to date"
+            L10n.Chart.rangeYearToDate(locale: locale)
         }
     }
 }

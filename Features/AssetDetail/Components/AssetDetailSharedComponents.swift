@@ -11,7 +11,7 @@ struct AssetPriceChangeLine: View {
     }
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: isPositive ? "arrow.up.right" : "arrow.down.right")
                 .font(.system(size: 12, weight: .bold))
 
@@ -19,7 +19,8 @@ struct AssetPriceChangeLine: View {
             Text("(\(AppFormatter.signedPercent(percent)))")
             if let label {
                 Text(label)
-                    .foregroundStyle(.primary)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(Color(.secondaryLabel))
             }
         }
         .font(.callout.weight(.semibold))
@@ -27,6 +28,7 @@ struct AssetPriceChangeLine: View {
         .foregroundStyle(tint)
         .lineLimit(1)
         .minimumScaleFactor(0.76)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

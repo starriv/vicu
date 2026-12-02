@@ -80,6 +80,11 @@ struct AppPriceText: View {
             .minimumScaleFactor(minimumScaleFactor)
             .contentTransition(isAnimated ? .numericText(value: value ?? 0) : .identity)
             .animation(isAnimated ? .snappy(duration: animationDuration) : nil, value: value)
+            .transaction { transaction in
+                if !isAnimated {
+                    transaction.animation = nil
+                }
+            }
             .accessibilityLabel(accessibilityText)
     }
 

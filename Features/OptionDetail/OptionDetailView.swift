@@ -150,6 +150,7 @@ private struct OptionDetailHeader: View {
 }
 
 private struct OptionPriceHeroSection: View {
+    @Environment(\.locale) private var locale
     let store: OptionDetailStore
     @Binding var chartSelection: AssetChartSelection?
 
@@ -186,7 +187,7 @@ private struct OptionPriceHeroSection: View {
                     AssetPriceChangeLine(
                         change: periodChange.change,
                         percent: periodChange.percentChange,
-                        label: store.selectedRange.performanceLabel,
+                        label: store.selectedRange.performanceLabel(locale: locale),
                         isPositive: periodChange.isPositive
                     )
                 } else {
@@ -217,6 +218,7 @@ private struct OptionChartSection: View {
                 model: store.chartRenderModels.model(for: store.effectiveChartMode),
                 isLoading: store.isLoadingChart,
                 range: store.selectedRange,
+                isLive: false,
                 tradeMarkers: store.chartTradeMarkers,
                 selection: $chartSelection,
                 isScrubbing: $isChartScrubbing

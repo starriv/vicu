@@ -59,6 +59,7 @@ private struct AssetLevelOnePanel: View {
             askSize: store.quote?.askSize,
             spread: store.spread,
             quoteTime: store.quote?.timestamp,
+            isLive: store.isOneDayLive,
             showHistory: showQuoteHistory
         )
     }

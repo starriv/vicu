@@ -22,29 +22,39 @@ struct MarketSessionTimeline: Sendable {
     }
 
     func markerDate(for selectedDate: Date?) -> Date {
-        let date = selectedDate ?? referenceDate
-        if contains(date) {
-            return date
-        }
+        if let selectedDate {
+            if isWithinCycle(selectedDate) {
+                return selectedDate
+            }
 
-        if let selectedDate,
-           let sessionPosition = MarketSessionTimelineSessionPosition(date: selectedDate),
-           let matchingSegment = segments.first(where: { $0.session == sessionPosition.session }) {
-            return matchingSegment.start.addingTimeInterval(matchingSegment.duration * sessionPosition.fraction)
+            if isPriorCycle(selectedDate),
+               let sessionPosition = MarketSessionTimelineSessionPosition(date: selectedDate),
+               let matchingSegment = segments.first(where: { $0.session == sessionPosition.session }) {
+                return matchingSegment.start.addingTimeInterval(matchingSegment.duration * sessionPosition.fraction)
+            }
         }
 
         guard let start, let end else {
-            return date
+            return referenceDate
         }
 
-        return min(max(date, start), end)
+        return min(max(referenceDate, start), end)
     }
 
     func activeSession(for selectedDate: Date?) -> MarketSessionKind? {
-        if let selectedDate,
-           let sessionPosition = MarketSessionTimelineSessionPosition(date: selectedDate),
-           segments.contains(where: { $0.session == sessionPosition.session }) {
-            return sessionPosition.session
+        if let selectedDate {
+            if isWithinCycle(selectedDate) {
+                if let matchingSegment = segments.first(where: { $0.start <= selectedDate && selectedDate < $0.end }) {
+                    return matchingSegment.session
+                }
+                if let inclusiveSegment = segments.last(where: { $0.start <= selectedDate && selectedDate <= $0.end }) {
+                    return inclusiveSegment.session
+                }
+            } else if isPriorCycle(selectedDate),
+                      let sessionPosition = MarketSessionTimelineSessionPosition(date: selectedDate),
+                      segments.contains(where: { $0.session == sessionPosition.session }) {
+                return sessionPosition.session
+            }
         }
 
         return segments.first { segment in
@@ -52,10 +62,18 @@ struct MarketSessionTimeline: Sendable {
         }?.session
     }
 
-    private func contains(_ date: Date) -> Bool {
-        segments.contains { segment in
-            segment.start <= date && date <= segment.end
+    func isWithinCycle(_ date: Date) -> Bool {
+        guard let start, let end else {
+            return false
         }
+        return start <= date && date <= end
+    }
+
+    func isPriorCycle(_ date: Date?) -> Bool {
+        guard let date, let start else {
+            return false
+        }
+        return date < start
     }
 }
 
@@ -85,6 +103,7 @@ enum MarketSessionTimelineStyle {
 }
 
 struct MarketSessionTimelineView: View {
+    @Environment(\.locale) private var locale
     let timeline: MarketSessionTimeline?
     let selectedDate: Date?
     let style: MarketSessionTimelineStyle
@@ -115,55 +134,70 @@ struct MarketSessionTimelineView: View {
     }
 
     private var timelineBar: some View {
-        GeometryReader { geometry in
-            if let timeline,
-               let cycleStart = timeline.start,
-               let cycleEnd = timeline.end {
-                let totalDuration = cycleEnd.timeIntervalSince(cycleStart)
-                if totalDuration > 0 {
-                    let spacing: CGFloat = 2
-                    let availableWidth = max(0, geometry.size.width - spacing * CGFloat(max(timeline.segments.count - 1, 0)))
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: spacing) {
-                            ForEach(timeline.segments) { segment in
-                                let width = segmentWidth(segment, totalDuration: totalDuration, availableWidth: availableWidth)
-                                Text(segment.session.timelineLabel)
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.7)
-                                    .frame(width: width, height: 10, alignment: .center)
-                            }
-                        }
+        let isPriorCycle = !usesSkeletonStyle && (timeline?.isPriorCycle(selectedDate) ?? false)
+        let priorActiveSession = isPriorCycle ? timeline?.activeSession(for: selectedDate) : nil
 
-                        ZStack(alignment: .leading) {
+        return HStack(spacing: 6) {
+            if isPriorCycle {
+                Text(L10n.Chart.timelinePrev(locale: locale))
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Color(.secondarySystemFill), in: Capsule())
+                    .fixedSize()
+            }
+
+            GeometryReader { geometry in
+                if let timeline,
+                   let cycleStart = timeline.start,
+                   let cycleEnd = timeline.end {
+                    let totalDuration = cycleEnd.timeIntervalSince(cycleStart)
+                    if totalDuration > 0 {
+                        let spacing: CGFloat = 2
+                        let availableWidth = max(0, geometry.size.width - spacing * CGFloat(max(timeline.segments.count - 1, 0)))
+                        VStack(alignment: .leading, spacing: 4) {
                             HStack(spacing: spacing) {
                                 ForEach(timeline.segments) { segment in
-                                    Capsule()
-                                        .fill(segmentTint(for: segment))
-                                        .frame(width: segmentWidth(segment, totalDuration: totalDuration, availableWidth: availableWidth))
+                                    let width = segmentWidth(segment, totalDuration: totalDuration, availableWidth: availableWidth)
+                                    Text(segment.session.timelineLabel(locale: locale))
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(segmentLabelColor(for: segment, isPriorCycle: isPriorCycle, priorActiveSession: priorActiveSession))
+                                        .lineLimit(1)
+                                        .minimumScaleFactor(0.7)
+                                        .frame(width: width, height: 10, alignment: .center)
                                 }
                             }
-                            .frame(height: 5)
 
-                            if !usesSkeletonStyle {
-                                Capsule()
-                                    .fill(Color(.label).opacity(0.88))
-                                    .frame(width: 3, height: 10)
-                                    .offset(
-                                        x: markerOffset(
-                                            timeline,
-                                            totalDuration: totalDuration,
-                                            availableWidth: availableWidth,
-                                            spacing: spacing,
-                                            totalWidth: geometry.size.width
+                            ZStack(alignment: .leading) {
+                                HStack(spacing: spacing) {
+                                    ForEach(timeline.segments) { segment in
+                                        Capsule()
+                                            .fill(segmentTint(for: segment, isPriorCycle: isPriorCycle, priorActiveSession: priorActiveSession))
+                                            .frame(width: segmentWidth(segment, totalDuration: totalDuration, availableWidth: availableWidth))
+                                    }
+                                }
+                                .frame(height: 5)
+
+                                if !usesSkeletonStyle {
+                                    Capsule()
+                                        .fill(Color(.label).opacity(0.88))
+                                        .frame(width: 3, height: 10)
+                                        .offset(
+                                            x: markerOffset(
+                                                timeline,
+                                                totalDuration: totalDuration,
+                                                availableWidth: availableWidth,
+                                                spacing: spacing,
+                                                totalWidth: geometry.size.width
+                                            )
                                         )
-                                    )
+                                }
                             }
+                            .frame(height: 10)
                         }
-                        .frame(height: 10)
+                        .frame(width: geometry.size.width, height: geometry.size.height, alignment: .center)
                     }
-                    .frame(width: geometry.size.width, height: geometry.size.height, alignment: .center)
                 }
             }
         }
@@ -185,16 +219,37 @@ struct MarketSessionTimelineView: View {
         return timeline?.activeSession(for: selectedDate)?.timelineTint ?? Color(.tertiaryLabel)
     }
 
-    private func segmentTint(for segment: MarketSessionTimelineSegment) -> Color {
+    private func segmentLabelColor(
+        for segment: MarketSessionTimelineSegment,
+        isPriorCycle: Bool,
+        priorActiveSession: MarketSessionKind?
+    ) -> Color {
+        if isPriorCycle {
+            return segment.session == priorActiveSession ? Color.primary : Color(.tertiaryLabel)
+        }
+
+        return Color.secondary
+    }
+
+    private func segmentTint(
+        for segment: MarketSessionTimelineSegment,
+        isPriorCycle: Bool,
+        priorActiveSession: MarketSessionKind?
+    ) -> Color {
         if usesSkeletonStyle {
             return Color(.secondarySystemFill)
+        }
+
+        if isPriorCycle {
+            return segment.session.timelineTint.opacity(segment.session == priorActiveSession ? 1.0 : 0.25)
         }
 
         return segment.session.timelineTint
     }
 
     private var dotAccessibilityLabel: String {
-        timeline?.activeSession(for: selectedDate)?.timelineLabel ?? "Market session unavailable"
+        timeline?.activeSession(for: selectedDate)?.timelineLabel(locale: locale)
+            ?? L10n.Chart.timelineUnavailable(locale: locale)
     }
 
     private func segmentWidth(
@@ -275,16 +330,16 @@ private struct MarketSessionTimelineSessionPosition {
 }
 
 private extension MarketSessionKind {
-    var timelineLabel: String {
+    func timelineLabel(locale: Locale) -> String {
         switch self {
         case .overnight:
-            "Overnight"
+            L10n.Chart.timelineOvernight(locale: locale)
         case .preMarket:
-            "Pre"
+            L10n.Chart.timelinePreMarket(locale: locale)
         case .regular:
-            "Regular"
+            L10n.Chart.timelineRegular(locale: locale)
         case .afterHours:
-            "After"
+            L10n.Chart.timelineAfterHours(locale: locale)
         }
     }
 
