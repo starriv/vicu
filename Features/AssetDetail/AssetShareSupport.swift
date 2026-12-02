@@ -126,6 +126,7 @@ struct AssetShareButtonLabel: View {
             .font(.headline.weight(.semibold))
             .lineLimit(1)
             .minimumScaleFactor(0.82)
+            .padding(.horizontal, 14)
             .frame(maxWidth: .infinity)
             .frame(height: 52)
             .foregroundStyle(foregroundColor)

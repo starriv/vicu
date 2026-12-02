@@ -281,6 +281,7 @@ struct AppSheetActionButton: View {
                 }
             }
             .foregroundStyle(resolvedForeground)
+            .padding(.horizontal, 16)
             .frame(maxWidth: .infinity)
             .frame(height: 52)
             .background(

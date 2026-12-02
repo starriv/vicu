@@ -9,210 +9,23 @@ struct VicuOAuthUpgradeSheet: View {
 
     @State private var errorMessage: String?
     @State private var successTrigger = 0
-    @State private var isAuthorizationDisclosurePresented = false
-
-    private var infoItems: [AppSheetInfoItem] {
-        var items: [AppSheetInfoItem] = [
-            AppSheetInfoItem(
-                title: L10n.Alpaca.environment,
-                value: prompt.environment.titleText(locale: locale),
-                tint: prompt.environment == .paper ? AppTheme.ColorToken.brandText : .primary
-            )
-        ]
-
-        if let accountLabel = prompt.currentAccountLabel, !accountLabel.isEmpty {
-            items.append(
-                AppSheetInfoItem(
-                    title: L10n.AccountDetail.accountNumber,
-                    value: accountLabel,
-                    tint: .primary,
-                    isMonospaced: true
-                )
-            )
-        }
-
-        return items
-    }
-
-    private var headerIconName: String {
-        prompt.reason == .accountMismatch ? "exclamationmark.triangle.fill" : "checkmark.shield.fill"
-    }
-
-    private var headerIconTint: Color {
-        prompt.reason == .accountMismatch ? AppTheme.ColorToken.warning : AppTheme.ColorToken.brandText
-    }
-
-    private var headerIconBackground: Color {
-        (prompt.reason == .accountMismatch ? AppTheme.ColorToken.warning : AppTheme.ColorToken.brand).opacity(0.12)
-    }
 
     var body: some View {
-        AppActionSheetContainer(
-            title: L10n.VicuOAuth.sheetTitle(for: prompt.reason, locale: locale),
+        AlpacaAuthorizationDisclosureSheet(
+            prompt: prompt,
             isSubmitting: app.isOAuthAuthorizing,
-            minHeight: 430,
-            maxHeight: 680,
-            fallbackHeight: 500,
-            allowsLargeDetent: true
-        ) {
-            VStack(spacing: 16) {
-                VStack(spacing: 12) {
-                    Image(systemName: headerIconName)
-                        .font(.system(size: 26, weight: .semibold))
-                        .foregroundStyle(headerIconTint)
-                        .frame(width: 56, height: 56)
-                        .background(headerIconBackground, in: Circle())
-                        .accessibilityHidden(true)
-
-                    Text(L10n.VicuOAuth.sheetSubtitle(for: prompt.reason, locale: locale))
-                        .font(AppTypography.detail)
-                        .foregroundStyle(.secondary)
-                        .lineSpacing(AppTypography.secondaryLineSpacing)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
+            errorMessage: errorMessage,
+            dismissesOnAction: false,
+            onDeny: {
+                app.dismissOAuthUpgradeSheet(authorized: false)
+            },
+            onAllow: {
+                Task {
+                    await authorize()
                 }
-                .padding(.top, 2)
-
-                VStack(alignment: .leading, spacing: 12) {
-                    VStack(spacing: 10) {
-                        ForEach(Array(infoItems.enumerated()), id: \.offset) { index, item in
-                            if index > 0 {
-                                AppSheetDivider()
-                            }
-                            HStack(spacing: 12) {
-                                item.title
-                                    .font(AppTypography.detail)
-                                    .foregroundStyle(.secondary)
-
-                                Spacer(minLength: 8)
-
-                                Text(item.value)
-                                    .font(item.isMonospaced ? AppTypography.rowTitle.monospaced() : AppTypography.rowTitle)
-                                    .foregroundStyle(item.tint)
-                                    .lineLimit(1)
-                            }
-                        }
-                    }
-
-                    AppSheetDivider()
-
-                    VStack(alignment: .leading, spacing: 12) {
-                        if app.hasDirectCredentials {
-                            VicuOAuthReassuranceRow(
-                                systemImage: AppIcon.Alpaca.credential,
-                                title: L10n.VicuOAuth.sheetPreserveDirectTitle,
-                                detail: L10n.VicuOAuth.sheetPreserveDirectDetail
-                            )
-                        }
-
-                        VicuOAuthReassuranceRow(
-                            systemImage: AppIcon.Alpaca.shield,
-                            title: L10n.VicuOAuth.sheetRevokeAnytimeTitle,
-                            detail: L10n.VicuOAuth.sheetRevokeAnytimeDetail
-                        )
-                    }
-                }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    AppTheme.ColorToken.groupedSurface,
-                    in: RoundedRectangle(cornerRadius: 20, style: .continuous)
-                )
-
-                if prompt.reason == .accountMismatch {
-                    AppSheetWarningBanner(
-                        message: L10n.VicuOAuth.sheetMismatchWarning(
-                            expected: prompt.currentAccountLabel ?? prompt.expectedAlpacaAccountID ?? AppFormatter.placeholder,
-                            actual: prompt.mismatchedIdentityLabel ?? AppFormatter.placeholder,
-                            locale: locale
-                        ),
-                        systemImage: "exclamationmark.triangle.fill",
-                        tint: AppTheme.ColorToken.warning
-                    )
-                } else if let accountLabel = prompt.currentAccountLabel,
-                          !accountLabel.isEmpty,
-                          prompt.expectedAlpacaAccountID != nil {
-                    HStack(alignment: .top, spacing: 8) {
-                        Image(systemName: "info.circle")
-                            .font(.footnote.weight(.medium))
-                            .foregroundStyle(.secondary)
-                            .padding(.top, 2)
-
-                        Text(L10n.VicuOAuth.sheetAccountMatchHint(accountLabel: accountLabel, locale: locale))
-                            .font(AppTypography.caption)
-                            .foregroundStyle(.secondary)
-                            .lineSpacing(AppTypography.secondaryLineSpacing)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 4)
-                }
-
-                if let errorMessage {
-                    AppSheetWarningBanner(
-                        message: errorMessage,
-                        tint: AppTheme.ColorToken.negative
-                    )
-                }
-
-                HStack(spacing: 12) {
-                    Button {
-                        app.dismissOAuthUpgradeSheet(authorized: false)
-                    } label: {
-                        Text(L10n.VicuOAuth.sheetLaterAction(locale: locale))
-                            .font(.headline.weight(.semibold))
-                            .foregroundStyle(.primary)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 52)
-                            .background(Color(.secondarySystemFill), in: Capsule())
-                            .contentShape(Capsule())
-                    }
-                    .buttonStyle(AppSheetPressButtonStyle())
-                    .disabled(app.isOAuthAuthorizing)
-
-                    Button {
-                        isAuthorizationDisclosurePresented = true
-                    } label: {
-                        HStack(spacing: 8) {
-                            if app.isOAuthAuthorizing {
-                                ProgressView()
-                                    .controlSize(.small)
-                                    .tint(AppTheme.ColorToken.brandForeground)
-                            }
-                            Text(
-                                app.isOAuthAuthorizing
-                                    ? L10n.string("vicu_oauth.onboarding.authorizing", locale: locale)
-                                    : L10n.VicuOAuth.sheetPrimaryCTA(for: prompt.reason, locale: locale)
-                            )
-                            .font(.headline.weight(.semibold))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                        }
-                        .foregroundStyle(AppTheme.ColorToken.brandForeground)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 52)
-                        .background(AppTheme.ColorToken.brand, in: Capsule())
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(AppSheetPressButtonStyle())
-                    .disabled(app.isOAuthAuthorizing)
-                }
-                .padding(.top, 2)
-                .padding(.bottom, 8)
             }
-        }
+        )
         .sensoryFeedback(.success, trigger: successTrigger)
-        .sheet(isPresented: $isAuthorizationDisclosurePresented) {
-            AlpacaAuthorizationDisclosureSheet(
-                onDeny: {},
-                onAllow: {
-                    Task {
-                        await authorize()
-                    }
-                }
-            )
-        }
     }
 
     private func authorize() async {
@@ -235,42 +48,34 @@ struct VicuOAuthUpgradeSheet: View {
     }
 }
 
-private struct VicuOAuthReassuranceRow: View {
-    let systemImage: String
-    let title: LocalizedStringKey
-    let detail: LocalizedStringKey
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: systemImage)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(AppTheme.ColorToken.brandText)
-                .frame(width: 22, height: 22)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .font(AppTypography.rowTitle)
-                    .foregroundStyle(.primary)
-
-                Text(detail)
-                    .font(AppTypography.caption)
-                    .foregroundStyle(.secondary)
-                    .lineSpacing(AppTypography.secondaryLineSpacing)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// Mandatory pre-connection Alpaca OAuth authorization disclosure (Alpaca OAuth DDQ v.3).
-/// Must be acknowledged by the user before initiating any Alpaca OAuth flow.
+/// Unified pre-connection Alpaca OAuth authorization disclosure sheet (Alpaca OAuth DDQ v.3).
+/// Used for both standalone OAuth sign-in and contextual upgrade/reconnect/mismatch prompts.
 struct AlpacaAuthorizationDisclosureSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
 
+    let prompt: OAuthUpgradePromptRequest?
+    let isSubmitting: Bool
+    let errorMessage: String?
+    let dismissesOnAction: Bool
     let onDeny: () -> Void
     let onAllow: () -> Void
+
+    init(
+        prompt: OAuthUpgradePromptRequest? = nil,
+        isSubmitting: Bool = false,
+        errorMessage: String? = nil,
+        dismissesOnAction: Bool = true,
+        onDeny: @escaping () -> Void,
+        onAllow: @escaping () -> Void
+    ) {
+        self.prompt = prompt
+        self.isSubmitting = isSubmitting
+        self.errorMessage = errorMessage
+        self.dismissesOnAction = dismissesOnAction
+        self.onDeny = onDeny
+        self.onAllow = onAllow
+    }
 
     private var disclosureDisclaimerText: AttributedString {
         let raw = L10n.string("vicu_oauth.disclosure.disclaimer", locale: locale)
@@ -283,13 +88,22 @@ struct AlpacaAuthorizationDisclosureSheet: View {
         return attributed
     }
 
+    private var targetAccountSummary: String? {
+        guard let prompt else { return nil }
+        let envTitle = prompt.environment.titleText(locale: locale)
+        if let accountLabel = prompt.currentAccountLabel, !accountLabel.isEmpty {
+            return "\(envTitle) · \(accountLabel)"
+        }
+        return envTitle
+    }
+
     var body: some View {
         AppActionSheetContainer(
             title: L10n.VicuOAuth.disclosureTitle(locale: locale),
-            isSubmitting: false,
-            minHeight: 330,
-            maxHeight: 540,
-            fallbackHeight: 370,
+            isSubmitting: isSubmitting,
+            minHeight: prompt == nil ? 330 : 380,
+            maxHeight: 620,
+            fallbackHeight: prompt == nil ? 370 : 440,
             allowsLargeDetent: true
         ) {
             VStack(alignment: .leading, spacing: 16) {
@@ -301,6 +115,26 @@ struct AlpacaAuthorizationDisclosureSheet: View {
                     .padding(.top, 2)
 
                 VStack(alignment: .leading, spacing: 0) {
+                    if let targetAccountSummary {
+                        HStack(alignment: .center, spacing: 12) {
+                            Text(L10n.Alpaca.environment)
+                                .font(AppTypography.detail)
+                                .foregroundStyle(.secondary)
+
+                            Spacer(minLength: 8)
+
+                            Text(targetAccountSummary)
+                                .font(AppTypography.detail.weight(.medium).monospacedDigit())
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                        }
+                        .padding(.vertical, 13)
+                        .accessibilityElement(children: .combine)
+
+                        AppSheetDivider()
+                    }
+
                     DisclosureScopeRow(
                         systemImage: "doc.text",
                         text: L10n.VicuOAuth.disclosureScopeRead
@@ -321,6 +155,36 @@ struct AlpacaAuthorizationDisclosureSheet: View {
                     in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
                 )
 
+                if let prompt {
+                    if prompt.reason == .accountMismatch {
+                        AppSheetWarningBanner(
+                            message: L10n.VicuOAuth.sheetMismatchWarning(
+                                expected: prompt.currentAccountLabel ?? prompt.expectedAlpacaAccountID ?? AppFormatter.placeholder,
+                                actual: prompt.mismatchedIdentityLabel ?? AppFormatter.placeholder,
+                                locale: locale
+                            ),
+                            systemImage: "exclamationmark.triangle.fill",
+                            tint: AppTheme.ColorToken.warning
+                        )
+                    } else if let accountLabel = prompt.currentAccountLabel,
+                              !accountLabel.isEmpty,
+                              prompt.expectedAlpacaAccountID != nil {
+                        Text(L10n.VicuOAuth.sheetAccountMatchHint(accountLabel: accountLabel, locale: locale))
+                            .font(AppTypography.caption)
+                            .foregroundStyle(.secondary)
+                            .lineSpacing(AppTypography.secondaryLineSpacing)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 2)
+                    }
+                }
+
+                if let errorMessage {
+                    AppSheetWarningBanner(
+                        message: errorMessage,
+                        tint: AppTheme.ColorToken.negative
+                    )
+                }
+
                 Text(disclosureDisclaimerText)
                     .font(AppTypography.caption)
                     .foregroundStyle(.tertiary)
@@ -331,33 +195,60 @@ struct AlpacaAuthorizationDisclosureSheet: View {
 
                 HStack(spacing: 12) {
                     Button {
-                        dismiss()
+                        if dismissesOnAction {
+                            dismiss()
+                        }
                         onDeny()
                     } label: {
                         Text(L10n.VicuOAuth.disclosureDeny)
                             .font(.headline.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.82)
                             .foregroundStyle(.primary)
+                            .padding(.horizontal, 16)
                             .frame(maxWidth: .infinity)
                             .frame(height: 50)
                             .background(Color(.secondarySystemFill), in: Capsule())
                             .contentShape(Capsule())
                     }
                     .buttonStyle(AppSheetPressButtonStyle())
+                    .disabled(isSubmitting)
                     .accessibilityIdentifier("oauth.disclosure.deny")
 
                     Button {
-                        dismiss()
+                        if dismissesOnAction {
+                            dismiss()
+                        }
                         onAllow()
                     } label: {
-                        Text(L10n.VicuOAuth.disclosureAllow)
-                            .font(.headline.weight(.semibold))
-                            .foregroundStyle(AppTheme.ColorToken.actionPrimaryForeground)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 50)
-                            .background(AppTheme.ColorToken.actionPrimary, in: Capsule())
-                            .contentShape(Capsule())
+                        ZStack {
+                            Text(L10n.VicuOAuth.disclosureAllow)
+                                .font(.headline.weight(.semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.82)
+                                .opacity(isSubmitting ? 0 : 1)
+
+                            if isSubmitting {
+                                ProgressView()
+                                    .controlSize(.regular)
+                                    .tint(AppTheme.ColorToken.actionPrimaryForeground)
+                                    .frame(maxWidth: .infinity, alignment: .center)
+                            }
+                        }
+                        .foregroundStyle(AppTheme.ColorToken.actionPrimaryForeground)
+                        .padding(.horizontal, 16)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 50)
+                        .background(AppTheme.ColorToken.actionPrimary, in: Capsule())
+                        .contentShape(Capsule())
                     }
                     .buttonStyle(AppSheetPressButtonStyle())
+                    .disabled(isSubmitting)
+                    .accessibilityLabel(
+                        isSubmitting
+                            ? L10n.string("vicu_oauth.onboarding.authorizing", locale: locale)
+                            : L10n.string("vicu_oauth.disclosure.allow", locale: locale)
+                    )
                     .accessibilityIdentifier("oauth.disclosure.allow")
                 }
                 .padding(.top, 4)

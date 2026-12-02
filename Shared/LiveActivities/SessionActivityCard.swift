@@ -76,6 +76,7 @@ struct SessionActivityLockScreenCard: View {
                             .lineLimit(1)
                     }
                 }
+                .layoutPriority(1)
 
                 Spacer(minLength: 8)
 
@@ -89,6 +90,7 @@ struct SessionActivityLockScreenCard: View {
                         .font(.system(size: 20, weight: .bold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
             }
 
@@ -129,6 +131,7 @@ struct SessionActivityLockScreenCard: View {
                 Text(model.phaseTitle)
                     .font(.system(size: 14, weight: .bold))
                     .lineLimit(1)
+                    .layoutPriority(1)
 
                 Spacer(minLength: 4)
 

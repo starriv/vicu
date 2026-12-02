@@ -185,20 +185,24 @@ struct ActivityCountdownText: View {
     let target: Date
     var showsHours: Bool = true
     var countsDown: Bool = true
+    var alignment: TextAlignment = .trailing
 
     var body: some View {
-        if target > Date() {
-            Text(
-                timerInterval: Date()...target,
-                countsDown: countsDown,
-                showsHours: showsHours
-            )
-            .monospacedDigit()
-            .contentTransition(.numericText(countsDown: countsDown))
-        } else {
-            Text("--:--")
+        Group {
+            if target > Date() {
+                Text(
+                    timerInterval: Date()...target,
+                    countsDown: countsDown,
+                    showsHours: showsHours
+                )
                 .monospacedDigit()
+                .contentTransition(.numericText(countsDown: countsDown))
+            } else {
+                Text("--:--")
+                    .monospacedDigit()
+            }
         }
+        .multilineTextAlignment(alignment)
     }
 }
 

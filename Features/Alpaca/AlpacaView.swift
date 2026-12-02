@@ -69,7 +69,10 @@ struct AlpacaCredentialOnboardingView: View {
                         } label: {
                             Text(L10n.Alpaca.loginWithAlpaca)
                                 .font(.headline.weight(.semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.82)
                                 .foregroundStyle(AppTheme.ColorToken.actionPrimaryForeground)
+                                .padding(.horizontal, 16)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 54)
                                 .background(AppTheme.ColorToken.actionPrimary, in: Capsule())
@@ -83,7 +86,10 @@ struct AlpacaCredentialOnboardingView: View {
                         } label: {
                             Text(L10n.Alpaca.directConnect)
                                 .font(.headline.weight(.semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.82)
                                 .foregroundStyle(.primary)
+                                .padding(.horizontal, 16)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 54)
                                 .background(Color(.secondarySystemFill), in: Capsule())
@@ -254,17 +260,22 @@ private struct AlpacaOAuthLoginView: View {
                 Button {
                     isAuthorizationDisclosurePresented = true
                 } label: {
-                    HStack(spacing: 10) {
+                    ZStack {
+                        Text(L10n.Alpaca.oauthContinue)
+                            .font(.headline.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.82)
+                            .opacity(app.isOAuthAuthorizing ? 0 : 1)
+
                         if app.isOAuthAuthorizing {
                             ProgressView()
-                                .controlSize(.small)
+                                .controlSize(.regular)
                                 .tint(AppTheme.ColorToken.actionPrimaryForeground)
+                                .frame(maxWidth: .infinity, alignment: .center)
                         }
-
-                        Text(app.isOAuthAuthorizing ? L10n.VicuOAuth.authorizingAction : L10n.Alpaca.oauthContinue)
-                            .font(.headline.weight(.semibold))
                     }
                     .foregroundStyle(AppTheme.ColorToken.actionPrimaryForeground)
+                    .padding(.horizontal, 16)
                     .frame(maxWidth: .infinity)
                     .frame(height: 54)
                     .background(AppTheme.ColorToken.actionPrimary, in: Capsule())
@@ -272,6 +283,7 @@ private struct AlpacaOAuthLoginView: View {
                 }
                 .buttonStyle(AppSheetPressButtonStyle())
                 .disabled(app.isOAuthAuthorizing)
+                .accessibilityLabel(app.isOAuthAuthorizing ? L10n.VicuOAuth.authorizingAction : L10n.Alpaca.oauthContinue)
             }
             .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
             .padding(.top, 20)
@@ -299,7 +311,7 @@ private struct AlpacaOAuthLoginView: View {
             case .success(let environment):
                 oauthSuccessTrigger += 1
                 toastCenter.show(
-                    L10n.Credentials.connected(to: environment.titleText(locale: locale), locale: locale)
+                    app.connectedAccountToastMessage(for: environment, locale: locale)
                 )
             case .failure(let message):
                 toastCenter.showErrorMessage(message)
@@ -465,21 +477,26 @@ private struct AlpacaDirectConnectView: View {
                     Button {
                         connect()
                     } label: {
-                        HStack(spacing: 10) {
+                        ZStack {
+                            Text(L10n.Alpaca.connectSubmit)
+                                .font(.headline.weight(.semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.82)
+                                .opacity(isBusy ? 0 : 1)
+
                             if isBusy {
                                 ProgressView()
-                                    .controlSize(.small)
+                                    .controlSize(.regular)
                                     .tint(AppTheme.ColorToken.actionPrimaryForeground)
+                                    .frame(maxWidth: .infinity, alignment: .center)
                             }
-
-                            Text(isBusy ? L10n.Alpaca.testingConnection : L10n.Alpaca.connectSubmit)
-                                .font(.headline.weight(.semibold))
                         }
                         .foregroundStyle(
                             canConnect || isBusy
                                 ? AppTheme.ColorToken.actionPrimaryForeground
                                 : Color(.tertiaryLabel)
                         )
+                        .padding(.horizontal, 16)
                         .frame(maxWidth: .infinity)
                         .frame(height: 54)
                         .background(
@@ -532,7 +549,7 @@ private struct AlpacaDirectConnectView: View {
                 secretKey = ""
                 isSecretVisible = false
                 toastCenter.show(
-                    L10n.Credentials.connected(to: environment.titleText(locale: locale), locale: locale)
+                    app.connectedAccountToastMessage(for: environment, locale: locale)
                 )
             case .failure(let message):
                 toastCenter.showErrorMessage(message)
@@ -1162,7 +1179,7 @@ private struct AlpacaCredentialConfigurationView: View {
     }
 
     private func connectedToastMessage(environment: TradeEnvironment) -> String {
-        L10n.Credentials.connected(to: environment.titleText(locale: locale), locale: locale)
+        app.connectedAccountToastMessage(for: environment, locale: locale)
     }
 
     private func linkAccount(environment targetEnv: TradeEnvironment) async {
