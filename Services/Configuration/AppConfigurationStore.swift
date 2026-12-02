@@ -69,6 +69,14 @@ enum AppConfigurationKeys {
         )
     }
 
+    enum MarketData {
+        static let sourcePreference = AppConfigurationKey<MarketDataSourcePreference>(
+            namespace: "market_data",
+            name: MarketDataSourcePreference.storageKey,
+            defaultValue: .auto
+        )
+    }
+
     enum Integrations {
         static let logoDevAPIKey = AppConfigurationKey<String>(
             namespace: "integrations.logo_dev",

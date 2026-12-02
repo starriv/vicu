@@ -54,6 +54,36 @@ struct SettingsView: View {
             }
 
             Section {
+                if app.activeAccountContext?.isVicuManaged == true {
+                    AppSettingsRow(
+                        title: L10n.Settings.marketDataSource,
+                        detail: L10n.Settings.marketDataVicuServerText(locale: app.appLanguage.locale),
+                        systemImage: AppIcon.Settings.marketData,
+                        badgeColor: .teal
+                    )
+                } else {
+                    Picker(selection: $app.marketDataSourcePreference) {
+                        ForEach(MarketDataSourcePreference.allCases) { source in
+                            Text(source.title)
+                                .tag(source)
+                        }
+                    } label: {
+                        AppSettingsRow(
+                            title: L10n.Settings.marketDataSource,
+                            systemImage: AppIcon.Settings.marketData,
+                            badgeColor: .teal
+                        )
+                    }
+                    .pickerStyle(.menu)
+                    .tint(.secondary)
+                }
+            } header: {
+                Text(L10n.Settings.marketData)
+            } footer: {
+                Text(marketDataSourceFooter)
+            }
+
+            Section {
                 Toggle(isOn: $app.showsChartTradeMarkers) {
                     AppSettingsRow(
                         title: L10n.Chart.tradeMarkers,
@@ -160,11 +190,42 @@ struct SettingsView: View {
         .scrollDismissesKeyboard(.interactively)
         .sensoryFeedback(.selection, trigger: app.appearanceMode)
         .sensoryFeedback(.selection, trigger: app.appLanguage)
+        .sensoryFeedback(.selection, trigger: app.marketDataSourcePreference)
         .inAppWebSheet()
         .onChange(of: app.isLogoDevEnabled) { _, isEnabled in
             if !isEnabled {
                 isLogoDevKeyFocused = false
             }
+        }
+    }
+
+    private var marketDataSourceFooter: LocalizedStringKey {
+        if app.activeAccountContext?.isVicuManaged == true {
+            return L10n.Settings.marketDataFooterManaged
+        }
+
+        switch app.marketDataSourcePreference {
+        case .auto:
+            return L10n.Settings.marketDataFooterAuto
+        case .vicuServer:
+            return app.vicuSession != nil
+                ? L10n.Settings.marketDataFooterVicuServer
+                : L10n.Settings.marketDataFooterVicuSessionRequired
+        case .alpacaDirect:
+            return L10n.Settings.marketDataFooterAlpacaDirect
+        }
+    }
+}
+
+private extension MarketDataSourcePreference {
+    var title: LocalizedStringKey {
+        switch self {
+        case .auto:
+            L10n.Settings.marketDataAuto
+        case .vicuServer:
+            L10n.Settings.marketDataVicuServer
+        case .alpacaDirect:
+            L10n.Settings.marketDataAlpacaDirect
         }
     }
 }

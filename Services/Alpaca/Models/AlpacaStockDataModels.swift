@@ -149,6 +149,7 @@ enum AlpacaMarketDataFeed: String, Codable, CaseIterable, Identifiable, Sendable
     case delayedSIP = "delayed_sip"
     case boats
     case overnight
+    case vicuServer = "vicu_server"
 
     var id: String { rawValue }
 

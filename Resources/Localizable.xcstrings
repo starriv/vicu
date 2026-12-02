@@ -3121,6 +3121,74 @@
         }
       }
     },
+    "asset_detail.l1.indicative_quote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indicative quote"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "参考报价"
+          }
+        }
+      }
+    },
+    "asset_detail.l1.last_indicative_quote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last indicative quote"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收盘前参考报价"
+          }
+        }
+      }
+    },
+    "asset_detail.l1.shares_unit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "shares"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "股"
+          }
+        }
+      }
+    },
+    "asset_detail.l1.spread_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spread %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "价差 %@"
+          }
+        }
+      }
+    },
     "asset_detail.more.actions": {
       "localizations": {
         "en": {
@@ -3149,6 +3217,312 @@
           "stringUnit": {
             "state": "translated",
             "value": "资讯"
+          }
+        }
+      }
+    },
+    "asset_detail.status.closed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Closed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已休市"
+          }
+        }
+      }
+    },
+    "asset_detail.status.live_regular": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "盘中"
+          }
+        }
+      }
+    },
+    "asset_detail.status.live_regular_iex": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live · IEX"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "盘中 · IEX"
+          }
+        }
+      }
+    },
+    "asset_detail.status.no_live_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · No live"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · 暂无实时"
+          }
+        }
+      }
+    },
+    "asset_detail.status_sheet.chart_basis": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1D Chart Basis"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分时基准"
+          }
+        }
+      }
+    },
+    "asset_detail.status_sheet.chart_live": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live intraday feed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前时段实时行情"
+          }
+        }
+      }
+    },
+    "asset_detail.status_sheet.chart_previous_regular": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous regular session"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一常规交易时段"
+          }
+        }
+      }
+    },
+    "asset_detail.status_sheet.closed_footnote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "US equity markets are currently closed. The 1D chart displays the most recent completed regular trading session in neutral gray."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "美股当前处于休市状态，分时图以中性灰色展示最近一个已完成常规交易时段的走势。"
+          }
+        }
+      }
+    },
+    "asset_detail.status_sheet.feed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data Feed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "行情源"
+          }
+        }
+      }
+    },
+    "asset_detail.status_sheet.feed_delayed_sip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alpaca Delayed SIP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alpaca 延迟 SIP"
+          }
+        }
+      }
+    },
+    "asset_detail.status_sheet.feed_iex": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alpaca IEX (Basic)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alpaca IEX（基础行情）"
+          }
+        }
+      }
+    },
+    "asset_detail.status_sheet.feed_overnight": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alpaca Overnight (BOATS)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alpaca 夜盘（BOATS）"
+          }
+        }
+      }
+    },
+    "asset_detail.status_sheet.feed_sip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alpaca SIP (Consolidated)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alpaca SIP（全市场实时）"
+          }
+        }
+      }
+    },
+    "asset_detail.status_sheet.feed_vicu_server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vicu Market Data (24/5)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vicu 全时段行情"
+          }
+        }
+      }
+    },
+    "asset_detail.status_sheet.iex_footnote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full pre-market, after-hours, and overnight live quotes require a paid Alpaca market data subscription."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完整盘前、盘后及夜盘实时行情需在 Alpaca 开通对应行情订阅。"
+          }
+        }
+      }
+    },
+    "asset_detail.status_sheet.overnight_footnote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overnight quotes use an ATS delayed feed and do not include NMS exchange overnight data. From 8:00–9:00 PM ET, NMS exchanges pause for daily maintenance while ATS venues remain open."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前夜盘行情来自 ATS 延迟数据源，不含 NMS 交易所夜盘实时行情。美东时间 20:00–21:00 为交易所每日维护窗口，仅 ATS 开放交易。"
+          }
+        }
+      }
+    },
+    "asset_detail.status_sheet.session": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trading Session"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "交易时段"
+          }
+        }
+      }
+    },
+    "asset_detail.status_sheet.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Market Status"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "行情状态"
           }
         }
       }
@@ -3690,6 +4064,125 @@
         }
       }
     },
+    "chart.range.last_session": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收盘"
+          }
+        }
+      }
+    },
+    "chart.range.past_month": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Past month"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "近1月"
+          }
+        }
+      }
+    },
+    "chart.range.past_three_months": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Past 3 months"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "近3月"
+          }
+        }
+      }
+    },
+    "chart.range.past_week": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Past week"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "近1周"
+          }
+        }
+      }
+    },
+    "chart.range.past_year": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Past year"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "近1年"
+          }
+        }
+      }
+    },
+    "chart.range.today": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今日"
+          }
+        }
+      }
+    },
+    "chart.range.year_to_date": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Year to date"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今年以来"
+          }
+        }
+      }
+    },
     "chart.section_title": {
       "extractionState": "manual",
       "localizations": {
@@ -3703,6 +4196,108 @@
           "stringUnit": {
             "state": "translated",
             "value": "图表"
+          }
+        }
+      }
+    },
+    "chart.session.after_hours": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After-hours"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "盘后"
+          }
+        }
+      }
+    },
+    "chart.session.last_after_hours": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After-hours"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "盘后"
+          }
+        }
+      }
+    },
+    "chart.session.last_overnight": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overnight"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "夜盘"
+          }
+        }
+      }
+    },
+    "chart.session.last_pre_market": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pre-market"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "盘前"
+          }
+        }
+      }
+    },
+    "chart.session.overnight": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overnight"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "夜盘"
+          }
+        }
+      }
+    },
+    "chart.session.pre_market": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pre-market"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "盘前"
           }
         }
       }
@@ -3737,6 +4332,108 @@
           "stringUnit": {
             "state": "translated",
             "value": "折线图"
+          }
+        }
+      }
+    },
+    "chart.timeline.after_hours": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "盘后"
+          }
+        }
+      }
+    },
+    "chart.timeline.overnight": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overnight"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "夜盘"
+          }
+        }
+      }
+    },
+    "chart.timeline.pre_market": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pre"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "盘前"
+          }
+        }
+      }
+    },
+    "chart.timeline.prev": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prev"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上日"
+          }
+        }
+      }
+    },
+    "chart.timeline.regular": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regular"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "盘中"
+          }
+        }
+      }
+    },
+    "chart.timeline.unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Market session unavailable"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无交易时段"
           }
         }
       }
@@ -13649,6 +14346,176 @@
           "stringUnit": {
             "state": "translated",
             "value": "实验功能。开启后仅对股票使用上方 key 从 Logo.dev 加载图标；其他类型，或关闭/不可用时，使用默认的本地图标。"
+          }
+        }
+      }
+    },
+    "settings.market_data": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Market Data"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "行情"
+          }
+        }
+      }
+    },
+    "settings.market_data.alpaca_direct": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alpaca Direct"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alpaca 直连"
+          }
+        }
+      }
+    },
+    "settings.market_data.auto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动"
+          }
+        }
+      }
+    },
+    "settings.market_data.footer_alpaca_direct": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uses your Alpaca API key directly for all market data (IEX during daytime and BOATS delayed feed overnight on free plans)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有行情均直接通过你的 Alpaca API Key 获取（免费账号日间为 IEX，夜盘为 BOATS 延迟源）。"
+          }
+        }
+      }
+    },
+    "settings.market_data.footer_auto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uses Vicu Server full-session quotes (pre-market, regular, after-hours, and overnight) when signed in to a Vicu account; otherwise falls back to Alpaca Direct."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已登录 Vicu 账号时优先使用 Vicu 全时段行情（覆盖盘前、盘中、盘后与夜盘）；未登录时自动回落至 Alpaca 直连。"
+          }
+        }
+      }
+    },
+    "settings.market_data.footer_managed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OAuth-connected accounts automatically use Vicu Server full-session market data."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OAuth 托管账号默认使用 Vicu 全时段行情。"
+          }
+        }
+      }
+    },
+    "settings.market_data.footer_vicu_server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stock quotes, charts, and live streams use Vicu Server full-session market data. Orders, positions, news, and options continue using your Alpaca API key."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "股票报价、分时 K 线与实时行情流均走 Vicu 全时段行情；下单、持仓、新闻与期权仍继续使用你的 Alpaca API Key。"
+          }
+        }
+      }
+    },
+    "settings.market_data.footer_vicu_session_required": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to a Vicu account in Account settings to enable Vicu Server market data. Currently using Alpaca Direct."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需先在账号设置中登录 Vicu 账号才能启用 Vicu 行情，当前仍使用 Alpaca 直连。"
+          }
+        }
+      }
+    },
+    "settings.market_data.vicu_server": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vicu Server (24/5)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vicu 行情（全时段）"
+          }
+        }
+      }
+    },
+    "settings.market_data_source": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data Source"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "行情数据源"
           }
         }
       }

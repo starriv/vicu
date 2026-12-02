@@ -84,6 +84,8 @@ enum APIPaths {
                 "v2/\(feed.rawValue)"
             case .boats, .overnight:
                 "v1beta1/\(feed.rawValue)"
+            case .vicuServer:
+                "v2/iex"
             }
         }
     }

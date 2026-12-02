@@ -851,7 +851,7 @@ enum AssetDetailCacheFeedPolicy {
             [.overnight, .iex]
         case .boats:
             [.boats, .iex]
-        case .sip, .delayedSIP:
+        case .sip, .delayedSIP, .vicuServer:
             [requestedFeed]
         }
     }

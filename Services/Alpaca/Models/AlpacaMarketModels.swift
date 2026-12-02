@@ -410,7 +410,7 @@ struct AlpacaMarketClock: Codable, Sendable {
     let phaseUntil: String?
 
     var activeSession: MarketSessionKind? {
-        guard isMarketDay, let phase else {
+        guard let phase else {
             return nil
         }
 
@@ -418,12 +418,18 @@ struct AlpacaMarketClock: Codable, Sendable {
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
 
-        if isOpen || normalizedPhase == "open" {
-            return .regular
-        }
-
+        // Overnight sessions start Sunday 20:00 ET for Monday's trading date, when the
+        // exchange clock may still report `isMarketDay == false` for Sunday.
         if normalizedPhase.contains("overnight") {
             return .overnight
+        }
+
+        guard isMarketDay else {
+            return nil
+        }
+
+        if isOpen || normalizedPhase == "open" {
+            return .regular
         }
 
         if normalizedPhase.contains("pre") {

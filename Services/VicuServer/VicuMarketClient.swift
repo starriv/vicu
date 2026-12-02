@@ -269,7 +269,7 @@ struct VicuMarketClient: VicuMarketServicing {
             bars: bars,
             chartBaseline: baseline,
             range: range,
-            feed: feed,
+            feed: .vicuServer,
             sessionProgress: progress,
             latestBar: bars.last
         )
@@ -292,7 +292,7 @@ struct VicuMarketClient: VicuMarketServicing {
         let snapshot = try? await fetchStockSnapshot(symbol: normalized)
         return AlpacaResolvedStockSnapshot(
             snapshot: snapshot,
-            feed: feed,
+            feed: .vicuServer,
             activeSession: schedule.clock.activeSession,
             latestBar: snapshot?.minuteBar ?? snapshot?.dailyBar
         )

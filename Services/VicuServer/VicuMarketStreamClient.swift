@@ -37,26 +37,32 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
             let lastDone: Double?
             let effectivePrice: Double?
             let timestamp: Int64?
+            let effectiveTimestamp: Int64?
 
             enum CodingKeys: String, CodingKey {
                 case symbol
                 case lastDone = "last_done"
                 case effectivePrice = "effective_price"
                 case timestamp
+                case effectiveTimestamp = "effective_timestamp"
             }
         }
 
         struct QuotePayload: Decodable {
             let symbol: String?
             let lastDone: Double?
+            let effectivePrice: Double?
             let volume: Int64?
             let timestamp: Int64?
+            let effectiveTimestamp: Int64?
 
             enum CodingKeys: String, CodingKey {
                 case symbol
                 case lastDone = "last_done"
+                case effectivePrice = "effective_price"
                 case volume
                 case timestamp
+                case effectiveTimestamp = "effective_timestamp"
             }
         }
 
@@ -310,18 +316,21 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
                    !symbol.isEmpty {
                     let price = (snap.effectivePrice ?? 0) > 0 ? snap.effectivePrice : snap.lastDone
                     if let price, price > 0 {
-                        let ts = snap.timestamp.map { VicuProtoJSON.formatTimestamp(Date(timeIntervalSince1970: TimeInterval($0))) }
+                        let epoch = (snap.effectiveTimestamp ?? 0) > 0 ? snap.effectiveTimestamp : snap.timestamp
+                        let ts = epoch.flatMap { $0 > 0 ? VicuProtoJSON.formatTimestamp(Date(timeIntervalSince1970: TimeInterval($0))) : nil }
                         emitTrade(symbol: symbol, price: price, timestamp: ts)
                     }
                 }
             case "quote":
                 if let q = envelope.quote,
                    let symbol = q.symbol?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(),
-                   !symbol.isEmpty,
-                   let price = q.lastDone,
-                   price > 0 {
-                    let ts = q.timestamp.map { VicuProtoJSON.formatTimestamp(Date(timeIntervalSince1970: TimeInterval($0))) }
-                    emitTrade(symbol: symbol, price: price, timestamp: ts)
+                   !symbol.isEmpty {
+                    let price = (q.effectivePrice ?? 0) > 0 ? q.effectivePrice : q.lastDone
+                    if let price, price > 0 {
+                        let epoch = (q.effectiveTimestamp ?? 0) > 0 ? q.effectiveTimestamp : q.timestamp
+                        let ts = epoch.flatMap { $0 > 0 ? VicuProtoJSON.formatTimestamp(Date(timeIntervalSince1970: TimeInterval($0))) : nil }
+                        emitTrade(symbol: symbol, price: price, timestamp: ts)
+                    }
                 }
             default:
                 break

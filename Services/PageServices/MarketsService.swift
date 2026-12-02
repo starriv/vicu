@@ -124,6 +124,9 @@ struct MarketsService: MarketsServicing {
     }
 
     func fetchMarketIndexQuotes(feed: AlpacaMarketDataFeed, context: ActiveAccountContext) async throws -> [MarketIndexQuote] {
+        if context.usesVicuMarketData {
+            return try await vicuMarket.fetchMarketIndexQuotes()
+        }
         switch context.route {
         case .direct(let credentials):
             return try await alpaca.fetchMarketIndexQuotes(feed: feed, credentials: credentials)
@@ -156,11 +159,14 @@ struct MarketsService: MarketsServicing {
         feed: AlpacaMarketDataFeed,
         context: ActiveAccountContext
     ) async throws -> AssetDetailSnapshot {
+        if context.usesVicuMarketData {
+            return try await vicuMarket.fetchAssetDetail(symbol: symbol, range: range, feed: .vicuServer)
+        }
         switch context.route {
         case .direct(let credentials):
             return try await alpaca.fetchAssetDetail(symbol: symbol, range: range, feed: feed, credentials: credentials)
         case .vicuManaged:
-            return try await vicuMarket.fetchAssetDetail(symbol: symbol, range: range, feed: feed)
+            return try await vicuMarket.fetchAssetDetail(symbol: symbol, range: range, feed: .vicuServer)
         }
     }
 
@@ -169,6 +175,9 @@ struct MarketsService: MarketsServicing {
         feed: AlpacaMarketDataFeed,
         context: ActiveAccountContext
     ) async throws -> AlpacaStockSnapshot? {
+        if context.usesVicuMarketData {
+            return try await vicuMarket.fetchStockSnapshot(symbol: symbol)
+        }
         switch context.route {
         case .direct(let credentials):
             return try await alpaca.fetchStockSnapshot(symbol: symbol, feed: feed, credentials: credentials)
@@ -182,11 +191,14 @@ struct MarketsService: MarketsServicing {
         feed: AlpacaMarketDataFeed,
         context: ActiveAccountContext
     ) async throws -> AlpacaResolvedStockSnapshot {
+        if context.usesVicuMarketData {
+            return try await vicuMarket.fetchCurrentStockSnapshot(symbol: symbol, feed: .vicuServer)
+        }
         switch context.route {
         case .direct(let credentials):
             return try await alpaca.fetchCurrentStockSnapshot(symbol: symbol, feed: feed, credentials: credentials)
         case .vicuManaged:
-            return try await vicuMarket.fetchCurrentStockSnapshot(symbol: symbol, feed: feed)
+            return try await vicuMarket.fetchCurrentStockSnapshot(symbol: symbol, feed: .vicuServer)
         }
     }
 
@@ -195,6 +207,9 @@ struct MarketsService: MarketsServicing {
         feed: AlpacaMarketDataFeed,
         context: ActiveAccountContext
     ) async throws -> AlpacaMarketBar? {
+        if context.usesVicuMarketData {
+            return try await vicuMarket.fetchLatestStockBar(symbol: symbol)
+        }
         switch context.route {
         case .direct(let credentials):
             return try await alpaca.fetchLatestStockBar(symbol: symbol, feed: feed, credentials: credentials)
@@ -418,6 +433,9 @@ struct MarketsService: MarketsServicing {
     }
 
     func fetchMarketSymbols(symbols: [String], context: ActiveAccountContext) async throws -> [MarketActiveSymbol] {
+        if context.usesVicuMarketData {
+            return try await vicuMarket.fetchMarketSymbols(symbols: symbols)
+        }
         switch context.route {
         case .direct(let credentials):
             return try await alpaca.fetchMarketSymbols(symbols: symbols, credentials: credentials)

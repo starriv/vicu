@@ -41,6 +41,24 @@ struct VicuLinkedIdentity: Codable, Sendable, Equatable, Identifiable {
         let suffix = subject.suffix(4)
         return "••••\(suffix)"
     }
+
+    /// Account identifier without provider/environment prefix (e.g. `"Alpaca paper ••421T"` -> `"••421T"`).
+    var accountIDLabel: String {
+        let trimmedLabel = label.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedLabel.isEmpty {
+            let stripped = trimmedLabel.replacingOccurrences(
+                of: #"^alpaca\s+(?:paper|live)\s+"#,
+                with: "",
+                options: [.regularExpression, .caseInsensitive]
+            ).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !stripped.isEmpty {
+                return stripped
+            }
+            return trimmedLabel
+        }
+        let suffix = subject.suffix(4)
+        return "••••\(suffix)"
+    }
 }
 
 /// Persistent `vicu-server` session stored in Keychain (`com.starriv.vicu.session`).
@@ -76,6 +94,36 @@ enum AccountConnectionModeKind: Sendable, Equatable {
     case vicuManaged
 }
 
+/// User preference for equity market data routing (Settings -> Market Data).
+enum MarketDataSourcePreference: String, Codable, CaseIterable, Identifiable, Sendable {
+    case auto
+    case vicuServer
+    case alpacaDirect
+
+    static let storageKey = "source_preference"
+
+    var id: String { rawValue }
+
+    /// Resolves whether equity quotes, charts, and streams should route through `vicu-server`
+    /// rather than direct Alpaca market data APIs.
+    func resolvesToVicuServer(
+        route: BrokerExecutionRoute,
+        hasVicuSession: Bool
+    ) -> Bool {
+        switch route {
+        case .vicuManaged:
+            return true
+        case .direct:
+            switch self {
+            case .auto, .vicuServer:
+                return hasVicuSession
+            case .alpacaDirect:
+                return false
+            }
+        }
+    }
+}
+
 /// Unified active account context replacing raw `AlpacaCredentials` across `PageServices` and `AppModel`.
 struct ActiveAccountContext: Sendable, Equatable {
     let environment: TradeEnvironment
@@ -84,6 +132,22 @@ struct ActiveAccountContext: Sendable, Equatable {
     let serverOAuthIdentityID: String?
     /// Masked identifier for display (e.g. `"••••1234"` or `"Alpaca live ••9876"`).
     let displayLabel: String
+    /// When `true` in `.direct` mode, equity quotes, charts, and live streams route through `vicu-server`.
+    let prefersVicuMarketData: Bool
+
+    init(
+        environment: TradeEnvironment,
+        route: BrokerExecutionRoute,
+        serverOAuthIdentityID: String?,
+        displayLabel: String,
+        prefersVicuMarketData: Bool = false
+    ) {
+        self.environment = environment
+        self.route = route
+        self.serverOAuthIdentityID = serverOAuthIdentityID
+        self.displayLabel = displayLabel
+        self.prefersVicuMarketData = prefersVicuMarketData
+    }
 
     var isOAuthAuthorizedOnServer: Bool {
         serverOAuthIdentityID != nil
@@ -94,6 +158,15 @@ struct ActiveAccountContext: Sendable, Equatable {
             return true
         }
         return false
+    }
+
+    var usesVicuMarketData: Bool {
+        switch route {
+        case .vicuManaged:
+            true
+        case .direct:
+            prefersVicuMarketData
+        }
     }
 
     var connectionModeKind: AccountConnectionModeKind {
@@ -168,7 +241,8 @@ enum AccountContextResolver {
         localAlpacaAccountID: String?,
         session: VicuSession?,
         preferredIdentityID: String?,
-        allowsImplicitIdentityFallback: Bool = true
+        allowsImplicitIdentityFallback: Bool = true,
+        marketDataSourcePreference: MarketDataSourcePreference = .auto
     ) -> AccountContextResolution {
         let normalizedLocalAccountID = localAlpacaAccountID?
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -195,11 +269,16 @@ enum AccountContextResolver {
                 }
             }
 
+            let route = BrokerExecutionRoute.direct(directCredentials)
             let context = ActiveAccountContext(
                 environment: environment,
-                route: .direct(directCredentials),
+                route: route,
                 serverOAuthIdentityID: matchedIdentity?.id,
-                displayLabel: directCredentials.maskedKeyID
+                displayLabel: directCredentials.maskedKeyID,
+                prefersVicuMarketData: marketDataSourcePreference.resolvesToVicuServer(
+                    route: route,
+                    hasVicuSession: session != nil
+                )
             )
             return AccountContextResolution(
                 context: context,

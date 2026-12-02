@@ -1105,6 +1105,17 @@ enum L10n {
         static var trading: LocalizedStringKey { "settings.trading" }
         static var fractionalShares: LocalizedStringKey { "settings.fractional_shares" }
         static var fractionalSharesFooter: LocalizedStringKey { "settings.fractional_shares_footer" }
+        static var marketData: LocalizedStringKey { "settings.market_data" }
+        static var marketDataSource: LocalizedStringKey { "settings.market_data_source" }
+        static var marketDataAuto: LocalizedStringKey { "settings.market_data.auto" }
+        static var marketDataVicuServer: LocalizedStringKey { "settings.market_data.vicu_server" }
+        static var marketDataAlpacaDirect: LocalizedStringKey { "settings.market_data.alpaca_direct" }
+        static var marketDataFooterAuto: LocalizedStringKey { "settings.market_data.footer_auto" }
+        static var marketDataFooterVicuServer: LocalizedStringKey { "settings.market_data.footer_vicu_server" }
+        static var marketDataFooterVicuSessionRequired: LocalizedStringKey { "settings.market_data.footer_vicu_session_required" }
+        static var marketDataFooterAlpacaDirect: LocalizedStringKey { "settings.market_data.footer_alpaca_direct" }
+        static var marketDataFooterManaged: LocalizedStringKey { "settings.market_data.footer_managed" }
+        static func marketDataVicuServerText(locale: Locale) -> String { L10n.string("settings.market_data.vicu_server", locale: locale) }
         static var logoDev: LocalizedStringKey { "settings.logo_dev" }
         static var logoDevEnabled: LocalizedStringKey { "settings.logo_dev_enabled" }
         static var logoDevAPIKey: LocalizedStringKey { "settings.logo_dev_api_key" }
@@ -1132,6 +1143,135 @@ enum L10n {
         static var optionsAccessibility: LocalizedStringKey { "chart.options.accessibility" }
         static var tradeMarkers: LocalizedStringKey { "chart.trade_markers.title" }
         static var tradeMarkersFooter: LocalizedStringKey { "chart.trade_markers.footer" }
+
+        static func rangeToday(locale: Locale = .current) -> String {
+            L10n.string("chart.range.today", locale: locale)
+        }
+        static func rangeLastSession(locale: Locale = .current) -> String {
+            L10n.string("chart.range.last_session", locale: locale)
+        }
+        static func rangePastWeek(locale: Locale = .current) -> String {
+            L10n.string("chart.range.past_week", locale: locale)
+        }
+        static func rangePastMonth(locale: Locale = .current) -> String {
+            L10n.string("chart.range.past_month", locale: locale)
+        }
+        static func rangePastThreeMonths(locale: Locale = .current) -> String {
+            L10n.string("chart.range.past_three_months", locale: locale)
+        }
+        static func rangePastYear(locale: Locale = .current) -> String {
+            L10n.string("chart.range.past_year", locale: locale)
+        }
+        static func rangeYearToDate(locale: Locale = .current) -> String {
+            L10n.string("chart.range.year_to_date", locale: locale)
+        }
+
+        static func sessionPreMarket(locale: Locale = .current) -> String {
+            L10n.string("chart.session.pre_market", locale: locale)
+        }
+        static func sessionAfterHours(locale: Locale = .current) -> String {
+            L10n.string("chart.session.after_hours", locale: locale)
+        }
+        static func sessionOvernight(locale: Locale = .current) -> String {
+            L10n.string("chart.session.overnight", locale: locale)
+        }
+        static func sessionLastPreMarket(locale: Locale = .current) -> String {
+            L10n.string("chart.session.last_pre_market", locale: locale)
+        }
+        static func sessionLastAfterHours(locale: Locale = .current) -> String {
+            L10n.string("chart.session.last_after_hours", locale: locale)
+        }
+        static func sessionLastOvernight(locale: Locale = .current) -> String {
+            L10n.string("chart.session.last_overnight", locale: locale)
+        }
+
+        static func timelineOvernight(locale: Locale = .current) -> String {
+            L10n.string("chart.timeline.overnight", locale: locale)
+        }
+        static func timelinePreMarket(locale: Locale = .current) -> String {
+            L10n.string("chart.timeline.pre_market", locale: locale)
+        }
+        static func timelineRegular(locale: Locale = .current) -> String {
+            L10n.string("chart.timeline.regular", locale: locale)
+        }
+        static func timelineAfterHours(locale: Locale = .current) -> String {
+            L10n.string("chart.timeline.after_hours", locale: locale)
+        }
+        static func timelinePrev(locale: Locale = .current) -> String {
+            L10n.string("chart.timeline.prev", locale: locale)
+        }
+        static func timelineUnavailable(locale: Locale = .current) -> String {
+            L10n.string("chart.timeline.unavailable", locale: locale)
+        }
+    }
+
+    enum MarketDataStatus {
+        static func liveRegular(locale: Locale = .current) -> String {
+            L10n.string("asset_detail.status.live_regular", locale: locale)
+        }
+        static func liveRegularIEX(locale: Locale = .current) -> String {
+            L10n.string("asset_detail.status.live_regular_iex", locale: locale)
+        }
+        static func closed(locale: Locale = .current) -> String {
+            L10n.string("asset_detail.status.closed", locale: locale)
+        }
+        static func noLive(session: String, locale: Locale = .current) -> String {
+            L10n.format("asset_detail.status.no_live_format", locale: locale, session)
+        }
+        static func sheetTitle(locale: Locale = .current) -> String {
+            L10n.string("asset_detail.status_sheet.title", locale: locale)
+        }
+        static func sessionLabel(locale: Locale = .current) -> String {
+            L10n.string("asset_detail.status_sheet.session", locale: locale)
+        }
+        static func feedLabel(locale: Locale = .current) -> String {
+            L10n.string("asset_detail.status_sheet.feed", locale: locale)
+        }
+        static func chartBasisLabel(locale: Locale = .current) -> String {
+            L10n.string("asset_detail.status_sheet.chart_basis", locale: locale)
+        }
+        static func chartLive(locale: Locale = .current) -> String {
+            L10n.string("asset_detail.status_sheet.chart_live", locale: locale)
+        }
+        static func chartPreviousRegular(locale: Locale = .current) -> String {
+            L10n.string("asset_detail.status_sheet.chart_previous_regular", locale: locale)
+        }
+        static func feedIEX(locale: Locale = .current) -> String {
+            L10n.string("asset_detail.status_sheet.feed_iex", locale: locale)
+        }
+        static func feedSIP(locale: Locale = .current) -> String {
+            L10n.string("asset_detail.status_sheet.feed_sip", locale: locale)
+        }
+        static func feedDelayedSIP(locale: Locale = .current) -> String {
+            L10n.string("asset_detail.status_sheet.feed_delayed_sip", locale: locale)
+        }
+        static func feedOvernight(locale: Locale = .current) -> String {
+            L10n.string("asset_detail.status_sheet.feed_overnight", locale: locale)
+        }
+        static func feedVicuServer(locale: Locale = .current) -> String {
+            L10n.string("asset_detail.status_sheet.feed_vicu_server", locale: locale)
+        }
+        static func iexFootnote(locale: Locale = .current) -> String {
+            L10n.string("asset_detail.status_sheet.iex_footnote", locale: locale)
+        }
+        static func overnightFootnote(locale: Locale = .current) -> String {
+            L10n.string("asset_detail.status_sheet.overnight_footnote", locale: locale)
+        }
+        static func closedFootnote(locale: Locale = .current) -> String {
+            L10n.string("asset_detail.status_sheet.closed_footnote", locale: locale)
+        }
+        static func indicativeQuote(locale: Locale = .current) -> String {
+            L10n.string("asset_detail.l1.indicative_quote", locale: locale)
+        }
+        static func lastIndicativeQuote(locale: Locale = .current) -> String {
+            L10n.string("asset_detail.l1.last_indicative_quote", locale: locale)
+        }
+        static func spread(_ value: String, locale: Locale = .current) -> String {
+            L10n.format("asset_detail.l1.spread_format", locale: locale, value)
+        }
+        static func sharesUnit(locale: Locale = .current) -> String {
+            L10n.string("asset_detail.l1.shares_unit", locale: locale)
+        }
     }
 
     enum NotificationSettings {

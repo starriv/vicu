@@ -81,6 +81,32 @@ final class AppModel: AssetDetailServicing {
             )
         }
     }
+    var marketDataSourcePreference: MarketDataSourcePreference = .auto {
+        didSet {
+            guard marketDataSourcePreference != oldValue else { return }
+            services.configurationStore.setValue(
+                marketDataSourcePreference,
+                for: AppConfigurationKeys.MarketData.sourcePreference
+            )
+            recomputeActiveAccountContext()
+            services.stockStream.reset(credentials: nil)
+            services.vicuMarketStream.reset()
+            if let context = activeAccountContext {
+                let overviewKey = AppPageCacheKeys.marketOverview(context: context)
+                let favoritesKey = AppPageCacheKeys.marketFavorites(context: context)
+                let pageCache = services.pageCache
+                marketCacheQueue.async {
+                    pageCache.removeValue(for: overviewKey)
+                    pageCache.removeValue(for: favoritesKey)
+                }
+            }
+            cachedMarketOverview = nil
+            cachedMarketOverviewAt = nil
+            favoriteMarketQuotesBySymbol = [:]
+            favoriteMarketSymbolsUpdatedAt = nil
+            pageCacheRevision += 1
+        }
+    }
     var favoriteMarketSymbols: [String] = []
     var favoriteMarketAssetBySymbol: [String: AlpacaAsset] = [:]
     var favoriteMarketQuotesBySymbol: [String: MarketActiveSymbol] = [:]
@@ -145,6 +171,7 @@ final class AppModel: AssetDetailServicing {
         self.isLogoDevEnabled = configurationStore.value(for: AppConfigurationKeys.Integrations.isLogoDevEnabled)
         self.showsChartTradeMarkers = configurationStore.value(for: AppConfigurationKeys.Chart.showsTradeMarkers)
         self.allowsFractionalShares = configurationStore.value(for: AppConfigurationKeys.Trading.allowsFractionalShares)
+        self.marketDataSourcePreference = configurationStore.value(for: AppConfigurationKeys.MarketData.sourcePreference)
         self.notificationPreferences = AppNotificationPreferences.load(from: configurationStore)
         self.liveActivitySettings = LiveActivitySettings.load(from: configurationStore)
         self.vicuSession = try? services.vicuSessionStore.load()

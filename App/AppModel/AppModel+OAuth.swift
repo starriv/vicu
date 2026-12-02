@@ -23,7 +23,8 @@ extension AppModel {
             preferredIdentityID: rawPreferred.isEmpty ? nil : rawPreferred,
             allowsImplicitIdentityFallback: !services.configurationStore.value(
                 for: AppConfigurationKeys.Auth.requiresExplicitIdentitySelection(for: environment)
-            )
+            ),
+            marketDataSourcePreference: marketDataSourcePreference
         )
 
         activeAccountContext = resolution.context
@@ -84,6 +85,35 @@ extension AppModel {
     }
 
     // MARK: - Primary OAuth Sign-In & Link Flows
+
+    func connectedAccountDisplayID(for targetEnvironment: TradeEnvironment) -> String? {
+        if targetEnvironment == environment,
+           let accountNumber = portfolio.account?.accountNumber?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !accountNumber.isEmpty {
+            return accountNumber
+        }
+
+        if let identities = vicuSession?.connectedAlpacaIdentities(for: targetEnvironment),
+           let identity = preferredConnectedIdentity(in: identities, for: targetEnvironment) {
+            return identity.accountIDLabel
+        }
+
+        if let storedCredentials = try? services.credentialStore.load(environment: targetEnvironment) {
+            return storedCredentials.maskedKeyID
+        }
+
+        if targetEnvironment == environment, let credentials {
+            return credentials.maskedKeyID
+        }
+
+        return nil
+    }
+
+    func connectedAccountToastMessage(for targetEnvironment: TradeEnvironment, locale: Locale) -> String {
+        let targetLabel = connectedAccountDisplayID(for: targetEnvironment)
+            ?? targetEnvironment.titleText(locale: locale)
+        return L10n.Credentials.connected(to: targetLabel, locale: locale)
+    }
 
     @discardableResult
     func signInWithAlpacaOAuth(environment targetEnvironment: TradeEnvironment) async -> CredentialConnectResult {

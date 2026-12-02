@@ -11,6 +11,10 @@ extension AppModel {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
         }
 
+        if activeContext.usesVicuMarketData {
+            return services.vicuMarketStream.stream(symbol: symbol)
+        }
+
         switch activeContext.route {
         case .direct(let credentials):
             return services.stockStream.stream(
@@ -44,19 +48,26 @@ extension AppModel {
             return Observable.empty()
         }
 
-        let streams: [Observable<AssetRealtimeEvent>] = switch activeContext.route {
-        case .direct(let credentials):
-            normalizedSymbols.map { symbol in
-                services.stockStream.stream(
-                    symbol: symbol,
-                    feed: feed,
-                    channels: channels,
-                    credentials: credentials
-                )
-            }
-        case .vicuManaged:
-            normalizedSymbols.map { symbol in
+        let streams: [Observable<AssetRealtimeEvent>]
+        if activeContext.usesVicuMarketData {
+            streams = normalizedSymbols.map { symbol in
                 services.vicuMarketStream.stream(symbol: symbol)
+            }
+        } else {
+            streams = switch activeContext.route {
+            case .direct(let credentials):
+                normalizedSymbols.map { symbol in
+                    services.stockStream.stream(
+                        symbol: symbol,
+                        feed: feed,
+                        channels: channels,
+                        credentials: credentials
+                    )
+                }
+            case .vicuManaged:
+                normalizedSymbols.map { symbol in
+                    services.vicuMarketStream.stream(symbol: symbol)
+                }
             }
         }
 
@@ -66,6 +77,10 @@ extension AppModel {
     func streamTradeQuoteEvents(symbol: String, feed: AlpacaMarketDataFeed = .iex) throws -> Observable<AssetRealtimeEvent> {
         guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+        }
+
+        if activeContext.usesVicuMarketData {
+            return services.vicuMarketStream.stream(symbol: symbol)
         }
 
         switch activeContext.route {

@@ -1246,13 +1246,12 @@ struct AlpacaClient: AlpacaServicing {
         let formatter = AlpacaMarketDataEndpoint.makeStockDataDateFormatter()
 
         if allowsActiveSession,
-           let activeSession = sessionContext.activeSession,
            let activeInterval = MarketSessionSchedule.activeInterval(
             at: referenceDate,
             in: sessionContext.calendar,
             overnightDays: sessionContext.overnightCalendar
            ),
-           activeInterval.session == activeSession {
+           Self.matchesActiveSession(clockSession: sessionContext.activeSession, scheduledSession: activeInterval.session) {
             if activeInterval.session == .overnight {
                 guard let latestSession = MarketSessionSchedule.latestRegularInterval(
                     before: referenceDate,
@@ -1345,16 +1344,12 @@ struct AlpacaClient: AlpacaServicing {
             credentials: credentials,
             debugSymbol: "current"
         )
-        guard let activeSession = sessionContext.activeSession else {
-            return CurrentStockDataContext(feed: defaultFeed, activeSession: nil)
-        }
-
         guard let activeInterval = MarketSessionSchedule.activeInterval(
             at: sessionContext.referenceDate,
             in: sessionContext.calendar,
             overnightDays: sessionContext.overnightCalendar
         ),
-              activeInterval.session == activeSession else {
+              Self.matchesActiveSession(clockSession: sessionContext.activeSession, scheduledSession: activeInterval.session) else {
             return CurrentStockDataContext(feed: defaultFeed, activeSession: nil)
         }
 
@@ -1500,9 +1495,22 @@ struct AlpacaClient: AlpacaServicing {
         #endif
     }
 
+    static func matchesActiveSession(
+        clockSession: MarketSessionKind?,
+        scheduledSession: MarketSessionKind
+    ) -> Bool {
+        if clockSession == scheduledSession {
+            return true
+        }
+
+        // On Sunday evenings (20:00-23:59 ET), the NYSE exchange clock reports closed
+        // (`clockSession == nil`), while Monday's overnight session is active in the schedule.
+        return scheduledSession == .overnight && clockSession == nil
+    }
+
     private static func defaultMarketHoursFeed(from feed: AlpacaMarketDataFeed) -> AlpacaMarketDataFeed {
         switch feed {
-        case .boats, .overnight:
+        case .boats, .overnight, .vicuServer:
             .iex
         default:
             feed

@@ -368,6 +368,8 @@ enum AlpacaMarketDataEndpoint: Sendable {
             "sip"
         case .overnight:
             "boats"
+        case .vicuServer:
+            "iex"
         default:
             feed.rawValue
         }
@@ -377,7 +379,7 @@ enum AlpacaMarketDataEndpoint: Sendable {
         switch feed {
         case .delayedSIP:
             "sip"
-        case .overnight:
+        case .overnight, .vicuServer:
             "iex"
         default:
             feed.rawValue
