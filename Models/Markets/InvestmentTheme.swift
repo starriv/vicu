@@ -281,6 +281,16 @@ enum ThemeBriefMode: String, Codable, Equatable, Sendable {
     }
 }
 
+/// The part of the US trading day a server brief was written for.
+enum ThemeBriefSlot: String, Codable, Equatable, Sendable {
+    /// Before the regular open: overnight news and what to watch.
+    case preMarket
+    /// During the regular session: the live read.
+    case intraday
+    /// After the regular close: the recap of the day.
+    case postMarket
+}
+
 struct ThemeBriefSource: Codable, Equatable, Hashable, Sendable {
     let headline: String
     let source: String
@@ -299,6 +309,8 @@ struct ThemeBriefSnapshot: Equatable, Sendable {
     let sources: [ThemeBriefSource]
     let changePercent: Double?
     let generatedAt: Date?
+    /// Nil for the local price-only fallback and for briefs written before slots existed.
+    var slot: ThemeBriefSlot? = nil
 }
 
 struct CloudMarketPulse: Codable, Equatable, Sendable {
@@ -344,6 +356,10 @@ struct CloudThemeBrief: Codable, Equatable, Sendable {
     var mode: ThemeBriefMode?
     var changePercent: Double?
     var sources: [ThemeBriefSource] = []
+    var slot: ThemeBriefSlot?
+    /// When the server is next scheduled to rewrite this brief; nil when its
+    /// schedule is paused or the brief predates scheduling.
+    var nextUpdateAt: Date?
 
     func toBriefSnapshot(locale: Locale) -> ThemeBriefSnapshot {
         let isZh = AppLocale.resolvedIdentifier(for: locale).hasPrefix("zh")
@@ -363,18 +379,59 @@ struct CloudThemeBrief: Codable, Equatable, Sendable {
             watch: watch.isEmpty ? nil : watch,
             sources: sources,
             changePercent: changePercent,
-            generatedAt: generatedAt
+            generatedAt: generatedAt,
+            slot: slot
         )
     }
 
-    /// True when the brief no longer describes the theme on screen: another
-    /// session, or the equal-weight change has drifted since it was written.
-    func isStale(against quote: ThemeQuoteSummary?, sessionDateISO: String?) -> Bool {
-        if let sessionDateISO, let own = self.sessionDateISO, own != sessionDateISO {
-            return true
+    /// True when the brief was written against a session other than the one
+    /// the quotes on screen belong to. The server rewrites it on the first
+    /// request of a new session, so this state is short-lived.
+    func isFromOtherSession(than quoteSessionDateISO: String?) -> Bool {
+        guard let quoteSessionDateISO, let own = sessionDateISO else { return false }
+        return own != quoteSessionDateISO
+    }
+}
+
+/// When to ask the server for a theme brief again. The server writes briefs on
+/// a schedule (before the open, every half hour in session, after the close)
+/// and says when the next one is due, so the client waits for that moment
+/// instead of polling against the live quote.
+enum ThemeBriefRefreshPolicy {
+    /// Poll interval while a brief is known to be on its way.
+    static let pendingInterval: TimeInterval = 8
+    /// Slack after the scheduled time: the server staggers one slot's themes
+    /// and a generation takes a few seconds.
+    static let scheduleSlack: TimeInterval = 45
+    /// Longest idle wait, so a manual regeneration or a clock skew is picked
+    /// up without reopening the screen.
+    static let maxIdle: TimeInterval = 15 * 60
+    /// Idle wait when the server gave no schedule (paused, or an older server).
+    static let unscheduledIdle: TimeInterval = 5 * 60
+
+    /// True while a newer brief than the one held is expected any moment:
+    /// none exists yet, the session has rolled, or the slot being waited for
+    /// (`awaitedSlotAt`) has passed and its brief has not landed.
+    static func isPending(brief: CloudThemeBrief?, quoteSessionDateISO: String?, awaitedSlotAt: Date?) -> Bool {
+        guard let brief else { return true }
+        if brief.isFromOtherSession(than: quoteSessionDateISO) { return true }
+        if let awaitedSlotAt {
+            return (brief.generatedAt ?? .distantPast) < awaitedSlotAt
         }
-        guard let quote, let changePercent else { return false }
-        return abs(quote.changePercent - changePercent) >= 0.75
+        return false
+    }
+
+    /// How many quick polls to spend before settling for the brief held.
+    static func pendingAttemptLimit(brief: CloudThemeBrief?) -> Int {
+        brief == nil ? 8 : 6
+    }
+
+    /// How long to wait once nothing is pending.
+    static func idleDelay(brief: CloudThemeBrief?, now: Date) -> TimeInterval {
+        guard let next = brief?.nextUpdateAt else {
+            return brief == nil ? 60 : unscheduledIdle
+        }
+        return min(max(next.timeIntervalSince(now) + scheduleSlack, pendingInterval), maxIdle)
     }
 }
 

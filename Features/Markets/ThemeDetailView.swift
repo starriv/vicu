@@ -229,44 +229,60 @@ struct ThemeDetailView: View {
         )
     }
 
-    /// Keeps the brief live while the screen is open. The server answers from
-    /// cache and regenerates in the background, so this polls quickly until a
-    /// fresh brief exists and then checks back every minute.
+    /// Keeps the brief current while the screen is open. The server writes
+    /// briefs on a schedule and reports when the next one is due, so this
+    /// polls quickly only while a brief is known to be on its way (none yet,
+    /// a new session, or a slot that has just passed) and otherwise sleeps
+    /// until shortly after the next scheduled write.
     private func runThemeBriefRefreshLoop(slug: String) async {
-        var quickAttempts = 0
+        var pendingAttempts = 0
+        var awaitedSlotAt: Date?
         while !Task.isCancelled {
             let brief = await app.fetchCloudThemeBrief(slug: slug, forceRefresh: true)
             let quote = detail?.recomputedQuoteSummary() ?? activeTheme.quote
-            let isFresh = brief.map { !$0.isStale(against: quote, sessionDateISO: quote?.sessionDateISO) } ?? false
-            if isFresh {
-                quickAttempts = 0
-            } else {
-                quickAttempts += 1
-            }
-            if brief != nil || quickAttempts >= 8 {
+            let pending = ThemeBriefRefreshPolicy.isPending(
+                brief: brief,
+                quoteSessionDateISO: quote?.sessionDateISO,
+                awaitedSlotAt: awaitedSlotAt
+            )
+            let limit = ThemeBriefRefreshPolicy.pendingAttemptLimit(brief: brief)
+            if brief != nil || pendingAttempts + 1 >= limit {
                 isAwaitingCloudBrief = false
             }
-            // A missing brief is being written (allow ~48s); a stale one is being rewritten, but
-            // may also stay "stale" when server quotes lag the live stream, so give up sooner.
-            let quickLimit = brief == nil ? 8 : 4
-            let delay: Duration = !isFresh && quickAttempts < quickLimit ? .seconds(6) : .seconds(60)
-            try? await Task.sleep(for: delay)
+            if pending, pendingAttempts < limit {
+                pendingAttempts += 1
+                try? await Task.sleep(for: .seconds(ThemeBriefRefreshPolicy.pendingInterval))
+                continue
+            }
+            // Either the brief is current, or the expected one did not arrive
+            // (a failed or skipped generation): keep what is held until the next slot.
+            pendingAttempts = 0
+            awaitedSlotAt = nil
+            let nextUpdateAt = brief?.nextUpdateAt
+            try? await Task.sleep(for: .seconds(ThemeBriefRefreshPolicy.idleDelay(brief: brief, now: Date())))
+            if let nextUpdateAt, Date() >= nextUpdateAt {
+                awaitedSlotAt = nextUpdateAt
+            }
         }
     }
 
-    /// The server brief unless it belongs to another session; otherwise the
-    /// price-only local fallback.
+    /// The server brief when one exists, even from an earlier session: its
+    /// slot and time are shown, and the server rewrites it on the first request
+    /// of a new session. The price-only local line is only a stand-in until
+    /// the first server brief arrives.
     private func resolvedBrief(detail: InvestmentThemeDetail) -> (brief: ThemeBriefSnapshot, isCloud: Bool) {
-        let quote = detail.recomputedQuoteSummary()
         if let cloud = app.cloudThemeBriefsBySlug[detail.theme.slug] {
-            let otherSession = cloud.sessionDateISO != nil
-                && quote?.sessionDateISO != nil
-                && cloud.sessionDateISO != quote?.sessionDateISO
-            if !otherSession {
-                return (cloud.toBriefSnapshot(locale: locale), true)
-            }
+            return (cloud.toBriefSnapshot(locale: locale), true)
         }
         return (app.services.marketIntelligence.buildThemeBrief(detail: detail, locale: locale), false)
+    }
+
+    private func briefSlotLabel(_ slot: ThemeBriefSlot) -> LocalizedStringKey {
+        switch slot {
+        case .preMarket: L10n.Markets.themeBriefSlotPreMarket
+        case .intraday: L10n.Markets.themeBriefSlotIntraday
+        case .postMarket: L10n.Markets.themeBriefSlotPostMarket
+        }
     }
 
     private func briefAnalysisLabel(for brief: ThemeBriefSnapshot) -> LocalizedStringKey {
@@ -368,9 +384,17 @@ struct ThemeDetailView: View {
                 }
             }
             if let generatedAt = brief.generatedAt {
-                Text(L10n.format("markets.theme.brief_updated_format", locale: locale, generatedAt.formatted(.relative(presentation: .named))))
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(.tertiary)
+                HStack(spacing: 6) {
+                    if let slot = brief.slot {
+                        Text(briefSlotLabel(slot))
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.secondary)
+                    }
+                    Text(L10n.format("markets.theme.brief_updated_format", locale: locale, generatedAt.formatted(.relative(presentation: .named))))
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.tertiary)
+                }
+                .accessibilityElement(children: .combine)
             }
         }
     }

@@ -8298,6 +8298,57 @@
         }
       }
     },
+    "markets.theme.brief_slot_intraday": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Intraday"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "盘中"
+          }
+        }
+      }
+    },
+    "markets.theme.brief_slot_post_market": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After close"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "盘后"
+          }
+        }
+      }
+    },
+    "markets.theme.brief_slot_pre_market": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pre-market"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "盘前"
+          }
+        }
+      }
+    },
     "markets.theme.brief_summary": {
       "extractionState": "manual",
       "localizations": {

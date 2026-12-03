@@ -244,10 +244,59 @@ struct InvestmentThemesTests {
         #expect(snapshot.sources.map(\.headline) == ["Coherent raises guidance"])
         #expect(snapshot.sources.first?.url?.host == "example.com")
 
-        let sameSession = ThemeQuoteSummary.testValue(changePercent: 4.0, sessionDateISO: "2026-12-02")
-        #expect(!brief.isStale(against: sameSession, sessionDateISO: "2026-12-02"))
-        #expect(brief.isStale(against: ThemeQuoteSummary.testValue(changePercent: 5.0, sessionDateISO: "2026-12-02"), sessionDateISO: "2026-12-02"))
-        #expect(brief.isStale(against: sameSession, sessionDateISO: "2026-12-03"))
+        #expect(!brief.isFromOtherSession(than: "2026-12-02"))
+        #expect(brief.isFromOtherSession(than: "2026-12-03"))
+        #expect(!brief.isFromOtherSession(than: nil))
+    }
+
+    @Test
+    func themeBriefDecodesItsSlotAndNextScheduledUpdate() throws {
+        let json = """
+        {"brief":{"slug":"crypto","sessionDateIso":"2026-12-04","driverZh":"盘前走高","mode":"THEME_BRIEF_MODE_SUMMARY",
+        "generatedAt":"2026-12-04T14:00:05Z","slot":"THEME_BRIEF_SLOT_PRE_MARKET","nextUpdateAt":"2026-12-04T15:00:00Z"}}
+        """
+        let brief = try #require(try JSONDecoder().decode(GetThemeBriefResponseDTO.self, from: Data(json.utf8)).brief?.toDomain())
+        #expect(brief.slot == .preMarket)
+        #expect(brief.nextUpdateAt == Date(timeIntervalSince1970: 1_796_396_400))
+        #expect(brief.toBriefSnapshot(locale: Locale(identifier: "zh-Hans")).slot == .preMarket)
+
+        // A server that predates slots sends neither field.
+        let legacy = try #require(try JSONDecoder().decode(
+            GetThemeBriefResponseDTO.self,
+            from: Data(#"{"brief":{"slug":"crypto","driverZh":"x","slot":"THEME_BRIEF_SLOT_SOMETHING_NEW"}}"#.utf8)
+        ).brief?.toDomain())
+        #expect(legacy.slot == nil)
+        #expect(legacy.nextUpdateAt == nil)
+    }
+
+    @Test
+    func themeBriefRefreshWaitsForTheScheduleInsteadOfPolling() {
+        let slotAt = Date(timeIntervalSince1970: 1_796_396_400)
+        func brief(generatedAt: Date, next: Date?, session: String = "2026-12-04") -> CloudThemeBrief {
+            CloudThemeBrief(
+                slug: "crypto", sessionDateISO: session, driverEn: "", driverZh: "x", breadthEn: "", breadthZh: "",
+                riskEn: "", riskZh: "", generatedAt: generatedAt, mode: .summary, changePercent: 1.0,
+                slot: .intraday, nextUpdateAt: next
+            )
+        }
+        let current = brief(generatedAt: slotAt.addingTimeInterval(-1790), next: slotAt)
+
+        // Nothing is pending merely because the quote moved: only a missing
+        // brief, a new session, or a slot that has passed without its brief.
+        #expect(ThemeBriefRefreshPolicy.isPending(brief: nil, quoteSessionDateISO: "2026-12-04", awaitedSlotAt: nil))
+        #expect(!ThemeBriefRefreshPolicy.isPending(brief: current, quoteSessionDateISO: "2026-12-04", awaitedSlotAt: nil))
+        #expect(ThemeBriefRefreshPolicy.isPending(brief: current, quoteSessionDateISO: "2026-12-07", awaitedSlotAt: nil))
+        #expect(ThemeBriefRefreshPolicy.isPending(brief: current, quoteSessionDateISO: "2026-12-04", awaitedSlotAt: slotAt))
+        let landed = brief(generatedAt: slotAt.addingTimeInterval(12), next: slotAt.addingTimeInterval(1800))
+        #expect(!ThemeBriefRefreshPolicy.isPending(brief: landed, quoteSessionDateISO: "2026-12-04", awaitedSlotAt: slotAt))
+
+        // Idle: sleep until just after the next scheduled write, within bounds.
+        let tenMinutesBefore = slotAt.addingTimeInterval(-600)
+        #expect(ThemeBriefRefreshPolicy.idleDelay(brief: current, now: tenMinutesBefore) == 600 + ThemeBriefRefreshPolicy.scheduleSlack)
+        #expect(ThemeBriefRefreshPolicy.idleDelay(brief: current, now: slotAt.addingTimeInterval(-3 * 86_400)) == ThemeBriefRefreshPolicy.maxIdle)
+        #expect(ThemeBriefRefreshPolicy.idleDelay(brief: current, now: slotAt.addingTimeInterval(300)) == ThemeBriefRefreshPolicy.pendingInterval)
+        #expect(ThemeBriefRefreshPolicy.idleDelay(brief: brief(generatedAt: slotAt, next: nil), now: slotAt) == ThemeBriefRefreshPolicy.unscheduledIdle)
+        #expect(ThemeBriefRefreshPolicy.idleDelay(brief: nil, now: slotAt) == 60)
     }
 
     @Test

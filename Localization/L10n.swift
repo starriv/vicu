@@ -1320,6 +1320,9 @@ enum L10n {
         static var themeBriefSummary: LocalizedStringKey { "markets.theme.brief_summary" }
         static var themeBriefWatch: LocalizedStringKey { "markets.theme.brief_watch" }
         static var themeBriefPending: LocalizedStringKey { "markets.theme.brief_pending" }
+        static var themeBriefSlotPreMarket: LocalizedStringKey { "markets.theme.brief_slot_pre_market" }
+        static var themeBriefSlotIntraday: LocalizedStringKey { "markets.theme.brief_slot_intraday" }
+        static var themeBriefSlotPostMarket: LocalizedStringKey { "markets.theme.brief_slot_post_market" }
         static var themeCompareMembers: LocalizedStringKey { "markets.theme.compare_members" }
         static var themeAlpacaVerifiedFootnote: LocalizedStringKey { "markets.theme.alpaca_verified_footnote" }
         static var copilotTitle: LocalizedStringKey { "markets.copilot.title" }

@@ -131,8 +131,12 @@ struct CloudThemeBriefDTO: Decodable, Sendable {
     let mode: String?
     let changePercent: Double?
     let sources: [CloudThemeBriefSourceDTO]
+    let slot: String?
+    let nextUpdateAt: String?
 
     enum CodingKeys: String, CodingKey {
+        case slot
+        case nextUpdateAt
         case mode
         case changePercent
         case sources
@@ -161,12 +165,20 @@ struct CloudThemeBriefDTO: Decodable, Sendable {
         self.mode = try? c.decode(String.self, forKey: .mode)
         self.changePercent = try? c.decode(Double.self, forKey: .changePercent)
         self.sources = (try? c.decode([CloudThemeBriefSourceDTO].self, forKey: .sources)) ?? []
+        self.slot = try? c.decode(String.self, forKey: .slot)
+        self.nextUpdateAt = try? c.decode(String.self, forKey: .nextUpdateAt)
     }
 
     func toDomain() -> CloudThemeBrief {
         let resolvedMode: ThemeBriefMode? = switch mode {
         case "THEME_BRIEF_MODE_MOVE": .move
         case "THEME_BRIEF_MODE_SUMMARY": .summary
+        default: nil
+        }
+        let resolvedSlot: ThemeBriefSlot? = switch slot {
+        case "THEME_BRIEF_SLOT_PRE_MARKET": .preMarket
+        case "THEME_BRIEF_SLOT_INTRADAY": .intraday
+        case "THEME_BRIEF_SLOT_POST_MARKET": .postMarket
         default: nil
         }
         return CloudThemeBrief(
@@ -181,7 +193,9 @@ struct CloudThemeBriefDTO: Decodable, Sendable {
             generatedAt: VicuProtoJSON.parseTimestamp(generatedAt),
             mode: resolvedMode,
             changePercent: changePercent,
-            sources: sources.compactMap { $0.toDomain() }
+            sources: sources.compactMap { $0.toDomain() },
+            slot: resolvedSlot,
+            nextUpdateAt: VicuProtoJSON.parseTimestamp(nextUpdateAt)
         )
     }
 }
