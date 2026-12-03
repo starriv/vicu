@@ -217,10 +217,16 @@ struct VicuMarketClient: VicuMarketServicing {
                 return .failure(error)
             }
         }()
+        // Bid/ask is a nice-to-have on first paint: the depth poll and the supplemental
+        // refresh deliver it moments later, so never let a slow depth call hold the page.
+        async let depthQuoteTask: AlpacaStockQuote? = firstResult(within: .seconds(1)) {
+            try? await fetchLatestDepthQuote(symbol: normalized)
+        }
 
         let asset = try await assetTask
         let quoteResult = await quoteResultTask
         let barsResult = await barsResultTask
+        let depthQuote = await depthQuoteTask
 
         let quote: VicuStockQuoteDTO?
         let quoteError: Error?
@@ -251,7 +257,13 @@ struct VicuMarketClient: VicuMarketServicing {
             throw barsError
         }
 
-        let stockSnapshot = quote?.toAlpacaStockSnapshot()
+        let stockSnapshot: AlpacaStockSnapshot? = if let quote {
+            quote.toAlpacaStockSnapshot(latestQuote: depthQuote)
+        } else if let depthQuote {
+            AlpacaStockSnapshot.empty.withLatestQuote(depthQuote)
+        } else {
+            nil
+        }
 
         let activeInterval = MarketSessionSchedule.activeInterval(at: now, in: schedule.calendar)
         let progress = activeInterval.map {
@@ -278,8 +290,14 @@ struct VicuMarketClient: VicuMarketServicing {
     func fetchStockSnapshot(symbol: String) async throws -> AlpacaStockSnapshot? {
         let normalized = Self.normalizedSymbol(symbol)
         guard !normalized.isEmpty else { return nil }
-        let quotes = try await getQuotesBySymbol([normalized])
-        return quotes[normalized]?.toAlpacaStockSnapshot()
+        async let quotesTask = getQuotesBySymbol([normalized])
+        async let depthQuoteTask: AlpacaStockQuote? = try? await fetchLatestDepthQuote(symbol: normalized)
+        let quotes = try await quotesTask
+        let depthQuote = await depthQuoteTask
+        if let quote = quotes[normalized] {
+            return quote.toAlpacaStockSnapshot(latestQuote: depthQuote)
+        }
+        return depthQuote.map { AlpacaStockSnapshot.empty.withLatestQuote($0) }
     }
 
     func fetchCurrentStockSnapshot(
@@ -299,7 +317,10 @@ struct VicuMarketClient: VicuMarketServicing {
     }
 
     func fetchLatestStockBar(symbol: String) async throws -> AlpacaMarketBar? {
-        try await fetchStockSnapshot(symbol: symbol)?.dailyBar
+        let normalized = Self.normalizedSymbol(symbol)
+        guard !normalized.isEmpty else { return nil }
+        let quotes = try await getQuotesBySymbol([normalized])
+        return quotes[normalized]?.toAlpacaStockSnapshot().dailyBar
     }
 
     func fetchHistoricalStockQuotes(symbol: String, limit: Int) async throws -> AlpacaStockQuotesPage {
@@ -307,29 +328,24 @@ struct VicuMarketClient: VicuMarketServicing {
         guard !normalized.isEmpty else {
             return AlpacaStockQuotesPage(quotes: [], nextPageToken: nil)
         }
-        let response: GetDepthResponseDTO = try await connect.post(
-            path: APIPaths.VicuServer.Market.getDepth,
-            body: SingleSymbolRequestDTO(symbol: normalized),
-            auth: .requiredAppSession
-        )
-        let bestAsk = response.asks.first
-        let bestBid = response.bids.first
-        guard bestAsk != nil || bestBid != nil else {
+        guard let quote = try await fetchLatestDepthQuote(symbol: normalized) else {
             return AlpacaStockQuotesPage(quotes: [], nextPageToken: nil)
         }
-        let quote = AlpacaStockQuote(
-            symbol: normalized,
-            askExchange: nil,
-            askPrice: bestAsk?.price,
-            askSize: bestAsk.map { Double($0.volume) },
-            bidExchange: nil,
-            bidPrice: bestBid?.price,
-            bidSize: bestBid.map { Double($0.volume) },
-            conditions: nil,
-            timestamp: VicuProtoJSON.formatTimestamp(connect.signer.clock.serverNow()),
-            tape: nil
-        )
         return AlpacaStockQuotesPage(quotes: [quote], nextPageToken: nil)
+    }
+
+    private func fetchLatestDepthQuote(symbol: String) async throws -> AlpacaStockQuote? {
+        let normalized = Self.normalizedSymbol(symbol)
+        guard !normalized.isEmpty else {
+            return nil
+        }
+        let response: VicuDepthResponseDTO = try await connect.post(
+            path: APIPaths.VicuServer.Market.getDepth,
+            body: VicuSingleSymbolRequestDTO(symbol: normalized),
+            auth: .requiredAppSession
+        )
+        let timestamp = VicuProtoJSON.formatTimestamp(connect.signer.clock.serverNow())
+        return response.toBestStockQuote(symbol: normalized, timestamp: timestamp)
     }
 
     func fetchOptionChain(
@@ -350,7 +366,7 @@ struct VicuMarketClient: VicuMarketServicing {
         } else {
             let expiries: GetOptionChainExpiriesResponseDTO = try await connect.post(
                 path: APIPaths.VicuServer.Market.getOptionChainExpiries,
-                body: SingleSymbolRequestDTO(symbol: normalized),
+                body: VicuSingleSymbolRequestDTO(symbol: normalized),
                 auth: .requiredAppSession
             )
             resolvedExpiry = expiries.expiryDates.first
@@ -442,7 +458,7 @@ struct VicuMarketClient: VicuMarketServicing {
         guard !normalized.isEmpty else { return [] }
         let response: GetOptionChainExpiriesResponseDTO = try await connect.post(
             path: APIPaths.VicuServer.Market.getOptionChainExpiries,
-            body: SingleSymbolRequestDTO(symbol: normalized),
+            body: VicuSingleSymbolRequestDTO(symbol: normalized),
             auth: .requiredAppSession
         )
         return response.expiryDates.sorted()
@@ -460,7 +476,7 @@ struct VicuMarketClient: VicuMarketServicing {
 
         let response: GetOptionChainExpiriesResponseDTO = try await connect.post(
             path: APIPaths.VicuServer.Market.getOptionChainExpiries,
-            body: SingleSymbolRequestDTO(symbol: normalized),
+            body: VicuSingleSymbolRequestDTO(symbol: normalized),
             auth: .requiredAppSession
         )
 
@@ -772,7 +788,7 @@ private struct SymbolsRequestDTO: Encodable, Sendable {
     let symbols: [String]
 }
 
-private struct SingleSymbolRequestDTO: Encodable, Sendable {
+struct VicuSingleSymbolRequestDTO: Encodable, Sendable {
     let symbol: String
 }
 
@@ -856,7 +872,7 @@ struct VicuStockQuoteDTO: Decodable, Sendable {
         return prevClose
     }
 
-    func toAlpacaStockSnapshot() -> AlpacaStockSnapshot {
+    func toAlpacaStockSnapshot(latestQuote: AlpacaStockQuote? = nil) -> AlpacaStockSnapshot {
         let price = resolvedDisplayPrice
         let trade = price.map { value in
             AlpacaStockTrade(
@@ -895,7 +911,7 @@ struct VicuStockQuoteDTO: Decodable, Sendable {
         }
         return AlpacaStockSnapshot(
             latestTrade: trade,
-            latestQuote: nil,
+            latestQuote: latestQuote,
             minuteBar: dailyBar,
             dailyBar: dailyBar,
             previousDailyBar: previousBar
@@ -952,16 +968,18 @@ private struct GetStaticInfoResponseDTO: Decodable, Sendable {
     }
 }
 
-private struct GetDepthResponseDTO: Decodable, Sendable {
+struct VicuDepthResponseDTO: Decodable, Sendable {
     struct LevelDTO: Decodable, Sendable {
+        let position: Int32?
         let price: Double?
-        let volume: Int64
+        let volume: Int64?
 
-        enum CodingKeys: String, CodingKey { case price, volume }
+        enum CodingKeys: String, CodingKey { case position, price, volume }
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
+            position = c.decodeProtoInt64IfPresent(forKey: .position).flatMap { Int32(exactly: $0) }
             price = c.decodeProtoDoubleIfPresent(forKey: .price)
-            volume = c.decodeProtoInt64IfPresent(forKey: .volume) ?? 0
+            volume = c.decodeProtoInt64IfPresent(forKey: .volume)
         }
     }
 
@@ -973,6 +991,49 @@ private struct GetDepthResponseDTO: Decodable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         asks = try c.decodeIfPresent([LevelDTO].self, forKey: .asks) ?? []
         bids = try c.decodeIfPresent([LevelDTO].self, forKey: .bids) ?? []
+    }
+
+    func toBestStockQuote(symbol: String, timestamp: String) -> AlpacaStockQuote? {
+        let bestAsk = asks
+            .compactMap { level -> (price: Double, position: Int32, volume: Int64?)? in
+                guard let price = level.price, price.isFinite, price > 0 else { return nil }
+                return (price, level.position ?? .max, level.volume)
+            }
+            .min { lhs, rhs in
+                if lhs.price != rhs.price {
+                    return lhs.price < rhs.price
+                }
+                return lhs.position < rhs.position
+            }
+
+        let bestBid = bids
+            .compactMap { level -> (price: Double, position: Int32, volume: Int64?)? in
+                guard let price = level.price, price.isFinite, price > 0 else { return nil }
+                return (price, level.position ?? .max, level.volume)
+            }
+            .max { lhs, rhs in
+                if lhs.price != rhs.price {
+                    return lhs.price < rhs.price
+                }
+                return lhs.position > rhs.position
+            }
+
+        guard bestAsk != nil || bestBid != nil else {
+            return nil
+        }
+
+        return AlpacaStockQuote(
+            symbol: symbol,
+            askExchange: nil,
+            askPrice: bestAsk?.price,
+            askSize: bestAsk?.volume.flatMap { $0 > 0 ? Double($0) : nil },
+            bidExchange: nil,
+            bidPrice: bestBid?.price,
+            bidSize: bestBid?.volume.flatMap { $0 > 0 ? Double($0) : nil },
+            conditions: nil,
+            timestamp: timestamp,
+            tape: nil
+        )
     }
 }
 
@@ -1043,5 +1104,23 @@ private struct VicuOptionQuoteDTO: Decodable, Sendable {
         lastDone = c.decodeProtoDoubleIfPresent(forKey: .lastDone)
         impliedVolatility = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .impliedVolatility))
         timestamp = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .timestamp))
+    }
+}
+
+/// Runs `operation` and returns its value, or nil once `limit` has passed. The
+/// operation is cancelled when the limit wins.
+func firstResult<T: Sendable>(
+    within limit: Duration,
+    _ operation: @escaping @Sendable () async -> T?
+) async -> T? {
+    await withTaskGroup(of: T?.self) { group in
+        group.addTask { await operation() }
+        group.addTask {
+            try? await Task.sleep(for: limit)
+            return nil
+        }
+        let first = await group.next() ?? nil
+        group.cancelAll()
+        return first
     }
 }

@@ -934,7 +934,11 @@ final class AssetDetailStore {
             guard shouldRunSupplementalSnapshotRefresh else {
                 return
             }
-            if let lastUpdatedAt,
+            let needsVicuQuoteRefresh = feed == .vicuServer && (
+                parsedQuoteDate.map { Date().timeIntervalSince($0) >= Self.supplementalSnapshotQuietThreshold } ?? true
+            )
+            if !needsVicuQuoteRefresh,
+               let lastUpdatedAt,
                Date().timeIntervalSince(lastUpdatedAt) < Self.supplementalSnapshotQuietThreshold {
                 return
             }

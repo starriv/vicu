@@ -1,4 +1,5 @@
 import Foundation
+import RxSwift
 import XCTest
 @testable import vicu
 
@@ -615,6 +616,465 @@ final class BrokerAbstractionTests: XCTestCase {
         XCTAssertEqual(mostActive.count, 5)
         XCTAssertTrue(mostActive.allSatisfy { $0.price == nil })
     }
+
+    // MARK: - 7. Level-1 Order Book Depth & Hybrid Fallback
+
+    func testVicuMarketClientFetchesDepthForDetailAndSnapshotButNotLatestBar() async throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let (marketClient, transport) = try makeVicuMarketTestClient(now: now)
+
+        await transport.setResponse(
+            forPathSuffix: APIPaths.VicuServer.Market.getStaticInfo,
+            statusCode: 200,
+            json: #"{"infos":[{"symbol":"SOXL","nameEn":"Direxion Daily Semiconductor Bull 3X","exchange":"AMEX"}]}"#
+        )
+        await transport.setResponse(
+            forPathSuffix: APIPaths.VicuServer.Market.getQuotes,
+            statusCode: 200,
+            json: #"{"quotes":[{"symbol":"SOXL","lastDone":47.70,"prevClose":42.09,"timestamp":"2026-12-03T16:22:00Z"}]}"#
+        )
+        await transport.setResponse(
+            forPathSuffix: APIPaths.VicuServer.Market.getCandlesticks,
+            statusCode: 200,
+            json: #"{"candlesticks":[{"open":45.0,"high":48.0,"low":44.5,"close":47.70,"volume":1000,"timestamp":"2026-12-03T16:20:00Z"}]}"#
+        )
+        // Deliberately unsorted levels + zero-price entry + zero-volume level to test BBO selection.
+        await transport.setResponse(
+            forPathSuffix: APIPaths.VicuServer.Market.getDepth,
+            statusCode: 200,
+            json: """
+            {
+              "asks": [
+                {"position": 2, "price": 47.75, "volume": 300},
+                {"position": 1, "price": 47.71, "volume": 120},
+                {"position": 3, "price": 0, "volume": 50}
+              ],
+              "bids": [
+                {"position": 2, "price": 47.65, "volume": 400},
+                {"position": 1, "price": 47.69, "volume": 0}
+              ]
+            }
+            """
+        )
+
+        let detail = try await marketClient.fetchAssetDetail(symbol: "SOXL", range: .oneDay, feed: .vicuServer)
+        XCTAssertEqual(detail.stockSnapshot?.latestTrade?.price, 47.70)
+        XCTAssertEqual(detail.stockSnapshot?.latestQuote?.askPrice, 47.71)
+        XCTAssertEqual(detail.stockSnapshot?.latestQuote?.askSize, 120)
+        XCTAssertEqual(detail.stockSnapshot?.latestQuote?.bidPrice, 47.69)
+        XCTAssertNil(detail.stockSnapshot?.latestQuote?.bidSize)
+        XCTAssertEqual(detail.stockSnapshot?.latestQuote?.spread ?? -1, 0.02, accuracy: 0.0001)
+
+        let snapshot = try await marketClient.fetchStockSnapshot(symbol: "SOXL")
+        XCTAssertEqual(snapshot?.latestQuote?.askPrice, 47.71)
+        XCTAssertEqual(snapshot?.latestQuote?.bidPrice, 47.69)
+
+        let depthCountBeforeLatestBar = await transport.requestCount(forPathSuffix: APIPaths.VicuServer.Market.getDepth)
+        XCTAssertEqual(depthCountBeforeLatestBar, 2)
+
+        let latestBar = try await marketClient.fetchLatestStockBar(symbol: "SOXL")
+        XCTAssertEqual(latestBar?.close, 47.70)
+        let depthCountAfterLatestBar = await transport.requestCount(forPathSuffix: APIPaths.VicuServer.Market.getDepth)
+        XCTAssertEqual(depthCountAfterLatestBar, 2)
+    }
+
+    func testVicuMarketClientDegradesGracefullyWhenDepthFails() async throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let (marketClient, transport) = try makeVicuMarketTestClient(now: now)
+
+        await transport.setResponse(
+            forPathSuffix: APIPaths.VicuServer.Market.getStaticInfo,
+            statusCode: 200,
+            json: #"{"infos":[{"symbol":"SOXL","nameEn":"Direxion Daily Semiconductor Bull 3X","exchange":"AMEX"}]}"#
+        )
+        await transport.setResponse(
+            forPathSuffix: APIPaths.VicuServer.Market.getQuotes,
+            statusCode: 200,
+            json: #"{"quotes":[{"symbol":"SOXL","lastDone":47.70,"prevClose":42.09}]}"#
+        )
+        await transport.setResponse(
+            forPathSuffix: APIPaths.VicuServer.Market.getCandlesticks,
+            statusCode: 200,
+            json: #"{"candlesticks":[{"open":45.0,"high":48.0,"low":44.5,"close":47.70,"volume":1000,"timestamp":"2026-12-03T16:20:00Z"}]}"#
+        )
+        await transport.setResponse(
+            forPathSuffix: APIPaths.VicuServer.Market.getDepth,
+            statusCode: 503,
+            json: #"{"code":"unavailable","message":"depth unavailable"}"#
+        )
+
+        let detail = try await marketClient.fetchAssetDetail(symbol: "SOXL", range: .oneDay, feed: .vicuServer)
+        XCTAssertEqual(detail.stockSnapshot?.latestTrade?.price, 47.70)
+        XCTAssertNil(detail.stockSnapshot?.latestQuote)
+        XCTAssertEqual(detail.bars.count, 1)
+    }
+
+    func testVicuMarketStreamClientDepthPollingEmitsDeduplicatesAndRespectsIncludeDepth() async throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let (_, transport, connect) = try makeVicuMarketTestTransportAndClient(now: now)
+        let streamClient = VicuMarketStreamClient(
+            connect: connect,
+            depthPollIntervalNanoseconds: 30_000_000
+        )
+
+        // 1) includeDepth == false must not poll GetDepth.
+        let noDepthBag = DisposeBag()
+        let noDepthSub = streamClient.stream(symbol: "SOXL", includeDepth: false)
+            .subscribe(onNext: { _ in })
+        noDepthSub.disposed(by: noDepthBag)
+        try await Task.sleep(nanoseconds: 80_000_000)
+        let noDepthCount = await transport.requestCount(forPathSuffix: APIPaths.VicuServer.Market.getDepth)
+        XCTAssertEqual(noDepthCount, 0)
+        streamClient.reset()
+
+        // 2) includeDepth == true emits initial quote, deduplicates identical quote, and emits on change.
+        await transport.setResponseSequence(
+            forPathSuffix: APIPaths.VicuServer.Market.getDepth,
+            responses: [
+                .init(statusCode: 200, data: Data(#"{"asks":[{"position":1,"price":47.72,"volume":100}],"bids":[{"position":1,"price":47.70,"volume":200}]}"#.utf8)),
+                .init(statusCode: 200, data: Data(#"{"asks":[{"position":1,"price":47.72,"volume":100}],"bids":[{"position":1,"price":47.70,"volume":200}]}"#.utf8)),
+                .init(statusCode: 200, data: Data(#"{"asks":[{"position":1,"price":47.75,"volume":150}],"bids":[{"position":1,"price":47.71,"volume":250}]}"#.utf8))
+            ]
+        )
+
+        var receivedQuotes: [AlpacaRealtimeQuote] = []
+        let expectation = expectation(description: "Receives two distinct depth quotes")
+        expectation.expectedFulfillmentCount = 1
+        let depthBag = DisposeBag()
+        streamClient.stream(symbol: "SOXL", includeDepth: true)
+            .subscribe(onNext: { event in
+                if case .quote(let quote) = event {
+                    receivedQuotes.append(quote)
+                    if receivedQuotes.count == 2 {
+                        expectation.fulfill()
+                    }
+                }
+            })
+            .disposed(by: depthBag)
+
+        await fulfillment(of: [expectation], timeout: 2.0)
+        streamClient.reset()
+
+        XCTAssertEqual(receivedQuotes.count, 2)
+        XCTAssertEqual(receivedQuotes[0].bidPrice, 47.70)
+        XCTAssertEqual(receivedQuotes[0].askPrice, 47.72)
+        XCTAssertEqual(receivedQuotes[1].bidPrice, 47.71)
+        XCTAssertEqual(receivedQuotes[1].askPrice, 47.75)
+        let totalPolls = await transport.requestCount(forPathSuffix: APIPaths.VicuServer.Market.getDepth)
+        XCTAssertGreaterThanOrEqual(totalPolls, 3)
+    }
+
+    func testMarketsServiceHybridQuoteFallbackAndHistoricalFeedNormalization() async throws {
+        let directCreds = AlpacaCredentials(keyID: "PKTEST", secretKey: "SKTEST", environment: .paper)
+        let hybridContext = ActiveAccountContext(
+            environment: .paper,
+            route: .direct(directCreds),
+            serverOAuthIdentityID: "id-1",
+            displayLabel: "••••TEST",
+            prefersVicuMarketData: true
+        )
+
+        let directQuote = AlpacaStockQuote(
+            symbol: "SOXL",
+            askExchange: "Q",
+            askPrice: 47.74,
+            askSize: 100,
+            bidExchange: "Q",
+            bidPrice: 47.68,
+            bidSize: 200,
+            conditions: nil,
+            timestamp: "2026-12-03T16:22:00Z",
+            tape: nil
+        )
+        let vicuQuote = AlpacaStockQuote(
+            symbol: "SOXL",
+            askExchange: nil,
+            askPrice: 47.71,
+            askSize: 120,
+            bidExchange: nil,
+            bidPrice: 47.69,
+            bidSize: 180,
+            conditions: nil,
+            timestamp: "2026-12-03T16:22:01Z",
+            tape: nil
+        )
+        let tradeOnlySnapshot = AlpacaStockSnapshot(
+            latestTrade: AlpacaStockTrade(
+                symbol: "SOXL",
+                exchange: nil,
+                price: 47.70,
+                size: nil,
+                timestamp: "2026-12-03T16:22:00Z",
+                conditions: nil,
+                tape: nil
+            ),
+            latestQuote: nil,
+            minuteBar: nil,
+            dailyBar: nil,
+            previousDailyBar: nil
+        )
+
+        // 1) When VicuMarket lacks latestQuote in Hybrid mode, fallback fills it from Alpaca using .iex feed.
+        let alpacaStub1 = RecordingAlpacaMarketService(
+            snapshotToReturn: AlpacaStockSnapshot(
+                latestTrade: nil,
+                latestQuote: directQuote,
+                minuteBar: nil,
+                dailyBar: nil,
+                previousDailyBar: nil
+            )
+        )
+        let vicuStub1 = ConfigurableVicuMarketService(
+            assetDetailSnapshot: AssetDetailSnapshot(
+                asset: AlpacaAsset(
+                    id: "SOXL",
+                    assetClass: "us_equity",
+                    exchange: "AMEX",
+                    symbol: "SOXL",
+                    name: "SOXL",
+                    status: "active",
+                    tradable: true,
+                    marginable: true,
+                    maintenanceMarginRequirement: nil,
+                    marginRequirementLong: nil,
+                    marginRequirementShort: nil,
+                    shortable: true,
+                    easyToBorrow: true,
+                    borrowStatus: nil,
+                    fractionable: true,
+                    attributes: nil
+                ),
+                stockSnapshot: tradeOnlySnapshot,
+                bars: [],
+                chartBaseline: 42.09,
+                range: .oneDay,
+                feed: .vicuServer,
+                sessionProgress: nil,
+                latestBar: nil
+            ),
+            stockSnapshot: tradeOnlySnapshot
+        )
+        let service1 = MarketsService(alpaca: alpacaStub1, vicuMarket: vicuStub1)
+
+        let filledDetail = try await service1.fetchAssetDetail(
+            symbol: "SOXL",
+            range: .oneDay,
+            feed: .vicuServer,
+            context: hybridContext
+        )
+        XCTAssertEqual(filledDetail.stockSnapshot?.latestTrade?.price, 47.70)
+        XCTAssertEqual(filledDetail.stockSnapshot?.latestQuote?.bidPrice, 47.68)
+        XCTAssertEqual(filledDetail.stockSnapshot?.latestQuote?.askPrice, 47.74)
+        let snapshotFeeds1 = await alpacaStub1.requestedSnapshotFeeds
+        XCTAssertEqual(snapshotFeeds1, [.iex])
+
+        // 2) Historical quotes normalize .vicuServer -> .iex before calling Alpaca.
+        _ = try await service1.fetchHistoricalStockQuotes(
+            symbol: "SOXL",
+            feed: .vicuServer,
+            start: Date(timeIntervalSince1970: 1_700_000_000),
+            end: Date(timeIntervalSince1970: 1_700_000_300),
+            limit: 50,
+            pageToken: nil,
+            sort: .desc,
+            context: hybridContext
+        )
+        let historyFeeds = await alpacaStub1.requestedHistoricalQuoteFeeds
+        XCTAssertEqual(historyFeeds, [.iex])
+
+        // 3) When VicuMarket already has a valid quote, Alpaca is NOT called.
+        let alpacaStub2 = RecordingAlpacaMarketService(snapshotToReturn: nil)
+        let vicuWithQuote = ConfigurableVicuMarketService(
+            assetDetailSnapshot: AssetDetailSnapshot(
+                asset: filledDetail.asset,
+                stockSnapshot: tradeOnlySnapshot.withLatestQuote(vicuQuote),
+                bars: [],
+                chartBaseline: 42.09,
+                range: .oneDay,
+                feed: .vicuServer,
+                sessionProgress: nil,
+                latestBar: nil
+            ),
+            stockSnapshot: tradeOnlySnapshot.withLatestQuote(vicuQuote)
+        )
+        let service2 = MarketsService(alpaca: alpacaStub2, vicuMarket: vicuWithQuote)
+        let resolved = try await service2.fetchCurrentStockSnapshot(
+            symbol: "SOXL",
+            feed: .vicuServer,
+            context: hybridContext
+        )
+        XCTAssertEqual(resolved.snapshot?.latestQuote?.bidPrice, 47.69)
+        XCTAssertEqual(resolved.snapshot?.latestQuote?.askPrice, 47.71)
+        let snapshotFeeds2 = await alpacaStub2.requestedSnapshotFeeds
+        XCTAssertTrue(snapshotFeeds2.isEmpty)
+    }
+
+    // MARK: - 8. Session Preservation & Split-User Prevention
+
+    func testTransientSigningKeyErrorPreservesSessionWhileInvalidStoredKeyClearsIt() async throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let session = VicuSession(
+            accessToken: "valid-token",
+            accessExpiresAt: now.addingTimeInterval(600),
+            refreshToken: "valid-refresh",
+            refreshExpiresAt: now.addingTimeInterval(86_400),
+            userID: "u-1",
+            displayName: "User",
+            identities: []
+        )
+        let sessionStore = InMemoryVicuSessionStore(initialSession: session)
+        let keyStore = FailingDeviceKeyStore(errorToThrow: DeviceKeyError.keychainFailure(errSecInteractionNotAllowed))
+        let clock = VicuSigningClock(nowProvider: { now })
+        let signer = VicuRequestSigner(keyStore: keyStore, clock: clock)
+        let transport = PathRoutedConnectTransport()
+        let coordinator = VicuSessionCoordinator(
+            sessionStore: sessionStore,
+            signer: signer,
+            transport: transport,
+            baseURL: URL(string: "https://api.vicu.trading")!
+        )
+        let connect = VicuConnectTransport(
+            baseURL: URL(string: "https://api.vicu.trading")!,
+            transport: transport,
+            signer: signer,
+            sessionCoordinator: coordinator
+        )
+
+        // 1) Transient Keychain lock error during postRaw must NOT wipe session or key.
+        do {
+            let _: EmptyAPIResponse = try await connect.post(
+                path: APIPaths.VicuServer.Auth.getMe,
+                body: [String: String](),
+                auth: .requiredAppSession
+            )
+            XCTFail("Expected transient DeviceKeyError to be thrown")
+        } catch let error as DeviceKeyError {
+            XCTAssertEqual(error, .keychainFailure(errSecInteractionNotAllowed))
+        }
+        let persistedAfterPost = try sessionStore.load()
+        XCTAssertEqual(persistedAfterPost, session)
+        let clearCount1 = keyStore.clearCallCount
+        XCTAssertEqual(clearCount1, 0)
+
+        // 2) Transient Keychain lock error during refreshSessionSingleFlight must NOT wipe session or key.
+        do {
+            _ = try await coordinator.refreshSessionSingleFlight()
+            XCTFail("Expected transient DeviceKeyError during refresh")
+        } catch let error as DeviceKeyError {
+            XCTAssertEqual(error, .keychainFailure(errSecInteractionNotAllowed))
+        }
+        let persistedAfterRefresh = try sessionStore.load()
+        XCTAssertEqual(persistedAfterRefresh, session)
+        let clearCount2 = keyStore.clearCallCount
+        XCTAssertEqual(clearCount2, 0)
+
+        // 3) Permanent key loss (invalidStoredKey) MUST clear session & key and throw unauthenticatedSession.
+        keyStore.setError(DeviceKeyError.invalidStoredKey)
+        do {
+            let _: EmptyAPIResponse = try await connect.post(
+                path: APIPaths.VicuServer.Auth.getMe,
+                body: [String: String](),
+                auth: .requiredAppSession
+            )
+            XCTFail("Expected VicuServerError.unauthenticatedSession")
+        } catch let error as VicuServerError {
+            XCTAssertEqual(error, .unauthenticatedSession)
+        }
+        let persistedAfterPermanent = try sessionStore.load()
+        XCTAssertNil(persistedAfterPermanent)
+        XCTAssertEqual(keyStore.clearCallCount, 1)
+    }
+
+    @MainActor
+    func testOAuthHandshakeDoesNotSilentlySplitUserAcrossEnvironments() async throws {
+        let now = Date()
+        let paperIdentity = VicuLinkedIdentity(
+            id: "id-paper-1",
+            provider: "alpaca",
+            subject: "PAPER-UUID",
+            env: "paper",
+            label: "Alpaca paper ••1111",
+            createdAt: now,
+            lastLoginAt: now,
+            oauthConnected: true
+        )
+        let initialSession = VicuSession(
+            accessToken: "at",
+            accessExpiresAt: now.addingTimeInterval(600),
+            refreshToken: "rt",
+            refreshExpiresAt: now.addingTimeInterval(86_400),
+            userID: "user-paper",
+            displayName: "Paper User",
+            identities: [paperIdentity]
+        )
+
+        let authStub = RecordingUnauthenticatedLinkAuthService(returnedSession: initialSession)
+        let services = AppServices(
+            alpaca: RecordingAlpacaMarketService(snapshotToReturn: nil),
+            vicuAuth: authStub,
+            oauthCoordinator: StubOAuthCoordinator(result: .authorized(code: "c-live", state: "state-1")),
+            credentialStore: InMemoryTestCredentialStore(),
+            configurationStore: MemoryAppConfigurationStore(),
+            pageCache: MemoryPageCacheStore()
+        )
+        let app = AppModel(services: services)
+        app.vicuSession = initialSession
+        app.environment = .paper
+
+        // The session is gone and it never held a Live identity. Signing in fresh with Live would
+        // create a second user, so the app signs back in with Paper first and links Live to it.
+        let result = await app.signInWithAlpacaOAuth(environment: .live)
+        guard case .success(.live) = result else {
+            return XCTFail("Expected Live to be linked to the restored user, got \(result)")
+        }
+        let loginEnvironments = await authStub.loginEnvironments
+        XCTAssertEqual(loginEnvironments, [.paper])
+        let loginCalls = await authStub.loginCallCount
+        XCTAssertEqual(loginCalls, 1)
+        let startLinkEnvironments = await authStub.startLinkEnvironments
+        XCTAssertEqual(startLinkEnvironments, [.live, .live])
+        let linkCalls = await authStub.linkCallCount
+        XCTAssertEqual(linkCalls, 1)
+    }
+
+    private func makeVicuMarketTestClient(now: Date) throws -> (VicuMarketClient, PathRoutedConnectTransport) {
+        let (client, transport, _) = try makeVicuMarketTestTransportAndClient(now: now)
+        return (client, transport)
+    }
+
+    private func makeVicuMarketTestTransportAndClient(
+        now: Date
+    ) throws -> (VicuMarketClient, PathRoutedConnectTransport, VicuConnectTransport) {
+        let keyStore = InMemoryDeviceKeyStore()
+        try keyStore.generatePendingKey().commit()
+        let clock = VicuSigningClock(nowProvider: { now })
+        let signer = VicuRequestSigner(keyStore: keyStore, clock: clock)
+        let sessionStore = InMemoryVicuSessionStore(
+            initialSession: VicuSession(
+                accessToken: "valid-token",
+                accessExpiresAt: now.addingTimeInterval(600),
+                refreshToken: "valid-refresh",
+                refreshExpiresAt: now.addingTimeInterval(86_400),
+                userID: "u-1",
+                displayName: "User",
+                identities: []
+            )
+        )
+        let transport = PathRoutedConnectTransport()
+        let coordinator = VicuSessionCoordinator(
+            sessionStore: sessionStore,
+            signer: signer,
+            transport: transport,
+            baseURL: URL(string: "https://api.vicu.trading")!
+        )
+        let connect = VicuConnectTransport(
+            baseURL: URL(string: "https://api.vicu.trading")!,
+            transport: transport,
+            signer: signer,
+            sessionCoordinator: coordinator
+        )
+        return (VicuMarketClient(connect: connect), transport, connect)
+    }
 }
 
 private actor PathRoutedConnectTransport: APITransport {
@@ -624,15 +1084,33 @@ private actor PathRoutedConnectTransport: APITransport {
     }
 
     private var routes: [String: Response] = [:]
+    private var sequences: [String: [Response]] = [:]
+    private var requestedURLs: [URL] = []
 
     func setResponse(forPathSuffix suffix: String, statusCode: Int, json: String) {
         routes[suffix] = Response(statusCode: statusCode, data: Data(json.utf8))
     }
 
+    func setResponseSequence(forPathSuffix suffix: String, responses: [Response]) {
+        sequences[suffix] = responses
+    }
+
+    func requestCount(forPathSuffix suffix: String) -> Int {
+        requestedURLs.filter { $0.path.hasSuffix(suffix) }.count
+    }
+
     func data(for request: URLRequest) async throws -> (Data, URLResponse) {
         let url = request.url ?? URL(string: "https://api.vicu.trading")!
-        let matched = routes.first { url.path.hasSuffix($0.key) }?.value
-            ?? Response(statusCode: 200, data: Data("{}".utf8))
+        requestedURLs.append(url)
+        let matched: Response
+        if let seqKey = sequences.keys.first(where: { url.path.hasSuffix($0) }),
+           var queue = sequences[seqKey], !queue.isEmpty {
+            matched = queue.count > 1 ? queue.removeFirst() : queue[0]
+            sequences[seqKey] = queue
+        } else {
+            matched = routes.first { url.path.hasSuffix($0.key) }?.value
+                ?? Response(statusCode: 200, data: Data("{}".utf8))
+        }
         let response = HTTPURLResponse(
             url: url,
             statusCode: matched.statusCode,
@@ -808,4 +1286,188 @@ private final class InMemoryTestCredentialStore: CredentialStore, @unchecked Sen
     func load(environment: TradeEnvironment) throws -> AlpacaCredentials? { storage[environment] }
     func save(_ credentials: AlpacaCredentials) throws { storage[credentials.environment] = credentials }
     func delete(environment: TradeEnvironment) throws { storage.removeValue(forKey: environment) }
+}
+
+private struct ConfigurableVicuMarketService: VicuMarketServicing {
+    let assetDetailSnapshot: AssetDetailSnapshot
+    let stockSnapshot: AlpacaStockSnapshot?
+
+    func fetchMarketOverview() async throws -> MarketOverview { throw APIClientError.emptyResponse }
+    func fetchMarketIndexQuotes() async throws -> [MarketIndexQuote] { [] }
+    func fetchAssets(assetClass: String?) async throws -> [AlpacaAsset] { [] }
+    func fetchAsset(symbolOrAssetID: String) async throws -> AlpacaAsset { assetDetailSnapshot.asset }
+    func fetchAssetDetail(symbol: String, range: AssetChartRange, feed: AlpacaMarketDataFeed) async throws -> AssetDetailSnapshot {
+        assetDetailSnapshot
+    }
+    func fetchStockSnapshot(symbol: String) async throws -> AlpacaStockSnapshot? { stockSnapshot }
+    func fetchCurrentStockSnapshot(symbol: String, feed: AlpacaMarketDataFeed) async throws -> AlpacaResolvedStockSnapshot {
+        AlpacaResolvedStockSnapshot(snapshot: stockSnapshot, feed: feed, activeSession: nil, latestBar: nil)
+    }
+    func fetchLatestStockBar(symbol: String) async throws -> AlpacaMarketBar? { nil }
+    func fetchHistoricalStockQuotes(symbol: String, limit: Int) async throws -> AlpacaStockQuotesPage {
+        AlpacaStockQuotesPage(quotes: [], nextPageToken: nil)
+    }
+    func fetchOptionChain(symbol: String, type: AlpacaOptionContractType?, expirationDate: String?, limit: Int, pageToken: String?) async throws -> AlpacaOptionChainPage {
+        AlpacaOptionChainPage(snapshots: [], nextPageToken: nil)
+    }
+    func fetchOptionSnapshots(symbols: [String], limit: Int) async throws -> AlpacaOptionSnapshotsPage {
+        AlpacaOptionSnapshotsPage(snapshots: [], nextPageToken: nil)
+    }
+    func fetchLatestOptionTrades(symbols: [String]) async throws -> [String: AlpacaOptionTrade] { [:] }
+    func fetchOptionExpirations(symbol: String) async throws -> [String] { [] }
+    func fetchOptionContracts(symbol: String, expirationDateGTE: String?, expirationDateLTE: String?) async throws -> AlpacaOptionContractsPage {
+        AlpacaOptionContractsPage(contracts: [], nextPageToken: nil)
+    }
+    func fetchMarketSymbols(symbols: [String]) async throws -> [MarketActiveSymbol] { [] }
+    func fetchMostActiveMarketSymbols(top: Int, sort: MarketMostActiveSort) async throws -> [MarketActiveSymbol] { [] }
+}
+
+private actor RecordingAlpacaMarketService: AlpacaServicing {
+    let snapshotToReturn: AlpacaStockSnapshot?
+    private(set) var requestedSnapshotFeeds: [AlpacaMarketDataFeed] = []
+    private(set) var requestedHistoricalQuoteFeeds: [AlpacaMarketDataFeed] = []
+
+    init(snapshotToReturn: AlpacaStockSnapshot?) {
+        self.snapshotToReturn = snapshotToReturn
+    }
+
+    func testConnection(credentials: AlpacaCredentials) async throws {}
+    func fetchAccount(credentials: AlpacaCredentials) async throws -> AlpacaAccount { throw APIClientError.emptyResponse }
+    func fetchAccountActivities(pageSize: Int, pageToken: String?, credentials: AlpacaCredentials) async throws -> AlpacaAccountActivitiesPage {
+        throw APIClientError.emptyResponse
+    }
+    func fetchPositions(credentials: AlpacaCredentials) async throws -> [AlpacaPosition] { [] }
+    func fetchOpenPosition(symbolOrAssetID: String, credentials: AlpacaCredentials) async throws -> AlpacaPosition? { nil }
+    func closeOpenPosition(symbolOrAssetID: String, credentials: AlpacaCredentials) async throws -> AlpacaOrder { throw APIClientError.emptyResponse }
+    func fetchRecentOrders(credentials: AlpacaCredentials) async throws -> [AlpacaOrder] { [] }
+    func fetchSymbolOrders(symbol: String, after: Date?, limit: Int, credentials: AlpacaCredentials) async throws -> [AlpacaOrder] { [] }
+    func fetchOrder(id: String, nested: Bool, credentials: AlpacaCredentials) async throws -> AlpacaOrder { throw APIClientError.emptyResponse }
+    func cancelOrder(id: String, credentials: AlpacaCredentials) async throws {}
+    func replaceOrder(id: String, request: AlpacaReplaceOrderRequest, credentials: AlpacaCredentials) async throws -> AlpacaOrder { throw APIClientError.emptyResponse }
+    func fetchMarketOverview(credentials: AlpacaCredentials) async throws -> MarketOverview { throw APIClientError.emptyResponse }
+    func fetchMarketIndexQuotes(feed: AlpacaMarketDataFeed, credentials: AlpacaCredentials) async throws -> [MarketIndexQuote] { [] }
+    func fetchMarketCalendar(market: String, start: String, end: String, credentials: AlpacaCredentials) async throws -> [AlpacaCalendarDay] { [] }
+    func fetchAssets(assetClass: String?, credentials: AlpacaCredentials) async throws -> [AlpacaAsset] { [] }
+    func fetchAsset(symbolOrAssetID: String, credentials: AlpacaCredentials) async throws -> AlpacaAsset { throw APIClientError.emptyResponse }
+    func fetchAssetDetail(symbol: String, range: AssetChartRange, feed: AlpacaMarketDataFeed, credentials: AlpacaCredentials) async throws -> AssetDetailSnapshot {
+        throw APIClientError.emptyResponse
+    }
+    func fetchStockSnapshot(symbol: String, feed: AlpacaMarketDataFeed, credentials: AlpacaCredentials) async throws -> AlpacaStockSnapshot? {
+        requestedSnapshotFeeds.append(feed)
+        return snapshotToReturn
+    }
+    func fetchCurrentStockSnapshot(symbol: String, feed: AlpacaMarketDataFeed, credentials: AlpacaCredentials) async throws -> AlpacaResolvedStockSnapshot {
+        throw APIClientError.emptyResponse
+    }
+    func fetchLatestStockBar(symbol: String, feed: AlpacaMarketDataFeed, credentials: AlpacaCredentials) async throws -> AlpacaMarketBar? { nil }
+    func fetchHistoricalStockQuotes(symbol: String, feed: AlpacaMarketDataFeed, start: Date, end: Date, limit: Int, pageToken: String?, sort: AlpacaSortDirection, credentials: AlpacaCredentials) async throws -> AlpacaStockQuotesPage {
+        requestedHistoricalQuoteFeeds.append(feed)
+        return AlpacaStockQuotesPage(quotes: [], nextPageToken: nil)
+    }
+    func fetchOptionChain(symbol: String, feed: AlpacaOptionFeed, type: AlpacaOptionContractType?, expirationDate: String?, limit: Int, pageToken: String?, credentials: AlpacaCredentials) async throws -> AlpacaOptionChainPage {
+        AlpacaOptionChainPage(snapshots: [], nextPageToken: nil)
+    }
+    func fetchOptionSnapshots(symbols: [String], feed: AlpacaOptionFeed, limit: Int, pageToken: String?, credentials: AlpacaCredentials) async throws -> AlpacaOptionSnapshotsPage {
+        AlpacaOptionSnapshotsPage(snapshots: [], nextPageToken: nil)
+    }
+    func fetchOptionBars(symbol: String, range: AssetChartRange, feed: AlpacaOptionFeed, limit: Int, pageToken: String?, sort: AlpacaSortDirection, credentials: AlpacaCredentials) async throws -> AlpacaOptionBarsPage {
+        throw APIClientError.emptyResponse
+    }
+    func fetchOptionTrades(symbol: String, range: AssetChartRange, feed: AlpacaOptionFeed, limit: Int, pageToken: String?, sort: AlpacaSortDirection, credentials: AlpacaCredentials) async throws -> AlpacaOptionTradesPage {
+        throw APIClientError.emptyResponse
+    }
+    func fetchLatestOptionTrades(symbols: [String], feed: AlpacaOptionFeed, credentials: AlpacaCredentials) async throws -> [String: AlpacaOptionTrade] { [:] }
+    func fetchOptionContracts(symbol: String, expirationDateGTE: String?, expirationDateLTE: String?, limit: Int, pageToken: String?, credentials: AlpacaCredentials) async throws -> AlpacaOptionContractsPage {
+        AlpacaOptionContractsPage(contracts: [], nextPageToken: nil)
+    }
+    func fetchNews(symbols: [String], start: Date?, end: Date?, limit: Int, pageToken: String?, credentials: AlpacaCredentials) async throws -> AlpacaNewsPage {
+        AlpacaNewsPage(articles: [], nextPageToken: nil)
+    }
+    func fetchStockBars(symbol: String, range: AssetChartRange, feed: AlpacaMarketDataFeed, credentials: AlpacaCredentials) async throws -> [AlpacaMarketBar] { [] }
+    func fetchMarketSymbols(symbols: [String], credentials: AlpacaCredentials) async throws -> [MarketActiveSymbol] { [] }
+    func fetchMostActiveMarketSymbols(top: Int, sort: MarketMostActiveSort, credentials: AlpacaCredentials) async throws -> [MarketActiveSymbol] { [] }
+    func fetchWatchlists(credentials: AlpacaCredentials) async throws -> [AlpacaWatchlist] { [] }
+    func fetchWatchlist(id: String, credentials: AlpacaCredentials) async throws -> AlpacaWatchlist { throw APIClientError.emptyResponse }
+    func createWatchlist(name: String, symbols: [String], credentials: AlpacaCredentials) async throws -> AlpacaWatchlist { throw APIClientError.emptyResponse }
+    func updateWatchlist(id: String, name: String, symbols: [String], credentials: AlpacaCredentials) async throws -> AlpacaWatchlist { throw APIClientError.emptyResponse }
+    func deleteWatchlist(id: String, credentials: AlpacaCredentials) async throws {}
+    func addSymbol(_ symbol: String, toWatchlist id: String, credentials: AlpacaCredentials) async throws -> AlpacaWatchlist { throw APIClientError.emptyResponse }
+    func removeSymbol(_ symbol: String, fromWatchlist id: String, credentials: AlpacaCredentials) async throws -> AlpacaWatchlist { throw APIClientError.emptyResponse }
+    func fetchPortfolioHistory(range: PortfolioHistoryRange, accountCreatedAt: String?, credentials: AlpacaCredentials) async throws -> [PortfolioHistoryPoint] { [] }
+    func submitOrder(_ draft: OrderDraft, clientOrderID: String?, credentials: AlpacaCredentials) async throws -> AlpacaOrder { throw APIClientError.emptyResponse }
+}
+
+private final class FailingDeviceKeyStore: DeviceKeyStoring, @unchecked Sendable {
+    private let lock = NSLock()
+    private var errorToThrow: Error
+    private(set) var clearCallCount = 0
+
+    init(errorToThrow: Error) {
+        self.errorToThrow = errorToThrow
+    }
+
+    func setError(_ error: Error) {
+        lock.withLock { errorToThrow = error }
+    }
+
+    func generatePendingKey() throws -> PendingDeviceKey {
+        let key = SoftwareDeviceSigningKey()
+        return PendingDeviceKey(key: key) {}
+    }
+
+    func loadSigningKey() throws -> (any DeviceSigningKey)? {
+        throw lock.withLock { errorToThrow }
+    }
+
+    func clear() throws {
+        lock.withLock { clearCallCount += 1 }
+    }
+}
+
+/// Rejects the first link attempt as unauthenticated (the session is gone), then accepts.
+private actor RecordingUnauthenticatedLinkAuthService: VicuAuthServicing {
+    let returnedSession: VicuSession
+    private(set) var startLinkEnvironments: [TradeEnvironment] = []
+    private(set) var loginEnvironments: [TradeEnvironment] = []
+    private(set) var loginCallCount = 0
+    private(set) var linkCallCount = 0
+
+    init(returnedSession: VicuSession) {
+        self.returnedSession = returnedSession
+    }
+
+    private var challenge: AlpacaOAuthStartChallenge {
+        AlpacaOAuthStartChallenge(
+            authorizeURL: URL(string: "https://app.alpaca.markets/oauth/authorize?state=state-1")!,
+            state: "state-1"
+        )
+    }
+
+    func startAlpacaOAuth(environment: TradeEnvironment) async throws -> AlpacaOAuthStartChallenge {
+        loginEnvironments.append(environment)
+        return challenge
+    }
+
+    func loginWithAlpacaOAuth(code: String, state: String, deviceName: String) async throws -> VicuSession {
+        loginCallCount += 1
+        return returnedSession
+    }
+
+    func startLinkAlpacaOAuth(environment: TradeEnvironment) async throws -> AlpacaOAuthStartChallenge {
+        startLinkEnvironments.append(environment)
+        if startLinkEnvironments.count == 1 {
+            throw VicuServerError.unauthenticatedSession
+        }
+        return challenge
+    }
+
+    func linkAlpacaOAuth(code: String, state: String) async throws -> VicuSession {
+        linkCallCount += 1
+        return returnedSession
+    }
+
+    func fetchCurrentUser() async throws -> VicuSession { returnedSession }
+    func unlinkIdentity(identityID: String) async throws -> VicuSession { returnedSession }
+    func deleteAccount() async throws {}
+    func logout() async {}
 }

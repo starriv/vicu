@@ -460,39 +460,61 @@ extension AppModel {
     }
 
     private func executeAlpacaOAuthHandshake(environment targetEnvironment: TradeEnvironment) async throws -> VicuSession {
-        let deviceName = UIDevice.current.name
-
-        if vicuSession != nil {
-            // Fall back to a fresh login only when the session is already gone *before* the browser opens.
-            // After the user has approved, a 401 is reported as an error instead of a second consent screen.
+        if let existingSession = vicuSession {
+            // A 401 *before* the browser opens means the session is already gone. After the user has
+            // approved, a 401 is reported as an error instead of a second consent screen.
             let linkChallenge: AlpacaOAuthStartChallenge?
             do {
                 linkChallenge = try await services.vicuAuth.startLinkAlpacaOAuth(environment: targetEnvironment)
             } catch VicuServerError.unauthenticatedSession {
                 vicuSession = nil
+                recomputeActiveAccountContext()
                 linkChallenge = nil
             }
-
             if let linkChallenge {
-                let result = try await services.oauthCoordinator.authenticate(
-                    authorizeURL: linkChallenge.authorizeURL,
-                    expectedState: linkChallenge.state
-                )
-                switch result {
-                case .cancelled:
-                    throw OAuthFlowCancellationError.userCancelled
-                case .authorized(let code, let state):
-                    do {
-                        return try await services.vicuAuth.linkAlpacaOAuth(code: code, state: state)
-                    } catch VicuServerError.unauthenticatedSession {
-                        vicuSession = nil
-                        throw VicuServerError.unauthenticatedSession
-                    }
-                }
+                return try await authorizeAndLinkAlpacaOAuth(challenge: linkChallenge)
+            }
+
+            // Signing in fresh with an environment this user never linked would create a second
+            // Vicu user and split Paper and Live. Sign back in with an environment the lost session
+            // already held (which returns the same user), then link the new one to it.
+            let alpacaEnvironments = existingSession.identities
+                .filter(\.isAlpaca)
+                .compactMap(\.tradeEnvironment)
+            if !alpacaEnvironments.contains(targetEnvironment),
+               let restoreEnvironment = alpacaEnvironments.first {
+                let restoredSession = try await loginWithAlpacaOAuth(environment: restoreEnvironment)
+                vicuSession = restoredSession
+                recomputeActiveAccountContext()
+                let linkChallenge = try await services.vicuAuth.startLinkAlpacaOAuth(environment: targetEnvironment)
+                return try await authorizeAndLinkAlpacaOAuth(challenge: linkChallenge)
             }
         }
 
-        let loginChallenge = try await services.vicuAuth.startAlpacaOAuth(environment: targetEnvironment)
+        return try await loginWithAlpacaOAuth(environment: targetEnvironment)
+    }
+
+    private func authorizeAndLinkAlpacaOAuth(challenge: AlpacaOAuthStartChallenge) async throws -> VicuSession {
+        let result = try await services.oauthCoordinator.authenticate(
+            authorizeURL: challenge.authorizeURL,
+            expectedState: challenge.state
+        )
+        switch result {
+        case .cancelled:
+            throw OAuthFlowCancellationError.userCancelled
+        case .authorized(let code, let state):
+            do {
+                return try await services.vicuAuth.linkAlpacaOAuth(code: code, state: state)
+            } catch VicuServerError.unauthenticatedSession {
+                vicuSession = nil
+                recomputeActiveAccountContext()
+                throw VicuServerError.unauthenticatedSession
+            }
+        }
+    }
+
+    private func loginWithAlpacaOAuth(environment: TradeEnvironment) async throws -> VicuSession {
+        let loginChallenge = try await services.vicuAuth.startAlpacaOAuth(environment: environment)
         let result = try await services.oauthCoordinator.authenticate(
             authorizeURL: loginChallenge.authorizeURL,
             expectedState: loginChallenge.state
@@ -504,7 +526,7 @@ extension AppModel {
             return try await services.vicuAuth.loginWithAlpacaOAuth(
                 code: code,
                 state: state,
-                deviceName: deviceName
+                deviceName: UIDevice.current.name
             )
         }
     }

@@ -182,8 +182,11 @@ actor VicuSessionCoordinator {
             do {
                 signedRequest = try signer.sign(request)
             } catch {
-                clearSessionAndDeviceKey(notifyInvalidation: true)
-                throw VicuServerError.unauthenticatedSession
+                if VicuConnectTransport.isPermanentSigningKeyLoss(error) {
+                    clearSessionAndDeviceKey(notifyInvalidation: true)
+                    throw VicuServerError.unauthenticatedSession
+                }
+                throw error
             }
 
             let (data, response) = try await transport.data(for: signedRequest)
@@ -321,8 +324,11 @@ struct VicuConnectTransport: Sendable {
                 do {
                     urlRequest = try signer.sign(urlRequest)
                 } catch {
-                    await sessionCoordinator.clearSessionAndDeviceKey(notifyInvalidation: true)
-                    throw VicuServerError.unauthenticatedSession
+                    if Self.isPermanentSigningKeyLoss(error) {
+                        await sessionCoordinator.clearSessionAndDeviceKey(notifyInvalidation: true)
+                        throw VicuServerError.unauthenticatedSession
+                    }
+                    throw error
                 }
             }
 
@@ -398,6 +404,17 @@ struct VicuConnectTransport: Sendable {
         request.httpMethod = HTTPMethod.get.rawValue
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         return try signer.sign(request)
+    }
+
+    static func isPermanentSigningKeyLoss(_ error: Error) -> Bool {
+        switch error {
+        case VicuRequestSigningError.missingSigningKey,
+             DeviceKeyError.missingSigningKey,
+             DeviceKeyError.invalidStoredKey:
+            return true
+        default:
+            return false
+        }
     }
 
     static func makeConnectError(statusCode: Int, data: Data) -> VicuServerError {

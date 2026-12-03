@@ -3,12 +3,18 @@ import OSLog
 import RxSwift
 
 protocol VicuMarketStreaming: Sendable {
-    func stream(symbol: String) -> Observable<AssetRealtimeEvent>
+    func stream(symbol: String, includeDepth: Bool) -> Observable<AssetRealtimeEvent>
     func reset()
 }
 
-struct NoopVicuMarketStreamClient: VicuMarketStreaming {
+extension VicuMarketStreaming {
     func stream(symbol: String) -> Observable<AssetRealtimeEvent> {
+        stream(symbol: symbol, includeDepth: false)
+    }
+}
+
+struct NoopVicuMarketStreamClient: VicuMarketStreaming {
+    func stream(symbol: String, includeDepth: Bool) -> Observable<AssetRealtimeEvent> {
         Observable.empty()
     }
 
@@ -23,7 +29,15 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
     private struct SubscriberEntry {
         let id: UUID
         let symbol: String
+        let includeDepth: Bool
         let observer: AnyObserver<AssetRealtimeEvent>
+    }
+
+    private struct DepthSignature: Equatable {
+        let askPrice: Double?
+        let askSize: Double?
+        let bidPrice: Double?
+        let bidSize: Double?
     }
 
     private struct OutboundFrame: Encodable {
@@ -74,23 +88,29 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
 
     private let connect: VicuConnectTransport
     private let urlSession: URLSession
+    private let depthPollIntervalNanoseconds: UInt64
     private let lock = NSLock()
     private var subscribers: [UUID: SubscriberEntry] = [:]
     private var activeTask: URLSessionWebSocketTask?
     private var receiveLoopTask: Task<Void, Never>?
     private var pingLoopTask: Task<Void, Never>?
+    private var depthPollTask: Task<Void, Never>?
     private var subscribedSymbols = Set<String>()
     private var connectionGeneration = 0
+    private var depthGeneration = 0
+    private var lastDepthBySymbol: [String: (signature: DepthSignature, quote: AlpacaRealtimeQuote)] = [:]
 
     init(
         connect: VicuConnectTransport,
-        urlSession: URLSession = URLSession(configuration: .default)
+        urlSession: URLSession = URLSession(configuration: .default),
+        depthPollIntervalNanoseconds: UInt64 = 3_000_000_000
     ) {
         self.connect = connect
         self.urlSession = urlSession
+        self.depthPollIntervalNanoseconds = depthPollIntervalNanoseconds
     }
 
-    func stream(symbol: String) -> Observable<AssetRealtimeEvent> {
+    func stream(symbol: String, includeDepth: Bool) -> Observable<AssetRealtimeEvent> {
         let normalized = symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         guard !normalized.isEmpty else {
             return Observable.empty()
@@ -104,7 +124,7 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
 
             let id = UUID()
             observer.onNext(.connection(.connecting))
-            self.addSubscriber(id: id, symbol: normalized, observer: observer)
+            self.addSubscriber(id: id, symbol: normalized, includeDepth: includeDepth, observer: observer)
 
             return Disposables.create { [weak self] in
                 self?.removeSubscriber(id: id)
@@ -113,27 +133,44 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
     }
 
     func reset() {
-        let taskToCancel: URLSessionWebSocketTask? = lock.withLock {
+        let (taskToCancel, depthTaskToCancel): (URLSessionWebSocketTask?, Task<Void, Never>?) = lock.withLock {
             connectionGeneration += 1
+            depthGeneration += 1
             subscribedSymbols.removeAll()
+            lastDepthBySymbol.removeAll()
             receiveLoopTask?.cancel()
             receiveLoopTask = nil
             pingLoopTask?.cancel()
             pingLoopTask = nil
+            let depthTask = depthPollTask
+            depthPollTask = nil
             let task = activeTask
             activeTask = nil
-            return task
+            return (task, depthTask)
         }
+        depthTaskToCancel?.cancel()
         taskToCancel?.cancel(with: .normalClosure, reason: nil)
     }
 
-    private func addSubscriber(id: UUID, symbol: String, observer: AnyObserver<AssetRealtimeEvent>) {
+    private func addSubscriber(
+        id: UUID,
+        symbol: String,
+        includeDepth: Bool,
+        observer: AnyObserver<AssetRealtimeEvent>
+    ) {
         var shouldStartSocket = false
         var immediateTask: URLSessionWebSocketTask?
         var shouldSendSubscribe = false
+        var shouldStartDepthPoll = false
+        var cachedDepthQuote: AlpacaRealtimeQuote?
 
         lock.lock()
-        subscribers[id] = SubscriberEntry(id: id, symbol: symbol, observer: observer)
+        subscribers[id] = SubscriberEntry(
+            id: id,
+            symbol: symbol,
+            includeDepth: includeDepth,
+            observer: observer
+        )
         if activeTask == nil && receiveLoopTask == nil {
             shouldStartSocket = true
         } else if let task = activeTask {
@@ -142,7 +179,17 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
                 shouldSendSubscribe = true
             }
         }
+        if includeDepth {
+            cachedDepthQuote = lastDepthBySymbol[symbol]?.quote
+            if depthPollTask == nil {
+                shouldStartDepthPoll = true
+            }
+        }
         lock.unlock()
+
+        if let cachedDepthQuote {
+            observer.onNext(.quote(cachedDepthQuote))
+        }
 
         if shouldStartSocket {
             startSocketIfNeeded()
@@ -154,12 +201,17 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
                 }
             }
         }
+
+        if shouldStartDepthPoll {
+            startDepthPollLoop()
+        }
     }
 
     private func removeSubscriber(id: UUID) {
         var symbolToUnsubscribe: String?
         var shouldCloseAll = false
         var activeSocket: URLSessionWebSocketTask?
+        var depthTaskToCancel: Task<Void, Never>?
 
         lock.lock()
         if let removed = subscribers.removeValue(forKey: id) {
@@ -167,10 +219,21 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
             if !stillWanted && subscribedSymbols.remove(removed.symbol) != nil {
                 symbolToUnsubscribe = removed.symbol
             }
+            let stillWantedDepth = subscribers.values.contains { $0.symbol == removed.symbol && $0.includeDepth }
+            if !stillWantedDepth {
+                lastDepthBySymbol.removeValue(forKey: removed.symbol)
+            }
+        }
+        if !subscribers.values.contains(where: \.includeDepth) {
+            depthGeneration += 1
+            depthTaskToCancel = depthPollTask
+            depthPollTask = nil
         }
         activeSocket = activeTask
         shouldCloseAll = subscribers.isEmpty
         lock.unlock()
+
+        depthTaskToCancel?.cancel()
 
         if shouldCloseAll {
             reset()
@@ -372,6 +435,118 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
         }
         for observer in allObservers {
             observer.onNext(event)
+        }
+    }
+
+    private func startDepthPollLoop() {
+        let generation: Int = lock.withLock {
+            depthGeneration += 1
+            return depthGeneration
+        }
+
+        let task = Task { [weak self] in
+            guard let self else { return }
+            await self.runDepthPollLoop(generation: generation)
+        }
+
+        lock.withLock {
+            depthPollTask?.cancel()
+            depthPollTask = task
+        }
+    }
+
+    private func runDepthPollLoop(generation: Int) async {
+        while !Task.isCancelled {
+            let wantedSymbols: [String] = lock.withLock {
+                guard depthGeneration == generation else {
+                    return []
+                }
+                return Array(Set(subscribers.values.filter(\.includeDepth).map(\.symbol))).sorted()
+            }
+
+            guard !wantedSymbols.isEmpty else {
+                lock.withLock {
+                    if depthGeneration == generation {
+                        depthPollTask = nil
+                    }
+                }
+                return
+            }
+
+            for symbol in wantedSymbols {
+                let stillActive = lock.withLock {
+                    depthGeneration == generation &&
+                        subscribers.values.contains { $0.symbol == symbol && $0.includeDepth }
+                }
+                guard stillActive, !Task.isCancelled else {
+                    break
+                }
+
+                do {
+                    let response: VicuDepthResponseDTO = try await connect.post(
+                        path: APIPaths.VicuServer.Market.getDepth,
+                        body: VicuSingleSymbolRequestDTO(symbol: symbol),
+                        auth: .requiredAppSession
+                    )
+                    let timestamp = VicuProtoJSON.formatTimestamp(connect.signer.clock.serverNow())
+                    if let stockQuote = response.toBestStockQuote(symbol: symbol, timestamp: timestamp) {
+                        emitDepthQuoteIfChanged(symbol: symbol, quote: stockQuote, generation: generation)
+                    }
+                } catch VicuServerError.unauthenticatedSession {
+                    lock.withLock {
+                        if depthGeneration == generation {
+                            depthPollTask = nil
+                        }
+                    }
+                    return
+                } catch where error.isRequestCancellation {
+                    return
+                } catch {
+                    continue
+                }
+            }
+
+            try? await Task.sleep(nanoseconds: depthPollIntervalNanoseconds)
+        }
+    }
+
+    private func emitDepthQuoteIfChanged(
+        symbol: String,
+        quote: AlpacaStockQuote,
+        generation: Int
+    ) {
+        let signature = DepthSignature(
+            askPrice: quote.askPrice,
+            askSize: quote.askSize,
+            bidPrice: quote.bidPrice,
+            bidSize: quote.bidSize
+        )
+        let realtimeQuote = AlpacaRealtimeQuote(
+            symbol: symbol,
+            askExchange: quote.askExchange,
+            askPrice: quote.askPrice,
+            askSize: quote.askSize,
+            bidExchange: quote.bidExchange,
+            bidPrice: quote.bidPrice,
+            bidSize: quote.bidSize,
+            conditions: quote.conditions,
+            timestamp: quote.timestamp,
+            tape: quote.tape
+        )
+
+        let matchingObservers: [AnyObserver<AssetRealtimeEvent>] = lock.withLock {
+            guard depthGeneration == generation,
+                  subscribers.values.contains(where: { $0.symbol == symbol && $0.includeDepth }),
+                  lastDepthBySymbol[symbol]?.signature != signature
+            else {
+                return []
+            }
+            lastDepthBySymbol[symbol] = (signature, realtimeQuote)
+            return subscribers.values.filter { $0.symbol == symbol }.map(\.observer)
+        }
+
+        for observer in matchingObservers {
+            observer.onNext(.quote(realtimeQuote))
         }
     }
 }

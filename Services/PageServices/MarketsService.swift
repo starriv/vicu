@@ -160,7 +160,28 @@ struct MarketsService: MarketsServicing {
         context: ActiveAccountContext
     ) async throws -> AssetDetailSnapshot {
         if context.usesVicuMarketData {
-            return try await vicuMarket.fetchAssetDetail(symbol: symbol, range: range, feed: .vicuServer)
+            let detail = try await vicuMarket.fetchAssetDetail(symbol: symbol, range: range, feed: .vicuServer)
+            // The direct-key quote fallback is a second network hop after the page data is
+            // already here; cap it so a slow Alpaca call cannot delay first paint.
+            let serverSnapshot = detail.stockSnapshot
+            let filledSnapshot = await firstResult(within: .seconds(1)) {
+                await fillMissingQuoteFromDirectIfNeeded(
+                    serverSnapshot,
+                    symbol: symbol,
+                    feed: feed,
+                    context: context
+                )
+            } ?? serverSnapshot
+            return AssetDetailSnapshot(
+                asset: detail.asset,
+                stockSnapshot: filledSnapshot,
+                bars: detail.bars,
+                chartBaseline: detail.chartBaseline,
+                range: detail.range,
+                feed: detail.feed,
+                sessionProgress: detail.sessionProgress,
+                latestBar: detail.latestBar
+            )
         }
         switch context.route {
         case .direct(let credentials):
@@ -176,7 +197,13 @@ struct MarketsService: MarketsServicing {
         context: ActiveAccountContext
     ) async throws -> AlpacaStockSnapshot? {
         if context.usesVicuMarketData {
-            return try await vicuMarket.fetchStockSnapshot(symbol: symbol)
+            let snapshot = try await vicuMarket.fetchStockSnapshot(symbol: symbol)
+            return await fillMissingQuoteFromDirectIfNeeded(
+                snapshot,
+                symbol: symbol,
+                feed: feed,
+                context: context
+            )
         }
         switch context.route {
         case .direct(let credentials):
@@ -192,7 +219,19 @@ struct MarketsService: MarketsServicing {
         context: ActiveAccountContext
     ) async throws -> AlpacaResolvedStockSnapshot {
         if context.usesVicuMarketData {
-            return try await vicuMarket.fetchCurrentStockSnapshot(symbol: symbol, feed: .vicuServer)
+            let resolved = try await vicuMarket.fetchCurrentStockSnapshot(symbol: symbol, feed: .vicuServer)
+            let filledSnapshot = await fillMissingQuoteFromDirectIfNeeded(
+                resolved.snapshot,
+                symbol: symbol,
+                feed: feed,
+                context: context
+            )
+            return AlpacaResolvedStockSnapshot(
+                snapshot: filledSnapshot,
+                feed: resolved.feed,
+                activeSession: resolved.activeSession,
+                latestBar: resolved.latestBar
+            )
         }
         switch context.route {
         case .direct(let credentials):
@@ -232,7 +271,7 @@ struct MarketsService: MarketsServicing {
         case .direct(let credentials):
             return try await alpaca.fetchHistoricalStockQuotes(
                 symbol: symbol,
-                feed: feed,
+                feed: Self.directFallbackFeed(for: feed),
                 start: start,
                 end: end,
                 limit: limit,
@@ -455,5 +494,41 @@ struct MarketsService: MarketsServicing {
         case .vicuManaged:
             return try await vicuMarket.fetchMostActiveMarketSymbols(top: top, sort: sort)
         }
+    }
+
+    private func fillMissingQuoteFromDirectIfNeeded(
+        _ snapshot: AlpacaStockSnapshot?,
+        symbol: String,
+        feed: AlpacaMarketDataFeed,
+        context: ActiveAccountContext
+    ) async -> AlpacaStockSnapshot? {
+        if Self.hasValidQuote(snapshot?.latestQuote) {
+            return snapshot
+        }
+        guard case .direct(let credentials) = context.route else {
+            return snapshot
+        }
+        let fallbackFeed = Self.directFallbackFeed(for: feed)
+        guard let directQuote = (try? await alpaca.fetchStockSnapshot(
+            symbol: symbol,
+            feed: fallbackFeed,
+            credentials: credentials
+        ))?.latestQuote,
+              Self.hasValidQuote(directQuote)
+        else {
+            return snapshot
+        }
+        return (snapshot ?? .empty).withLatestQuote(directQuote)
+    }
+
+    private static func hasValidQuote(_ quote: AlpacaStockQuote?) -> Bool {
+        guard let quote else { return false }
+        let hasBid = quote.bidPrice.map { $0.isFinite && $0 > 0 } ?? false
+        let hasAsk = quote.askPrice.map { $0.isFinite && $0 > 0 } ?? false
+        return hasBid || hasAsk
+    }
+
+    private static func directFallbackFeed(for feed: AlpacaMarketDataFeed) -> AlpacaMarketDataFeed {
+        feed == .vicuServer ? .iex : feed
     }
 }

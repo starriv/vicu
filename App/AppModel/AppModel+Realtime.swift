@@ -12,7 +12,7 @@ extension AppModel {
         }
 
         if activeContext.usesVicuMarketData {
-            return services.vicuMarketStream.stream(symbol: symbol)
+            return services.vicuMarketStream.stream(symbol: symbol, includeDepth: channels.contains(.quotes))
         }
 
         switch activeContext.route {
@@ -24,7 +24,7 @@ extension AppModel {
                 credentials: credentials
             )
         case .vicuManaged:
-            return services.vicuMarketStream.stream(symbol: symbol)
+            return services.vicuMarketStream.stream(symbol: symbol, includeDepth: channels.contains(.quotes))
         }
     }
 
@@ -80,7 +80,7 @@ extension AppModel {
         }
 
         if activeContext.usesVicuMarketData {
-            return services.vicuMarketStream.stream(symbol: symbol)
+            return services.vicuMarketStream.stream(symbol: symbol, includeDepth: true)
         }
 
         switch activeContext.route {
@@ -92,7 +92,7 @@ extension AppModel {
                 credentials: credentials
             )
         case .vicuManaged:
-            return services.vicuMarketStream.stream(symbol: symbol)
+            return services.vicuMarketStream.stream(symbol: symbol, includeDepth: true)
         }
     }
 
