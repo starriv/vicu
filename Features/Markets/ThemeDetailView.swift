@@ -12,7 +12,7 @@ struct ThemeDetailView: View {
     @State private var errorMessage: String?
     @State private var memberSort: ThemeMemberSort = .editorial
     @State private var isCopilotPresented = false
-    @State private var copilotInitialPrompt: String?
+    @State private var isBriefDetailPresented = false
     @State private var selectedSymbolDestination: String?
     @State private var realtimeDisposeBag = DisposeBag()
     /// True while the server's news-grounded brief has not arrived yet.
@@ -94,7 +94,6 @@ struct ThemeDetailView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
-                    copilotInitialPrompt = nil
                     isCopilotPresented = true
                 } label: {
                     Image(systemName: AppIcon.Intelligence.copilot)
@@ -104,6 +103,9 @@ struct ThemeDetailView: View {
         }
         .navigationDestination(item: $selectedSymbolDestination) { symbol in
             AssetDetailView(symbol: symbol)
+        }
+        .navigationDestination(isPresented: $isBriefDetailPresented) {
+            ThemeBriefDetailView(slug: initialTheme.slug, themeName: activeTheme.localizedName(locale: locale))
         }
         .sheet(isPresented: $isCopilotPresented) {
             let exposures = app.services.marketIntelligence.computePortfolioExposures(
@@ -123,7 +125,7 @@ struct ThemeDetailView: View {
                 focusedTheme: detail,
                 exposures: exposures,
                 pulse: pulse,
-                initialPrompt: copilotInitialPrompt,
+                initialPrompt: nil,
                 onSelectDestination: { destination in
                     isCopilotPresented = false
                     Task { @MainActor in
@@ -277,29 +279,15 @@ struct ThemeDetailView: View {
         return (app.services.marketIntelligence.buildThemeBrief(detail: detail, locale: locale), false)
     }
 
-    private func briefSlotLabel(_ slot: ThemeBriefSlot) -> LocalizedStringKey {
-        switch slot {
-        case .preMarket: L10n.Markets.themeBriefSlotPreMarket
-        case .intraday: L10n.Markets.themeBriefSlotIntraday
-        case .postMarket: L10n.Markets.themeBriefSlotPostMarket
-        }
-    }
-
-    private func briefAnalysisLabel(for brief: ThemeBriefSnapshot) -> LocalizedStringKey {
-        switch brief.mode {
-        case .move:
-            (brief.changePercent ?? 0) < 0 ? L10n.Markets.themeBriefWhyDown : L10n.Markets.themeBriefWhyUp
-        case .summary:
-            L10n.Markets.themeBriefSummary
-        }
-    }
-
+    /// Summary of the brief: the headline and the start of the analysis. The
+    /// whole card opens the full brief (points, what to watch, sources), so
+    /// nothing here needs a label column or its own controls.
     private func aiThemeBriefCard(detail: InvestmentThemeDetail) -> some View {
         let resolved = resolvedBrief(detail: detail)
         let brief = resolved.brief
 
-        return VStack(alignment: .leading, spacing: 10) {
-            HStack {
+        let card = VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
                 Label {
                     Text(L10n.Markets.themeBriefTitle)
                         .font(.caption.weight(.semibold))
@@ -311,34 +299,27 @@ struct ThemeDetailView: View {
 
                 Spacer(minLength: 8)
 
-                Button {
-                    let name = detail.theme.localizedName(locale: locale)
-                    copilotInitialPrompt = L10n.format("markets.intel.prompt_compare_members", locale: locale, "\(name)")
-                    isCopilotPresented = true
-                } label: {
-                    HStack(spacing: 3) {
-                        Text(L10n.Markets.themeCompareMembers)
-                            .font(.caption.weight(.semibold))
-                        Image(systemName: "chevron.right")
-                            .font(.caption2.weight(.semibold))
-                    }
-                    .foregroundStyle(AppTheme.ColorToken.brandText)
+                if resolved.isCloud {
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
                 }
-                .buttonStyle(.plain)
             }
 
             Text(brief.headline)
-                .font(.subheadline.weight(.medium))
+                .font(.headline)
                 .foregroundStyle(.primary)
+                .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
 
             if let analysis = brief.analysis {
-                VStack(alignment: .leading, spacing: 6) {
-                    briefRow(label: briefAnalysisLabel(for: brief), text: analysis)
-                    if let watch = brief.watch {
-                        briefRow(label: L10n.Markets.themeBriefWatch, text: watch)
-                    }
-                }
+                Text(analysis)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.leading)
+                    .lineSpacing(AppTypography.secondaryLineSpacing)
+                    .lineLimit(3)
             } else if !resolved.isCloud && isAwaitingCloudBrief {
                 HStack(spacing: 6) {
                     ProgressView()
@@ -349,65 +330,34 @@ struct ThemeDetailView: View {
                 }
             }
 
-            if resolved.isCloud, !brief.sources.isEmpty || brief.generatedAt != nil {
-                briefSourcesFooter(brief: brief)
+            if resolved.isCloud, brief.generatedAt != nil {
+                ThemeBriefMetaLine(brief: brief)
+                    .padding(.top, 2)
             }
         }
         .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             AppTheme.ColorToken.groupedSurface,
             in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
         )
+        .contentShape(RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous))
         .animation(.easeOut(duration: 0.15), value: brief)
-    }
 
-    private func briefSourcesFooter(brief: ThemeBriefSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            ForEach(Array(brief.sources.prefix(2)), id: \.self) { source in
-                let line = Text(source.headline)
-                    .font(.caption2)
-                    .lineLimit(1)
-                if let url = source.url {
-                    Link(destination: url) {
-                        HStack(spacing: 4) {
-                            Image(systemName: "newspaper")
-                                .font(.caption2)
-                                .accessibilityHidden(true)
-                            line
-                        }
-                        .foregroundStyle(.secondary)
-                        .frame(minHeight: 24, alignment: .leading)
-                        .contentShape(Rectangle())
-                    }
-                } else {
-                    line.foregroundStyle(.secondary)
+        return Group {
+            if resolved.isCloud {
+                Button {
+                    isBriefDetailPresented = true
+                } label: {
+                    card
                 }
-            }
-            if let generatedAt = brief.generatedAt {
-                HStack(spacing: 6) {
-                    if let slot = brief.slot {
-                        Text(briefSlotLabel(slot))
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(.secondary)
-                    }
-                    Text(L10n.format("markets.theme.brief_updated_format", locale: locale, generatedAt.formatted(.relative(presentation: .named))))
-                        .font(.caption2.monospacedDigit())
-                        .foregroundStyle(.tertiary)
-                }
+                .buttonStyle(.plain)
                 .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint(Text(L10n.Markets.themeBriefOpenHint))
+            } else {
+                card
             }
-        }
-    }
-
-    private func briefRow(label: LocalizedStringKey, text: String) -> some View {
-        HStack(alignment: .top, spacing: 6) {
-            Text(label)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.primary)
-            Text(text)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

@@ -311,6 +311,9 @@ struct ThemeBriefSnapshot: Equatable, Sendable {
     let generatedAt: Date?
     /// Nil for the local price-only fallback and for briefs written before slots existed.
     var slot: ThemeBriefSlot? = nil
+    /// Supporting facts shown on the brief's detail screen; empty when the server sent none.
+    var points: [String] = []
+    var nextUpdateAt: Date? = nil
 }
 
 struct CloudMarketPulse: Codable, Equatable, Sendable {
@@ -357,6 +360,9 @@ struct CloudThemeBrief: Codable, Equatable, Sendable {
     var changePercent: Double?
     var sources: [ThemeBriefSource] = []
     var slot: ThemeBriefSlot?
+    /// Supporting facts for the detail screen, parallel by index.
+    var pointsEn: [String]?
+    var pointsZh: [String]?
     /// When the server is next scheduled to rewrite this brief; nil when its
     /// schedule is paused or the brief predates scheduling.
     var nextUpdateAt: Date?
@@ -372,6 +378,8 @@ struct CloudThemeBrief: Codable, Equatable, Sendable {
         }
         let analysis = pick(breadthZh, breadthEn)
         let watch = pick(riskZh, riskEn)
+        let zhPoints = (pointsZh ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        let enPoints = (pointsEn ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         return ThemeBriefSnapshot(
             mode: mode ?? .summary,
             headline: pick(driverZh, driverEn),
@@ -380,7 +388,9 @@ struct CloudThemeBrief: Codable, Equatable, Sendable {
             sources: sources,
             changePercent: changePercent,
             generatedAt: generatedAt,
-            slot: slot
+            slot: slot,
+            points: isZh && !zhPoints.isEmpty ? zhPoints : enPoints,
+            nextUpdateAt: nextUpdateAt
         )
     }
 

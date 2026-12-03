@@ -253,12 +253,17 @@ struct InvestmentThemesTests {
     func themeBriefDecodesItsSlotAndNextScheduledUpdate() throws {
         let json = """
         {"brief":{"slug":"crypto","sessionDateIso":"2026-12-04","driverZh":"盘前走高","mode":"THEME_BRIEF_MODE_SUMMARY",
-        "generatedAt":"2026-12-04T14:00:05Z","slot":"THEME_BRIEF_SLOT_PRE_MARKET","nextUpdateAt":"2026-12-04T15:00:00Z"}}
+        "generatedAt":"2026-12-04T14:00:05Z","slot":"THEME_BRIEF_SLOT_PRE_MARKET","nextUpdateAt":"2026-12-04T15:00:00Z",
+        "pointsEn":["COIN: amicus brief filed","MSTR: no news"],"pointsZh":["COIN：加州加入法庭之友意见书"," "]}}
         """
         let brief = try #require(try JSONDecoder().decode(GetThemeBriefResponseDTO.self, from: Data(json.utf8)).brief?.toDomain())
         #expect(brief.slot == .preMarket)
         #expect(brief.nextUpdateAt == Date(timeIntervalSince1970: 1_796_396_400))
         #expect(brief.toBriefSnapshot(locale: Locale(identifier: "zh-Hans")).slot == .preMarket)
+        // Points follow the locale and fall back to English when a translation is missing.
+        #expect(brief.toBriefSnapshot(locale: Locale(identifier: "zh-Hans")).points == ["COIN：加州加入法庭之友意见书"])
+        #expect(brief.toBriefSnapshot(locale: Locale(identifier: "en")).points == ["COIN: amicus brief filed", "MSTR: no news"])
+        #expect(brief.toBriefSnapshot(locale: Locale(identifier: "en")).nextUpdateAt == brief.nextUpdateAt)
 
         // A server that predates slots sends neither field.
         let legacy = try #require(try JSONDecoder().decode(
@@ -267,6 +272,7 @@ struct InvestmentThemesTests {
         ).brief?.toDomain())
         #expect(legacy.slot == nil)
         #expect(legacy.nextUpdateAt == nil)
+        #expect(legacy.toBriefSnapshot(locale: Locale(identifier: "zh-Hans")).points.isEmpty)
     }
 
     @Test

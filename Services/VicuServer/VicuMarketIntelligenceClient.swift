@@ -133,8 +133,12 @@ struct CloudThemeBriefDTO: Decodable, Sendable {
     let sources: [CloudThemeBriefSourceDTO]
     let slot: String?
     let nextUpdateAt: String?
+    let pointsEn: [String]
+    let pointsZh: [String]
 
     enum CodingKeys: String, CodingKey {
+        case pointsEn
+        case pointsZh
         case slot
         case nextUpdateAt
         case mode
@@ -167,6 +171,8 @@ struct CloudThemeBriefDTO: Decodable, Sendable {
         self.sources = (try? c.decode([CloudThemeBriefSourceDTO].self, forKey: .sources)) ?? []
         self.slot = try? c.decode(String.self, forKey: .slot)
         self.nextUpdateAt = try? c.decode(String.self, forKey: .nextUpdateAt)
+        self.pointsEn = (try? c.decode([String].self, forKey: .pointsEn)) ?? []
+        self.pointsZh = (try? c.decode([String].self, forKey: .pointsZh)) ?? []
     }
 
     func toDomain() -> CloudThemeBrief {
@@ -195,6 +201,8 @@ struct CloudThemeBriefDTO: Decodable, Sendable {
             changePercent: changePercent,
             sources: sources.compactMap { $0.toDomain() },
             slot: resolvedSlot,
+            pointsEn: pointsEn,
+            pointsZh: pointsZh,
             nextUpdateAt: VicuProtoJSON.parseTimestamp(nextUpdateAt)
         )
     }

@@ -1315,15 +1315,20 @@ enum L10n {
         static var themeHeldPrefix: LocalizedStringKey { "markets.theme.held_prefix" }
         static var themeHeldBadge: LocalizedStringKey { "markets.theme.held_badge" }
         static var themeBriefTitle: LocalizedStringKey { "markets.theme.brief_title" }
-        static var themeBriefWhyUp: LocalizedStringKey { "markets.theme.brief_why_up" }
-        static var themeBriefWhyDown: LocalizedStringKey { "markets.theme.brief_why_down" }
-        static var themeBriefSummary: LocalizedStringKey { "markets.theme.brief_summary" }
-        static var themeBriefWatch: LocalizedStringKey { "markets.theme.brief_watch" }
         static var themeBriefPending: LocalizedStringKey { "markets.theme.brief_pending" }
         static var themeBriefSlotPreMarket: LocalizedStringKey { "markets.theme.brief_slot_pre_market" }
         static var themeBriefSlotIntraday: LocalizedStringKey { "markets.theme.brief_slot_intraday" }
         static var themeBriefSlotPostMarket: LocalizedStringKey { "markets.theme.brief_slot_post_market" }
-        static var themeCompareMembers: LocalizedStringKey { "markets.theme.compare_members" }
+        static var themeBriefSectionWhyUp: LocalizedStringKey { "markets.theme.brief_section_why_up" }
+        static var themeBriefSectionWhyDown: LocalizedStringKey { "markets.theme.brief_section_why_down" }
+        static var themeBriefSectionSummary: LocalizedStringKey { "markets.theme.brief_section_summary" }
+        static var themeBriefSectionPoints: LocalizedStringKey { "markets.theme.brief_section_points" }
+        static var themeBriefSectionWatch: LocalizedStringKey { "markets.theme.brief_section_watch" }
+        static var themeBriefSectionSources: LocalizedStringKey { "markets.theme.brief_section_sources" }
+        static var themeBriefChangeWhenWritten: LocalizedStringKey { "markets.theme.brief_change_when_written" }
+        static var themeBriefDisclaimer: LocalizedStringKey { "markets.theme.brief_disclaimer" }
+        static var themeBriefOpenHint: LocalizedStringKey { "markets.theme.brief_open_hint" }
+        static var themeBriefUnavailable: LocalizedStringKey { "markets.theme.brief_unavailable" }
         static var themeAlpacaVerifiedFootnote: LocalizedStringKey { "markets.theme.alpaca_verified_footnote" }
         static var copilotTitle: LocalizedStringKey { "markets.copilot.title" }
         static var copilotWelcomeTitle: LocalizedStringKey { "markets.copilot.welcome_title" }

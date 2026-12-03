@@ -7299,23 +7299,6 @@
         }
       }
     },
-    "markets.intel.prompt_compare_members": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compare the members and risks inside %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "横向对比「%@」里的成分股表现与风险"
-          }
-        }
-      }
-    },
     "markets.intel.prompt_leaders_laggards": {
       "extractionState": "manual",
       "localizations": {
@@ -8281,6 +8264,74 @@
         }
       }
     },
+    "markets.theme.brief_change_when_written": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Equal-weight change when written"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撰写时等权涨跌"
+          }
+        }
+      }
+    },
+    "markets.theme.brief_disclaimer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Written by AI from prices and news. It can be wrong and is not investment advice."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由 AI 根据行情与新闻撰写，可能有误，不构成投资建议。"
+          }
+        }
+      }
+    },
+    "markets.theme.brief_next_update_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next update at %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下次更新 %@"
+          }
+        }
+      }
+    },
+    "markets.theme.brief_open_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens the full brief"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开完整简报"
+          }
+        }
+      }
+    },
     "markets.theme.brief_pending": {
       "extractionState": "manual",
       "localizations": {
@@ -8294,6 +8345,108 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在结合最新新闻解读…"
+          }
+        }
+      }
+    },
+    "markets.theme.brief_section_points": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Key points"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要点"
+          }
+        }
+      }
+    },
+    "markets.theme.brief_section_sources": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "News sources"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新闻来源"
+          }
+        }
+      }
+    },
+    "markets.theme.brief_section_summary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What's happening"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "近期动态"
+          }
+        }
+      }
+    },
+    "markets.theme.brief_section_watch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What to watch"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接下来关注"
+          }
+        }
+      }
+    },
+    "markets.theme.brief_section_why_down": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Why it's down"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下跌原因"
+          }
+        }
+      }
+    },
+    "markets.theme.brief_section_why_up": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Why it's up"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上涨原因"
           }
         }
       }
@@ -8349,23 +8502,6 @@
         }
       }
     },
-    "markets.theme.brief_summary": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lately:"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "板块动态："
-          }
-        }
-      }
-    },
     "markets.theme.brief_title": {
       "extractionState": "manual",
       "localizations": {
@@ -8383,6 +8519,23 @@
         }
       }
     },
+    "markets.theme.brief_unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No brief yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无简报"
+          }
+        }
+      }
+    },
     "markets.theme.brief_updated_format": {
       "extractionState": "manual",
       "localizations": {
@@ -8396,74 +8549,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "更新于%@"
-          }
-        }
-      }
-    },
-    "markets.theme.brief_watch": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Watch:"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关注："
-          }
-        }
-      }
-    },
-    "markets.theme.brief_why_down": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Why it’s down:"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "为什么跌："
-          }
-        }
-      }
-    },
-    "markets.theme.brief_why_up": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Why it’s up:"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "为什么涨："
-          }
-        }
-      }
-    },
-    "markets.theme.compare_members": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Compare"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "对比成分股"
           }
         }
       }

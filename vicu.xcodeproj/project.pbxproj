@@ -54,6 +54,7 @@
 		0D1000000000000000000108 /* Features/Markets/ThemesDirectoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D1000000000000000000208 /* Features/Markets/ThemesDirectoryView.swift */; };
 		0D1000000000000000000109 /* Features/Markets/ThemeDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D1000000000000000000209 /* Features/Markets/ThemeDetailView.swift */; };
 		0D100000000000000000010A /* Features/Markets/MarketAICopilotSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D100000000000000000020A /* Features/Markets/MarketAICopilotSheet.swift */; };
+		0D1000000000000000000300 /* Features/Markets/ThemeBriefDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D1000000000000000000301 /* Features/Markets/ThemeBriefDetailView.swift */; };
 		0A0F60000000000000000103 /* Features/Markets/MarketIndexProxyPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0F60000000000000000203 /* Features/Markets/MarketIndexProxyPanel.swift */; };
 		0A0FA0000000000000000101 /* Features/Search/MarketSearchEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0FA0000000000000000201 /* Features/Search/MarketSearchEngine.swift */; };
 		0A0FA0000000000000000102 /* Features/Search/MarketSearchStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0FA0000000000000000202 /* Features/Search/MarketSearchStore.swift */; };
@@ -337,6 +338,7 @@
 		0D1000000000000000000208 /* Features/Markets/ThemesDirectoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Markets/ThemesDirectoryView.swift; sourceTree = "<group>"; };
 		0D1000000000000000000209 /* Features/Markets/ThemeDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Markets/ThemeDetailView.swift; sourceTree = "<group>"; };
 		0D100000000000000000020A /* Features/Markets/MarketAICopilotSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Markets/MarketAICopilotSheet.swift; sourceTree = "<group>"; };
+		0D1000000000000000000301 /* Features/Markets/ThemeBriefDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Markets/ThemeBriefDetailView.swift; sourceTree = "<group>"; };
 		0A0F60000000000000000203 /* Features/Markets/MarketIndexProxyPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Markets/MarketIndexProxyPanel.swift; sourceTree = "<group>"; };
 		0A0FA0000000000000000201 /* Features/Search/MarketSearchEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Search/MarketSearchEngine.swift; sourceTree = "<group>"; };
 		0A0FA0000000000000000202 /* Features/Search/MarketSearchStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Search/MarketSearchStore.swift; sourceTree = "<group>"; };
@@ -669,6 +671,7 @@
 				0D1000000000000000000208 /* Features/Markets/ThemesDirectoryView.swift */,
 				0D1000000000000000000209 /* Features/Markets/ThemeDetailView.swift */,
 				0D100000000000000000020A /* Features/Markets/MarketAICopilotSheet.swift */,
+				0D1000000000000000000301 /* Features/Markets/ThemeBriefDetailView.swift */,
 				0A0F60000000000000000203 /* Features/Markets/MarketIndexProxyPanel.swift */,
 				0A0FA0000000000000000201 /* Features/Search/MarketSearchEngine.swift */,
 				0A0FA0000000000000000202 /* Features/Search/MarketSearchStore.swift */,
@@ -1105,6 +1108,7 @@
 				0D1000000000000000000108 /* Features/Markets/ThemesDirectoryView.swift in Sources */,
 				0D1000000000000000000109 /* Features/Markets/ThemeDetailView.swift in Sources */,
 				0D100000000000000000010A /* Features/Markets/MarketAICopilotSheet.swift in Sources */,
+				0D1000000000000000000300 /* Features/Markets/ThemeBriefDetailView.swift in Sources */,
 				0A0F60000000000000000103 /* Features/Markets/MarketIndexProxyPanel.swift in Sources */,
 				0A0FA0000000000000000101 /* Features/Search/MarketSearchEngine.swift in Sources */,
 				0A0FA0000000000000000102 /* Features/Search/MarketSearchStore.swift in Sources */,
