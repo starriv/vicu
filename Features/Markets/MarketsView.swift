@@ -5,11 +5,14 @@ struct MarketsView: View {
     @Environment(AppToastCenter.self) private var toastCenter
     @State private var isLoading = false
     @State private var hasLoadError = false
-    @State private var selectedMarketList: MarketListMode = .favorites
+    @State private var themeShelfSort: ThemeShelfSort = .gainers
     @State private var searchText = ""
     @State private var isSearchPresented = false
     @State private var searchStore = MarketSearchStore()
     @State private var selectedSymbolDestination: MarketAssetDestination?
+    @State private var selectedThemeDestination: ThemeNavigationDestination?
+    @State private var isThemesDirectoryPresented = false
+    @State private var copilotLaunch: MarketCopilotLaunchRequest?
 
     private var overview: MarketOverview? {
         app.cachedMarketOverview
@@ -23,12 +26,97 @@ struct MarketsView: View {
         !normalizedSearchQuery.isEmpty
     }
 
+    private var isSearchOverlayVisible: Bool {
+        app.hasCredentials && (isSearchPresented || isShowingSearchResults)
+    }
+
     private var marketContextID: String {
-        "\(app.pageCacheScopeID ?? "none")-\(app.environment.rawValue)-\(app.hasCredentials)"
+        "\(app.pageCacheScopeID ?? "none")-\(app.environment.rawValue)-\(app.hasCredentials)-\(app.canLoadInvestmentThemes)"
+    }
+
+    private var portfolioExposures: [PortfolioThemeExposure] {
+        app.services.marketIntelligence.computePortfolioExposures(
+            positions: app.portfolio.positions,
+            themes: app.investmentThemes,
+            detailsBySlug: app.themeDetailsBySlug
+        )
+    }
+
+    private var heldCountByThemeSlug: [String: Int] {
+        Dictionary(
+            portfolioExposures.map { ($0.theme.slug, $0.matchedSymbols.count) },
+            uniquingKeysWith: { first, _ in first }
+        )
+    }
+
+    private var pulseSnapshot: MarketPulseSnapshot {
+        let base = app.services.marketIntelligence.buildPulse(
+            overview: overview,
+            themes: app.investmentThemes,
+            exposures: portfolioExposures,
+            locale: app.preferredLocale
+        )
+        guard let cloud = app.cloudMarketPulse else {
+            return base
+        }
+        let localizedSummary = cloud.localizedSummary(locale: app.preferredLocale)
+        guard !localizedSummary.isEmpty else {
+            return base
+        }
+
+        let themesBySlug = Dictionary(app.investmentThemes.map { ($0.slug, $0) }, uniquingKeysWith: { first, _ in first })
+        let cloudLeader: MarketPulseMover? = themesBySlug[cloud.leadingSlug].flatMap { theme in
+            guard let quote = theme.quote else { return nil }
+            return MarketPulseMover(
+                slug: theme.slug,
+                title: theme.localizedName(locale: app.preferredLocale),
+                changeFraction: quote.changeFraction,
+                isPositive: quote.isPositive
+            )
+        } ?? base.leadingTheme
+        let cloudLaggard: MarketPulseMover? = themesBySlug[cloud.laggingSlug].flatMap { theme in
+            guard let quote = theme.quote else { return nil }
+            return MarketPulseMover(
+                slug: theme.slug,
+                title: theme.localizedName(locale: app.preferredLocale),
+                changeFraction: quote.changeFraction,
+                isPositive: quote.isPositive
+            )
+        } ?? base.laggingTheme
+
+        let prompts = cloud.localizedSuggestedPrompts(locale: app.preferredLocale)
+        return MarketPulseSnapshot(
+            generatedAt: cloud.generatedAt ?? base.generatedAt,
+            engineMode: .cloudAI,
+            breadthSummary: base.breadthSummary,
+            summaryText: localizedSummary,
+            leadingTheme: cloudLeader,
+            laggingTheme: cloudLaggard,
+            suggestedPrompts: prompts.isEmpty ? base.suggestedPrompts : prompts
+        )
+    }
+
+    private var matchingSearchThemes: [InvestmentTheme] {
+        let query = normalizedSearchQuery.lowercased()
+        guard !query.isEmpty, !app.investmentThemes.isEmpty else {
+            return []
+        }
+        let intel = LocalMarketIntelligenceService()
+        return app.investmentThemes.filter { theme in
+            if theme.nameZh.lowercased().contains(query)
+                || theme.name.lowercased().contains(query)
+                || theme.descriptionZh.lowercased().contains(query)
+                || theme.description.lowercased().contains(query)
+                || theme.slug.lowercased().contains(query) {
+                return true
+            }
+            let symbols = intel.resolvedMemberSymbols(for: theme, detailsBySlug: app.themeDetailsBySlug)
+            return symbols.contains { $0.lowercased() == query }
+        }
     }
 
     var body: some View {
-        BasicLayout(L10n.Markets.title, style: .scroll(spacing: 18)) {
+        BasicLayout(L10n.Markets.title, style: .scroll(spacing: 16)) {
             if !app.hasCredentials {
                 AppEmptyStateView(
                     title: L10n.PortfolioEmpty.connectAlpaca,
@@ -36,21 +124,28 @@ struct MarketsView: View {
                     systemImage: AppIcon.More.alpaca,
                     style: .page
                 )
-            } else if isShowingSearchResults {
-                MarketSearchResultsView(
-                    query: normalizedSearchQuery,
-                    store: searchStore,
-                    favoriteSymbols: favoriteSymbolSet,
-                    onSelectScope: { searchStore.updateScope($0, app: app) },
-                    onOpenAsset: { openAssetDetail($0, recordRecent: true) },
-                    onToggleFavorite: toggleFavorite(_:)
-                )
-            } else if isSearchPresented {
-                MarketSearchLandingView(
-                    store: searchStore,
+            } else {
+                marketDiscoveryContent
+            }
+        }
+        .accessibilityHidden(isSearchOverlayVisible)
+        .overlay {
+            if isSearchOverlayVisible {
+                MarketSearchOverlayView(
+                    normalizedQuery: normalizedSearchQuery,
+                    isShowingResults: isShowingSearchResults,
+                    searchStore: searchStore,
+                    matchingThemes: matchingSearchThemes,
                     favoriteSymbols: favoriteSymbolSet,
                     ownedSymbols: ownedSymbolSet,
-                    onSelectRecent: { openAssetDetail($0, recordRecent: true) },
+                    onSelectScope: { searchStore.updateScope($0, app: app) },
+                    onOpenTheme: { theme in
+                        isSearchPresented = false
+                        selectedThemeDestination = ThemeNavigationDestination(theme: theme)
+                    },
+                    onOpenAsset: { symbol, recordRecent in
+                        openAssetDetail(symbol, recordRecent: recordRecent)
+                    },
                     onRemoveRecent: { searchStore.removeRecentSymbol($0, app: app) },
                     onClearRecents: { searchStore.clearRecentSymbols(app: app) },
                     onChangePopularSort: { searchStore.updatePopularSort($0, app: app) },
@@ -59,11 +154,8 @@ struct MarketsView: View {
                             searchStore.showsAllPopular = true
                         }
                     },
-                    onSelectPopular: { openAssetDetail($0, recordRecent: false) },
                     onToggleFavorite: toggleFavorite(_:)
                 )
-            } else {
-                marketDiscoveryContent
             }
         }
         .scrollDismissesKeyboard(.interactively)
@@ -83,7 +175,45 @@ struct MarketsView: View {
         .navigationDestination(item: $selectedSymbolDestination) { destination in
             AssetDetailView(symbol: destination.symbol)
         }
+        .navigationDestination(item: $selectedThemeDestination) { destination in
+            ThemeDetailView(theme: destination.theme)
+        }
+        .navigationDestination(isPresented: $isThemesDirectoryPresented) {
+            ThemesDirectoryView()
+        }
+        .sheet(item: $copilotLaunch) { launch in
+            MarketAICopilotSheet(
+                overview: overview,
+                themes: app.investmentThemes,
+                focusedTheme: nil,
+                exposures: portfolioExposures,
+                pulse: pulseSnapshot,
+                initialPrompt: launch.initialPrompt,
+                onSelectDestination: { destination in
+                    copilotLaunch = nil
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(220))
+                        handleCopilotDestination(destination)
+                    }
+                }
+            )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+        }
         .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    copilotLaunch = MarketCopilotLaunchRequest(initialPrompt: nil)
+                } label: {
+                    Image(systemName: AppIcon.Intelligence.copilot)
+                }
+                .accessibilityLabel(L10n.Markets.copilotTitle)
+            }
+
+            if #available(iOS 26.0, *) {
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+            }
+
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     NavigationLink {
@@ -106,11 +236,8 @@ struct MarketsView: View {
             }
         }
         .task(id: marketContextID) {
-            // Local-only read; safe to do before the transition delay so recents are never stale.
             searchStore.syncRecentSymbols(app: app)
 
-            // Let the tab-switch Liquid Glass transition settle before kicking off
-            // search prompt/cache mutations and network revalidation.
             try? await Task.sleep(for: .milliseconds(180))
             guard !Task.isCancelled else {
                 return
@@ -125,6 +252,9 @@ struct MarketsView: View {
         }
         .task(id: app.cachedMarketOverviewAt) {
             await refreshMarketDataAtNextBoundary()
+        }
+        .task(id: themesPollingID) {
+            await pollInvestmentThemesWhileVisible()
         }
         .onDisappear {
             searchStore.onDisappear()
@@ -162,31 +292,47 @@ struct MarketsView: View {
                 )
             }
 
-            MarketListModePicker(selection: $selectedMarketList)
-
-            switch selectedMarketList {
-            case .favorites, .leaders:
-                MarketSymbolSection(mode: selectedMarketList, overview: overview)
-            case .trending:
-                if searchStore.shouldShowTrendingSection {
-                    SearchTrendingSection(
-                        symbols: searchStore.displayedPopularSymbols,
-                        sort: searchStore.popularSort,
-                        showsSkeleton: searchStore.shouldShowPopularSkeleton,
-                        canExpand: searchStore.canExpandPopularSymbols,
-                        favoriteSymbols: favoriteSymbolSet,
-                        ownedSymbols: ownedSymbolSet,
-                        onChangeSort: { searchStore.updatePopularSort($0, app: app) },
-                        onExpand: {
-                            withAnimation(.snappy(duration: 0.2)) {
-                                searchStore.showsAllPopular = true
-                            }
-                        },
-                        onSelect: { openAssetDetail($0, recordRecent: false) },
-                        onToggleFavorite: toggleFavorite(_:)
-                    )
+            AIMarketPulseCard(
+                pulse: pulseSnapshot,
+                updatedAt: app.investmentThemesUpdatedAt ?? app.cachedMarketOverviewAt,
+                onSelectTheme: { slug in
+                    openTheme(slug: slug)
+                },
+                onAskCopilot: {
+                    copilotLaunch = MarketCopilotLaunchRequest(initialPrompt: nil)
                 }
-            }
+            )
+
+            InvestmentThemesSection(
+                themes: app.investmentThemes,
+                heldCountBySlug: heldCountByThemeSlug,
+                canLoadThemes: app.canLoadInvestmentThemes,
+                isLoading: app.isLoadingInvestmentThemes,
+                hasLoadedThemes: app.hasLoadedInvestmentThemes,
+                errorMessage: app.investmentThemesError,
+                sort: $themeShelfSort,
+                onSelectTheme: { theme in
+                    selectedThemeDestination = ThemeNavigationDestination(theme: theme)
+                },
+                onOpenDirectory: {
+                    isThemesDirectoryPresented = true
+                },
+                onRetry: {
+                    Task {
+                        await loadInvestmentThemes(forceRefresh: true)
+                    }
+                },
+                onConnectVicu: {
+                    app.presentOAuthUpgradeSheet(reason: .aiTrading)
+                }
+            )
+
+            PortfolioThemeLensCard(
+                exposures: portfolioExposures,
+                onSelectTheme: { theme in
+                    selectedThemeDestination = ThemeNavigationDestination(theme: theme)
+                }
+            )
         } else if isLoading || !hasLoadError {
             MarketOverviewSkeleton()
         } else {
@@ -210,6 +356,25 @@ struct MarketsView: View {
 
     private var ownedSymbolSet: Set<String> {
         Set(app.portfolio.positions.map { $0.symbol.uppercased() })
+    }
+
+    private func openTheme(slug: String) {
+        if let theme = app.investmentThemes.first(where: { $0.slug == slug }) {
+            selectedThemeDestination = ThemeNavigationDestination(theme: theme)
+        } else {
+            selectedThemeDestination = ThemeNavigationDestination(
+                theme: InvestmentTheme(id: slug, slug: slug, name: slug)
+            )
+        }
+    }
+
+    private func handleCopilotDestination(_ destination: MarketCopilotActionDestination) {
+        switch destination {
+        case .theme(let slug):
+            openTheme(slug: slug)
+        case .asset(let symbol):
+            openAssetDetail(symbol, recordRecent: false)
+        }
     }
 
     private func handleSearchSubmit() {
@@ -249,15 +414,33 @@ struct MarketsView: View {
         if app.cachedMarketOverview == nil || !app.hasLoadedFavoriteMarketSymbols {
             await app.hydrateCachedMarketsFromDisk()
         }
+        if app.investmentThemes.isEmpty {
+            await app.hydrateCachedThemesFromDisk()
+        }
 
         await refreshAll(forceRefresh: false)
     }
 
     private func refreshAll(forceRefresh: Bool) async {
         async let overviewTask: Void = loadMarketData(forceRefresh: forceRefresh)
+        async let themesTask: Void = loadInvestmentThemes(forceRefresh: forceRefresh)
+        async let pulseTask: Void = app.fetchCloudMarketPulse(forceRefresh: forceRefresh)
         async let favoritesTask: Void = app.refreshFavoriteMarketSymbols(forceReload: forceRefresh)
         async let searchRefreshTask: Void = refreshSearchIfNeeded(forceRefresh: forceRefresh)
-        _ = await (overviewTask, favoritesTask, searchRefreshTask)
+        _ = await (overviewTask, themesTask, pulseTask, favoritesTask, searchRefreshTask)
+    }
+
+    private func loadInvestmentThemes(forceRefresh: Bool) async {
+        guard app.canLoadInvestmentThemes else {
+            return
+        }
+        do {
+            _ = try await app.fetchInvestmentThemes(forceRefresh: forceRefresh)
+        } catch where error.isRequestCancellation {
+            return
+        } catch {
+            // Surface errors inside `InvestmentThemesSection` when cache is empty; avoid noisy duplicate toasts.
+        }
     }
 
     private func refreshSearchIfNeeded(forceRefresh: Bool) async {
@@ -285,6 +468,30 @@ struct MarketsView: View {
                 hasLoadError = true
             }
             toastCenter.showError(error, locale: app.appLanguage.locale)
+        }
+    }
+
+    private var themesPollingID: String {
+        guard app.hasCredentials, app.canLoadInvestmentThemes else {
+            return "disabled"
+        }
+        return marketContextID
+    }
+
+    private func pollInvestmentThemesWhileVisible() async {
+        guard app.hasCredentials, app.canLoadInvestmentThemes else {
+            return
+        }
+        while !Task.isCancelled {
+            do {
+                try await Task.sleep(for: .seconds(20))
+            } catch {
+                return
+            }
+            guard !Task.isCancelled else {
+                return
+            }
+            await loadInvestmentThemes(forceRefresh: true)
         }
     }
 
@@ -329,86 +536,135 @@ private extension MarketsView {
     }
 }
 
+private struct MarketCopilotLaunchRequest: Identifiable {
+    let id = UUID()
+    let initialPrompt: String?
+}
+
+private struct ThemeNavigationDestination: Identifiable, Hashable {
+    let theme: InvestmentTheme
+    var id: String { theme.slug }
+}
+
+private struct MarketSearchOverlayView: View {
+    let normalizedQuery: String
+    let isShowingResults: Bool
+    let searchStore: MarketSearchStore
+    let matchingThemes: [InvestmentTheme]
+    let favoriteSymbols: Set<String>
+    let ownedSymbols: Set<String>
+    let onSelectScope: (MarketSearchScope) -> Void
+    let onOpenTheme: (InvestmentTheme) -> Void
+    let onOpenAsset: (String, Bool) -> Void
+    let onRemoveRecent: (String) -> Void
+    let onClearRecents: () -> Void
+    let onChangePopularSort: (MarketMostActiveSort) -> Void
+    let onExpandPopular: () -> Void
+    let onToggleFavorite: (String) -> Void
+
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 18) {
+                if isShowingResults {
+                    if !matchingThemes.isEmpty {
+                        matchingThemesCard
+                    }
+
+                    MarketSearchResultsView(
+                        query: normalizedQuery,
+                        store: searchStore,
+                        favoriteSymbols: favoriteSymbols,
+                        onSelectScope: onSelectScope,
+                        onOpenAsset: { onOpenAsset($0, true) },
+                        onToggleFavorite: onToggleFavorite
+                    )
+                } else {
+                    MarketSearchLandingView(
+                        store: searchStore,
+                        favoriteSymbols: favoriteSymbols,
+                        ownedSymbols: ownedSymbols,
+                        onSelectRecent: { onOpenAsset($0, true) },
+                        onRemoveRecent: onRemoveRecent,
+                        onClearRecents: onClearRecents,
+                        onChangePopularSort: onChangePopularSort,
+                        onExpandPopular: onExpandPopular,
+                        onSelectPopular: { onOpenAsset($0, false) },
+                        onToggleFavorite: onToggleFavorite
+                    )
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
+            .padding(.top, AppTheme.Spacing.pageTop)
+            .padding(.bottom, AppTheme.Spacing.pageBottom)
+        }
+        .scrollDismissesKeyboard(.interactively)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(AppTheme.ColorToken.pageBackground.ignoresSafeArea())
+    }
+
+    private var matchingThemesCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(L10n.Markets.themesTitle)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 4)
+
+            VStack(spacing: 0) {
+                let displayed = Array(matchingThemes.prefix(3))
+                ForEach(Array(displayed.enumerated()), id: \.element.id) { index, theme in
+                    Button {
+                        onOpenTheme(theme)
+                    } label: {
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(theme.localizedName(locale: locale))
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(1)
+
+                                Text(theme.localizedDescription(locale: locale))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+
+                            if let quote = theme.quote {
+                                Text(AppFormatter.signedPercent(quote.changeFraction))
+                                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                                    .foregroundStyle(quote.isPositive ? AppTheme.ColorToken.positive : AppTheme.ColorToken.negative)
+                            }
+
+                            Image(systemName: "chevron.right")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.tertiary)
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 11)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+
+                    if index < displayed.count - 1 {
+                        Divider()
+                            .padding(.leading, 14)
+                    }
+                }
+            }
+            .background(
+                AppTheme.ColorToken.groupedSurface,
+                in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+            )
+        }
+    }
+}
 
 private struct MarketAssetDestination: Identifiable, Hashable {
     let symbol: String
     var id: String { symbol }
-}
-
-enum MarketListMode: String, CaseIterable, Identifiable {
-    case favorites
-    case trending
-    case leaders
-
-    var id: String { rawValue }
-
-    var title: LocalizedStringKey {
-        switch self {
-        case .favorites:
-            L10n.Markets.favorites
-        case .trending:
-            L10n.Markets.popular
-        case .leaders:
-            L10n.Markets.leaders
-        }
-    }
-
-    var icon: String {
-        switch self {
-        case .favorites:
-            AppIcon.Market.favorites
-        case .trending:
-            AppIcon.Market.popular
-        case .leaders:
-            AppIcon.Market.leaders
-        }
-    }
-}
-
-struct MarketListModePicker: View {
-    @Binding var selection: MarketListMode
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(MarketListMode.allCases) { mode in
-                    pickerButton(mode)
-                }
-            }
-            .padding(.vertical, 2)
-        }
-        .scrollClipDisabled()
-        .sensoryFeedback(.selection, trigger: selection)
-    }
-
-    private func pickerButton(_ mode: MarketListMode) -> some View {
-        let isSelected = selection == mode
-        return Button {
-            withAnimation(.snappy(duration: 0.18)) {
-                selection = mode
-            }
-        } label: {
-            Label {
-                Text(mode.title)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
-            } icon: {
-                Image(systemName: mode.icon)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(isSelected ? Color(.systemBackground) : AppTheme.ColorToken.icon)
-            }
-            .foregroundStyle(isSelected ? Color(.systemBackground) : .primary)
-            .padding(.horizontal, 14)
-            .frame(height: 38)
-            .background(
-                isSelected ? Color.primary : AppTheme.ColorToken.groupedSurface,
-                in: Capsule()
-            )
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
 }
 
 struct MarketStatusCard: View {
@@ -419,90 +675,67 @@ struct MarketStatusCard: View {
     var cacheIsStale = false
     var usesSkeletonStyle = false
 
-    private var sessionSnapshot: MarketSessionSnapshot {
-        MarketSessionSnapshot.current(for: overview, now: referenceDate)
-    }
-
     var body: some View {
-        let session = sessionSnapshot.session
+        let intervals = MarketSessionSchedule.intervals(
+            from: overview.calendar,
+            overnightDays: overview.overnightCalendar
+        )
+        let snapshot = MarketSessionSnapshot.current(
+            for: overview,
+            intervals: intervals,
+            now: referenceDate
+        )
+        let session = snapshot.session
+        let timeline = Self.makeSessionTimeline(intervals: intervals, referenceDate: referenceDate)
+        let nextTimeLabel: LocalizedStringKey = session == .closed ? L10n.Markets.nextOpen : L10n.Markets.nextClose
+        let nextTime = MarketDateFormatter.shortDateTime(snapshot.nextBoundary) ?? AppFormatter.placeholder
         let sessionAccent = usesSkeletonStyle ? Color(.tertiarySystemFill) : session.tint
-        let sessionBackground = usesSkeletonStyle ? Color(.secondarySystemFill) : session.tint.opacity(0.16)
 
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .top, spacing: 12) {
-                ZStack {
-                    Circle()
-                        .fill(sessionBackground)
-                    Image(systemName: session.icon)
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(sessionAccent)
-                }
-                .frame(width: 36, height: 36)
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 8) {
+                Circle()
+                    .fill(sessionAccent)
+                    .frame(width: 9, height: 9)
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(session.title)
-                        .font(.title2.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.82)
+                Text(session.title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
 
-                    Text(session.detail)
-                        .font(AppTypography.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                Spacer(minLength: 8)
 
                 if session != .unknown {
-                    NextMarketBoundaryBadge(label: nextMarketTimeLabel, time: nextMarketTime)
+                    NextMarketBoundaryBadge(label: nextTimeLabel, time: nextTime)
                 }
             }
 
             MarketSessionTimelineView(
-                timeline: sessionTimeline,
+                timeline: timeline,
                 selectedDate: nil,
                 usesSkeletonStyle: usesSkeletonStyle
             )
-                .frame(height: 25)
+            .frame(height: 22)
 
             if let cachedAt, cacheIsStale || referenceDate.timeIntervalSince(cachedAt) >= PageCachePolicy.marketOverview.freshTimeToLive {
                 Text(L10n.format("markets.cached_as_of_format", locale: locale,
                                  cachedAt.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened).locale(locale))))
-                    .font(.caption)
+                    .font(.caption2)
                     .foregroundStyle(.secondary)
             }
 
-            MarketIndexProxyPanel(overview: overview)
-
-            Label {
-                Text(L10n.Markets.indexProxyDescription)
-                    .lineLimit(2)
-            } icon: {
-                Image(systemName: "info.circle")
-            }
-            .font(.caption2)
-            .foregroundStyle(.secondary)
+            MarketIndexProxyPanel(overview: overview, session: session)
         }
-        .padding(18)
+        .padding(16)
         .background {
             RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
                 .fill(AppTheme.ColorToken.groupedSurface)
         }
     }
 
-    private var nextMarketTimeLabel: LocalizedStringKey {
-        sessionSnapshot.session == .closed ? L10n.Markets.nextOpen : L10n.Markets.nextClose
-    }
-
-    private var nextMarketTime: String {
-        MarketDateFormatter.shortDateTime(sessionSnapshot.nextBoundary) ?? AppFormatter.placeholder
-    }
-
-    private var sessionTimeline: MarketSessionTimeline? {
-        let intervals = MarketSessionSchedule.intervals(
-            from: overview.calendar,
-            overnightDays: overview.overnightCalendar
-        )
+    private static func makeSessionTimeline(
+        intervals: [MarketSessionInterval],
+        referenceDate: Date
+    ) -> MarketSessionTimeline? {
         let targetInterval = MarketSessionSchedule.activeInterval(at: referenceDate, in: intervals)
             ?? intervals.first { $0.end > referenceDate }
 
@@ -521,20 +754,20 @@ private struct NextMarketBoundaryBadge: View {
     let time: String
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 4) {
+        HStack(spacing: 4) {
             Text(label)
-                .font(.caption2.weight(.semibold))
+                .font(.caption2.weight(.medium))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             Text(time)
-                .font(.caption.monospacedDigit().weight(.semibold))
+                .font(.caption2.monospacedDigit().weight(.semibold))
                 .foregroundStyle(.primary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.72)
+                .minimumScaleFactor(0.78)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .background(Color(.tertiarySystemGroupedBackground), in: Capsule())
     }
 }
 
@@ -650,11 +883,19 @@ struct MarketSessionSnapshot {
     let nextBoundary: Date?
 
     static func current(for overview: MarketOverview, now referenceDate: Date = Date()) -> MarketSessionSnapshot {
-        let nextClockOpen = AlpacaDateParser.date(overview.clock.nextOpen).flatMap { $0 > referenceDate ? $0 : nil }
         let intervals = MarketSessionSchedule.intervals(
             from: overview.calendar,
             overnightDays: overview.overnightCalendar
         )
+        return current(for: overview, intervals: intervals, now: referenceDate)
+    }
+
+    static func current(
+        for overview: MarketOverview,
+        intervals: [MarketSessionInterval],
+        now referenceDate: Date = Date()
+    ) -> MarketSessionSnapshot {
+        let nextClockOpen = AlpacaDateParser.date(overview.clock.nextOpen).flatMap { $0 > referenceDate ? $0 : nil }
 
         if let activeInterval = MarketSessionSchedule.activeInterval(at: referenceDate, in: intervals) {
             return MarketSessionSnapshot(
@@ -698,103 +939,7 @@ struct MarketSessionSnapshot {
     }
 }
 
-private struct MarketSymbolSection: View {
-    let mode: MarketListMode
-    let overview: MarketOverview
-    @Environment(AppModel.self) private var app
-
-    var body: some View {
-        let items = displayedItems
-
-        VStack(spacing: 0) {
-            switch mode {
-            case .favorites:
-                if !app.hasLoadedFavoriteMarketSymbols && app.isLoadingFavoriteMarketSymbols && app.favoriteMarketSymbols.isEmpty {
-                    MarketSymbolRowsSkeleton(rowCount: 3)
-                } else if items.isEmpty {
-                    EmptyFavoriteView()
-                } else {
-                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                        MarketSymbolRow(item: item)
-                        if index != items.count - 1 {
-                            Divider()
-                                .padding(.leading, 52)
-                        }
-                    }
-                }
-            case .leaders:
-                if items.isEmpty {
-                    EmptyMarketRow(text: L10n.Markets.noActivityData)
-                } else {
-                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                        MarketSymbolRow(item: item)
-                        if index != items.count - 1 {
-                            Divider()
-                                .padding(.leading, 52)
-                        }
-                    }
-                }
-            case .trending:
-                EmptyView()
-            }
-        }
-        .padding(.horizontal, 14)
-        .background(AppTheme.ColorToken.groupedSurface, in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous))
-    }
-
-    private var displayedItems: [MarketSymbolItem] {
-        switch mode {
-        case .favorites:
-            favoriteItems
-        case .leaders:
-            overview.mostActive.map { MarketSymbolItem(activeSymbol: $0) }
-        case .trending:
-            []
-        }
-    }
-
-    private var favoriteItems: [MarketSymbolItem] {
-        let favoriteSymbols = app.favoriteMarketSymbols
-        guard !favoriteSymbols.isEmpty else {
-            return []
-        }
-
-        let activeBySymbol = overview.mostActive.reduce(into: [String: MarketActiveSymbol]()) { result, symbol in
-            result[Self.normalizedSymbol(symbol.symbol)] = symbol
-        }
-        let indexBySymbol = overview.indexQuotes.reduce(into: [String: MarketIndexQuote]()) { result, quote in
-            result[Self.normalizedSymbol(quote.symbol)] = quote
-        }
-
-        return favoriteSymbols.map { symbol in
-            let normalizedSymbol = Self.normalizedSymbol(symbol)
-            let favoriteAsset = app.favoriteMarketAssetBySymbol[normalizedSymbol]
-            let searchAsset = app.lookupSearchAsset(symbol: normalizedSymbol)
-            let resolvedCompanyName = favoriteAsset?.name ?? searchAsset?.displayName
-            let resolvedAssetClass = favoriteAsset?.assetClass ?? searchAsset?.assetClass
-
-            if let favoriteQuote = app.favoriteMarketQuotesBySymbol[normalizedSymbol] {
-                return MarketSymbolItem(activeSymbol: favoriteQuote, companyName: resolvedCompanyName, assetClass: resolvedAssetClass)
-            }
-
-            if let activeSymbol = activeBySymbol[normalizedSymbol] {
-                return MarketSymbolItem(activeSymbol: activeSymbol, companyName: resolvedCompanyName, assetClass: resolvedAssetClass)
-            }
-
-            if let indexQuote = indexBySymbol[normalizedSymbol] {
-                return MarketSymbolItem(indexQuote: indexQuote, companyName: resolvedCompanyName, assetClass: resolvedAssetClass)
-            }
-
-            return MarketSymbolItem(symbol: normalizedSymbol, companyName: resolvedCompanyName, assetClass: resolvedAssetClass, price: nil, percentChange: nil, isPositive: true)
-        }
-    }
-
-    private static func normalizedSymbol(_ symbol: String) -> String {
-        symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-    }
-}
-
-struct MarketSymbolRow: View {
+struct MarketSymbolRow: View, Equatable {
     let item: MarketSymbolItem
 
     var body: some View {
@@ -898,44 +1043,12 @@ struct MarketSymbolItem: Identifiable, Equatable {
     }
 }
 
-private struct EmptyMarketRow: View {
-    let text: LocalizedStringKey
-
-    var body: some View {
-        Text(text)
-            .font(AppTypography.detail)
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 14)
-    }
-}
-
-private struct EmptyFavoriteView: View {
-    var body: some View {
-        AppEmptyStateView(
-            title: L10n.Markets.favoritesEmptyTitle,
-            message: L10n.Markets.favoritesEmptyDescription,
-            systemImage: AppIcon.Market.favorites,
-            style: .inline
-        )
-    }
-}
-
 private enum MarketDateFormatter {
     static func date(_ text: String?) -> Date? {
         AlpacaDateParser.date(text)
     }
 
     static func shortDateTime(_ date: Date?) -> String? {
-        guard let date else {
-            return nil
-        }
-
-        return date.formatted(date: .abbreviated, time: .shortened)
-    }
-
-    static func shortDateTime(_ text: String?) -> String? {
-        let date = date(text)
         guard let date else {
             return nil
         }

@@ -112,6 +112,15 @@ final class AppModel: AssetDetailServicing {
     var favoriteMarketQuotesBySymbol: [String: MarketActiveSymbol] = [:]
     var cachedMarketOverview: MarketOverview?
     var isMarketOverviewFromStaleCache = false
+    var investmentThemes: [InvestmentTheme] = []
+    var investmentThemesUpdatedAt: Date?
+    var isLoadingInvestmentThemes = false
+    var hasLoadedInvestmentThemes = false
+    var investmentThemesError: String?
+    var themeDetailsBySlug: [String: InvestmentThemeDetail] = [:]
+    var cloudMarketPulse: CloudMarketPulse?
+    var cloudMarketPulseUpdatedAt: Date?
+    var cloudThemeBriefsBySlug: [String: CloudThemeBrief] = [:]
     var pageCacheScopeID: String?
     var pageCacheRevision = 0
     var isLoadingFavoriteMarketSymbols = false
@@ -142,6 +151,8 @@ final class AppModel: AssetDetailServicing {
     var cachedMarketOverviewAt: Date?
     @ObservationIgnored var favoriteMarketSymbolsUpdatedAt: Date?
     @ObservationIgnored var inFlightMarketOverviewTask: Task<MarketOverview, Error>?
+    @ObservationIgnored var inFlightThemesTask: Task<[InvestmentTheme], Error>?
+    @ObservationIgnored var inFlightThemeDetailTasks: [String: Task<InvestmentThemeDetail, Error>] = [:]
     @ObservationIgnored var inFlightFavoriteSymbolsTask: Task<Void, Never>?
     @ObservationIgnored var inFlightFavoritesWatchlistTask: Task<AlpacaWatchlist, Error>?
     /// Bumped whenever the user mutates favorites so an overlapping refresh

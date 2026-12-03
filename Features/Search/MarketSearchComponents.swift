@@ -109,6 +109,7 @@ struct SearchTrendingSection: View {
                                 onSelect: { onSelect(item.symbol) },
                                 onToggleFavorite: { onToggleFavorite(item.symbol) }
                             )
+                            .equatable()
 
                             if item.id != symbols.last?.id {
                                 Divider()
@@ -175,13 +176,26 @@ private struct SearchSortPillSwitch: View {
     }
 }
 
-private struct SearchTrendingRow: View {
+private struct SearchTrendingRow: View, @MainActor Equatable {
     let item: MarketActiveSymbol
     let sort: MarketMostActiveSort
     let isFavorite: Bool
     let isHeld: Bool
     let onSelect: () -> Void
     let onToggleFavorite: () -> Void
+
+    static func == (lhs: SearchTrendingRow, rhs: SearchTrendingRow) -> Bool {
+        lhs.item.symbol == rhs.item.symbol
+            && lhs.item.companyName == rhs.item.companyName
+            && lhs.item.price == rhs.item.price
+            && lhs.item.percentChange == rhs.item.percentChange
+            && lhs.item.tradeCount == rhs.item.tradeCount
+            && lhs.item.volume == rhs.item.volume
+            && lhs.item.isPositive == rhs.item.isPositive
+            && lhs.sort == rhs.sort
+            && lhs.isFavorite == rhs.isFavorite
+            && lhs.isHeld == rhs.isHeld
+    }
 
     var body: some View {
         HStack(spacing: 11) {

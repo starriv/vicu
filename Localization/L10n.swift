@@ -1293,6 +1293,39 @@ enum L10n {
         static var favoritesEmptyTitle: LocalizedStringKey { "markets.favorites.empty.title" }
         static var favoritesEmptyDescription: LocalizedStringKey { "markets.favorites.empty.description" }
         static var apiNotConnectedDescription: LocalizedStringKey { "markets.api_not_connected_description" }
+
+        // Investment Themes & Market Intelligence
+        static var pulseTitle: LocalizedStringKey { "markets.pulse.title" }
+        static var pulseLeader: LocalizedStringKey { "markets.pulse.leader" }
+        static var pulseLaggard: LocalizedStringKey { "markets.pulse.laggard" }
+        static var pulseAskCopilot: LocalizedStringKey { "markets.pulse.ask_copilot" }
+        static var themesTitle: LocalizedStringKey { "markets.themes.title" }
+        static var themesSortLabel: LocalizedStringKey { "markets.themes.sort_label" }
+        static var themesSortGainers: LocalizedStringKey { "markets.themes.sort.gainers" }
+        static var themesSortLosers: LocalizedStringKey { "markets.themes.sort.losers" }
+        static var themesSortFeatured: LocalizedStringKey { "markets.themes.sort.featured" }
+        static var themesSortBreadth: LocalizedStringKey { "markets.themes.sort.breadth" }
+        static var themesSearchPrompt: LocalizedStringKey { "markets.themes.search_prompt" }
+        static var themesConnectTitle: LocalizedStringKey { "markets.themes.connect_title" }
+        static var themesConnectSubtitle: LocalizedStringKey { "markets.themes.connect_subtitle" }
+        static var themesEmpty: LocalizedStringKey { "markets.themes.empty" }
+        static var themesLoadFailed: LocalizedStringKey { "markets.themes.load_failed" }
+        static var portfolioExposureTitle: LocalizedStringKey { "markets.portfolio_exposure.title" }
+        static var portfolioExposureSubtitle: LocalizedStringKey { "markets.portfolio_exposure.subtitle" }
+        static var themeHeldPrefix: LocalizedStringKey { "markets.theme.held_prefix" }
+        static var themeHeldBadge: LocalizedStringKey { "markets.theme.held_badge" }
+        static var themeBriefTitle: LocalizedStringKey { "markets.theme.brief_title" }
+        static var themeBriefWhyUp: LocalizedStringKey { "markets.theme.brief_why_up" }
+        static var themeBriefWhyDown: LocalizedStringKey { "markets.theme.brief_why_down" }
+        static var themeBriefSummary: LocalizedStringKey { "markets.theme.brief_summary" }
+        static var themeBriefWatch: LocalizedStringKey { "markets.theme.brief_watch" }
+        static var themeBriefPending: LocalizedStringKey { "markets.theme.brief_pending" }
+        static var themeCompareMembers: LocalizedStringKey { "markets.theme.compare_members" }
+        static var themeAlpacaVerifiedFootnote: LocalizedStringKey { "markets.theme.alpaca_verified_footnote" }
+        static var copilotTitle: LocalizedStringKey { "markets.copilot.title" }
+        static var copilotWelcomeTitle: LocalizedStringKey { "markets.copilot.welcome_title" }
+        static var copilotWelcomeSubtitle: LocalizedStringKey { "markets.copilot.welcome_subtitle" }
+        static var copilotPlaceholder: LocalizedStringKey { "markets.copilot.placeholder" }
     }
 
     enum Search {

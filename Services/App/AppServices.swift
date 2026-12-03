@@ -9,6 +9,8 @@ struct AppServices: Sendable {
     let vicuAuth: any VicuAuthServicing
     let vicuTrading: any VicuTradingServicing
     let vicuMarket: any VicuMarketServicing
+    let vicuTheme: any VicuThemeServicing
+    let vicuMarketIntelligence: any VicuMarketIntelligenceServicing
     let vicuMarketStream: any VicuMarketStreaming
     let vicuSessionStore: any VicuSessionStoring
     let deviceKeyStore: any DeviceKeyStoring
@@ -17,6 +19,7 @@ struct AppServices: Sendable {
 
     let home: any HomeServicing
     let intelligence: any PortfolioIntelligenceServicing
+    let marketIntelligence: any MarketIntelligenceServicing
     let portfolio: any PortfolioServicing
     let orders: any OrdersServicing
     let markets: any MarketsServicing
@@ -37,6 +40,8 @@ struct AppServices: Sendable {
         vicuAuth: (any VicuAuthServicing)? = nil,
         vicuTrading: (any VicuTradingServicing)? = nil,
         vicuMarket: (any VicuMarketServicing)? = nil,
+        vicuTheme: (any VicuThemeServicing)? = nil,
+        vicuMarketIntelligence: (any VicuMarketIntelligenceServicing)? = nil,
         vicuMarketStream: any VicuMarketStreaming = NoopVicuMarketStreamClient(),
         vicuSessionStore: any VicuSessionStoring = InMemoryVicuSessionStore(),
         deviceKeyStore: any DeviceKeyStoring = InMemoryDeviceKeyStore(),
@@ -45,6 +50,7 @@ struct AppServices: Sendable {
         oauthCoordinator: (any AlpacaOAuthCoordinating)? = nil,
         home: (any HomeServicing)? = nil,
         intelligence: (any PortfolioIntelligenceServicing)? = nil,
+        marketIntelligence: (any MarketIntelligenceServicing)? = nil,
         portfolio: (any PortfolioServicing)? = nil,
         orders: (any OrdersServicing)? = nil,
         markets: (any MarketsServicing)? = nil,
@@ -82,6 +88,8 @@ struct AppServices: Sendable {
             sessionCoordinator: resolvedSessionCoordinator
         )
         let resolvedVicuMarket = vicuMarket ?? VicuMarketClient(connect: connectTransport)
+        let resolvedVicuTheme = vicuTheme ?? VicuThemeClient(connect: connectTransport)
+        let resolvedVicuMarketIntelligence = vicuMarketIntelligence ?? VicuMarketIntelligenceClient(connect: connectTransport)
         let resolvedBroker = broker ?? RoutingBrokerGateway(
             alpaca: alpaca,
             vicuTrading: resolvedVicuTrading
@@ -96,6 +104,8 @@ struct AppServices: Sendable {
         self.vicuAuth = resolvedVicuAuth
         self.vicuTrading = resolvedVicuTrading
         self.vicuMarket = resolvedVicuMarket
+        self.vicuTheme = resolvedVicuTheme
+        self.vicuMarketIntelligence = resolvedVicuMarketIntelligence
         self.vicuMarketStream = vicuMarketStream
         self.vicuSessionStore = vicuSessionStore
         self.deviceKeyStore = deviceKeyStore
@@ -104,6 +114,7 @@ struct AppServices: Sendable {
 
         self.home = home ?? HomeService(broker: resolvedBroker)
         self.intelligence = intelligence ?? LocalPortfolioIntelligenceService()
+        self.marketIntelligence = marketIntelligence ?? LocalMarketIntelligenceService()
         self.portfolio = portfolio ?? PortfolioService(broker: resolvedBroker)
         self.orders = orders ?? OrdersService(broker: resolvedBroker)
         self.markets = resolvedMarkets

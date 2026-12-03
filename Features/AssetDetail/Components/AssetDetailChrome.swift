@@ -26,7 +26,7 @@ final class AssetDetailScrollChromeState {
     }
 
     func update(metrics: AssetDetailScrollMetrics) {
-        updateHeaderTitleVisibility(for: Self.headerRevealRegion(for: metrics.rawOffsetY))
+        updateHeaderTitleVisibility(for: Self.headerRevealRegion(for: metrics.normalizedOffsetY))
         updateTradeBarVisibility(for: metrics)
     }
 
@@ -181,116 +181,73 @@ final class AssetDetailTradeBarScrollTracker {
     }
 }
 
-/// Isolates observation of `store.headerConnectionStatus`, `app.isFavoriteMarketSymbol`,
-/// and `scrollChrome.showsHeaderTitle` away from the root `AssetDetailView`.
-struct AssetDetailHeaderContainer: View {
-    @Environment(AppModel.self) private var app
+/// Isolates observation of `store.headerConnectionStatus` and `scrollChrome.showsHeaderTitle`
+/// inside the native navigation bar `.principal` slot so live updates never invalidate `AssetDetailView`.
+struct AssetDetailNavPrincipalView: View {
     let store: AssetDetailStore
     let scrollChrome: AssetDetailScrollChromeState
-    let isPreparingShare: Bool
-    let dismiss: () -> Void
-    let share: () -> Void
 
     var body: some View {
-        AssetDetailFixedHeader(
-            symbol: store.symbol,
-            showsTitle: scrollChrome.showsHeaderTitle,
-            connectionStatus: store.headerConnectionStatus,
-            isFavorite: app.isFavoriteMarketSymbol(store.symbol),
-            isPreparingShare: isPreparingShare,
-            dismiss: dismiss,
-            share: share,
-            toggleFavorite: {
-                Task { await app.toggleFavoriteMarketSymbol(store.symbol) }
-            }
-        )
-    }
-}
+        let connectionStatus = store.headerConnectionStatus
+        let showsTitle = scrollChrome.showsHeaderTitle
 
-private struct AssetDetailFixedHeader: View {
-    let symbol: String
-    let showsTitle: Bool
-    let connectionStatus: AssetRealtimeConnectionStatus?
-    let isFavorite: Bool
-    let isPreparingShare: Bool
-    let dismiss: () -> Void
-    let share: () -> Void
-    let toggleFavorite: () -> Void
-
-    var body: some View {
-        AppScreenHeader(showsDivider: showsTitle) {
-            AppGlassIconButton(
-                systemImage: "chevron.left",
-                accessibilityLabel: L10n.Common.back,
-                action: dismiss
-            )
-        } center: {
+        ZStack {
             if let connectionStatus {
                 AssetRealtimeStatusPill(status: connectionStatus)
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
             } else {
-                Text(verbatim: symbol)
-                    .font(.title3.weight(.bold))
+                Text(verbatim: store.symbol)
+                    .font(.headline.weight(.bold))
                     .monospaced()
                     .foregroundStyle(.primary)
                     .opacity(showsTitle ? 1 : 0)
                     .scaleEffect(showsTitle ? 1 : 0.96)
+                    .accessibilityHidden(!showsTitle)
             }
-        } trailing: {
-            AssetDetailHeaderTrailingGroup(
-                isFavorite: isFavorite,
-                isPreparingShare: isPreparingShare,
-                share: share,
-                toggleFavorite: toggleFavorite
-            )
         }
         .animation(.smooth(duration: 0.18), value: showsTitle)
         .animation(.snappy(duration: 0.18), value: connectionStatus?.title)
     }
 }
 
-private struct AssetDetailHeaderTrailingGroup: View {
-    let isFavorite: Bool
+struct AssetDetailShareToolbarButton: View {
     let isPreparingShare: Bool
-    let share: () -> Void
-    let toggleFavorite: () -> Void
+    let action: () -> Void
 
     var body: some View {
-        HStack(spacing: 0) {
-            Button(action: share) {
-                ZStack {
-                    if isPreparingShare {
-                        ProgressView()
-                            .controlSize(.small)
-                            .tint(.primary)
-                    } else {
-                        Image(systemName: "square.and.arrow.up")
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(.primary)
-                            .offset(y: -1)
-                    }
-                }
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+        Button(action: action) {
+            if isPreparingShare {
+                ProgressView()
+                    .controlSize(.small)
+                    .tint(.primary)
+            } else {
+                Image(systemName: "square.and.arrow.up")
+                    .foregroundStyle(.primary)
             }
-            .buttonStyle(.plain)
-            .disabled(isPreparingShare)
-            .accessibilityLabel(L10n.Common.share)
-
-            Button(action: toggleFavorite) {
-                Image(systemName: isFavorite ? "heart.fill" : "heart")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(isFavorite ? AppTheme.ColorToken.brandText : .primary)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .sensoryFeedback(.selection, trigger: isFavorite)
-            .accessibilityLabel(L10n.Markets.favorites)
-            .accessibilityAddTraits(isFavorite ? .isSelected : [])
         }
-        .padding(.horizontal, 2)
-        .modifier(AppGlassCapsuleModifier())
+        .disabled(isPreparingShare)
+        .accessibilityLabel(L10n.Common.share)
+    }
+}
+
+/// Isolates observation of `app.isFavoriteMarketSymbol` inside the native toolbar
+/// so toggling favorites never invalidates `AssetDetailView` or its chart.
+struct AssetDetailFavoriteToolbarButton: View {
+    @Environment(AppModel.self) private var app
+    let symbol: String
+
+    var body: some View {
+        let isFavorite = app.isFavoriteMarketSymbol(symbol)
+
+        Button {
+            Task { await app.toggleFavoriteMarketSymbol(symbol) }
+        } label: {
+            Image(systemName: isFavorite ? "heart.fill" : "heart")
+                .foregroundStyle(isFavorite ? AppTheme.ColorToken.brandText : .primary)
+        }
+        .sensoryFeedback(.selection, trigger: isFavorite)
+        .accessibilityLabel(L10n.Markets.favorites)
+        .accessibilityAddTraits(isFavorite ? .isSelected : [])
     }
 }
 

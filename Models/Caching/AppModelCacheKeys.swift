@@ -55,6 +55,8 @@ enum PageCacheNamespace: String, CaseIterable, Identifiable, Codable, Sendable {
     case marketOverview = "markets.overview"
     case marketFavorites = "markets.favorites"
     case marketAssets = "markets.assets"
+    case marketThemes = "markets.themes"
+    case marketThemeDetail = "markets.theme_detail"
     case assetDetail = "asset.detail"
     case assetPosition = "asset.position"
 
@@ -86,6 +88,8 @@ struct PageCachePolicy: Sendable {
     static let marketOverview = PageCachePolicy(freshTimeToLive: 60, maximumAge: 24 * 60 * 60)
     static let marketFavorites = PageCachePolicy(freshTimeToLive: 45, maximumAge: 24 * 60 * 60)
     static let marketAssets = PageCachePolicy(freshTimeToLive: 6 * 60 * 60, maximumAge: 7 * 24 * 60 * 60)
+    static let marketThemes = PageCachePolicy(freshTimeToLive: 60, maximumAge: 24 * 60 * 60)
+    static let marketThemeDetail = PageCachePolicy(freshTimeToLive: 30, maximumAge: 24 * 60 * 60)
     static let assetDetail = PageCachePolicy(freshTimeToLive: 30, maximumAge: 6 * 60 * 60, schemaVersion: 2)
     static let assetPosition = PageCachePolicy(freshTimeToLive: 20, maximumAge: 24 * 60 * 60)
 
@@ -95,6 +99,8 @@ struct PageCachePolicy: Sendable {
         case .marketOverview: return marketOverview.schemaVersion
         case .marketFavorites: return marketFavorites.schemaVersion
         case .marketAssets: return marketAssets.schemaVersion
+        case .marketThemes: return marketThemes.schemaVersion
+        case .marketThemeDetail: return marketThemeDetail.schemaVersion
         case .assetDetail: return assetDetail.schemaVersion
         case .assetPosition: return assetPosition.schemaVersion
         }
@@ -728,6 +734,15 @@ enum AppPageCacheKeys {
 
     static func marketAssets(context: ActiveAccountContext) -> PageCacheKey {
         PageCacheKey(scope: scope(context: context), namespace: .marketAssets, key: "us_equity_catalog")
+    }
+
+    static func marketThemes(context: ActiveAccountContext) -> PageCacheKey {
+        PageCacheKey(scope: scope(context: context), namespace: .marketThemes, key: "published")
+    }
+
+    static func marketThemeDetail(slug: String, context: ActiveAccountContext) -> PageCacheKey {
+        let normalized = slug.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return PageCacheKey(scope: scope(context: context), namespace: .marketThemeDetail, key: normalized)
     }
 
     static func assetDetail(

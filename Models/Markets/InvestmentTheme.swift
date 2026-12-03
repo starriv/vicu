@@ -1,0 +1,417 @@
+import Foundation
+
+struct ThemeQuoteSummary: Codable, Equatable, Hashable, Sendable {
+    /// Equal-weighted average session change in percent units (e.g. `1.5` means `+1.5%`).
+    let changePercent: Double
+    let advancers: Int
+    let decliners: Int
+    let unchanged: Int
+    let quotedCount: Int
+    let memberCount: Int
+    /// Trading date in `YYYY-MM-DD` (America/New_York). Prefer this for display over localizing timestamps.
+    let sessionDateISO: String?
+    let priceAsOf: Date?
+    let updatedAt: Date?
+
+    /// Fraction representation compatible with `AppFormatter.signedPercent` (e.g. `0.015` for `+1.5%`).
+    var changeFraction: Double {
+        changePercent / 100.0
+    }
+
+    var isPositive: Bool {
+        changePercent >= 0
+    }
+
+    var isPartialQuote: Bool {
+        memberCount > 0 && quotedCount < memberCount
+    }
+
+    var totalBreadthCount: Int {
+        max(advancers + decliners + unchanged, 0)
+    }
+
+    var advancerRatio: Double {
+        let total = totalBreadthCount
+        guard total > 0 else { return 0 }
+        return Double(advancers) / Double(total)
+    }
+
+    var unchangedRatio: Double {
+        let total = totalBreadthCount
+        guard total > 0 else { return 0 }
+        return Double(unchanged) / Double(total)
+    }
+
+    var declinerRatio: Double {
+        let total = totalBreadthCount
+        guard total > 0 else { return 0 }
+        return Double(decliners) / Double(total)
+    }
+}
+
+struct InvestmentTheme: Codable, Equatable, Hashable, Identifiable, Sendable {
+    let id: String
+    let slug: String
+    let name: String
+    let nameZh: String
+    let description: String
+    let descriptionZh: String
+    let memberCount: Int
+    let quote: ThemeQuoteSummary?
+    let updatedAt: Date?
+    let previewSymbols: [String]
+
+    init(
+        id: String,
+        slug: String,
+        name: String,
+        nameZh: String = "",
+        description: String = "",
+        descriptionZh: String = "",
+        memberCount: Int = 0,
+        quote: ThemeQuoteSummary? = nil,
+        updatedAt: Date? = nil,
+        previewSymbols: [String] = []
+    ) {
+        self.id = id.isEmpty ? slug : id
+        self.slug = slug
+        self.name = name
+        self.nameZh = nameZh
+        self.description = description
+        self.descriptionZh = descriptionZh
+        self.memberCount = memberCount
+        self.quote = quote
+        self.updatedAt = updatedAt
+        self.previewSymbols = previewSymbols
+    }
+
+    func localizedName(locale: Locale) -> String {
+        let isChinese = AppLocale.resolvedIdentifier(for: locale).hasPrefix("zh")
+        if isChinese {
+            let zh = nameZh.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !zh.isEmpty { return zh }
+        }
+        let en = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return en.isEmpty ? slug : en
+    }
+
+    func localizedDescription(locale: Locale) -> String {
+        let isChinese = AppLocale.resolvedIdentifier(for: locale).hasPrefix("zh")
+        if isChinese {
+            let zh = descriptionZh.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !zh.isEmpty { return zh }
+        }
+        return description.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+struct ThemeMemberQuote: Codable, Equatable, Hashable, Sendable {
+    let price: Double
+    let previousClose: Double
+    /// Change against `previousClose` in percent units (e.g. `2.4` means `+2.4%`).
+    let changePercent: Double
+    let sessionDateISO: String?
+    let priceAsOf: Date?
+
+    var changeFraction: Double {
+        changePercent / 100.0
+    }
+
+    var isPositive: Bool {
+        changePercent >= 0
+    }
+
+    func updating(price newPrice: Double, asOf: Date = Date()) -> ThemeMemberQuote {
+        guard newPrice.isFinite, newPrice > 0 else { return self }
+        let nextChangePercent: Double = if previousClose > 0 {
+            ((newPrice / previousClose) - 1.0) * 100.0
+        } else {
+            changePercent
+        }
+        return ThemeMemberQuote(
+            price: newPrice,
+            previousClose: previousClose,
+            changePercent: nextChangePercent,
+            sessionDateISO: sessionDateISO,
+            priceAsOf: asOf
+        )
+    }
+}
+
+struct ThemeMember: Codable, Equatable, Hashable, Identifiable, Sendable {
+    var id: String { symbol }
+
+    let symbol: String
+    let name: String
+    let exchange: String
+    let fractionable: Bool
+    let note: String
+    let checkedAt: Date?
+    let quote: ThemeMemberQuote?
+
+    var trimmedNote: String? {
+        let value = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty ? nil : value
+    }
+
+    func updating(price newPrice: Double, asOf: Date = Date()) -> ThemeMember {
+        guard let quote else { return self }
+        return ThemeMember(
+            symbol: symbol,
+            name: name,
+            exchange: exchange,
+            fractionable: fractionable,
+            note: note,
+            checkedAt: checkedAt,
+            quote: quote.updating(price: newPrice, asOf: asOf)
+        )
+    }
+}
+
+struct InvestmentThemeDetail: Codable, Equatable, Hashable, Sendable {
+    let theme: InvestmentTheme
+    let members: [ThemeMember]
+
+    /// Recomputes equal-weighted theme quote from current member quotes (used when live stream updates arrive).
+    func recomputedQuoteSummary() -> ThemeQuoteSummary? {
+        let quotedMembers = members.compactMap(\.quote)
+        guard !quotedMembers.isEmpty else {
+            return theme.quote
+        }
+
+        var sumChange = 0.0
+        var advancers = 0
+        var decliners = 0
+        var unchanged = 0
+        var latestAsOf: Date?
+
+        for q in quotedMembers {
+            sumChange += q.changePercent
+            if q.changePercent > 0.0001 {
+                advancers += 1
+            } else if q.changePercent < -0.0001 {
+                decliners += 1
+            } else {
+                unchanged += 1
+            }
+            if let asOf = q.priceAsOf {
+                if let current = latestAsOf {
+                    latestAsOf = max(current, asOf)
+                } else {
+                    latestAsOf = asOf
+                }
+            }
+        }
+
+        let avgChange = sumChange / Double(quotedMembers.count)
+        return ThemeQuoteSummary(
+            changePercent: avgChange,
+            advancers: advancers,
+            decliners: decliners,
+            unchanged: unchanged,
+            quotedCount: quotedMembers.count,
+            memberCount: members.count,
+            sessionDateISO: theme.quote?.sessionDateISO ?? quotedMembers.first?.sessionDateISO,
+            priceAsOf: latestAsOf ?? theme.quote?.priceAsOf,
+            updatedAt: Date()
+        )
+    }
+}
+
+enum ThemeShelfSort: String, CaseIterable, Identifiable, Sendable {
+    case gainers
+    case losers
+    case featured
+
+    var id: String { rawValue }
+}
+
+enum ThemeDirectorySort: String, CaseIterable, Identifiable, Sendable {
+    case featured
+    case gainers
+    case losers
+    case breadth
+
+    var id: String { rawValue }
+}
+
+// MARK: - Market Intelligence Domain Models (L1 Local Quant + L2/L3 Cloud Ready)
+
+enum MarketIntelligenceEngineMode: String, Sendable {
+    case localQuant
+    case cloudAI
+}
+
+struct MarketPulseMover: Equatable, Hashable, Identifiable, Sendable {
+    var id: String { slug }
+    let slug: String
+    let title: String
+    let changeFraction: Double
+    let isPositive: Bool
+}
+
+struct MarketPulseSnapshot: Equatable, Sendable {
+    let generatedAt: Date
+    let engineMode: MarketIntelligenceEngineMode
+    let breadthSummary: String
+    let summaryText: String
+    let leadingTheme: MarketPulseMover?
+    let laggingTheme: MarketPulseMover?
+    let suggestedPrompts: [String]
+}
+
+struct PortfolioThemeExposure: Equatable, Hashable, Identifiable, Sendable {
+    var id: String { theme.slug }
+    let theme: InvestmentTheme
+    let matchedSymbols: [String]
+    let portfolioWeightFraction: Double
+}
+
+enum ThemeBriefMode: String, Codable, Equatable, Sendable {
+    /// The theme moved notably this session; the brief explains why.
+    case move
+    /// The theme is quiet this session; the brief summarizes recent sector news.
+    case summary
+
+    /// Mirrors the server's thresholds so the local fallback picks the same mode.
+    static func resolve(themeChangePercent: Double?, memberChangePercents: [Double]) -> ThemeBriefMode {
+        if let change = themeChangePercent, abs(change) >= 1.5 { return .move }
+        if memberChangePercents.contains(where: { abs($0) >= 4.0 }) { return .move }
+        return .summary
+    }
+}
+
+struct ThemeBriefSource: Codable, Equatable, Hashable, Sendable {
+    let headline: String
+    let source: String
+    let url: URL?
+    let symbols: [String]
+    let publishedAt: Date?
+}
+
+/// What the theme brief card shows. `analysis` is nil while no news-grounded
+/// reading exists yet; the card then shows only the price-derived headline.
+struct ThemeBriefSnapshot: Equatable, Sendable {
+    let mode: ThemeBriefMode
+    let headline: String
+    let analysis: String?
+    let watch: String?
+    let sources: [ThemeBriefSource]
+    let changePercent: Double?
+    let generatedAt: Date?
+}
+
+struct CloudMarketPulse: Codable, Equatable, Sendable {
+    let sessionDateISO: String?
+    let risingThemes: Int
+    let totalThemes: Int
+    let summaryEn: String
+    let summaryZh: String
+    let leadingSlug: String
+    let laggingSlug: String
+    let suggestedPromptsEn: [String]
+    let suggestedPromptsZh: [String]
+    let generatedAt: Date?
+
+    func localizedSummary(locale: Locale) -> String {
+        let isZh = AppLocale.resolvedIdentifier(for: locale).hasPrefix("zh")
+        if isZh {
+            let zh = summaryZh.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !zh.isEmpty { return zh }
+        }
+        return summaryEn.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func localizedSuggestedPrompts(locale: Locale) -> [String] {
+        let isZh = AppLocale.resolvedIdentifier(for: locale).hasPrefix("zh")
+        if isZh, !suggestedPromptsZh.isEmpty {
+            return suggestedPromptsZh
+        }
+        return suggestedPromptsEn
+    }
+}
+
+struct CloudThemeBrief: Codable, Equatable, Sendable {
+    let slug: String
+    let sessionDateISO: String?
+    let driverEn: String
+    let driverZh: String
+    let breadthEn: String
+    let breadthZh: String
+    let riskEn: String
+    let riskZh: String
+    let generatedAt: Date?
+    var mode: ThemeBriefMode?
+    var changePercent: Double?
+    var sources: [ThemeBriefSource] = []
+
+    func toBriefSnapshot(locale: Locale) -> ThemeBriefSnapshot {
+        let isZh = AppLocale.resolvedIdentifier(for: locale).hasPrefix("zh")
+        func pick(_ zh: String, _ en: String) -> String {
+            if isZh {
+                let t = zh.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !t.isEmpty { return t }
+            }
+            return en.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        let analysis = pick(breadthZh, breadthEn)
+        let watch = pick(riskZh, riskEn)
+        return ThemeBriefSnapshot(
+            mode: mode ?? .summary,
+            headline: pick(driverZh, driverEn),
+            analysis: analysis.isEmpty ? nil : analysis,
+            watch: watch.isEmpty ? nil : watch,
+            sources: sources,
+            changePercent: changePercent,
+            generatedAt: generatedAt
+        )
+    }
+
+    /// True when the brief no longer describes the theme on screen: another
+    /// session, or the equal-weight change has drifted since it was written.
+    func isStale(against quote: ThemeQuoteSummary?, sessionDateISO: String?) -> Bool {
+        if let sessionDateISO, let own = self.sessionDateISO, own != sessionDateISO {
+            return true
+        }
+        guard let quote, let changePercent else { return false }
+        return abs(quote.changePercent - changePercent) >= 0.75
+    }
+}
+
+enum MarketCopilotActionDestination: Equatable, Hashable, Sendable {
+    case theme(slug: String)
+    case asset(symbol: String)
+}
+
+struct MarketCopilotAction: Equatable, Hashable, Identifiable, Sendable {
+    let id = UUID()
+    let title: String
+    let destination: MarketCopilotActionDestination
+}
+
+struct MarketCopilotMessage: Equatable, Identifiable, Sendable {
+    enum Role: String, Sendable {
+        case user
+        case assistant
+    }
+
+    let id: UUID
+    let role: Role
+    let text: String
+    let createdAt: Date
+    let actions: [MarketCopilotAction]
+
+    init(
+        id: UUID = UUID(),
+        role: Role,
+        text: String,
+        createdAt: Date = Date(),
+        actions: [MarketCopilotAction] = []
+    ) {
+        self.id = id
+        self.role = role
+        self.text = text
+        self.createdAt = createdAt
+        self.actions = actions
+    }
+}

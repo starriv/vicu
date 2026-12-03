@@ -32,6 +32,7 @@
 		0A0F90000000000000000105 /* Features/Home/HomeAllocationCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0F90000000000000000205 /* Features/Home/HomeAllocationCard.swift */; };
 		0A0F90000000000000000106 /* Features/Home/HomeAICopilotSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0F90000000000000000206 /* Features/Home/HomeAICopilotSheet.swift */; };
 		0C0F90000000000000000101 /* vicuTests/PortfolioIntelligenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C0F90000000000000000201 /* PortfolioIntelligenceTests.swift */; };
+		0D100000000000000000010B /* vicuTests/InvestmentThemesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D100000000000000000020B /* InvestmentThemesTests.swift */; };
 		0C0FA1000000000000000101 /* vicuTests/MarketSearchEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C0FA1000000000000000201 /* MarketSearchEngineTests.swift */; };
 		0C0FB1000000000000000101 /* vicuTests/AssetDetailStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C0FB1000000000000000201 /* AssetDetailStoreTests.swift */; };
 		0A0FB0000000000000000101 /* Features/AssetDetail/Store/AssetDetailRealtimeBatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0FB0000000000000000201 /* Features/AssetDetail/Store/AssetDetailRealtimeBatch.swift */; };
@@ -42,6 +43,17 @@
 		0A0FB0000000000000000106 /* Features/AssetDetail/Components/AssetDetailPanels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0FB0000000000000000206 /* Features/AssetDetail/Components/AssetDetailPanels.swift */; };
 		0A0FB0000000000000000107 /* Features/AssetDetail/Navigation/InteractivePopGestureRestorer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0FB0000000000000000207 /* Features/AssetDetail/Navigation/InteractivePopGestureRestorer.swift */; };
 		0A0000000000000000000114 /* Features/Markets/MarketsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000214 /* Features/Markets/MarketsView.swift */; };
+		0D1000000000000000000101 /* Models/Markets/InvestmentTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D1000000000000000000201 /* Models/Markets/InvestmentTheme.swift */; };
+		0D1000000000000000000102 /* Services/VicuServer/VicuThemeClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D1000000000000000000202 /* Services/VicuServer/VicuThemeClient.swift */; };
+		0D100000000000000000010C /* Services/VicuServer/VicuMarketIntelligenceClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D100000000000000000020C /* Services/VicuServer/VicuMarketIntelligenceClient.swift */; };
+		0D1000000000000000000103 /* Services/Intelligence/MarketIntelligenceService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D1000000000000000000203 /* Services/Intelligence/MarketIntelligenceService.swift */; };
+		0D1000000000000000000104 /* App/AppModel/AppModel+Themes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D1000000000000000000204 /* App/AppModel/AppModel+Themes.swift */; };
+		0D1000000000000000000105 /* Features/Markets/Components/AIMarketPulseCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D1000000000000000000205 /* Features/Markets/Components/AIMarketPulseCard.swift */; };
+		0D1000000000000000000106 /* Features/Markets/Components/InvestmentThemesSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D1000000000000000000206 /* Features/Markets/Components/InvestmentThemesSection.swift */; };
+		0D1000000000000000000107 /* Features/Markets/Components/PortfolioThemeLensCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D1000000000000000000207 /* Features/Markets/Components/PortfolioThemeLensCard.swift */; };
+		0D1000000000000000000108 /* Features/Markets/ThemesDirectoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D1000000000000000000208 /* Features/Markets/ThemesDirectoryView.swift */; };
+		0D1000000000000000000109 /* Features/Markets/ThemeDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D1000000000000000000209 /* Features/Markets/ThemeDetailView.swift */; };
+		0D100000000000000000010A /* Features/Markets/MarketAICopilotSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D100000000000000000020A /* Features/Markets/MarketAICopilotSheet.swift */; };
 		0A0F60000000000000000103 /* Features/Markets/MarketIndexProxyPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0F60000000000000000203 /* Features/Markets/MarketIndexProxyPanel.swift */; };
 		0A0FA0000000000000000101 /* Features/Search/MarketSearchEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0FA0000000000000000201 /* Features/Search/MarketSearchEngine.swift */; };
 		0A0FA0000000000000000102 /* Features/Search/MarketSearchStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0FA0000000000000000202 /* Features/Search/MarketSearchStore.swift */; };
@@ -303,6 +315,7 @@
 		0A0F90000000000000000205 /* Features/Home/HomeAllocationCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Home/HomeAllocationCard.swift; sourceTree = "<group>"; };
 		0A0F90000000000000000206 /* Features/Home/HomeAICopilotSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Home/HomeAICopilotSheet.swift; sourceTree = "<group>"; };
 		0C0F90000000000000000201 /* PortfolioIntelligenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = vicuTests/PortfolioIntelligenceTests.swift; sourceTree = "<group>"; };
+		0D100000000000000000020B /* InvestmentThemesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = vicuTests/InvestmentThemesTests.swift; sourceTree = "<group>"; };
 		0C0FA1000000000000000201 /* MarketSearchEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = vicuTests/MarketSearchEngineTests.swift; sourceTree = "<group>"; };
 		0C0FB1000000000000000201 /* AssetDetailStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = vicuTests/AssetDetailStoreTests.swift; sourceTree = "<group>"; };
 		0A0FB0000000000000000201 /* Features/AssetDetail/Store/AssetDetailRealtimeBatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/AssetDetail/Store/AssetDetailRealtimeBatch.swift; sourceTree = "<group>"; };
@@ -313,6 +326,17 @@
 		0A0FB0000000000000000206 /* Features/AssetDetail/Components/AssetDetailPanels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/AssetDetail/Components/AssetDetailPanels.swift; sourceTree = "<group>"; };
 		0A0FB0000000000000000207 /* Features/AssetDetail/Navigation/InteractivePopGestureRestorer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/AssetDetail/Navigation/InteractivePopGestureRestorer.swift; sourceTree = "<group>"; };
 		0A0000000000000000000214 /* Features/Markets/MarketsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Markets/MarketsView.swift; sourceTree = "<group>"; };
+		0D1000000000000000000201 /* Models/Markets/InvestmentTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/Markets/InvestmentTheme.swift; sourceTree = "<group>"; };
+		0D1000000000000000000202 /* Services/VicuServer/VicuThemeClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/VicuServer/VicuThemeClient.swift; sourceTree = "<group>"; };
+		0D100000000000000000020C /* Services/VicuServer/VicuMarketIntelligenceClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/VicuServer/VicuMarketIntelligenceClient.swift; sourceTree = "<group>"; };
+		0D1000000000000000000203 /* Services/Intelligence/MarketIntelligenceService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Intelligence/MarketIntelligenceService.swift; sourceTree = "<group>"; };
+		0D1000000000000000000204 /* App/AppModel/AppModel+Themes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "App/AppModel/AppModel+Themes.swift"; sourceTree = "<group>"; };
+		0D1000000000000000000205 /* Features/Markets/Components/AIMarketPulseCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Markets/Components/AIMarketPulseCard.swift; sourceTree = "<group>"; };
+		0D1000000000000000000206 /* Features/Markets/Components/InvestmentThemesSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Markets/Components/InvestmentThemesSection.swift; sourceTree = "<group>"; };
+		0D1000000000000000000207 /* Features/Markets/Components/PortfolioThemeLensCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Markets/Components/PortfolioThemeLensCard.swift; sourceTree = "<group>"; };
+		0D1000000000000000000208 /* Features/Markets/ThemesDirectoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Markets/ThemesDirectoryView.swift; sourceTree = "<group>"; };
+		0D1000000000000000000209 /* Features/Markets/ThemeDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Markets/ThemeDetailView.swift; sourceTree = "<group>"; };
+		0D100000000000000000020A /* Features/Markets/MarketAICopilotSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Markets/MarketAICopilotSheet.swift; sourceTree = "<group>"; };
 		0A0F60000000000000000203 /* Features/Markets/MarketIndexProxyPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Markets/MarketIndexProxyPanel.swift; sourceTree = "<group>"; };
 		0A0FA0000000000000000201 /* Features/Search/MarketSearchEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Search/MarketSearchEngine.swift; sourceTree = "<group>"; };
 		0A0FA0000000000000000202 /* Features/Search/MarketSearchStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Search/MarketSearchStore.swift; sourceTree = "<group>"; };
@@ -597,6 +621,7 @@
 				0A0F90000000000000000205 /* Features/Home/HomeAllocationCard.swift */,
 				0A0F90000000000000000206 /* Features/Home/HomeAICopilotSheet.swift */,
 				0C0F90000000000000000201 /* PortfolioIntelligenceTests.swift */,
+				0D100000000000000000020B /* InvestmentThemesTests.swift */,
 				0C0FA1000000000000000201 /* MarketSearchEngineTests.swift */,
 				0C0FB1000000000000000201 /* AssetDetailStoreTests.swift */,
 				0A0000000000000000000260 /* Features/Home/AccountView.swift */,
@@ -633,6 +658,17 @@
 				0A7777777777777777777802 /* Features/Watchlists/WatchlistsStore.swift */,
 				0A7777777777777777777803 /* Features/Watchlists/WatchlistsView.swift */,
 				0A0000000000000000000214 /* Features/Markets/MarketsView.swift */,
+				0D1000000000000000000201 /* Models/Markets/InvestmentTheme.swift */,
+				0D1000000000000000000202 /* Services/VicuServer/VicuThemeClient.swift */,
+				0D100000000000000000020C /* Services/VicuServer/VicuMarketIntelligenceClient.swift */,
+				0D1000000000000000000203 /* Services/Intelligence/MarketIntelligenceService.swift */,
+				0D1000000000000000000204 /* App/AppModel/AppModel+Themes.swift */,
+				0D1000000000000000000205 /* Features/Markets/Components/AIMarketPulseCard.swift */,
+				0D1000000000000000000206 /* Features/Markets/Components/InvestmentThemesSection.swift */,
+				0D1000000000000000000207 /* Features/Markets/Components/PortfolioThemeLensCard.swift */,
+				0D1000000000000000000208 /* Features/Markets/ThemesDirectoryView.swift */,
+				0D1000000000000000000209 /* Features/Markets/ThemeDetailView.swift */,
+				0D100000000000000000020A /* Features/Markets/MarketAICopilotSheet.swift */,
 				0A0F60000000000000000203 /* Features/Markets/MarketIndexProxyPanel.swift */,
 				0A0FA0000000000000000201 /* Features/Search/MarketSearchEngine.swift */,
 				0A0FA0000000000000000202 /* Features/Search/MarketSearchStore.swift */,
@@ -1058,6 +1094,17 @@
 				0A7777777777777777777703 /* Features/Watchlists/WatchlistsView.swift in Sources */,
 				0A0000000000000000000192 /* DesignSystem/Components/MarketSessionTimelineView.swift in Sources */,
 				0A0000000000000000000114 /* Features/Markets/MarketsView.swift in Sources */,
+				0D1000000000000000000101 /* Models/Markets/InvestmentTheme.swift in Sources */,
+				0D1000000000000000000102 /* Services/VicuServer/VicuThemeClient.swift in Sources */,
+				0D100000000000000000010C /* Services/VicuServer/VicuMarketIntelligenceClient.swift in Sources */,
+				0D1000000000000000000103 /* Services/Intelligence/MarketIntelligenceService.swift in Sources */,
+				0D1000000000000000000104 /* App/AppModel/AppModel+Themes.swift in Sources */,
+				0D1000000000000000000105 /* Features/Markets/Components/AIMarketPulseCard.swift in Sources */,
+				0D1000000000000000000106 /* Features/Markets/Components/InvestmentThemesSection.swift in Sources */,
+				0D1000000000000000000107 /* Features/Markets/Components/PortfolioThemeLensCard.swift in Sources */,
+				0D1000000000000000000108 /* Features/Markets/ThemesDirectoryView.swift in Sources */,
+				0D1000000000000000000109 /* Features/Markets/ThemeDetailView.swift in Sources */,
+				0D100000000000000000010A /* Features/Markets/MarketAICopilotSheet.swift in Sources */,
 				0A0F60000000000000000103 /* Features/Markets/MarketIndexProxyPanel.swift in Sources */,
 				0A0FA0000000000000000101 /* Features/Search/MarketSearchEngine.swift in Sources */,
 				0A0FA0000000000000000102 /* Features/Search/MarketSearchStore.swift in Sources */,
@@ -1206,6 +1253,7 @@
 				0C0F60000000000000000103 /* vicuTests/OrderDraftTests.swift in Sources */,
 				0C0F80000000000000000101 /* vicuTests/FinancialChartEngineTests.swift in Sources */,
 				0C0F90000000000000000101 /* vicuTests/PortfolioIntelligenceTests.swift in Sources */,
+				0D100000000000000000010B /* vicuTests/InvestmentThemesTests.swift in Sources */,
 				0C0FA1000000000000000101 /* vicuTests/MarketSearchEngineTests.swift in Sources */,
 				0C0FB1000000000000000101 /* vicuTests/AssetDetailStoreTests.swift in Sources */,
 				0B5A0000000000000000000E /* vicuTests/LiveActivityTests.swift in Sources */,

@@ -45,6 +45,7 @@ extension AppModel {
         Task { @MainActor [weak self] in
             guard let self else { return }
             await self.hydrateCachedMarketsFromDisk()
+            await self.hydrateCachedThemesFromDisk()
             guard self.isCurrentAccountContext(activeContext) else {
                 return
             }
@@ -52,9 +53,12 @@ extension AppModel {
             async let overviewWarmup: Void = {
                 _ = try? await self.fetchMarketOverview(forceRefresh: false)
             }()
+            async let themesWarmup: Void = {
+                _ = try? await self.fetchInvestmentThemes(forceRefresh: false)
+            }()
             async let favoritesWarmup: Void = self.refreshFavoriteMarketSymbols(forceReload: false)
             async let searchIndexWarmup: Void = self.prewarmSearchIndexIfNeeded()
-            _ = await (overviewWarmup, favoritesWarmup, searchIndexWarmup)
+            _ = await (overviewWarmup, themesWarmup, favoritesWarmup, searchIndexWarmup)
         }
     }
 

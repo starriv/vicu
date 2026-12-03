@@ -154,39 +154,25 @@ struct MarketIndexProxyPanel: View {
     @State private var store: MarketIndexProxyStore?
 
     let overview: MarketOverview
+    var session: MarketSession? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(L10n.Markets.indexProxySource)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                Spacer(minLength: 8)
-                Text(symbolSummary)
-                    .font(.caption2.monospacedDigit().weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+        IndexProxyGrid(quotes: store?.displayedQuotes ?? overview.indexQuotes)
+            .task(id: baselineID) {
+                if store == nil {
+                    store = MarketIndexProxyStore(overview: overview, app: app)
+                }
+                store?.sync(overview: overview)
             }
-
-            IndexProxyList(quotes: store?.displayedQuotes ?? overview.indexQuotes)
-        }
-        .padding(12)
-        .background(Color(.tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .task(id: baselineID) {
-            if store == nil {
-                store = MarketIndexProxyStore(overview: overview, app: app)
+            .task(id: realtimeStreamID) {
+                store?.bindRealtime()
             }
-            store?.sync(overview: overview)
-        }
-        .task(id: realtimeStreamID) {
-            store?.bindRealtime()
-        }
-        .task(id: snapshotFallbackID) {
-            await runSnapshotFallback()
-        }
-        .onDisappear {
-            store?.stopRealtime()
-        }
+            .task(id: snapshotFallbackID) {
+                await runSnapshotFallback()
+            }
+            .onDisappear {
+                store?.stopRealtime()
+            }
     }
 
     private var displayedQuotes: [MarketIndexQuote] {
@@ -228,7 +214,8 @@ struct MarketIndexProxyPanel: View {
     }
 
     private var realtimeFeed: AlpacaMarketDataFeed {
-        MarketSessionSnapshot.current(for: overview).session == .overnight ? .overnight : .iex
+        let resolvedSession = session ?? MarketSessionSnapshot.current(for: overview).session
+        return resolvedSession == .overnight ? .overnight : .iex
     }
 
     private func runSnapshotFallback() async {
@@ -255,78 +242,85 @@ struct MarketIndexProxyPanel: View {
     }
 }
 
-private struct IndexProxyList: View {
+private struct IndexProxyGrid: View {
     let quotes: [MarketIndexQuote]
 
     var body: some View {
-        VStack(spacing: 0) {
-            ForEach(Array(quotes.enumerated()), id: \.element.id) { index, quote in
-                IndexProxyRow(quote: quote)
+        HStack(spacing: 8) {
+            ForEach(quotes) { quote in
+                IndexProxyTile(quote: quote)
                     .equatable()
-
-                if index < quotes.count - 1 {
-                    Divider()
-                        .overlay(Color(.separator).opacity(0.5))
-                }
             }
         }
     }
 }
 
-private struct IndexProxyRow: Equatable, View {
+private struct IndexProxyTile: Equatable, View {
     let quote: MarketIndexQuote
 
     var body: some View {
         NavigationLink {
             AssetDetailView(symbol: quote.symbol)
         } label: {
-            HStack(spacing: 10) {
-                VStack(alignment: .leading, spacing: 7) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        Text(quote.title)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.78)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(verbatim: quote.symbol)
+                        .font(.caption2.monospaced().weight(.bold))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
 
-                        Text(verbatim: quote.symbol)
-                            .font(.caption2.monospaced().weight(.bold))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
+                    Spacer(minLength: 2)
 
-                    HStack(alignment: .lastTextBaseline, spacing: 8) {
-                        AppPriceText(
-                            quote.price,
-                            font: .system(size: 22, weight: .semibold, design: .rounded),
-                            minimumScaleFactor: 0.78,
-                            isAnimated: true
-                        )
-
-                        Text(AppFormatter.signedPercent(quote.percentChange))
-                            .font(.caption.monospacedDigit().weight(.bold))
-                            .foregroundStyle(percentTint)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                    }
+                    Text(shortTitle)
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
 
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                AppPriceText(
+                    quote.price,
+                    font: .system(size: 16, weight: .bold, design: .rounded),
+                    minimumScaleFactor: 0.72,
+                    isAnimated: true
+                )
+
+                Text(AppFormatter.signedPercent(quote.percentChange))
+                    .font(.caption.monospacedDigit().weight(.semibold))
+                    .foregroundStyle(percentTint)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
-            .contentShape(Rectangle())
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 10)
+            .background(
+                Color(.tertiarySystemGroupedBackground),
+                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
         .buttonStyle(.plain)
-        .padding(.vertical, 7)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var shortTitle: String {
+        switch quote.symbol.uppercased() {
+        case "SPY":
+            "S&P"
+        case "QQQ":
+            "NDX"
+        case "DIA":
+            "Dow"
+        default:
+            quote.title
+        }
     }
 
     private var percentTint: Color {
         guard quote.percentChange != nil else {
             return .secondary
         }
-
         return quote.isPositive ? AppTheme.ColorToken.positive : AppTheme.ColorToken.negative
     }
 }

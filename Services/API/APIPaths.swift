@@ -164,5 +164,15 @@ enum APIPaths {
             static let getOptionQuotes = "vicu.app.v1.MarketService/GetOptionQuotes"
             static let quotesWebSocket = "ws/v1/market/quotes"
         }
+
+        enum Themes {
+            static let listThemes = "vicu.app.v1.ThemeService/ListThemes"
+            static let getTheme = "vicu.app.v1.ThemeService/GetTheme"
+        }
+
+        enum MarketIntelligence {
+            static let getMarketPulse = "vicu.app.v1.MarketIntelligenceService/GetMarketPulse"
+            static let getThemeBrief = "vicu.app.v1.MarketIntelligenceService/GetThemeBrief"
+        }
     }
 }
