@@ -517,12 +517,12 @@ struct MarketCopilotMessage: Equatable, Identifiable, Sendable {
 // MARK: - Market pulse detail
 
 enum MarketPulseText {
-    /// The text for the reader's language, the other language when that one
-    /// is blank, nil when both are.
+    /// The text for the reader's language. A Chinese reader gets English when
+    /// the Chinese is blank; other readers never get the Chinese text.
     static func pick(zh: String, en: String, isZh: Bool) -> String? {
         let zhText = zh.trimmingCharacters(in: .whitespacesAndNewlines)
         let enText = en.trimmingCharacters(in: .whitespacesAndNewlines)
-        let text = isZh && !zhText.isEmpty ? zhText : (enText.isEmpty ? zhText : enText)
+        let text = isZh && !zhText.isEmpty ? zhText : enText
         return text.isEmpty ? nil : text
     }
 }

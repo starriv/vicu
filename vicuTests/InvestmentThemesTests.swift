@@ -38,8 +38,9 @@ struct InvestmentThemesTests {
         #expect(temperature.components[1].score == 0)
         #expect(temperature.components[1].value == -3.2)
         #expect(temperature.history.map(\.score) == [61, 68])
-        // The English reading is missing, so every locale gets the Chinese one.
-        #expect(temperature.localizedReading(locale: Locale(identifier: "en")) == "波动率处于低位，温度偏热。")
+        // The English reading is missing: an English reader is not shown the Chinese one.
+        #expect(temperature.localizedReading(locale: Locale(identifier: "en")).isEmpty)
+        #expect(temperature.localizedReading(locale: Locale(identifier: "zh-Hans")) == "波动率处于低位，温度偏热。")
 
         // No reading yet: the server answers with an empty object.
         let empty = try JSONDecoder().decode(GetMarketTemperatureResponseDTO.self, from: Data("{}".utf8))
@@ -555,7 +556,8 @@ struct InvestmentThemesTests {
 
         let en = insight.snapshot(locale: Locale(identifier: "en"))
         #expect(en.headline == "MU trades above its MA20")
-        #expect(en.drivers == "近 30 个交易日上涨 23.08%。")
+        // No English text for the section: hide it rather than show Chinese.
+        #expect(en.drivers == nil)
     }
 
     @Test

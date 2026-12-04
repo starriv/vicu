@@ -361,23 +361,37 @@ struct ThemeDetailView: View {
         }
     }
 
+    private func membersTitle(count: Int) -> some View {
+        Text(L10n.format("markets.theme_members_header_format", locale: locale, count))
+            .font(.subheadline.weight(.bold))
+            .foregroundStyle(.primary)
+            .lineLimit(1)
+            .fixedSize()
+    }
+
+    private var memberSortPicker: some View {
+        Picker(L10n.Markets.themesSortLabel, selection: $memberSort) {
+            Text(L10n.Markets.themesSortFeatured).tag(ThemeMemberSort.editorial)
+            Text(L10n.Markets.themesSortGainers).tag(ThemeMemberSort.gainers)
+            Text(L10n.Markets.themesSortLosers).tag(ThemeMemberSort.losers)
+        }
+        .pickerStyle(.segmented)
+        .sensoryFeedback(.selection, trigger: memberSort)
+    }
+
     private func membersSection(members: [ThemeMember]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Text(L10n.format("markets.theme_members_header_format", locale: locale, members.count))
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(.primary)
-
-                Spacer(minLength: 8)
-
-                Picker(L10n.Markets.themesSortLabel, selection: $memberSort) {
-                    Text(L10n.Markets.themesSortFeatured).tag(ThemeMemberSort.editorial)
-                    Text(L10n.Markets.themesSortGainers).tag(ThemeMemberSort.gainers)
-                    Text(L10n.Markets.themesSortLosers).tag(ThemeMemberSort.losers)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    membersTitle(count: members.count)
+                    Spacer(minLength: 8)
+                    memberSortPicker.fixedSize()
                 }
-                .pickerStyle(.segmented)
-                .frame(maxWidth: 180)
-                .sensoryFeedback(.selection, trigger: memberSort)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    membersTitle(count: members.count)
+                    memberSortPicker
+                }
             }
 
             VStack(spacing: 0) {

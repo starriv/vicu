@@ -36,7 +36,6 @@ struct ThemeBreadthBar: View {
 struct InvestmentThemesSection: View {
     let themes: [InvestmentTheme]
     let heldCountBySlug: [String: Int]
-    let canLoadThemes: Bool
     let isLoading: Bool
     let hasLoadedThemes: Bool
     let errorMessage: String?
@@ -44,7 +43,6 @@ struct InvestmentThemesSection: View {
     let onSelectTheme: (InvestmentTheme) -> Void
     let onOpenDirectory: () -> Void
     let onRetry: () -> Void
-    let onConnectVicu: () -> Void
 
     @Environment(\.locale) private var locale
 
@@ -57,9 +55,7 @@ struct InvestmentThemesSection: View {
         VStack(alignment: .leading, spacing: 12) {
             header
 
-            if !canLoadThemes {
-                oauthConnectCard
-            } else if themes.isEmpty && (isLoading || (!hasLoadedThemes && errorMessage == nil)) {
+            if themes.isEmpty && (isLoading || (!hasLoadedThemes && errorMessage == nil)) {
                 skeletonGrid
             } else if themes.isEmpty, let errorMessage {
                 errorCard(message: errorMessage)
@@ -97,58 +93,94 @@ struct InvestmentThemesSection: View {
         return Array(sorted.prefix(6))
     }
 
+    /// One row when the title, sort chips and directory link fit; otherwise the
+    /// chips take their own row so no label is truncated.
     private var header: some View {
-        HStack(spacing: 8) {
-            Text(L10n.Markets.themesTitle)
-                .font(.headline)
-                .foregroundStyle(.primary)
-
-            if canLoadThemes && !themes.isEmpty {
-                HStack(spacing: 2) {
-                    ForEach(ThemeShelfSort.allCases) { option in
-                        let isSelected = sort == option
-                        Button {
-                            withAnimation(.easeOut(duration: 0.15)) {
-                                sort = option
-                            }
-                        } label: {
-                            Text(sortTitle(for: option))
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(isSelected ? Color(.systemBackground) : .secondary)
-                                .padding(.horizontal, 9)
-                                .frame(height: 24)
-                                .background(
-                                    isSelected ? Color.primary : Color.clear,
-                                    in: Capsule()
-                                )
-                                .contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(isSelected ? .isSelected : [])
-                    }
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                headerTitle
+                if showsHeaderControls {
+                    sortChips
                 }
-                .padding(2)
-                .background(Color(.tertiarySystemFill), in: Capsule())
-                .sensoryFeedback(.selection, trigger: sort)
+                Spacer(minLength: 4)
+                if showsHeaderControls {
+                    directoryButton
+                }
             }
 
-            Spacer(minLength: 4)
-
-            if canLoadThemes && !themes.isEmpty {
-                Button(action: onOpenDirectory) {
-                    HStack(spacing: 3) {
-                        Text(L10n.format("markets.themes_all_format", locale: locale, themes.count))
-                            .font(.subheadline.weight(.semibold))
-                        Image(systemName: "chevron.right")
-                            .font(.caption.weight(.semibold))
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    headerTitle
+                    Spacer(minLength: 4)
+                    if showsHeaderControls {
+                        directoryButton
                     }
-                    .foregroundStyle(AppTheme.ColorToken.brandText)
-                    .frame(minHeight: 32)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                if showsHeaderControls {
+                    sortChips
+                }
             }
         }
+    }
+
+    private var showsHeaderControls: Bool {
+        !themes.isEmpty
+    }
+
+    private var headerTitle: some View {
+        Text(L10n.Markets.themesTitle)
+            .font(.headline)
+            .foregroundStyle(.primary)
+            .lineLimit(1)
+            .fixedSize()
+    }
+
+    private var sortChips: some View {
+        HStack(spacing: 2) {
+            ForEach(ThemeShelfSort.allCases) { option in
+                let isSelected = sort == option
+                Button {
+                    withAnimation(.easeOut(duration: 0.15)) {
+                        sort = option
+                    }
+                } label: {
+                    Text(sortTitle(for: option))
+                        .font(.caption2.weight(.semibold))
+                        .lineLimit(1)
+                        .fixedSize()
+                        .foregroundStyle(isSelected ? Color(.systemBackground) : .secondary)
+                        .padding(.horizontal, 9)
+                        .frame(height: 24)
+                        .background(
+                            isSelected ? Color.primary : Color.clear,
+                            in: Capsule()
+                        )
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .background(Color(.tertiarySystemFill), in: Capsule())
+        .sensoryFeedback(.selection, trigger: sort)
+    }
+
+    private var directoryButton: some View {
+        Button(action: onOpenDirectory) {
+            HStack(spacing: 3) {
+                Text(L10n.format("markets.themes_all_format", locale: locale, themes.count))
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .fixedSize()
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+            }
+            .foregroundStyle(AppTheme.ColorToken.brandText)
+            .frame(minHeight: 32)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private func sortTitle(for option: ThemeShelfSort) -> LocalizedStringKey {
@@ -160,43 +192,6 @@ struct InvestmentThemesSection: View {
         case .featured:
             L10n.Markets.themesSortFeatured
         }
-    }
-
-    private var oauthConnectCard: some View {
-        HStack(spacing: 12) {
-            Image(systemName: AppIcon.Alpaca.oauth)
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(AppTheme.ColorToken.brandText)
-                .frame(width: 32)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(L10n.Markets.themesConnectTitle)
-                    .font(AppTypography.detail.weight(.semibold))
-                    .foregroundStyle(.primary)
-
-                Text(L10n.Markets.themesConnectSubtitle)
-                    .font(AppTypography.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Spacer(minLength: 8)
-
-            Button(action: onConnectVicu) {
-                Text(L10n.VicuOAuth.copilotUpgradeBannerAction)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color(.systemBackground))
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 32)
-                    .background(Color.primary, in: Capsule())
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(16)
-        .background(
-            AppTheme.ColorToken.groupedSurface,
-            in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
-        )
     }
 
     private var skeletonGrid: some View {

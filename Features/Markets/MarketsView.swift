@@ -33,7 +33,7 @@ struct MarketsView: View {
     }
 
     private var marketContextID: String {
-        "\(app.pageCacheScopeID ?? "none")-\(app.environment.rawValue)-\(app.hasCredentials)-\(app.canLoadInvestmentThemes)"
+        "\(app.pageCacheScopeID ?? "none")-\(app.environment.rawValue)-\(app.hasCredentials)"
     }
 
     private var portfolioExposures: [PortfolioThemeExposure] {
@@ -331,7 +331,6 @@ struct MarketsView: View {
             InvestmentThemesSection(
                 themes: app.investmentThemes,
                 heldCountBySlug: heldCountByThemeSlug,
-                canLoadThemes: app.canLoadInvestmentThemes,
                 isLoading: app.isLoadingInvestmentThemes,
                 hasLoadedThemes: app.hasLoadedInvestmentThemes,
                 errorMessage: app.investmentThemesError,
@@ -346,9 +345,6 @@ struct MarketsView: View {
                     Task {
                         await loadInvestmentThemes(forceRefresh: true)
                     }
-                },
-                onConnectVicu: {
-                    app.presentOAuthUpgradeSheet(reason: .aiTrading)
                 }
             )
 
@@ -457,9 +453,6 @@ struct MarketsView: View {
     }
 
     private func loadInvestmentThemes(forceRefresh: Bool) async {
-        guard app.canLoadInvestmentThemes else {
-            return
-        }
         do {
             _ = try await app.fetchInvestmentThemes(forceRefresh: forceRefresh)
         } catch where error.isRequestCancellation {
@@ -498,14 +491,14 @@ struct MarketsView: View {
     }
 
     private var themesPollingID: String {
-        guard app.hasCredentials, app.canLoadInvestmentThemes else {
+        guard app.hasCredentials else {
             return "disabled"
         }
         return marketContextID
     }
 
     private func pollInvestmentThemesWhileVisible() async {
-        guard app.hasCredentials, app.canLoadInvestmentThemes else {
+        guard app.hasCredentials else {
             return
         }
         while !Task.isCancelled {

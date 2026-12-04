@@ -10355,40 +10355,6 @@
         }
       }
     },
-    "markets.themes.connect_subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign in with Vicu to track curated themes and breadth."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "登录 Vicu 账号，同步精选投资主题与市场广度。"
-          }
-        }
-      }
-    },
-    "markets.themes.connect_title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unlock Investment Themes"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "解锁投资主题"
-          }
-        }
-      }
-    },
     "markets.themes.empty": {
       "extractionState": "manual",
       "localizations": {
@@ -18622,57 +18588,6 @@
         }
       }
     },
-    "vicu_oauth.copilot.banner_action": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Authorize"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "去授权"
-          }
-        }
-      }
-    },
-    "vicu_oauth.copilot.banner_subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Authorize Alpaca OAuth to let Vicu execute automated strategies."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "完成 Alpaca OAuth 授权即可启用云端组合与智能执行。"
-          }
-        }
-      }
-    },
-    "vicu_oauth.copilot.banner_title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enable Cloud AI & Pie Execution"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "开启云端 AI 与 Pie 托管能力"
-          }
-        }
-      }
-    },
     "vicu_oauth.disclosure.allow": {
       "extractionState": "manual",
       "localizations": {
@@ -19036,13 +18951,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Authorize Alpaca OAuth to enable Pie portfolios and AI trading."
+            "value": "Authorize Alpaca OAuth to use Vicu market data and services."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "授权 Alpaca OAuth 以启用组合管理与 AI 交易功能。"
+            "value": "授权 Alpaca OAuth 以使用 Vicu 行情数据与服务。"
           }
         }
       }

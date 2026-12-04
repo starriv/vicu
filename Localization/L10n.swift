@@ -1346,8 +1346,6 @@ enum L10n {
         static var themesSortFeatured: LocalizedStringKey { "markets.themes.sort.featured" }
         static var themesSortBreadth: LocalizedStringKey { "markets.themes.sort.breadth" }
         static var themesSearchPrompt: LocalizedStringKey { "markets.themes.search_prompt" }
-        static var themesConnectTitle: LocalizedStringKey { "markets.themes.connect_title" }
-        static var themesConnectSubtitle: LocalizedStringKey { "markets.themes.connect_subtitle" }
         static var themesEmpty: LocalizedStringKey { "markets.themes.empty" }
         static var themesLoadFailed: LocalizedStringKey { "markets.themes.load_failed" }
         static var portfolioExposureTitle: LocalizedStringKey { "markets.portfolio_exposure.title" }
@@ -2225,9 +2223,6 @@ enum L10n {
         }
         static var connectSheetContinueOAuthAction: LocalizedStringKey { "vicu_oauth.connect_sheet.continue_oauth" }
         static var connectSheetVerifyConnectAction: LocalizedStringKey { "vicu_oauth.connect_sheet.verify_connect" }
-        static var copilotUpgradeBannerTitle: LocalizedStringKey { "vicu_oauth.copilot.banner_title" }
-        static var copilotUpgradeBannerSubtitle: LocalizedStringKey { "vicu_oauth.copilot.banner_subtitle" }
-        static var copilotUpgradeBannerAction: LocalizedStringKey { "vicu_oauth.copilot.banner_action" }
 
         // Errors & Unsupported Capabilities
         static func reconnectRequiredError(environment: String, locale: Locale = .current) -> String {

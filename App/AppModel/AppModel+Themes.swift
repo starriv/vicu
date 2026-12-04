@@ -1,12 +1,8 @@
 import Foundation
 
 extension AppModel {
-    var canLoadInvestmentThemes: Bool {
-        vicuSession != nil
-    }
-
     func hydrateCachedThemesFromDisk() async {
-        guard let activeContext = activeAccountContext, canLoadInvestmentThemes else {
+        guard let activeContext = activeAccountContext else {
             return
         }
 
@@ -33,7 +29,7 @@ extension AppModel {
 
     @discardableResult
     func fetchInvestmentThemes(forceRefresh: Bool = false) async throws -> [InvestmentTheme] {
-        guard let activeContext = activeAccountContext, canLoadInvestmentThemes else {
+        guard let activeContext = activeAccountContext else {
             return []
         }
 
@@ -92,7 +88,7 @@ extension AppModel {
     }
 
     func hydrateCachedThemeDetailFromDisk(slug: String) async -> InvestmentThemeDetail? {
-        guard let activeContext = activeAccountContext, canLoadInvestmentThemes else {
+        guard let activeContext = activeAccountContext else {
             return nil
         }
 
@@ -124,7 +120,7 @@ extension AppModel {
     @discardableResult
     func fetchInvestmentThemeDetail(slug: String, forceRefresh: Bool = false) async throws -> InvestmentThemeDetail {
         let normalized = slug.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard let activeContext = activeAccountContext, canLoadInvestmentThemes, !normalized.isEmpty else {
+        guard let activeContext = activeAccountContext, !normalized.isEmpty else {
             throw VicuServerError.unauthenticatedSession
         }
 
@@ -282,7 +278,6 @@ extension AppModel {
         inFlightKeyPath: ReferenceWritableKeyPath<AppModel, Task<Value?, Error>?>,
         fetch: @escaping @Sendable (VicuMarketIntelligenceServicing) async throws -> Value?
     ) async {
-        guard canLoadInvestmentThemes else { return }
         if !forceRefresh,
            let updatedAt = self[keyPath: updatedAtKeyPath],
            Date().timeIntervalSince(updatedAt) < Self.marketPulseReuseInterval {
@@ -307,7 +302,7 @@ extension AppModel {
 
         do {
             let fetched = try await task.value
-            guard canLoadInvestmentThemes, marketIntelGeneration == generation else { return }
+            guard marketIntelGeneration == generation else { return }
             if let fetched {
                 self[keyPath: valueKeyPath] = fetched
             }
@@ -315,7 +310,7 @@ extension AppModel {
         } catch where error.isRequestCancellation {
             return
         } catch {
-            if canLoadInvestmentThemes, marketIntelGeneration == generation {
+            if marketIntelGeneration == generation {
                 self[keyPath: updatedAtKeyPath] = Date()
             }
         }
@@ -325,7 +320,6 @@ extension AppModel {
     /// for the slug (the cached one when the server has none yet or is offline).
     @discardableResult
     func fetchCloudThemeBrief(slug: String, forceRefresh: Bool = false) async -> CloudThemeBrief? {
-        guard canLoadInvestmentThemes else { return nil }
         let normalized = slug.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !normalized.isEmpty else { return nil }
         if !forceRefresh, let cached = cloudThemeBriefsBySlug[normalized] {
@@ -385,7 +379,7 @@ extension AppModel {
         onPendingChange: ((Bool) -> Void)? = nil
     ) async {
         let normalized = normalizedStockInsightSymbol(symbol)
-        guard canLoadInvestmentThemes, !normalized.isEmpty else {
+        guard !normalized.isEmpty else {
             onPendingChange?(false)
             return
         }
@@ -436,7 +430,7 @@ extension AppModel {
         symbol normalized: String,
         forceRefresh: Bool
     ) async throws -> StockInsightFetch {
-        guard canLoadInvestmentThemes, !normalized.isEmpty else { return .unavailable }
+        guard !normalized.isEmpty else { return .unavailable }
 
         if !forceRefresh,
            let cached = stockInsightsBySymbol[normalized],
@@ -460,7 +454,6 @@ extension AppModel {
         }
 
         let fetch = try await task.value
-        guard canLoadInvestmentThemes else { return .unavailable }
 
         switch fetch {
         case let .ready(insight, refreshing):

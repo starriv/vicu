@@ -122,7 +122,7 @@ struct AssetDetailView: View {
             showErrorMessage(message)
         }
         .refreshable {
-            let shouldRefreshInsight = store.asset?.assetClass == "us_equity" && app.canLoadInvestmentThemes
+            let shouldRefreshInsight = store.asset?.assetClass == "us_equity"
             async let insightRefresh: StockInsightFetch? = shouldRefreshInsight
                 ? app.fetchStockInsight(symbol: store.symbol, forceRefresh: true)
                 : nil

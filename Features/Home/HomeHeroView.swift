@@ -238,7 +238,10 @@ enum PortfolioChartMode: String, CaseIterable, Identifiable {
 
 enum PortfolioPerformanceSeries {
     static func ratio(for point: NormalizedPortfolioHistoryPoint) -> Double? {
-        if let pct = point.profitLossPercent, pct.isFinite {
+        // The broker rounds a very small move to a zero percent, which would
+        // read "+0.00%" beside a loss; derive it from the amount instead.
+        let roundedAway = point.profitLossPercent == 0 && (point.profitLoss ?? 0) != 0
+        if let pct = point.profitLossPercent, pct.isFinite, !roundedAway {
             return pct
         }
         guard let pl = point.profitLoss, pl.isFinite else {

@@ -47,14 +47,12 @@ struct CloudStockInsight: Equatable, Sendable {
     func snapshot(locale: Locale) -> StockInsightSnapshot {
         let isZh = AppLocale.resolvedIdentifier(for: locale).hasPrefix("zh")
         func pick(_ zh: String, _ en: String) -> String? {
-            let zhText = zh.trimmingCharacters(in: .whitespacesAndNewlines)
-            let enText = en.trimmingCharacters(in: .whitespacesAndNewlines)
-            let text = isZh && !zhText.isEmpty ? zhText : (enText.isEmpty ? zhText : enText)
-            return text.isEmpty ? nil : text
+            MarketPulseText.pick(zh: zh, en: en, isZh: isZh)
         }
         return StockInsightSnapshot(
             symbol: symbol,
-            headline: pick(headlineZh, headlineEn) ?? "",
+            // The card needs a headline, so it alone may show the other language.
+            headline: pick(headlineZh, headlineEn) ?? headlineZh,
             drivers: pick(driversZh, driversEn),
             valuation: pick(valuationZh, valuationEn),
             levels: pick(levelsZh, levelsEn),

@@ -198,14 +198,12 @@ struct MarketTemperatureDetailView: View {
                 } description: {
                     EmptyView()
                 } actions: {
-                    if app.canLoadInvestmentThemes {
-                        Button(L10n.Markets.retry) {
-                            Task {
-                                await app.fetchCloudMarketTemperature(forceRefresh: true)
-                            }
+                    Button(L10n.Markets.retry) {
+                        Task {
+                            await app.fetchCloudMarketTemperature(forceRefresh: true)
                         }
-                        .buttonStyle(.bordered)
                     }
+                    .buttonStyle(.bordered)
                 }
                 .frame(maxWidth: .infinity, minHeight: 280)
             }

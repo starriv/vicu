@@ -19,7 +19,7 @@ struct VicuMarketIntelligenceClient: VicuMarketIntelligenceServicing {
         let response: GetMarketPulseResponseDTO = try await connect.post(
             path: APIPaths.VicuServer.MarketIntelligence.getMarketPulse,
             body: EmptyMarketIntelRequestDTO(),
-            auth: .requiredAppSession
+            auth: .optionalSession
         )
         return response.pulse?.toDomain()
     }
@@ -30,7 +30,7 @@ struct VicuMarketIntelligenceClient: VicuMarketIntelligenceServicing {
         let response: GetThemeBriefResponseDTO = try await connect.post(
             path: APIPaths.VicuServer.MarketIntelligence.getThemeBrief,
             body: GetThemeBriefRequestDTO(slug: normalized),
-            auth: .requiredAppSession
+            auth: .optionalSession
         )
         return response.brief?.toDomain()
     }
@@ -41,7 +41,7 @@ struct VicuMarketIntelligenceClient: VicuMarketIntelligenceServicing {
         let response: GetStockInsightResponseDTO = try await connect.post(
             path: APIPaths.VicuServer.MarketIntelligence.getStockInsight,
             body: GetStockInsightRequestDTO(symbol: normalized),
-            auth: .requiredAppSession
+            auth: .optionalSession
         )
         return response.toDomain(fallbackSymbol: normalized)
     }
@@ -52,7 +52,7 @@ extension VicuMarketIntelligenceClient {
         let response: GetMarketTemperatureResponseDTO = try await connect.post(
             path: APIPaths.VicuServer.MarketIntelligence.getMarketTemperature,
             body: EmptyMarketIntelRequestDTO(),
-            auth: .requiredAppSession
+            auth: .optionalSession
         )
         return response.toDomain()
     }

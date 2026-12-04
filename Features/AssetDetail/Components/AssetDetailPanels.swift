@@ -57,7 +57,7 @@ struct AssetDetailMarketDataContent: View {
 
     /// The server writes insights for US-listed stocks and ETFs only.
     private var isInsightEligible: Bool {
-        store.asset?.assetClass == "us_equity" && app.canLoadInvestmentThemes
+        store.asset?.assetClass == "us_equity"
     }
 
     private var showsInsight: Bool {
