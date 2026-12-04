@@ -4,6 +4,7 @@ protocol VicuMarketIntelligenceServicing: Sendable {
     func fetchMarketPulse() async throws -> CloudMarketPulse?
     func fetchThemeBrief(slug: String) async throws -> CloudThemeBrief?
     func fetchStockInsight(symbol: String) async throws -> StockInsightFetch
+    func fetchMarketTemperature() async throws -> CloudMarketTemperature?
 }
 
 /// Connect-JSON client for `vicu.app.v1.MarketIntelligenceService` (L2 shared AI pulse & theme briefs).
@@ -46,7 +47,19 @@ struct VicuMarketIntelligenceClient: VicuMarketIntelligenceServicing {
     }
 }
 
+extension VicuMarketIntelligenceClient {
+    func fetchMarketTemperature() async throws -> CloudMarketTemperature? {
+        let response: GetMarketTemperatureResponseDTO = try await connect.post(
+            path: APIPaths.VicuServer.MarketIntelligence.getMarketTemperature,
+            body: EmptyMarketIntelRequestDTO(),
+            auth: .requiredAppSession
+        )
+        return response.toDomain()
+    }
+}
+
 struct NoopVicuMarketIntelligenceClient: VicuMarketIntelligenceServicing {
+    func fetchMarketTemperature() async throws -> CloudMarketTemperature? { nil }
     func fetchMarketPulse() async throws -> CloudMarketPulse? { nil }
     func fetchThemeBrief(slug: String) async throws -> CloudThemeBrief? { nil }
     func fetchStockInsight(symbol: String) async throws -> StockInsightFetch { .unavailable }
@@ -179,7 +192,9 @@ struct MarketPulsePointDTO: Decodable, Sendable {
         case "MARKET_PULSE_POINT_TAG_EVENT": .event
         default: nil
         }
-        guard let resolved, !(textEn ?? "").isEmpty || !(textZh ?? "").isEmpty else { return nil }
+        let hasEn = !(textEn ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let hasZh = !(textZh ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        guard let resolved, hasEn || hasZh else { return nil }
         return MarketPulsePoint(tag: resolved, textEn: textEn ?? "", textZh: textZh ?? "")
     }
 }
@@ -613,5 +628,150 @@ struct StockInsightMetricsDTO: Decodable, Sendable {
             netInflow: netInflow,
             largeNetInflow: largeNetInflow
         )
+    }
+}
+
+// MARK: - Market temperature DTOs
+
+/// `GetMarketTemperatureResponse`. Proto3 JSON leaves out zero values, so every
+/// field decodes leniently and a missing number is zero.
+struct GetMarketTemperatureResponseDTO: Decodable, Sendable {
+    let temperature: MarketTemperatureDTO?
+    let history: [MarketTemperaturePointDTO]
+
+    enum CodingKeys: String, CodingKey {
+        case temperature, history
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.temperature = try? c.decode(MarketTemperatureDTO.self, forKey: .temperature)
+        self.history = (try? c.decode([MarketTemperaturePointDTO].self, forKey: .history)) ?? []
+    }
+
+    func toDomain() -> CloudMarketTemperature? {
+        guard let temperature else { return nil }
+        let score = min(max(temperature.score, 0), 100)
+        let level: MarketTemperatureLevel = switch temperature.level {
+        case "MARKET_TEMPERATURE_LEVEL_FREEZING": .freezing
+        case "MARKET_TEMPERATURE_LEVEL_COLD": .cold
+        case "MARKET_TEMPERATURE_LEVEL_MILD": .mild
+        case "MARKET_TEMPERATURE_LEVEL_WARM": .warm
+        case "MARKET_TEMPERATURE_LEVEL_HOT": .hot
+        default: MarketTemperatureLevel(score: score)
+        }
+        let slot: ThemeBriefSlot? = switch temperature.slot {
+        case "THEME_BRIEF_SLOT_PRE_MARKET": .preMarket
+        case "THEME_BRIEF_SLOT_INTRADAY": .intraday
+        case "THEME_BRIEF_SLOT_POST_MARKET": .postMarket
+        default: nil
+        }
+        var seenKinds: Set<MarketTemperatureKind> = []
+        let components = temperature.components
+            .compactMap { $0.toDomain() }
+            .filter { seenKinds.insert($0.kind).inserted }
+
+        var historyByDate: [String: MarketTemperaturePoint] = [:]
+        for point in history {
+            guard let date = VicuProtoJSON.nonEmptyString(point.dateIso) else { continue }
+            historyByDate[date] = MarketTemperaturePoint(dateISO: date, score: min(max(point.score, 0), 100))
+        }
+        let sortedHistory = historyByDate.values.sorted { $0.dateISO < $1.dateISO }
+
+        return CloudMarketTemperature(
+            sessionDateISO: VicuProtoJSON.nonEmptyString(temperature.sessionDateIso),
+            score: score,
+            level: level,
+            previousScore: temperature.previousScore.map { min(max($0, 0), 100) },
+            // A kind this build does not know is skipped, as the API asks.
+            components: components,
+            readingEn: temperature.readingEn,
+            readingZh: temperature.readingZh,
+            slot: slot,
+            generatedAt: VicuProtoJSON.parseTimestamp(temperature.generatedAt),
+            history: sortedHistory
+        )
+    }
+}
+
+struct MarketTemperatureDTO: Decodable, Sendable {
+    let sessionDateIso: String?
+    let score: Int
+    let level: String?
+    let previousScore: Int?
+    let components: [MarketTemperatureComponentDTO]
+    let readingEn: String
+    let readingZh: String
+    let slot: String?
+    let generatedAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case sessionDateIso, score, level, previousScore, components, readingEn, readingZh, slot, generatedAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.sessionDateIso = try? c.decode(String.self, forKey: .sessionDateIso)
+        self.score = (try? c.decode(Int.self, forKey: .score)) ?? 0
+        self.level = try? c.decode(String.self, forKey: .level)
+        self.previousScore = try? c.decode(Int.self, forKey: .previousScore)
+        self.components = (try? c.decode([MarketTemperatureComponentDTO].self, forKey: .components)) ?? []
+        self.readingEn = (try? c.decode(String.self, forKey: .readingEn)) ?? ""
+        self.readingZh = (try? c.decode(String.self, forKey: .readingZh)) ?? ""
+        self.slot = try? c.decode(String.self, forKey: .slot)
+        self.generatedAt = try? c.decode(String.self, forKey: .generatedAt)
+    }
+}
+
+struct MarketTemperatureComponentDTO: Decodable, Sendable {
+    let kind: String?
+    let score: Int
+    let value: Double?
+    let fearSource: String?
+
+    enum CodingKeys: String, CodingKey {
+        case kind, score, value, fearSource
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.kind = try? c.decode(String.self, forKey: .kind)
+        self.score = (try? c.decode(Int.self, forKey: .score)) ?? 0
+        self.value = c.decodeProtoDoubleIfPresent(forKey: .value)
+        self.fearSource = try? c.decode(String.self, forKey: .fearSource)
+    }
+
+    func toDomain() -> MarketTemperatureComponent? {
+        let resolved: MarketTemperatureKind? = switch kind {
+        case "MARKET_TEMPERATURE_KIND_FEAR": .fear
+        case "MARKET_TEMPERATURE_KIND_TREND": .trend
+        case "MARKET_TEMPERATURE_KIND_BREADTH": .breadth
+        case "MARKET_TEMPERATURE_KIND_FLOW": .flow
+        case "MARKET_TEMPERATURE_KIND_OPTIONS": .options
+        case "MARKET_TEMPERATURE_KIND_HAVEN": .haven
+        default: nil
+        }
+        guard let resolved else { return nil }
+        return MarketTemperatureComponent(
+            kind: resolved,
+            score: min(max(score, 0), 100),
+            value: value,
+            usesRealizedVolatility: fearSource == "MARKET_TEMPERATURE_FEAR_SOURCE_REALIZED_VOL"
+        )
+    }
+}
+
+struct MarketTemperaturePointDTO: Decodable, Sendable {
+    let dateIso: String?
+    let score: Int
+
+    enum CodingKeys: String, CodingKey {
+        case dateIso, score
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.dateIso = try? c.decode(String.self, forKey: .dateIso)
+        self.score = (try? c.decode(Int.self, forKey: .score)) ?? 0
     }
 }

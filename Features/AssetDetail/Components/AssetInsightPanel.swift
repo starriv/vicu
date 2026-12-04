@@ -37,13 +37,13 @@ struct AssetInsightPanel: View {
 
             if let snapshot {
                 Button(action: openDetail) {
-                    AssetInsightCard(snapshot: snapshot, showsDisclosure: true, isPlaceholder: false)
+                    AssetInsightCard(snapshot: snapshot, showsDisclosure: true)
                 }
                 .buttonStyle(.plain)
                 .accessibilityElement(children: .combine)
                 .accessibilityHint(Text(L10n.Markets.insightOpenHint))
             } else if isAwaiting {
-                AssetInsightCard(snapshot: .placeholder, showsDisclosure: true, isPlaceholder: true)
+                AssetInsightCard(snapshot: .placeholder, showsDisclosure: false)
                     .redacted(reason: .placeholder)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(L10n.Markets.insightPending))
@@ -61,8 +61,8 @@ struct AssetInsightPanel: View {
 
 private struct AssetInsightCard: View {
     let snapshot: StockInsightSnapshot
+    /// Whether the card opens the full insight; the placeholder does not.
     let showsDisclosure: Bool
-    let isPlaceholder: Bool
 
     private var levels: [StockInsightLevel] { snapshot.metrics.keyLevels() }
 
@@ -86,11 +86,23 @@ private struct AssetInsightCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(snapshot.headline)
-                .font(.headline)
-                .foregroundStyle(.primary)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(snapshot.headline)
+                    .font(.headline)
+                    .foregroundStyle(.primary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                // The whole card opens the full insight; a chevron beside the
+                // headline says so without spending a row on it.
+                if showsDisclosure {
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
+            }
 
             // Figures are laid out as figures; the server's sentence for a
             // section is the fallback when it sent no figures for it.
@@ -114,24 +126,6 @@ private struct AssetInsightCard: View {
                 section(L10n.Markets.insightSectionDrivers) { prose(text) }
             }
 
-            if showsDisclosure {
-                Divider()
-                    .opacity(0.6)
-
-                HStack(spacing: 6) {
-                    Text(L10n.Markets.insightOpenDetails)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(isPlaceholder ? Color.secondary : AppTheme.ColorToken.brandText)
-
-                    Spacer(minLength: 8)
-
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                        .accessibilityHidden(true)
-                }
-                .frame(minHeight: 28)
-            }
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)

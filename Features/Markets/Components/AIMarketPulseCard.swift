@@ -12,10 +12,21 @@ struct AIMarketPulseCard: View {
     let onSelectTheme: (String) -> Void
     let onAskCopilot: () -> Void
     let onOpenDetail: () -> Void
+    /// Resolves a theme slug to the name shown on the theme tiles.
+    var themeName: (String) -> String = { $0 }
 
     @Environment(\.locale) private var locale
 
-    private var points: [MarketPulsePoint] { cloud?.points ?? [] }
+    /// What fits a summary card: at most three points, one per tag. A pulse
+    /// written before the server enforced that may carry more.
+    private var points: [MarketPulsePoint] {
+        var seen: Set<MarketPulsePoint.Tag> = []
+        return Array(
+            (cloud?.points ?? [])
+                .filter { $0.text(locale: locale) != nil && seen.insert($0.tag).inserted }
+                .prefix(3)
+        )
+    }
 
     var body: some View {
         if let cloud, cloud.hasDetail {
@@ -32,10 +43,26 @@ struct AIMarketPulseCard: View {
 
     private func detailedCard(_ cloud: CloudMarketPulse) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                titleLabel
-                Spacer(minLength: 8)
-                ThemeBriefMetaLine(slot: cloud.slot, generatedAt: cloud.generatedAt)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    titleLabel
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    ThemeBriefMetaLine(slot: cloud.slot, generatedAt: cloud.generatedAt)
+                        .lineLimit(1)
+                    // The whole card opens the full pulse; a chevron in the header
+                    // says so without spending a row on it.
+                    headerChevron
+                }
+
+                HStack(alignment: .top, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        titleLabel
+                        ThemeBriefMetaLine(slot: cloud.slot, generatedAt: cloud.generatedAt)
+                    }
+                    Spacer(minLength: 8)
+                    headerChevron
+                }
             }
 
             Text(pulse.summaryText)
@@ -45,25 +72,30 @@ struct AIMarketPulseCard: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             if !points.isEmpty {
-                MarketPulsePointList(points: points)
+                MarketPulsePointList(points: points, lineLimit: 2)
             }
 
-            Divider()
-                .opacity(0.6)
+            let inflow = cloud.inflows?.first
+            let outflow = cloud.outflows?.first
+            if inflow != nil || outflow != nil {
+                Divider()
+                    .opacity(0.6)
 
-            HStack(spacing: 6) {
-                Text(L10n.Markets.pulseOpenDetail)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(AppTheme.ColorToken.brandText)
-
-                Spacer(minLength: 8)
-
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
+                HStack(alignment: .top, spacing: 12) {
+                    if let inflow {
+                        flowColumn(L10n.Markets.pulseTopInflow, inflow)
+                    }
+                    if inflow != nil && outflow != nil {
+                        Divider()
+                            .frame(height: 32)
+                            .opacity(0.6)
+                    }
+                    if let outflow {
+                        flowColumn(L10n.Markets.pulseTopOutflow, outflow)
+                    }
+                }
             }
-            .frame(minHeight: 28)
+
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -72,6 +104,42 @@ struct AIMarketPulseCard: View {
             in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
         )
         .contentShape(RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous))
+    }
+
+    /// The theme taking in or giving up the most capital, with the amount.
+    /// Monochrome: a flow is not a gain or a loss.
+    private func flowColumn(_ label: LocalizedStringKey, _ flow: MarketPulseThemeFlow) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(label)
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+                .lineLimit(1)
+
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(themeName(flow.slug))
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+
+                Spacer(minLength: 4)
+
+                Text(AppFormatter.signedCompactMoney(flow.netInflow))
+                    .font(.footnote.weight(.semibold).monospacedDigit())
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .layoutPriority(1)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var headerChevron: some View {
+        Image(systemName: "chevron.right")
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(.tertiary)
+            .accessibilityHidden(true)
     }
 
     private var titleLabel: some View {
@@ -212,6 +280,8 @@ struct MarketPulsePointList: View {
     @Environment(\.locale) private var locale
 
     let points: [MarketPulsePoint]
+    /// Lines each point may take; nil shows every point in full.
+    var lineLimit: Int? = nil
 
     var body: some View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 10) {
@@ -228,6 +298,7 @@ struct MarketPulsePointList: View {
                             .foregroundStyle(.primary)
                             .multilineTextAlignment(.leading)
                             .lineSpacing(3)
+                            .lineLimit(lineLimit)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }

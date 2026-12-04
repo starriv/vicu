@@ -56,6 +56,7 @@
 		0D100000000000000000010A /* Features/Markets/MarketAICopilotSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D100000000000000000020A /* Features/Markets/MarketAICopilotSheet.swift */; };
 		0D1000000000000000000300 /* Features/Markets/ThemeBriefDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D1000000000000000000301 /* Features/Markets/ThemeBriefDetailView.swift */; };
 		0D1000000000000000000500 /* Features/Markets/MarketPulseDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D1000000000000000000501 /* Features/Markets/MarketPulseDetailView.swift */; };
+		0D1000000000000000000600 /* Features/Markets/MarketTemperatureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D1000000000000000000601 /* Features/Markets/MarketTemperatureView.swift */; };
 		0D1000000000000000000400 /* Models/Markets/StockInsight.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D1000000000000000000401 /* Models/Markets/StockInsight.swift */; };
 		0D1000000000000000000402 /* Features/AssetDetail/Components/AssetInsightPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D1000000000000000000403 /* Features/AssetDetail/Components/AssetInsightPanel.swift */; };
 		0D1000000000000000000404 /* Features/AssetDetail/StockInsightDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D1000000000000000000405 /* Features/AssetDetail/StockInsightDetailView.swift */; };
@@ -344,6 +345,7 @@
 		0D100000000000000000020A /* Features/Markets/MarketAICopilotSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Markets/MarketAICopilotSheet.swift; sourceTree = "<group>"; };
 		0D1000000000000000000301 /* Features/Markets/ThemeBriefDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Markets/ThemeBriefDetailView.swift; sourceTree = "<group>"; };
 		0D1000000000000000000501 /* Features/Markets/MarketPulseDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Markets/MarketPulseDetailView.swift; sourceTree = "<group>"; };
+		0D1000000000000000000601 /* Features/Markets/MarketTemperatureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Markets/MarketTemperatureView.swift; sourceTree = "<group>"; };
 		0D1000000000000000000401 /* Models/Markets/StockInsight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/Markets/StockInsight.swift; sourceTree = "<group>"; };
 		0D1000000000000000000403 /* Features/AssetDetail/Components/AssetInsightPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/AssetDetail/Components/AssetInsightPanel.swift; sourceTree = "<group>"; };
 		0D1000000000000000000405 /* Features/AssetDetail/StockInsightDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/AssetDetail/StockInsightDetailView.swift; sourceTree = "<group>"; };
@@ -681,6 +683,7 @@
 				0D100000000000000000020A /* Features/Markets/MarketAICopilotSheet.swift */,
 				0D1000000000000000000301 /* Features/Markets/ThemeBriefDetailView.swift */,
 				0D1000000000000000000501 /* Features/Markets/MarketPulseDetailView.swift */,
+				0D1000000000000000000601 /* Features/Markets/MarketTemperatureView.swift */,
 				0D1000000000000000000401 /* Models/Markets/StockInsight.swift */,
 				0D1000000000000000000403 /* Features/AssetDetail/Components/AssetInsightPanel.swift */,
 				0D1000000000000000000405 /* Features/AssetDetail/StockInsightDetailView.swift */,
@@ -1122,6 +1125,7 @@
 				0D100000000000000000010A /* Features/Markets/MarketAICopilotSheet.swift in Sources */,
 				0D1000000000000000000300 /* Features/Markets/ThemeBriefDetailView.swift in Sources */,
 				0D1000000000000000000500 /* Features/Markets/MarketPulseDetailView.swift in Sources */,
+				0D1000000000000000000600 /* Features/Markets/MarketTemperatureView.swift in Sources */,
 				0D1000000000000000000400 /* Models/Markets/StockInsight.swift in Sources */,
 				0D1000000000000000000402 /* Features/AssetDetail/Components/AssetInsightPanel.swift in Sources */,
 				0D1000000000000000000404 /* Features/AssetDetail/StockInsightDetailView.swift in Sources */,

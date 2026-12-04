@@ -120,6 +120,8 @@ final class AppModel: AssetDetailServicing {
     var themeDetailsBySlug: [String: InvestmentThemeDetail] = [:]
     var cloudMarketPulse: CloudMarketPulse?
     var cloudMarketPulseUpdatedAt: Date?
+    var cloudMarketTemperature: CloudMarketTemperature?
+    var cloudMarketTemperatureUpdatedAt: Date?
     var cloudThemeBriefsBySlug: [String: CloudThemeBrief] = [:]
     var stockInsightsBySymbol: [String: CloudStockInsight] = [:]
     @ObservationIgnored var stockInsightOrder: [String] = []
@@ -158,6 +160,9 @@ final class AppModel: AssetDetailServicing {
     @ObservationIgnored var inFlightThemesTask: Task<[InvestmentTheme], Error>?
     @ObservationIgnored var inFlightThemeDetailTasks: [String: Task<InvestmentThemeDetail, Error>] = [:]
     @ObservationIgnored var inFlightStockInsightTasks: [String: Task<StockInsightFetch, Error>] = [:]
+    @ObservationIgnored var inFlightMarketPulseTask: Task<CloudMarketPulse?, Error>?
+    @ObservationIgnored var inFlightMarketTemperatureTask: Task<CloudMarketTemperature?, Error>?
+    @ObservationIgnored var marketIntelGeneration = 0
     @ObservationIgnored var inFlightFavoriteSymbolsTask: Task<Void, Never>?
     @ObservationIgnored var inFlightFavoritesWatchlistTask: Task<AlpacaWatchlist, Error>?
     /// Bumped whenever the user mutates favorites so an overlapping refresh

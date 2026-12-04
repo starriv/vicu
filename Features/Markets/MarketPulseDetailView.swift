@@ -90,6 +90,19 @@ struct MarketPulseDetailView: View {
         .refreshable {
             await app.fetchCloudMarketPulse(forceRefresh: true)
         }
+        .task {
+            // The Markets tab stops polling while this screen covers it, so
+            // keep the pulse current from here.
+            while !Task.isCancelled {
+                await app.fetchCloudMarketPulse()
+                let delay = AppModel.nextMarketIntelPollDelay(since: app.cloudMarketPulseUpdatedAt)
+                do {
+                    try await Task.sleep(for: .seconds(delay))
+                } catch {
+                    return
+                }
+            }
+        }
     }
 
     private func header(_ pulse: CloudMarketPulse) -> some View {

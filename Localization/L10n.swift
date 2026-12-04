@@ -1305,8 +1305,26 @@ enum L10n {
         static var pulseLaggard: LocalizedStringKey { "markets.pulse.laggard" }
         static var pulseAskCopilot: LocalizedStringKey { "markets.pulse.ask_copilot" }
         static var pulseOpenHint: LocalizedStringKey { "markets.pulse.open_hint" }
-        static var pulseOpenDetail: LocalizedStringKey { "markets.pulse.open_detail" }
+        static var pulseTopInflow: LocalizedStringKey { "markets.pulse.top_inflow" }
+        static var pulseTopOutflow: LocalizedStringKey { "markets.pulse.top_outflow" }
         static var pulseUnavailable: LocalizedStringKey { "markets.pulse.unavailable" }
+        static var temperatureTitle: LocalizedStringKey { "markets.temperature.title" }
+        static var temperatureOpenHint: LocalizedStringKey { "markets.temperature.open_hint" }
+        static var temperatureUnavailable: LocalizedStringKey { "markets.temperature.unavailable" }
+        static var temperatureScaleNote: LocalizedStringKey { "markets.temperature.scale_note" }
+        static var temperatureSectionDimensions: LocalizedStringKey { "markets.temperature.section_dimensions" }
+        static var temperatureSectionHistory: LocalizedStringKey { "markets.temperature.section_history" }
+        static var temperatureLevelFreezing: LocalizedStringKey { "markets.temperature.level_freezing" }
+        static var temperatureLevelCold: LocalizedStringKey { "markets.temperature.level_cold" }
+        static var temperatureLevelMild: LocalizedStringKey { "markets.temperature.level_mild" }
+        static var temperatureLevelWarm: LocalizedStringKey { "markets.temperature.level_warm" }
+        static var temperatureLevelHot: LocalizedStringKey { "markets.temperature.level_hot" }
+        static var temperatureKindFear: LocalizedStringKey { "markets.temperature.kind_fear" }
+        static var temperatureKindTrend: LocalizedStringKey { "markets.temperature.kind_trend" }
+        static var temperatureKindBreadth: LocalizedStringKey { "markets.temperature.kind_breadth" }
+        static var temperatureKindFlow: LocalizedStringKey { "markets.temperature.kind_flow" }
+        static var temperatureKindOptions: LocalizedStringKey { "markets.temperature.kind_options" }
+        static var temperatureKindHaven: LocalizedStringKey { "markets.temperature.kind_haven" }
         static var pulseTagIndex: LocalizedStringKey { "markets.pulse.tag_index" }
         static var pulseTagFlow: LocalizedStringKey { "markets.pulse.tag_flow" }
         static var pulseTagThemes: LocalizedStringKey { "markets.pulse.tag_themes" }
@@ -1356,7 +1374,6 @@ enum L10n {
         static var insightTitle: LocalizedStringKey { "markets.insight.title" }
         static var insightPending: LocalizedStringKey { "markets.insight.pending" }
         static var insightUnavailable: LocalizedStringKey { "markets.insight.unavailable" }
-        static var insightOpenDetails: LocalizedStringKey { "markets.insight.open_details" }
         static var insightOpenHint: LocalizedStringKey { "markets.insight.open_hint" }
         static var insightSectionDrivers: LocalizedStringKey { "markets.insight.section_drivers" }
         static var insightSectionValuation: LocalizedStringKey { "markets.insight.section_valuation" }

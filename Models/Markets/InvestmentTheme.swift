@@ -581,3 +581,72 @@ struct MarketPulseNews: Codable, Equatable, Hashable, Sendable {
         MarketPulseText.pick(zh: whyZh, en: whyEn, isZh: AppLocale.resolvedIdentifier(for: locale).hasPrefix("zh"))
     }
 }
+
+// MARK: - Market temperature
+
+/// The fifth of the 0 to 100 scale a temperature falls in.
+enum MarketTemperatureLevel: String, Codable, Equatable, Sendable {
+    case freezing, cold, mild, warm, hot
+
+    init(score: Int) {
+        switch score {
+        case ..<20: self = .freezing
+        case ..<40: self = .cold
+        case ..<60: self = .mild
+        case ..<80: self = .warm
+        default: self = .hot
+        }
+    }
+}
+
+/// One dimension of the market temperature.
+enum MarketTemperatureKind: String, Codable, Equatable, Sendable {
+    case fear, trend, breadth, flow, options, haven
+}
+
+struct MarketTemperatureComponent: Codable, Equatable, Sendable, Identifiable {
+    let kind: MarketTemperatureKind
+    /// 0 (coldest) to 100 (hottest), on the same scale as the temperature.
+    let score: Int
+    /// The headline figure behind the score; its unit depends on `kind`.
+    let value: Double?
+    /// For `.fear`: the S&P 500's realized volatility stood in for the VIX.
+    let usesRealizedVolatility: Bool
+
+    var id: MarketTemperatureKind { kind }
+}
+
+struct MarketTemperaturePoint: Codable, Equatable, Sendable, Identifiable {
+    /// Trading date in YYYY-MM-DD (America/New_York).
+    let dateISO: String
+    let score: Int
+
+    var id: String { dateISO }
+}
+
+/// The server's reading of risk appetite in the US market: 0 is the coldest
+/// (fear dominates), 100 the hottest. The score is arithmetic over the
+/// components; only the reading text is written by a model.
+struct CloudMarketTemperature: Codable, Equatable, Sendable {
+    let sessionDateISO: String?
+    let score: Int
+    let level: MarketTemperatureLevel
+    let previousScore: Int?
+    let components: [MarketTemperatureComponent]
+    let readingEn: String
+    let readingZh: String
+    let slot: ThemeBriefSlot?
+    let generatedAt: Date?
+    /// Closing score per trading day, oldest first; the last entry is the
+    /// session of this reading. Empty until history has accrued.
+    let history: [MarketTemperaturePoint]
+
+    /// Empty when the server published the score without a reading.
+    func localizedReading(locale: Locale) -> String {
+        MarketPulseText.pick(
+            zh: readingZh,
+            en: readingEn,
+            isZh: AppLocale.resolvedIdentifier(for: locale).hasPrefix("zh")
+        ) ?? ""
+    }
+}

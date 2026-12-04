@@ -207,8 +207,13 @@ extension AppModel {
     }
 
     func resetInvestmentThemesState() {
+        marketIntelGeneration += 1
         inFlightThemesTask?.cancel()
         inFlightThemesTask = nil
+        inFlightMarketPulseTask?.cancel()
+        inFlightMarketPulseTask = nil
+        inFlightMarketTemperatureTask?.cancel()
+        inFlightMarketTemperatureTask = nil
         for task in inFlightThemeDetailTasks.values {
             task.cancel()
         }
@@ -225,6 +230,8 @@ extension AppModel {
         themeDetailsBySlug = [:]
         cloudMarketPulse = nil
         cloudMarketPulseUpdatedAt = nil
+        cloudMarketTemperature = nil
+        cloudMarketTemperatureUpdatedAt = nil
         cloudThemeBriefsBySlug = [:]
         stockInsightsBySymbol = [:]
         stockInsightOrder = []
@@ -232,21 +239,85 @@ extension AppModel {
         stockInsightRefreshingSymbols = []
     }
 
+    /// How long a fetched pulse is reused before the server is asked again.
+    /// The server rewrites it every ten minutes in session, so two minutes
+    /// keeps a visible pulse close behind without a request on every poll.
+    static let marketPulseReuseInterval: TimeInterval = 120
+
+    static func nextMarketIntelPollDelay(since updatedAt: Date?, now: Date = Date()) -> TimeInterval {
+        guard let updatedAt else { return marketPulseReuseInterval }
+        let elapsed = max(0, now.timeIntervalSince(updatedAt))
+        return max(1, marketPulseReuseInterval - elapsed)
+    }
+
     func fetchCloudMarketPulse(forceRefresh: Bool = false) async {
+        await fetchCoalescedMarketIntel(
+            forceRefresh: forceRefresh,
+            valueKeyPath: \.cloudMarketPulse,
+            updatedAtKeyPath: \.cloudMarketPulseUpdatedAt,
+            inFlightKeyPath: \.inFlightMarketPulseTask
+        ) { service in
+            try await service.fetchMarketPulse()
+        }
+    }
+
+    /// Fetches the market temperature, which the server recomputes on the
+    /// pulse's schedule, so it shares the pulse's reuse interval. The last
+    /// reading is kept when the server has none or is offline.
+    func fetchCloudMarketTemperature(forceRefresh: Bool = false) async {
+        await fetchCoalescedMarketIntel(
+            forceRefresh: forceRefresh,
+            valueKeyPath: \.cloudMarketTemperature,
+            updatedAtKeyPath: \.cloudMarketTemperatureUpdatedAt,
+            inFlightKeyPath: \.inFlightMarketTemperatureTask
+        ) { service in
+            try await service.fetchMarketTemperature()
+        }
+    }
+
+    private func fetchCoalescedMarketIntel<Value: Sendable>(
+        forceRefresh: Bool,
+        valueKeyPath: ReferenceWritableKeyPath<AppModel, Value?>,
+        updatedAtKeyPath: ReferenceWritableKeyPath<AppModel, Date?>,
+        inFlightKeyPath: ReferenceWritableKeyPath<AppModel, Task<Value?, Error>?>,
+        fetch: @escaping @Sendable (VicuMarketIntelligenceServicing) async throws -> Value?
+    ) async {
         guard canLoadInvestmentThemes else { return }
         if !forceRefresh,
-           let updatedAt = cloudMarketPulseUpdatedAt,
-           Date().timeIntervalSince(updatedAt) < 120 {
+           let updatedAt = self[keyPath: updatedAtKeyPath],
+           Date().timeIntervalSince(updatedAt) < Self.marketPulseReuseInterval {
             return
         }
-        do {
-            let fetched = try await services.vicuMarketIntelligence.fetchMarketPulse()
-            if let fetched {
-                cloudMarketPulse = fetched
-                cloudMarketPulseUpdatedAt = Date()
+        if let inFlight = self[keyPath: inFlightKeyPath] {
+            _ = try? await inFlight.value
+            return
+        }
+
+        let generation = marketIntelGeneration
+        let marketIntel = services.vicuMarketIntelligence
+        let task = Task<Value?, Error> {
+            try await fetch(marketIntel)
+        }
+        self[keyPath: inFlightKeyPath] = task
+        defer {
+            if marketIntelGeneration == generation {
+                self[keyPath: inFlightKeyPath] = nil
             }
+        }
+
+        do {
+            let fetched = try await task.value
+            guard canLoadInvestmentThemes, marketIntelGeneration == generation else { return }
+            if let fetched {
+                self[keyPath: valueKeyPath] = fetched
+            }
+            self[keyPath: updatedAtKeyPath] = Date()
+        } catch where error.isRequestCancellation {
+            return
         } catch {
-            // Silently fall back to L1 local intelligence when L2 is not yet populated or offline.
+            if canLoadInvestmentThemes, marketIntelGeneration == generation {
+                self[keyPath: updatedAtKeyPath] = Date()
+            }
         }
     }
 

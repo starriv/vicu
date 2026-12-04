@@ -4,6 +4,152 @@ import Testing
 
 struct InvestmentThemesTests {
     @Test
+    func marketTemperatureDecodesProtoJSONAndSkipsUnknownKinds() throws {
+        // Proto3 JSON leaves out zero values: the flow score of 0 is absent.
+        let json = """
+        {
+          "temperature": {
+            "sessionDateIso": "2026-12-04",
+            "score": 68,
+            "level": "MARKET_TEMPERATURE_LEVEL_WARM",
+            "previousScore": 61,
+            "components": [
+              {"kind": "MARKET_TEMPERATURE_KIND_FEAR", "score": 74, "value": 15.82, "fearSource": "MARKET_TEMPERATURE_FEAR_SOURCE_VIX"},
+              {"kind": "MARKET_TEMPERATURE_KIND_FLOW", "value": -3.2},
+              {"kind": "MARKET_TEMPERATURE_KIND_FROM_THE_FUTURE", "score": 90}
+            ],
+            "readingZh": "波动率处于低位，温度偏热。",
+            "slot": "THEME_BRIEF_SLOT_INTRADAY",
+            "generatedAt": "2026-12-04T15:40:00Z"
+          },
+          "history": [{"dateIso": "2026-12-03", "score": 61}, {"dateIso": "2026-12-04", "score": 68}]
+        }
+        """
+        let temperature = try #require(
+            try JSONDecoder().decode(GetMarketTemperatureResponseDTO.self, from: Data(json.utf8)).toDomain()
+        )
+        #expect(temperature.score == 68)
+        #expect(temperature.level == .warm)
+        #expect(temperature.previousScore == 61)
+        #expect(temperature.slot == .intraday)
+        #expect(temperature.generatedAt != nil)
+        #expect(temperature.components.map(\.kind) == [.fear, .flow])
+        #expect(temperature.components[0].usesRealizedVolatility == false)
+        #expect(temperature.components[1].score == 0)
+        #expect(temperature.components[1].value == -3.2)
+        #expect(temperature.history.map(\.score) == [61, 68])
+        // The English reading is missing, so every locale gets the Chinese one.
+        #expect(temperature.localizedReading(locale: Locale(identifier: "en")) == "波动率处于低位，温度偏热。")
+
+        // No reading yet: the server answers with an empty object.
+        let empty = try JSONDecoder().decode(GetMarketTemperatureResponseDTO.self, from: Data("{}".utf8))
+        #expect(empty.toDomain() == nil)
+        // A level this build does not know falls back to the score's band.
+        #expect(MarketTemperatureLevel(score: 19) == .freezing)
+        #expect(MarketTemperatureLevel(score: 80) == .hot)
+    }
+
+    @Test
+    func marketTemperatureClampsScoresDeduplicatesAndDropsNonFiniteValues() throws {
+        let json = """
+        {
+          "temperature": {
+            "score": 140,
+            "previousScore": -12,
+            "components": [
+              {"kind": "MARKET_TEMPERATURE_KIND_FEAR", "score": 74, "value": "15.82"},
+              {"kind": "MARKET_TEMPERATURE_KIND_FEAR", "score": 10, "value": 99.0},
+              {"kind": "MARKET_TEMPERATURE_KIND_TREND", "score": 55, "value": "NaN"},
+              {"kind": "MARKET_TEMPERATURE_KIND_FLOW", "score": 42, "value": "Infinity"}
+            ]
+          },
+          "history": [
+            {"dateIso": "2026-12-04", "score": 120},
+            {"dateIso": "2026-12-02", "score": -5},
+            {"dateIso": "2026-12-04", "score": 72}
+          ]
+        }
+        """
+        let temperature = try #require(
+            try JSONDecoder().decode(GetMarketTemperatureResponseDTO.self, from: Data(json.utf8)).toDomain()
+        )
+        #expect(temperature.score == 100)
+        #expect(temperature.previousScore == 0)
+        #expect(temperature.components.map(\.kind) == [.fear, .trend, .flow])
+        #expect(temperature.components[0].score == 74)
+        #expect(temperature.components[0].value == 15.82)
+        #expect(temperature.components[1].value == nil)
+        #expect(temperature.components[2].value == nil)
+        #expect(temperature.history.map(\.dateISO) == ["2026-12-02", "2026-12-04"])
+        #expect(temperature.history.map(\.score) == [0, 72])
+
+        let whitespacePointJSON = """
+        {"tag":"MARKET_PULSE_POINT_TAG_NEWS","textEn":"   ","textZh":"\\n\\t"}
+        """
+        let decodedPoint = try JSONDecoder()
+            .decode(MarketPulsePointDTO.self, from: Data(whitespacePointJSON.utf8))
+            .toDomain()
+        #expect(decodedPoint == nil)
+    }
+
+    @Test
+    func marketTemperatureComponentFigureFormatsAllKindsAndNormalizesNegativeZero() {
+        let en = Locale(identifier: "en")
+        let zh = Locale(identifier: "zh-Hans")
+
+        let vix = MarketTemperatureComponent(kind: .fear, score: 70, value: 15.82, usesRealizedVolatility: false)
+        #expect(vix.figure(locale: en) == "VIX 15.82")
+
+        let realizedVol = MarketTemperatureComponent(kind: .fear, score: 50, value: 18.4, usesRealizedVolatility: true)
+        #expect(realizedVol.figure(locale: en) == "S&P 500 realized volatility 18.40%")
+        #expect(realizedVol.figure(locale: zh) == "标普 500 已实现波动率 18.40%")
+
+        let trendNegZero = MarketTemperatureComponent(kind: .trend, score: 50, value: -0.001, usesRealizedVolatility: false)
+        let trendText = trendNegZero.figure(locale: en)
+        #expect(trendText == "S&P 500 is +0.00% from its 125-day average")
+        #expect(trendText?.contains("-0.00") == false)
+
+        let breadthNegZero = MarketTemperatureComponent(kind: .breadth, score: 50, value: -0.0, usesRealizedVolatility: false)
+        #expect(breadthNegZero.figure(locale: en) == "0.0% of large caps are up on the session")
+
+        let flow = MarketTemperatureComponent(kind: .flow, score: 65, value: 1.25, usesRealizedVolatility: false)
+        #expect(flow.figure(locale: en) == "Net capital flow is +1.25% of turnover")
+
+        let options = MarketTemperatureComponent(kind: .options, score: 60, value: 0.78, usesRealizedVolatility: false)
+        #expect(options.figure(locale: en) == "Put/call volume ratio 0.78")
+
+        let haven = MarketTemperatureComponent(kind: .haven, score: 62, value: 2.34, usesRealizedVolatility: false)
+        #expect(haven.figure(locale: en) == "Stocks +2.34 percentage points against long Treasuries over 20 sessions")
+        #expect(haven.figure(locale: zh) == "近 20 日股票较长期美债 +2.34 个百分点")
+
+        let nonFinite = MarketTemperatureComponent(kind: .trend, score: 50, value: .nan, usesRealizedVolatility: false)
+        #expect(nonFinite.figure(locale: en) == nil)
+    }
+
+    @Test
+    func marketTemperatureHistoryDateParsingPreservesCalendarDayAcrossTimeZones() throws {
+        let points = [
+            MarketTemperaturePoint(dateISO: "2026-12-04", score: 68),
+            MarketTemperaturePoint(dateISO: "2026-12-03", score: 61),
+            MarketTemperaturePoint(dateISO: "2026-12-04", score: 70),
+            MarketTemperaturePoint(dateISO: "not-a-date", score: 50),
+            MarketTemperaturePoint(dateISO: "2026-02-30", score: 50)
+        ]
+
+        for tzID in ["America/Los_Angeles", "America/New_York", "Asia/Shanghai"] {
+            let tz = try #require(TimeZone(identifier: tzID))
+            let series = MarketTemperatureHistoryChart.resolvedSeries(from: points, timeZone: tz)
+            #expect(series.count == 2)
+            #expect(series.map(\.score) == [61, 70])
+
+            var format = Date.FormatStyle.dateTime.month(.abbreviated).day().locale(Locale(identifier: "en_US"))
+            format.timeZone = tz
+            #expect(series[0].date.formatted(format) == "Dec 3")
+            #expect(series[1].date.formatted(format) == "Dec 4")
+        }
+    }
+
+    @Test
     func decodesListThemesConnectJSONResponse() throws {
         let json = """
         {
@@ -610,6 +756,116 @@ struct InvestmentThemesTests {
         #expect(app.stockInsight(for: "NVDA") == nil)
         #expect(!app.isStockInsightRefreshing(for: "NVDA"))
     }
+
+    @Test @MainActor
+    func appModelMarketTemperatureRespectsReuseIntervalAndCancelsOnReset() async {
+        let sample = CloudMarketTemperature(
+            sessionDateISO: "2026-12-04",
+            score: 68,
+            level: .warm,
+            previousScore: 61,
+            components: [],
+            readingEn: "Risk appetite is warm.",
+            readingZh: "风险偏好偏热。",
+            slot: .intraday,
+            generatedAt: nil,
+            history: []
+        )
+        let spy = TemperatureServiceSpy(result: sample)
+        let services = AppServices(
+            alpaca: AlpacaClient(),
+            vicuMarketIntelligence: spy,
+            credentialStore: KeychainCredentialStore(),
+            configurationStore: MemoryAppConfigurationStore(),
+            pageCache: MemoryPageCacheStore()
+        )
+        let app = AppModel(services: services)
+        let now = Date()
+        app.vicuSession = VicuSession(
+            accessToken: "at",
+            accessExpiresAt: now.addingTimeInterval(600),
+            refreshToken: "rt",
+            refreshExpiresAt: now.addingTimeInterval(3600),
+            userID: "user-1",
+            displayName: "Trader",
+            identities: []
+        )
+
+        // Reuse window skips non-forced fetches, while forceRefresh bypasses it.
+        await app.fetchCloudMarketTemperature()
+        await app.fetchCloudMarketTemperature()
+        #expect(await spy.fetchCount() == 1)
+        #expect(app.cloudMarketTemperature == sample)
+
+        await app.fetchCloudMarketTemperature(forceRefresh: true)
+        #expect(await spy.fetchCount() == 2)
+
+        // Poll delay tracks remaining time inside the reuse window.
+        #expect(AppModel.nextMarketIntelPollDelay(since: nil, now: now) == AppModel.marketPulseReuseInterval)
+        #expect(AppModel.nextMarketIntelPollDelay(since: now.addingTimeInterval(-90), now: now) == 30)
+        #expect(AppModel.nextMarketIntelPollDelay(since: now.addingTimeInterval(-150), now: now) == 1)
+
+        // An in-flight fetch that resolves after resetInvestmentThemesState() must not write back.
+        await spy.setGateEnabled(true)
+        let task = Task { @MainActor in
+            await app.fetchCloudMarketTemperature(forceRefresh: true)
+        }
+        await spy.waitForRequestStart()
+        app.resetInvestmentThemesState()
+        #expect(app.cloudMarketTemperature == nil)
+        await spy.releaseGate()
+        await task.value
+        #expect(app.cloudMarketTemperature == nil)
+    }
+}
+
+private actor TemperatureServiceSpy: VicuMarketIntelligenceServicing {
+    private let result: CloudMarketTemperature?
+    private var count = 0
+    private var gateEnabled = false
+    private var startedContinuation: CheckedContinuation<Void, Never>?
+    private var releaseContinuation: CheckedContinuation<Void, Never>?
+    private var hasStarted = false
+
+    init(result: CloudMarketTemperature?) {
+        self.result = result
+    }
+
+    func fetchCount() -> Int { count }
+
+    func setGateEnabled(_ enabled: Bool) {
+        gateEnabled = enabled
+        hasStarted = false
+    }
+
+    func waitForRequestStart() async {
+        if hasStarted { return }
+        await withCheckedContinuation { continuation in
+            startedContinuation = continuation
+        }
+    }
+
+    func releaseGate() {
+        releaseContinuation?.resume()
+        releaseContinuation = nil
+    }
+
+    func fetchMarketPulse() async throws -> CloudMarketPulse? { nil }
+    func fetchThemeBrief(slug: String) async throws -> CloudThemeBrief? { nil }
+    func fetchStockInsight(symbol: String) async throws -> StockInsightFetch { .unavailable }
+
+    func fetchMarketTemperature() async throws -> CloudMarketTemperature? {
+        count += 1
+        if gateEnabled {
+            hasStarted = true
+            startedContinuation?.resume()
+            startedContinuation = nil
+            await withCheckedContinuation { continuation in
+                releaseContinuation = continuation
+            }
+        }
+        return result
+    }
 }
 
 private struct StubMarketIntelligenceService: VicuMarketIntelligenceServicing {
@@ -618,6 +874,7 @@ private struct StubMarketIntelligenceService: VicuMarketIntelligenceServicing {
     func fetchMarketPulse() async throws -> CloudMarketPulse? { nil }
     func fetchThemeBrief(slug: String) async throws -> CloudThemeBrief? { nil }
     func fetchStockInsight(symbol: String) async throws -> StockInsightFetch { stockInsightResult }
+    func fetchMarketTemperature() async throws -> CloudMarketTemperature? { nil }
 }
 
 private extension ThemeQuoteSummary {

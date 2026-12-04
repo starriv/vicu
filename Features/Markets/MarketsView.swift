@@ -14,6 +14,7 @@ struct MarketsView: View {
     @State private var isThemesDirectoryPresented = false
     @State private var copilotLaunch: MarketCopilotLaunchRequest?
     @State private var isPulseDetailPresented = false
+    @State private var isTemperatureDetailPresented = false
 
     private var overview: MarketOverview? {
         app.cachedMarketOverview
@@ -189,6 +190,9 @@ struct MarketsView: View {
                 }
             )
         }
+        .navigationDestination(isPresented: $isTemperatureDetailPresented) {
+            MarketTemperatureDetailView()
+        }
         .sheet(item: $copilotLaunch) { launch in
             MarketAICopilotSheet(
                 overview: overview,
@@ -300,6 +304,12 @@ struct MarketsView: View {
                 )
             }
 
+            if let temperature = app.cloudMarketTemperature {
+                MarketTemperatureCard(temperature: temperature) {
+                    isTemperatureDetailPresented = true
+                }
+            }
+
             AIMarketPulseCard(
                 pulse: pulseSnapshot,
                 cloud: app.cloudMarketPulse,
@@ -312,6 +322,9 @@ struct MarketsView: View {
                 },
                 onOpenDetail: {
                     isPulseDetailPresented = true
+                },
+                themeName: { slug in
+                    app.investmentThemes.first(where: { $0.slug == slug })?.localizedName(locale: app.preferredLocale) ?? slug
                 }
             )
 
@@ -437,9 +450,10 @@ struct MarketsView: View {
         async let overviewTask: Void = loadMarketData(forceRefresh: forceRefresh)
         async let themesTask: Void = loadInvestmentThemes(forceRefresh: forceRefresh)
         async let pulseTask: Void = app.fetchCloudMarketPulse(forceRefresh: forceRefresh)
+        async let temperatureTask: Void = app.fetchCloudMarketTemperature(forceRefresh: forceRefresh)
         async let favoritesTask: Void = app.refreshFavoriteMarketSymbols(forceReload: forceRefresh)
         async let searchRefreshTask: Void = refreshSearchIfNeeded(forceRefresh: forceRefresh)
-        _ = await (overviewTask, themesTask, pulseTask, favoritesTask, searchRefreshTask)
+        _ = await (overviewTask, themesTask, pulseTask, temperatureTask, favoritesTask, searchRefreshTask)
     }
 
     private func loadInvestmentThemes(forceRefresh: Bool) async {
@@ -503,7 +517,13 @@ struct MarketsView: View {
             guard !Task.isCancelled else {
                 return
             }
-            await loadInvestmentThemes(forceRefresh: true)
+            // The server rewrites the pulse every ten minutes in session. This
+            // asks on every pass and the app model spaces the requests out, so
+            // a pulse on screen is never more than a couple of minutes behind.
+            async let themesTask: Void = loadInvestmentThemes(forceRefresh: true)
+            async let pulseTask: Void = app.fetchCloudMarketPulse()
+            async let temperatureTask: Void = app.fetchCloudMarketTemperature()
+            _ = await (themesTask, pulseTask, temperatureTask)
         }
     }
 
