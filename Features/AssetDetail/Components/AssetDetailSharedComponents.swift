@@ -33,18 +33,24 @@ struct AssetPriceChangeLine: View {
 }
 
 struct AssetDetailSection<Content: View>: View {
-    let title: String
+    let title: Text
     let content: Content
 
     init(title: String, @ViewBuilder content: () -> Content) {
-        self.title = title
+        self.title = Text(title)
+        self.content = content()
+    }
+
+    init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) {
+        self.title = Text(title)
         self.content = content()
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(title)
+            title
                 .font(.title3.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
 
             content
         }

@@ -13,6 +13,7 @@ struct MarketsView: View {
     @State private var selectedThemeDestination: ThemeNavigationDestination?
     @State private var isThemesDirectoryPresented = false
     @State private var copilotLaunch: MarketCopilotLaunchRequest?
+    @State private var isPulseDetailPresented = false
 
     private var overview: MarketOverview? {
         app.cachedMarketOverview
@@ -181,6 +182,13 @@ struct MarketsView: View {
         .navigationDestination(isPresented: $isThemesDirectoryPresented) {
             ThemesDirectoryView()
         }
+        .navigationDestination(isPresented: $isPulseDetailPresented) {
+            MarketPulseDetailView(
+                onAskCopilot: {
+                    copilotLaunch = MarketCopilotLaunchRequest(initialPrompt: nil)
+                }
+            )
+        }
         .sheet(item: $copilotLaunch) { launch in
             MarketAICopilotSheet(
                 overview: overview,
@@ -294,12 +302,16 @@ struct MarketsView: View {
 
             AIMarketPulseCard(
                 pulse: pulseSnapshot,
+                cloud: app.cloudMarketPulse,
                 updatedAt: app.investmentThemesUpdatedAt ?? app.cachedMarketOverviewAt,
                 onSelectTheme: { slug in
                     openTheme(slug: slug)
                 },
                 onAskCopilot: {
                     copilotLaunch = MarketCopilotLaunchRequest(initialPrompt: nil)
+                },
+                onOpenDetail: {
+                    isPulseDetailPresented = true
                 }
             )
 

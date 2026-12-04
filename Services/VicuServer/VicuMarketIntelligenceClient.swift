@@ -79,8 +79,21 @@ struct CloudMarketPulseDTO: Decodable, Sendable {
     let suggestedPromptsEn: [String]
     let suggestedPromptsZh: [String]
     let generatedAt: String?
+    let slot: String?
+    let headlineEn: String?
+    let headlineZh: String?
+    let points: [MarketPulsePointDTO]
+    let indices: [MarketPulseIndexDTO]
+    let inflows: [MarketPulseThemeFlowDTO]
+    let outflows: [MarketPulseThemeFlowDTO]
+    let leaders: [MarketPulseThemeNoteDTO]
+    let laggards: [MarketPulseThemeNoteDTO]
+    let news: [MarketPulseNewsDTO]
+    let watchEn: [String]
+    let watchZh: [String]
 
     enum CodingKeys: String, CodingKey {
+        case slot, headlineEn, headlineZh, points, indices, inflows, outflows, leaders, laggards, news, watchEn, watchZh
         case sessionDateIso
         case risingThemes
         case totalThemes
@@ -105,10 +118,28 @@ struct CloudMarketPulseDTO: Decodable, Sendable {
         self.suggestedPromptsEn = (try? c.decode([String].self, forKey: .suggestedPromptsEn)) ?? []
         self.suggestedPromptsZh = (try? c.decode([String].self, forKey: .suggestedPromptsZh)) ?? []
         self.generatedAt = try? c.decode(String.self, forKey: .generatedAt)
+        self.slot = try? c.decode(String.self, forKey: .slot)
+        self.headlineEn = try? c.decode(String.self, forKey: .headlineEn)
+        self.headlineZh = try? c.decode(String.self, forKey: .headlineZh)
+        self.points = (try? c.decode([MarketPulsePointDTO].self, forKey: .points)) ?? []
+        self.indices = (try? c.decode([MarketPulseIndexDTO].self, forKey: .indices)) ?? []
+        self.inflows = (try? c.decode([MarketPulseThemeFlowDTO].self, forKey: .inflows)) ?? []
+        self.outflows = (try? c.decode([MarketPulseThemeFlowDTO].self, forKey: .outflows)) ?? []
+        self.leaders = (try? c.decode([MarketPulseThemeNoteDTO].self, forKey: .leaders)) ?? []
+        self.laggards = (try? c.decode([MarketPulseThemeNoteDTO].self, forKey: .laggards)) ?? []
+        self.news = (try? c.decode([MarketPulseNewsDTO].self, forKey: .news)) ?? []
+        self.watchEn = (try? c.decode([String].self, forKey: .watchEn)) ?? []
+        self.watchZh = (try? c.decode([String].self, forKey: .watchZh)) ?? []
     }
 
     func toDomain() -> CloudMarketPulse {
-        CloudMarketPulse(
+        let resolvedSlot: ThemeBriefSlot? = switch slot {
+        case "THEME_BRIEF_SLOT_PRE_MARKET": .preMarket
+        case "THEME_BRIEF_SLOT_INTRADAY": .intraday
+        case "THEME_BRIEF_SLOT_POST_MARKET": .postMarket
+        default: nil
+        }
+        return CloudMarketPulse(
             sessionDateISO: sessionDateIso,
             risingThemes: risingThemes,
             totalThemes: totalThemes,
@@ -118,8 +149,90 @@ struct CloudMarketPulseDTO: Decodable, Sendable {
             laggingSlug: laggingSlug,
             suggestedPromptsEn: suggestedPromptsEn,
             suggestedPromptsZh: suggestedPromptsZh,
-            generatedAt: VicuProtoJSON.parseTimestamp(generatedAt)
+            generatedAt: VicuProtoJSON.parseTimestamp(generatedAt),
+            slot: resolvedSlot,
+            points: points.compactMap { $0.toDomain() },
+            indices: indices.compactMap { $0.toDomain() },
+            inflows: inflows.compactMap { $0.toDomain() },
+            outflows: outflows.compactMap { $0.toDomain() },
+            leaders: leaders.compactMap { $0.toDomain() },
+            laggards: laggards.compactMap { $0.toDomain() },
+            news: news.compactMap { $0.toDomain() },
+            watchEn: watchEn,
+            watchZh: watchZh
         )
+    }
+}
+
+struct MarketPulsePointDTO: Decodable, Sendable {
+    let tag: String?
+    let textEn: String?
+    let textZh: String?
+
+    /// Nil for a tag this app version does not know or a point without text.
+    func toDomain() -> MarketPulsePoint? {
+        let resolved: MarketPulsePoint.Tag? = switch tag {
+        case "MARKET_PULSE_POINT_TAG_INDEX": .index
+        case "MARKET_PULSE_POINT_TAG_FLOW": .flow
+        case "MARKET_PULSE_POINT_TAG_THEMES": .themes
+        case "MARKET_PULSE_POINT_TAG_NEWS": .news
+        case "MARKET_PULSE_POINT_TAG_EVENT": .event
+        default: nil
+        }
+        guard let resolved, !(textEn ?? "").isEmpty || !(textZh ?? "").isEmpty else { return nil }
+        return MarketPulsePoint(tag: resolved, textEn: textEn ?? "", textZh: textZh ?? "")
+    }
+}
+
+struct MarketPulseIndexDTO: Decodable, Sendable {
+    let symbol: String?
+    let changePercent: Double?
+    let vsMa20Percent: Double?
+    let netInflow: Double?
+    let largeNetInflow: Double?
+
+    func toDomain() -> MarketPulseIndex? {
+        guard let symbol, !symbol.isEmpty else { return nil }
+        return MarketPulseIndex(
+            symbol: symbol,
+            changePercent: changePercent,
+            vsMA20Percent: vsMa20Percent,
+            netInflow: netInflow,
+            largeNetInflow: largeNetInflow
+        )
+    }
+}
+
+struct MarketPulseThemeFlowDTO: Decodable, Sendable {
+    let slug: String?
+    let netInflow: Double?
+
+    func toDomain() -> MarketPulseThemeFlow? {
+        guard let slug, !slug.isEmpty else { return nil }
+        return MarketPulseThemeFlow(slug: slug, netInflow: netInflow ?? 0)
+    }
+}
+
+struct MarketPulseThemeNoteDTO: Decodable, Sendable {
+    let slug: String?
+    let changePercent: Double?
+    let reasonEn: String?
+    let reasonZh: String?
+
+    func toDomain() -> MarketPulseThemeNote? {
+        guard let slug, !slug.isEmpty else { return nil }
+        return MarketPulseThemeNote(slug: slug, changePercent: changePercent ?? 0, reasonEn: reasonEn ?? "", reasonZh: reasonZh ?? "")
+    }
+}
+
+struct MarketPulseNewsDTO: Decodable, Sendable {
+    let source: CloudThemeBriefSourceDTO?
+    let whyEn: String?
+    let whyZh: String?
+
+    func toDomain() -> MarketPulseNews? {
+        guard let source = source?.toDomain() else { return nil }
+        return MarketPulseNews(source: source, whyEn: whyEn ?? "", whyZh: whyZh ?? "")
     }
 }
 

@@ -327,6 +327,37 @@ struct CloudMarketPulse: Codable, Equatable, Sendable {
     let suggestedPromptsEn: [String]
     let suggestedPromptsZh: [String]
     let generatedAt: Date?
+    // Everything below is nil for a pulse written before the server gathered
+    // indices, flows and news, and for one decoded from an older cache.
+    var slot: ThemeBriefSlot?
+    var points: [MarketPulsePoint]?
+    var indices: [MarketPulseIndex]?
+    var inflows: [MarketPulseThemeFlow]?
+    var outflows: [MarketPulseThemeFlow]?
+    var leaders: [MarketPulseThemeNote]?
+    var laggards: [MarketPulseThemeNote]?
+    var news: [MarketPulseNews]?
+    var watchEn: [String]?
+    var watchZh: [String]?
+
+    /// True when the pulse carries the structured read, not just a sentence.
+    var hasDetail: Bool {
+        !(points ?? []).isEmpty || !(indices ?? []).isEmpty || !(news ?? []).isEmpty
+    }
+
+    /// Upcoming items in the reader's language, falling back per item.
+    func localizedWatch(locale: Locale) -> [String] {
+        let isZh = AppLocale.resolvedIdentifier(for: locale).hasPrefix("zh")
+        let en = watchEn ?? []
+        let zh = watchZh ?? []
+        return (0..<max(en.count, zh.count)).compactMap { index in
+            MarketPulseText.pick(
+                zh: index < zh.count ? zh[index] : "",
+                en: index < en.count ? en[index] : "",
+                isZh: isZh
+            )
+        }
+    }
 
     func localizedSummary(locale: Locale) -> String {
         let isZh = AppLocale.resolvedIdentifier(for: locale).hasPrefix("zh")
@@ -480,5 +511,73 @@ struct MarketCopilotMessage: Equatable, Identifiable, Sendable {
         self.text = text
         self.createdAt = createdAt
         self.actions = actions
+    }
+}
+
+// MARK: - Market pulse detail
+
+enum MarketPulseText {
+    /// The text for the reader's language, the other language when that one
+    /// is blank, nil when both are.
+    static func pick(zh: String, en: String, isZh: Bool) -> String? {
+        let zhText = zh.trimmingCharacters(in: .whitespacesAndNewlines)
+        let enText = en.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = isZh && !zhText.isEmpty ? zhText : (enText.isEmpty ? zhText : enText)
+        return text.isEmpty ? nil : text
+    }
+}
+
+/// One takeaway on the pulse card, tagged with what it is about.
+struct MarketPulsePoint: Codable, Equatable, Hashable, Sendable {
+    enum Tag: String, Codable, Sendable {
+        case index, flow, themes, news, event
+    }
+
+    let tag: Tag
+    let textEn: String
+    let textZh: String
+
+    func text(locale: Locale) -> String? {
+        MarketPulseText.pick(zh: textZh, en: textEn, isZh: AppLocale.resolvedIdentifier(for: locale).hasPrefix("zh"))
+    }
+}
+
+/// A broad index through its ETF, as the pulse was written against it.
+/// Percent fields are percentages (1.5 means 1.5%).
+struct MarketPulseIndex: Codable, Equatable, Hashable, Identifiable, Sendable {
+    var id: String { symbol }
+    let symbol: String
+    var changePercent: Double?
+    var vsMA20Percent: Double?
+    var netInflow: Double?
+    var largeNetInflow: Double?
+}
+
+struct MarketPulseThemeFlow: Codable, Equatable, Hashable, Identifiable, Sendable {
+    var id: String { slug }
+    let slug: String
+    let netInflow: Double
+}
+
+/// A leading or lagging theme with the reason from its own brief.
+struct MarketPulseThemeNote: Codable, Equatable, Hashable, Identifiable, Sendable {
+    var id: String { slug }
+    let slug: String
+    let changePercent: Double
+    let reasonEn: String
+    let reasonZh: String
+
+    func reason(locale: Locale) -> String? {
+        MarketPulseText.pick(zh: reasonZh, en: reasonEn, isZh: AppLocale.resolvedIdentifier(for: locale).hasPrefix("zh"))
+    }
+}
+
+struct MarketPulseNews: Codable, Equatable, Hashable, Sendable {
+    let source: ThemeBriefSource
+    let whyEn: String
+    let whyZh: String
+
+    func why(locale: Locale) -> String? {
+        MarketPulseText.pick(zh: whyZh, en: whyEn, isZh: AppLocale.resolvedIdentifier(for: locale).hasPrefix("zh"))
     }
 }

@@ -413,6 +413,92 @@ struct InvestmentThemesTests {
     }
 
     @Test
+    func stockInsightLadderPutsThePriceBetweenItsNearestLevels() {
+        // AAPL-like: below MA20, just above MA50 and the 20-day low.
+        let metrics = StockInsightMetrics(
+            price: 344.84, ma20: 351.01, ma50: 344.31,
+            high20d: 365.20, low20d: 338.03, high60d: 380.00, low60d: 338.03
+        )
+        let ladder = metrics.keyLevels()
+        // Two nearest above, the price, two nearest below; the 20-day low
+        // equals the 60-day low and is dropped in its favour.
+        #expect(ladder.map(\.kind) == [.high20d, .ma20, .price, .ma50, .low60d])
+        #expect(ladder[2].distancePercent == nil)
+        let ma20Distance = try? #require(ladder[1].distancePercent)
+        #expect(abs((ma20Distance ?? 0) - 1.789) < 0.01)
+        #expect((ladder[3].distancePercent ?? 0) < 0)
+
+        // At a 60-day high nothing sits above the price.
+        let atHigh = StockInsightMetrics(price: 100, ma20: 95, ma50: 90, high20d: 100, low20d: 92, high60d: 100, low60d: 80)
+        #expect(atHigh.keyLevels().map(\.kind) == [.price, .high60d, .ma20])
+
+        #expect(StockInsightMetrics(price: 100).keyLevels().isEmpty)
+        #expect(StockInsightMetrics(ma20: 95).keyLevels().isEmpty)
+    }
+
+    @Test
+    func tradingSupportSummaryNamesWhatIsMissing() {
+        func items(unsupported: Set<String>) -> [AssetCapabilityItem] {
+            [("tradable", "tradable"), ("options", "options"), ("overnight", "overnight"), ("borrow", "easy_to_borrow")].map { id, key in
+                AssetCapabilityItem(id: id, titleKey: "asset_detail.capabilities.\(key)", isEnabled: !unsupported.contains(id))
+            }
+        }
+        let zh = Locale(identifier: "zh-Hans")
+        #expect(AssetCapabilityItem.summary(of: items(unsupported: []), locale: zh) == "全部支持")
+        #expect(AssetCapabilityItem.summary(of: items(unsupported: ["overnight", "borrow"]), locale: zh) == "不支持夜盘、易借券")
+        #expect(AssetCapabilityItem.summary(of: items(unsupported: ["options", "overnight", "borrow"]), locale: zh) == "支持 1 / 4 项")
+        #expect(AssetCapabilityItem.summary(of: items(unsupported: ["overnight"]), locale: Locale(identifier: "en")) == "Not supported: Overnight")
+    }
+
+    @Test
+    func marketPulseDecodesItsStructuredRead() throws {
+        let json = """
+        {"pulse":{"sessionDateIso":"2026-12-03","risingThemes":12,"totalThemes":19,
+        "summaryEn":"Indicated lower as cybersecurity leads","summaryZh":"盘前指示走低，网络安全领涨",
+        "headlineEn":"Indicated lower as cybersecurity leads","headlineZh":"盘前指示走低，网络安全领涨",
+        "leadingSlug":"cybersecurity","laggingSlug":"crypto","generatedAt":"2026-12-04T07:20:05Z",
+        "slot":"THEME_BRIEF_SLOT_PRE_MARKET",
+        "points":[{"tag":"MARKET_PULSE_POINT_TAG_INDEX","textZh":"纳指 100 领跌","textEn":"Nasdaq 100 leads the decline"},
+                  {"tag":"MARKET_PULSE_POINT_TAG_FLOW","textEn":"Cybersecurity takes the largest inflow"},
+                  {"tag":"MARKET_PULSE_POINT_TAG_FUTURE","textZh":"未知标签"}],
+        "indices":[{"symbol":"SPY","changePercent":-1.05,"vsMa20Percent":-0.39,"netInflow":-654551545.4},{"symbol":"IWM"}],
+        "inflows":[{"slug":"cybersecurity","netInflow":617242417.9}],
+        "outflows":[{"slug":"robotics","netInflow":-418740215.2}],
+        "leaders":[{"slug":"cybersecurity","changePercent":13.77,"reasonZh":"抗量子加密呼吁带动网络安全股走强"}],
+        "laggards":[{"slug":"crypto","changePercent":-6.46}],
+        "news":[{"source":{"headline":"Apple joins call","url":"https://example.com/a"},"whyZh":"强化领涨逻辑"},{"whyZh":"没有来源"}],
+        "watchEn":["Friday payrolls",""],"watchZh":["周五非农数据"," "]}}
+        """
+        let pulse = try #require(try JSONDecoder().decode(GetMarketPulseResponseDTO.self, from: Data(json.utf8)).pulse?.toDomain())
+        let zh = Locale(identifier: "zh-Hans")
+        #expect(pulse.hasDetail)
+        #expect(pulse.slot == .preMarket)
+        // A tag this version does not know is dropped rather than mislabelled.
+        #expect(pulse.points?.map(\.tag) == [.index, .flow])
+        #expect(pulse.points?[0].text(locale: zh) == "纳指 100 领跌")
+        // No Chinese text: fall back to English rather than show nothing.
+        #expect(pulse.points?[1].text(locale: zh) == "Cybersecurity takes the largest inflow")
+        #expect(pulse.indices?.count == 2)
+        #expect(pulse.indices?[0].vsMA20Percent == -0.39)
+        #expect(pulse.indices?[1].changePercent == nil)
+        #expect(pulse.inflows?.first?.slug == "cybersecurity")
+        #expect(pulse.leaders?.first?.reason(locale: zh) == "抗量子加密呼吁带动网络安全股走强")
+        #expect(pulse.laggards?.first?.reason(locale: zh) == nil)
+        // An article without a source cannot be shown.
+        #expect(pulse.news?.count == 1)
+        #expect(pulse.localizedWatch(locale: zh) == ["周五非农数据"])
+        #expect(pulse.localizedWatch(locale: Locale(identifier: "en")) == ["Friday payrolls"])
+
+        // A pulse from before the structured fields decodes and has no detail.
+        let legacy = try #require(try JSONDecoder().decode(
+            GetMarketPulseResponseDTO.self,
+            from: Data(#"{"pulse":{"summaryZh":"旧脉搏","leadingSlug":"a","laggingSlug":"b"}}"#.utf8)
+        ).pulse?.toDomain())
+        #expect(!legacy.hasDetail)
+        #expect(legacy.points?.isEmpty == true)
+    }
+
+    @Test
     func stockInsightStatesWithoutAnInsightDecode() throws {
         func decode(_ json: String) throws -> StockInsightFetch {
             try JSONDecoder().decode(GetStockInsightResponseDTO.self, from: Data(json.utf8)).toDomain()

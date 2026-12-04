@@ -115,3 +115,49 @@ enum StockInsightRefreshPolicy {
         }
     }
 }
+
+/// One row of the price ladder on the insight card: a moving average or a
+/// recent high or low, or the price itself.
+struct StockInsightLevel: Equatable, Identifiable, Sendable {
+    enum Kind: String, Sendable {
+        case high60d, high20d, ma50, ma20, price, low20d, low60d
+    }
+
+    let kind: Kind
+    let value: Double
+    /// How far the level is from the price, in percent of the price: positive
+    /// above it, negative below. Nil for the price row itself.
+    let distancePercent: Double?
+
+    var id: Kind { kind }
+}
+
+extension StockInsightMetrics {
+    /// The price ladder: the nearest `perSide` levels above the price and the
+    /// nearest `perSide` below it, highest first, with the price in between.
+    /// Empty when the price or every level is missing. A 20-day extreme equal
+    /// to the 60-day one is dropped, since the longer window says more.
+    func keyLevels(perSide: Int = 2) -> [StockInsightLevel] {
+        guard let price, price > 0 else { return [] }
+        var candidates: [(StockInsightLevel.Kind, Double)] = []
+        func add(_ kind: StockInsightLevel.Kind, _ value: Double?) {
+            if let value, value > 0 { candidates.append((kind, value)) }
+        }
+        add(.high60d, high60d)
+        if high20d != high60d { add(.high20d, high20d) }
+        add(.ma50, ma50)
+        add(.ma20, ma20)
+        if low20d != low60d { add(.low20d, low20d) }
+        add(.low60d, low60d)
+        guard !candidates.isEmpty else { return [] }
+
+        func level(_ kind: StockInsightLevel.Kind, _ value: Double) -> StockInsightLevel {
+            StockInsightLevel(kind: kind, value: value, distancePercent: (value / price - 1) * 100)
+        }
+        let above = candidates.filter { $0.1 > price }.sorted { $0.1 < $1.1 }.prefix(perSide)
+        let below = candidates.filter { $0.1 <= price }.sorted { $0.1 > $1.1 }.prefix(perSide)
+        return above.reversed().map { level($0.0, $0.1) }
+            + [StockInsightLevel(kind: .price, value: price, distancePercent: nil)]
+            + below.map { level($0.0, $0.1) }
+    }
+}

@@ -179,269 +179,202 @@ private struct AssetDenseMetric: View {
     }
 }
 
+/// What the broker says about the instrument: its identity, then what kinds
+/// of trading it supports. The trading support list is reference detail most
+/// visits do not need, so it sits collapsed behind a row that already says
+/// what is missing, and opens in place.
 private struct AssetAboutPanel: View {
     let store: AssetDetailStore
     let showOptions: () -> Void
 
-    @State private var showsCapabilitiesSheet = false
-    @State private var opensOptionsAfterCapabilitiesSheet = false
-
     var body: some View {
-        AssetDetailSection(title: "About") {
+        AssetDetailSection(L10n.AssetDetail.aboutTitle) {
             VStack(spacing: 0) {
-                AssetInfoRow(title: "Name", value: store.displayName)
-                AssetInfoRow(title: "Exchange", value: store.exchangeText)
-                AssetInfoRow(title: "Type", value: AssetDetailText.assetClass(store.asset?.assetClass))
-                AssetInfoRow(title: "Status", value: AssetDetailText.status(store.asset?.status))
-                AssetCapabilitiesEntryRow(asset: store.asset) {
-                    showsCapabilitiesSheet = true
+                AssetInfoRow(title: L10n.AssetDetail.aboutName, value: Text(verbatim: store.displayName))
+                AssetInfoRow(title: L10n.AssetDetail.aboutExchange, value: Text(verbatim: AssetDetailText.exchange(store.asset?.exchange)))
+                AssetInfoRow(
+                    title: L10n.AssetDetail.aboutType,
+                    value: AssetDetailText.assetClass(store.asset?.assetClass),
+                    showsDivider: showsInactiveStatus || store.asset != nil
+                )
+                // An active listing is the normal case and says nothing;
+                // only a listing that is not active is worth a row.
+                if showsInactiveStatus {
+                    AssetInfoRow(
+                        title: L10n.AssetDetail.aboutStatus,
+                        value: Text(L10n.AssetDetail.aboutStatusInactive),
+                        isWarning: true,
+                        showsDivider: store.asset != nil
+                    )
+                }
+                if store.asset != nil {
+                    AssetTradingSupportDisclosure(
+                        items: AssetCapabilityItem.items(for: store.asset),
+                        showOptions: showOptions
+                    )
                 }
             }
-        }
-        .sheet(isPresented: $showsCapabilitiesSheet, onDismiss: openQueuedOptionsSheet) {
-            AssetCapabilitiesSheet(
-                asset: store.asset,
-                openOptions: queueOptionsSheet
-            )
+            .padding(.horizontal, 14)
+            .background(AppTheme.ColorToken.groupedSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
     }
 
-    private func queueOptionsSheet() {
-        opensOptionsAfterCapabilitiesSheet = true
-        showsCapabilitiesSheet = false
-    }
-
-    private func openQueuedOptionsSheet() {
-        guard opensOptionsAfterCapabilitiesSheet else {
-            return
-        }
-
-        opensOptionsAfterCapabilitiesSheet = false
-        showOptions()
+    private var showsInactiveStatus: Bool {
+        guard let status = store.asset?.status else { return false }
+        return status.lowercased() != "active"
     }
 }
 
-private struct AssetCapabilitiesEntryRow: View {
-    @Environment(\.locale) private var locale
-    let asset: AlpacaAsset?
-    let action: () -> Void
-
-    var body: some View {
-        let count = AssetCapabilityItem.enabledCount(for: asset)
-        let availableText = L10n.AssetDetail.capabilitiesAvailable(count, locale: locale)
-
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: "checklist")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(AppTheme.ColorToken.brandText)
-                    .frame(width: 24, height: 24)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.AssetDetail.capabilitiesTitle)
-                        .font(AppTypography.detail.weight(.semibold))
-                        .foregroundStyle(.primary)
-
-                    Text(availableText)
-                        .font(AppTypography.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-                }
-
-                Spacer(minLength: 12)
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Color(.tertiaryLabel))
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .padding(.vertical, 12)
-        .overlay(alignment: .bottom) {
-            Divider()
-        }
-        .accessibilityLabel(L10n.AssetDetail.capabilitiesTitle)
-        .accessibilityValue(availableText)
-    }
-}
-
-private struct AssetCapabilitiesSheet: View {
-    @Environment(\.locale) private var locale
-    let asset: AlpacaAsset?
-    let openOptions: () -> Void
-
-    var body: some View {
-        let items = AssetCapabilityItem.items(for: asset)
-
-        AppActionSheetContainer(
-            title: L10n.AssetDetail.capabilitiesTitleText(locale: locale),
-            minHeight: 420,
-            maxHeight: 640,
-            fallbackHeight: 500,
-            allowsLargeDetent: true
-        ) {
-            VStack(spacing: 0) {
-                ForEach(items) { item in
-                    AssetCapabilitySheetRow(item: item) {
-                        openOptions()
-                    }
-
-                    if item.id != items.last?.id {
-                        AppSheetDivider()
-                    }
-                }
-            }
-            .appSheetCard(horizontalPadding: 16, verticalPadding: 4)
-            .padding(.top, 8)
-            .padding(.bottom, 16)
-        }
-    }
-}
-
-private struct AssetCapabilityItem: Identifiable {
+struct AssetCapabilityItem: Identifiable, Equatable {
     let id: String
-    let title: String
-    let value: String
-    let systemImage: String
+    /// Localization key of the capability's name.
+    let titleKey: String
     let isEnabled: Bool
     var opensOptions = false
 
-    static func enabledCount(for asset: AlpacaAsset?) -> Int {
-        guard let asset else {
-            return 0
-        }
-
-        var count = 0
-        if asset.tradable == true { count += 1 }
-        if asset.fractionable == true { count += 1 }
-        if asset.hasAttribute("has_options") { count += 1 }
-        if asset.hasAttribute("fractional_eh_enabled") { count += 1 }
-        if asset.hasAttribute("overnight_tradable") { count += 1 }
-        if asset.marginable == true { count += 1 }
-        if asset.shortable == true { count += 1 }
-        if asset.easyToBorrow == true { count += 1 }
-        return count
-    }
-
     static func items(for asset: AlpacaAsset?) -> [AssetCapabilityItem] {
-        [
-            AssetCapabilityItem(
-                id: "tradable",
-                title: "Tradable",
-                value: AssetDetailText.boolean(asset?.tradable),
-                systemImage: "arrow.left.arrow.right",
-                isEnabled: asset?.tradable == true
-            ),
-            AssetCapabilityItem(
-                id: "fractional",
-                title: "Fractional",
-                value: AssetDetailText.boolean(asset?.fractionable),
-                systemImage: "chart.pie",
-                isEnabled: asset?.fractionable == true
-            ),
-            AssetCapabilityItem(
-                id: "options",
-                title: "Options",
-                value: AssetDetailText.boolean(asset?.hasAttribute("has_options")),
-                systemImage: "square.stack.3d.up",
-                isEnabled: asset?.hasAttribute("has_options") == true,
-                opensOptions: asset?.hasAttribute("has_options") == true
-            ),
+        let hasOptions = asset?.hasAttribute("has_options") == true
+        return [
+            AssetCapabilityItem(id: "tradable", titleKey: "asset_detail.capabilities.tradable", isEnabled: asset?.tradable == true),
+            AssetCapabilityItem(id: "fractional", titleKey: "asset_detail.capabilities.fractional", isEnabled: asset?.fractionable == true),
+            AssetCapabilityItem(id: "options", titleKey: "asset_detail.capabilities.options", isEnabled: hasOptions, opensOptions: hasOptions),
             AssetCapabilityItem(
                 id: "extended-hours",
-                title: "Extended hours",
-                value: AssetDetailText.boolean(asset?.hasAttribute("fractional_eh_enabled")),
-                systemImage: "clock",
+                titleKey: "asset_detail.capabilities.extended_hours",
                 isEnabled: asset?.hasAttribute("fractional_eh_enabled") == true
             ),
             AssetCapabilityItem(
                 id: "overnight",
-                title: "Overnight",
-                value: AssetDetailText.boolean(asset?.hasAttribute("overnight_tradable")),
-                systemImage: "moon",
+                titleKey: "asset_detail.capabilities.overnight",
                 isEnabled: asset?.hasAttribute("overnight_tradable") == true
             ),
-            AssetCapabilityItem(
-                id: "margin",
-                title: "Margin",
-                value: AssetDetailText.boolean(asset?.marginable),
-                systemImage: "creditcard",
-                isEnabled: asset?.marginable == true
-            ),
-            AssetCapabilityItem(
-                id: "shortable",
-                title: "Shortable",
-                value: AssetDetailText.boolean(asset?.shortable),
-                systemImage: "arrow.down.right",
-                isEnabled: asset?.shortable == true
-            ),
-            AssetCapabilityItem(
-                id: "borrow",
-                title: "Borrow",
-                value: AssetDetailText.borrowStatus(asset),
-                systemImage: "arrow.down.circle",
-                isEnabled: asset?.easyToBorrow == true
-            )
+            AssetCapabilityItem(id: "margin", titleKey: "asset_detail.capabilities.margin", isEnabled: asset?.marginable == true),
+            AssetCapabilityItem(id: "shortable", titleKey: "asset_detail.capabilities.shortable", isEnabled: asset?.shortable == true),
+            AssetCapabilityItem(id: "borrow", titleKey: "asset_detail.capabilities.easy_to_borrow", isEnabled: asset?.easyToBorrow == true)
         ]
+    }
+
+    /// The collapsed row's value. It names what is missing when that is one
+    /// or two things, since the exceptions are what a reader is looking for,
+    /// and falls back to a count beyond that.
+    static func summary(of items: [AssetCapabilityItem], locale: Locale) -> String {
+        let unsupported = items.filter { !$0.isEnabled }
+        switch unsupported.count {
+        case 0:
+            return L10n.string("asset_detail.capabilities.summary_all", locale: locale)
+        case 1, 2:
+            let isZh = AppLocale.resolvedIdentifier(for: locale).hasPrefix("zh")
+            let names = unsupported.map { L10n.string($0.titleKey, locale: locale) }.joined(separator: isZh ? "、" : ", ")
+            return L10n.format("asset_detail.capabilities.summary_unsupported_format", locale: locale, names)
+        default:
+            return L10n.format(
+                "asset_detail.capabilities.summary_count_format",
+                locale: locale,
+                items.count - unsupported.count,
+                items.count
+            )
+        }
     }
 }
 
-private struct AssetCapabilitySheetRow: View {
-    let item: AssetCapabilityItem
-    let openOptions: () -> Void
+/// The last row of the About card. Collapsed it reads like the rows above it;
+/// expanded it lists every kind of trading in two columns, each marked
+/// supported or not by an icon and by its text weight, never by color alone.
+private struct AssetTradingSupportDisclosure: View {
+    @Environment(\.locale) private var locale
+    /// Remembered across stocks: someone who wants the list open keeps it open.
+    @AppStorage("assetDetail.tradingSupportExpanded") private var isExpanded = false
 
-    private var tint: Color {
-        item.isEnabled ? AppTheme.ColorToken.positive : Color(.tertiaryLabel)
+    let items: [AssetCapabilityItem]
+    let showOptions: () -> Void
+
+    private var rows: [[AssetCapabilityItem]] {
+        stride(from: 0, to: items.count, by: 2).map { Array(items[$0..<min($0 + 2, items.count)]) }
     }
 
     var body: some View {
+        DisclosureGroup(isExpanded: $isExpanded) {
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 0) {
+                ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                    GridRow {
+                        ForEach(row) { item in
+                            cell(item)
+                        }
+                        if row.count == 1 {
+                            Color.clear
+                                .frame(maxWidth: .infinity)
+                                .gridCellUnsizedAxes(.vertical)
+                        }
+                    }
+                }
+            }
+            .padding(.bottom, 4)
+        } label: {
+            HStack(spacing: 12) {
+                Text(L10n.AssetDetail.capabilitiesTitle)
+                    .font(AppTypography.detail)
+                    .foregroundStyle(.secondary)
+
+                Spacer(minLength: 12)
+
+                Text(AssetCapabilityItem.summary(of: items, locale: locale))
+                    .font(AppTypography.detail.weight(.medium))
+                    .foregroundStyle(.primary)
+                    .multilineTextAlignment(.trailing)
+                    .lineLimit(2)
+            }
+            .frame(minHeight: 44)
+        }
+        .tint(Color(.tertiaryLabel))
+        .sensoryFeedback(.selection, trigger: isExpanded)
+    }
+
+    @ViewBuilder
+    private func cell(_ item: AssetCapabilityItem) -> some View {
         if item.opensOptions {
-            Button(action: openOptions) {
-                rowContent
+            Button(action: showOptions) {
+                label(item, showsChevron: true)
             }
             .buttonStyle(.plain)
             .accessibilityHint(L10n.AssetDetail.capabilitiesOpensOptionsHint)
         } else {
-            rowContent
+            label(item, showsChevron: false)
         }
     }
 
-    private var rowContent: some View {
-        HStack(spacing: 10) {
-            Image(systemName: item.systemImage)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(tint)
-                .frame(width: 24, height: 24)
+    private func label(_ item: AssetCapabilityItem, showsChevron: Bool) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: item.isEnabled ? "checkmark.circle.fill" : "minus.circle")
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(item.isEnabled ? Color.primary : Color(.tertiaryLabel))
+                .accessibilityHidden(true)
 
-            Text(item.title)
-                .font(AppTypography.detail)
-                .foregroundStyle(.primary)
+            Text(LocalizedStringKey(item.titleKey))
+                .font(AppTypography.detail.weight(item.isEnabled ? .medium : .regular))
+                .foregroundStyle(item.isEnabled ? .primary : .secondary)
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
 
-            Spacer(minLength: 12)
-
-            Text(item.value)
-                .font(AppTypography.caption.weight(.semibold))
-                .foregroundStyle(tint)
-                .padding(.horizontal, 8)
-                .frame(height: 24)
-                .background(tint.opacity(item.isEnabled ? 0.12 : 0.08), in: Capsule())
-
-            if item.opensOptions {
+            if showsChevron {
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Color(.tertiaryLabel))
+                    .accessibilityHidden(true)
             }
         }
-        .padding(.vertical, 13)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
         .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(LocalizedStringKey(item.titleKey)))
+        .accessibilityValue(Text(item.isEnabled ? L10n.AssetDetail.capabilitySupported : L10n.AssetDetail.capabilityUnsupported))
     }
 }
 
 private struct AssetInfoRow: View {
-    let title: String
-    let value: String
+    let title: LocalizedStringKey
+    let value: Text
+    var isWarning = false
+    var showsDivider = true
 
     var body: some View {
         HStack(spacing: 12) {
@@ -451,16 +384,27 @@ private struct AssetInfoRow: View {
 
             Spacer(minLength: 12)
 
-            Text(value)
+            if isWarning {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.ColorToken.warning)
+                    .accessibilityHidden(true)
+            }
+
+            value
                 .font(AppTypography.detail.weight(.medium))
                 .foregroundStyle(.primary)
                 .multilineTextAlignment(.trailing)
                 .lineLimit(2)
         }
-        .padding(.vertical, 12)
+        .frame(minHeight: 44)
         .overlay(alignment: .bottom) {
-            Divider()
+            if showsDivider {
+                Divider()
+                    .opacity(0.6)
+            }
         }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -475,36 +419,30 @@ private enum AssetDetailNumber {
 }
 
 private enum AssetDetailText {
-    static func assetClass(_ value: String?) -> String {
-        title(value) ?? AppFormatter.placeholder
-    }
-
-    static func status(_ value: String?) -> String {
-        title(value) ?? AppFormatter.placeholder
-    }
-
-    static func borrowStatus(_ asset: AlpacaAsset?) -> String {
-        guard let asset else {
+    /// The venue as traders know it, rather than the broker's short code.
+    static func exchange(_ code: String?) -> String {
+        guard let code = code?.trimmingCharacters(in: .whitespacesAndNewlines), !code.isEmpty else {
             return AppFormatter.placeholder
         }
-
-        if let status = title(asset.borrowStatus) {
-            return status
+        switch code.uppercased() {
+        case "NASD", "NASDAQ": return "NASDAQ"
+        case "NYSE": return "NYSE"
+        case "ARCA": return "NYSE Arca"
+        case "AMEX": return "NYSE American"
+        case "BATS": return "Cboe BZX"
+        case "IEX": return "IEX"
+        case "OTC": return "OTC"
+        default: return code
         }
-
-        if asset.easyToBorrow == true {
-            return "Easy"
-        }
-
-        return asset.shortable == true ? "Available" : "Unavailable"
     }
 
-    static func boolean(_ value: Bool?) -> String {
-        guard let value else {
-            return AppFormatter.placeholder
+    static func assetClass(_ value: String?) -> Text {
+        switch value?.lowercased() {
+        case "us_equity": Text(L10n.AssetDetail.aboutTypeUSEquity)
+        case "crypto": Text(L10n.AssetDetail.aboutTypeCrypto)
+        case "us_option": Text(L10n.AssetDetail.aboutTypeOption)
+        default: Text(verbatim: title(value) ?? AppFormatter.placeholder)
         }
-
-        return value ? "Yes" : "No"
     }
 
     private static func title(_ value: String?) -> String? {
@@ -523,8 +461,8 @@ private enum AssetDetailText {
     }
 }
 
-private extension AlpacaAsset {
-    func hasAttribute(_ attribute: String) -> Bool {
+extension AlpacaAsset {
+    fileprivate func hasAttribute(_ attribute: String) -> Bool {
         attributes?.contains(attribute) == true
     }
 }

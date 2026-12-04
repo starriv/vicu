@@ -835,12 +835,17 @@ enum L10n {
         }
 
         static var capabilitiesTitle: LocalizedStringKey { "asset_detail.capabilities.title" }
-        static func capabilitiesTitleText(locale: Locale = .current) -> String {
-            L10n.string("asset_detail.capabilities.title", locale: locale)
-        }
-        static func capabilitiesAvailable(_ count: Int, locale: Locale = .current) -> String {
-            L10n.format("asset_detail.capabilities.available_format", locale: locale, count)
-        }
+        static var aboutTitle: LocalizedStringKey { "asset_detail.about.title" }
+        static var aboutName: LocalizedStringKey { "asset_detail.about.name" }
+        static var aboutExchange: LocalizedStringKey { "asset_detail.about.exchange" }
+        static var aboutType: LocalizedStringKey { "asset_detail.about.type" }
+        static var aboutStatus: LocalizedStringKey { "asset_detail.about.status" }
+        static var aboutStatusInactive: LocalizedStringKey { "asset_detail.about.status_inactive" }
+        static var aboutTypeUSEquity: LocalizedStringKey { "asset_detail.about.type_us_equity" }
+        static var aboutTypeCrypto: LocalizedStringKey { "asset_detail.about.type_crypto" }
+        static var aboutTypeOption: LocalizedStringKey { "asset_detail.about.type_option" }
+        static var capabilitySupported: LocalizedStringKey { "asset_detail.capabilities.supported" }
+        static var capabilityUnsupported: LocalizedStringKey { "asset_detail.capabilities.unsupported" }
         static var capabilitiesOpensOptionsHint: LocalizedStringKey { "asset_detail.capabilities.opens_options_hint" }
 
         static var optionDelayedNotice: LocalizedStringKey { "asset_detail.option_detail.delayed_notice" }
@@ -1299,6 +1304,23 @@ enum L10n {
         static var pulseLeader: LocalizedStringKey { "markets.pulse.leader" }
         static var pulseLaggard: LocalizedStringKey { "markets.pulse.laggard" }
         static var pulseAskCopilot: LocalizedStringKey { "markets.pulse.ask_copilot" }
+        static var pulseOpenHint: LocalizedStringKey { "markets.pulse.open_hint" }
+        static var pulseOpenDetail: LocalizedStringKey { "markets.pulse.open_detail" }
+        static var pulseUnavailable: LocalizedStringKey { "markets.pulse.unavailable" }
+        static var pulseTagIndex: LocalizedStringKey { "markets.pulse.tag_index" }
+        static var pulseTagFlow: LocalizedStringKey { "markets.pulse.tag_flow" }
+        static var pulseTagThemes: LocalizedStringKey { "markets.pulse.tag_themes" }
+        static var pulseTagNews: LocalizedStringKey { "markets.pulse.tag_news" }
+        static var pulseTagEvent: LocalizedStringKey { "markets.pulse.tag_event" }
+        static var pulseSectionPoints: LocalizedStringKey { "markets.pulse.section_points" }
+        static var pulseSectionIndices: LocalizedStringKey { "markets.pulse.section_indices" }
+        static var pulseSectionLeaders: LocalizedStringKey { "markets.pulse.section_leaders" }
+        static var pulseSectionLaggards: LocalizedStringKey { "markets.pulse.section_laggards" }
+        static var pulseSectionInflows: LocalizedStringKey { "markets.pulse.section_inflows" }
+        static var pulseSectionOutflows: LocalizedStringKey { "markets.pulse.section_outflows" }
+        static var pulseSectionNews: LocalizedStringKey { "markets.pulse.section_news" }
+        static var pulseSectionWatch: LocalizedStringKey { "markets.pulse.section_watch" }
+        static var pulseIndexVsMA20: LocalizedStringKey { "markets.pulse.index_vs_ma20" }
         static var themesTitle: LocalizedStringKey { "markets.themes.title" }
         static var themesSortLabel: LocalizedStringKey { "markets.themes.sort_label" }
         static var themesSortGainers: LocalizedStringKey { "markets.themes.sort.gainers" }
@@ -1361,6 +1383,13 @@ enum L10n {
         static var insightFigureVolumeRatio: LocalizedStringKey { "markets.insight.figure_volume_ratio" }
         static var insightFigureNetInflow: LocalizedStringKey { "markets.insight.figure_net_inflow" }
         static var insightFigureLargeNetInflow: LocalizedStringKey { "markets.insight.figure_large_net_inflow" }
+        static var insightLevelHigh60: LocalizedStringKey { "markets.insight.level_high_60" }
+        static var insightLevelHigh20: LocalizedStringKey { "markets.insight.level_high_20" }
+        static var insightLevelMA50: LocalizedStringKey { "markets.insight.level_ma50" }
+        static var insightLevelMA20: LocalizedStringKey { "markets.insight.level_ma20" }
+        static var insightLevelPrice: LocalizedStringKey { "markets.insight.level_price" }
+        static var insightLevelLow20: LocalizedStringKey { "markets.insight.level_low_20" }
+        static var insightLevelLow60: LocalizedStringKey { "markets.insight.level_low_60" }
         static var themeAlpacaVerifiedFootnote: LocalizedStringKey { "markets.theme.alpaca_verified_footnote" }
         static var copilotTitle: LocalizedStringKey { "markets.copilot.title" }
         static var copilotWelcomeTitle: LocalizedStringKey { "markets.copilot.welcome_title" }
