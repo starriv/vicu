@@ -2,9 +2,20 @@ import SwiftUI
 
 struct AssetDetailMarketDataContent: View {
     let store: AssetDetailStore
+    let insightRefreshToken: Int
     let showQuoteHistory: () -> Void
     let showOptions: () -> Void
+    let showInsightDetail: () -> Void
     let sharePosition: (AlpacaPosition) -> Void
+
+    @Environment(AppModel.self) private var app
+    @State private var isAwaitingInsight = false
+
+    private struct InsightTaskID: Equatable {
+        let symbol: String
+        let isEligible: Bool
+        let refreshToken: Int
+    }
 
     var body: some View {
         if store.errorMessage != nil, store.asset == nil {
@@ -26,9 +37,45 @@ struct AssetDetailMarketDataContent: View {
                     sharePosition: sharePosition
                 )
                 AssetDayStatsPanel(store: store)
+                if showsInsight {
+                    AssetInsightPanel(
+                        symbol: store.symbol,
+                        isAwaiting: isAwaitingInsight,
+                        openDetail: showInsightDetail
+                    )
+                }
                 AssetAboutPanel(store: store, showOptions: showOptions)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            // The loop lives here rather than on the panel: the panel is absent
+            // until there is something to show, and an absent view runs no task.
+            .task(id: InsightTaskID(symbol: store.symbol, isEligible: isInsightEligible, refreshToken: insightRefreshToken)) {
+                await runInsightLoop()
+            }
+        }
+    }
+
+    /// The server writes insights for US-listed stocks and ETFs only.
+    private var isInsightEligible: Bool {
+        store.asset?.assetClass == "us_equity" && app.canLoadInvestmentThemes
+    }
+
+    private var showsInsight: Bool {
+        isInsightEligible && (isAwaitingInsight || app.stockInsight(for: store.symbol) != nil)
+    }
+
+    /// Fetches the insight, then polls briefly while the server is writing
+    /// one. An insight already held for the symbol stays on screen meanwhile.
+    private func runInsightLoop() async {
+        guard isInsightEligible else {
+            isAwaitingInsight = false
+            return
+        }
+        await app.pollStockInsight(
+            symbol: store.symbol,
+            forceRefresh: insightRefreshToken > 0
+        ) { pending in
+            isAwaitingInsight = pending
         }
     }
 }

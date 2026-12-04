@@ -162,8 +162,9 @@ enum AppFormatter {
             return placeholder
         }
 
-        let sign = value >= 0 ? "+" : ""
-        return "\(sign)\(money(value, currencyCode: currencyCode, fractionLength: fractionLength, placeholder: placeholder))"
+        let normalized = value == 0 ? 0 : value
+        let sign = normalized >= 0 ? "+" : ""
+        return "\(sign)\(money(normalized, currencyCode: currencyCode, fractionLength: fractionLength, placeholder: placeholder))"
     }
 
     static func signedCompactMoney(
@@ -179,9 +180,10 @@ enum AppFormatter {
             return placeholder
         }
 
-        let sign = value >= 0 ? "+" : ""
+        let normalized = value == 0 ? 0 : value
+        let sign = normalized >= 0 ? "+" : ""
         let compactText = compactMoney(
-            value,
+            normalized,
             currencyCode: currencyCode,
             fractionLength: fractionLength,
             standardFractionLength: standardFractionLength,
@@ -193,7 +195,8 @@ enum AppFormatter {
     }
 
     static func percent(_ value: Double, fractionLength: Int = 2) -> String {
-        value.formatted(.percent.precision(.fractionLength(fractionLength)))
+        let normalized = value == 0 ? 0 : value
+        return normalized.formatted(.percent.precision(.fractionLength(fractionLength)))
     }
 
     static func signedPercent(
@@ -205,8 +208,9 @@ enum AppFormatter {
             return placeholder
         }
 
-        let sign = value >= 0 ? "+" : ""
-        return "\(sign)\(percent(value, fractionLength: fractionLength))"
+        let normalized = value == 0 ? 0 : value
+        let sign = normalized >= 0 ? "+" : ""
+        return "\(sign)\(percent(normalized, fractionLength: fractionLength))"
     }
 
     static func numberText(_ value: String?, placeholder: String = AppFormatter.placeholder) -> String {

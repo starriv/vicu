@@ -15,6 +15,8 @@ struct AssetDetailView: View {
     @State private var isPreparingAssetShare = false
     @State private var positionSharePayload: AssetPositionSharePayload?
     @State private var tradeDestination: AssetTradeDestination?
+    @State private var showsStockInsightDetail = false
+    @State private var insightRefreshToken = 0
 
     init(symbol: String) {
         _store = State(initialValue: AssetDetailStore(symbol: symbol))
@@ -27,8 +29,10 @@ struct AssetDetailView: View {
 
                 AssetDetailMarketDataContent(
                     store: store,
+                    insightRefreshToken: insightRefreshToken,
                     showQuoteHistory: { showsQuoteHistory = true },
                     showOptions: { showsOptions = true },
+                    showInsightDetail: { showsStockInsightDetail = true },
                     sharePosition: { position in
                         positionSharePayload = AssetPositionSharePayload(
                             symbol: store.symbol,
@@ -101,6 +105,12 @@ struct AssetDetailView: View {
                 onSubmittedOrder: showSubmittedOrder(_:)
             )
         }
+        .navigationDestination(isPresented: $showsStockInsightDetail) {
+            StockInsightDetailView(
+                symbol: store.symbol,
+                displayName: store.displayName
+            )
+        }
         .onAppear {
             store.setShowsTradeMarkers(app.showsChartTradeMarkers)
             store.start(service: app)
@@ -112,7 +122,15 @@ struct AssetDetailView: View {
             showErrorMessage(message)
         }
         .refreshable {
+            let shouldRefreshInsight = store.asset?.assetClass == "us_equity" && app.canLoadInvestmentThemes
+            async let insightRefresh: StockInsightFetch? = shouldRefreshInsight
+                ? app.fetchStockInsight(symbol: store.symbol, forceRefresh: true)
+                : nil
             await store.refresh(service: app)
+            if let fetch = await insightRefresh,
+               StockInsightRefreshPolicy.shouldPoll(after: fetch, attempts: 0) {
+                insightRefreshToken += 1
+            }
         }
         .onDisappear {
             assetSharePreparationTask?.cancel()

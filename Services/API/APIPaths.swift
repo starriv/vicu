@@ -173,6 +173,7 @@ enum APIPaths {
         enum MarketIntelligence {
             static let getMarketPulse = "vicu.app.v1.MarketIntelligenceService/GetMarketPulse"
             static let getThemeBrief = "vicu.app.v1.MarketIntelligenceService/GetThemeBrief"
+            static let getStockInsight = "vicu.app.v1.MarketIntelligenceService/GetStockInsight"
         }
     }
 }

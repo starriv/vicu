@@ -376,6 +376,162 @@ struct InvestmentThemesTests {
         #expect(ThemeBriefMode.resolve(themeChangePercent: -1.6, memberChangePercents: []) == .move)
         #expect(ThemeBriefMode.resolve(themeChangePercent: 0.2, memberChangePercents: [4.2]) == .move)
     }
+
+    @Test
+    func stockInsightDecodesItsSectionsMetricsAndState() throws {
+        let json = """
+        {"state":"STOCK_INSIGHT_STATE_READY","refreshing":true,"insight":{"symbol":"MU","sessionDateIso":"2026-12-04",
+        "slot":"THEME_BRIEF_SLOT_INTRADAY","headlineEn":"MU trades above its MA20","headlineZh":"MU 位于 MA20 上方",
+        "driversZh":"近 30 个交易日上涨 23.08%。","valuationEn":"Market cap $1.04T.","levelsZh":" ",
+        "metrics":{"price":161,"ma20":150.35,"high20d":161,"low20d":140,"change30dPercent":23.08,"netInflow":-488228402.05},
+        "sources":[{"headline":"Goldman upgrades Micron","source":"benzinga","url":"https://example.com/a"}],
+        "generatedAt":"2026-12-04T16:00:05Z"}}
+        """
+        let fetch = try JSONDecoder().decode(GetStockInsightResponseDTO.self, from: Data(json.utf8)).toDomain()
+        guard case let .ready(insight, refreshing) = fetch else {
+            Issue.record("expected a ready insight, got \(fetch)")
+            return
+        }
+        #expect(refreshing)
+        #expect(insight.slot == .intraday)
+        #expect(insight.metrics.ma20 == 150.35)
+        #expect(insight.metrics.netInflow == -488_228_402.05)
+        #expect(insight.metrics.ma50 == nil)
+        #expect(insight.sources.count == 1)
+
+        let zh = insight.snapshot(locale: Locale(identifier: "zh-Hans"))
+        #expect(zh.headline == "MU 位于 MA20 上方")
+        #expect(zh.drivers == "近 30 个交易日上涨 23.08%。")
+        // No Chinese text for the section: fall back to English rather than hide it.
+        #expect(zh.valuation == "Market cap $1.04T.")
+        // Blank in both languages: the section is not shown.
+        #expect(zh.levels == nil)
+
+        let en = insight.snapshot(locale: Locale(identifier: "en"))
+        #expect(en.headline == "MU trades above its MA20")
+        #expect(en.drivers == "近 30 个交易日上涨 23.08%。")
+    }
+
+    @Test
+    func stockInsightStatesWithoutAnInsightDecode() throws {
+        func decode(_ json: String) throws -> StockInsightFetch {
+            try JSONDecoder().decode(GetStockInsightResponseDTO.self, from: Data(json.utf8)).toDomain()
+        }
+        #expect(try decode(#"{"state":"STOCK_INSIGHT_STATE_PENDING"}"#) == .pending)
+        #expect(try decode(#"{"state":"STOCK_INSIGHT_STATE_UNAVAILABLE"}"#) == .unavailable)
+        #expect(try decode("{}") == .unavailable)
+        // Ready without a headline has nothing to show.
+        #expect(try decode(#"{"state":"STOCK_INSIGHT_STATE_READY","insight":{"symbol":"MU"}}"#) == .unavailable)
+    }
+
+    @Test
+    func stockInsightPollsOnlyWhileOneIsBeingWritten() throws {
+        let insight = try #require(CloudStockInsightDTO(
+            symbol: "MU", sessionDateIso: nil, slot: nil, headlineEn: "MU", headlineZh: nil,
+            driversEn: nil, driversZh: nil, valuationEn: nil, valuationZh: nil, levelsEn: nil, levelsZh: nil,
+            metrics: nil, sources: nil, generatedAt: nil
+        ).toDomain())
+        #expect(StockInsightRefreshPolicy.shouldPoll(after: .pending, attempts: 0))
+        #expect(StockInsightRefreshPolicy.shouldPoll(after: .ready(insight, refreshing: true), attempts: 3))
+        #expect(!StockInsightRefreshPolicy.shouldPoll(after: .ready(insight, refreshing: false), attempts: 0))
+        #expect(!StockInsightRefreshPolicy.shouldPoll(after: .unavailable, attempts: 0))
+        #expect(!StockInsightRefreshPolicy.shouldPoll(after: .pending, attempts: StockInsightRefreshPolicy.pollLimit))
+    }
+
+    @Test
+    func stockInsightRejectsWhitespaceHeadlinesAndSurvivesNonFiniteMetrics() throws {
+        let whitespaceHeadlineJSON = """
+        {"state":"STOCK_INSIGHT_STATE_READY","insight":{"symbol":"MU","headlineEn":"   ","headlineZh":"\\n"}}
+        """
+        let whitespaceFetch = try JSONDecoder()
+            .decode(GetStockInsightResponseDTO.self, from: Data(whitespaceHeadlineJSON.utf8))
+            .toDomain(fallbackSymbol: "MU")
+        #expect(whitespaceFetch == .unavailable)
+
+        let nonFiniteMetricsJSON = """
+        {"state":"STOCK_INSIGHT_STATE_READY","insight":{"headlineEn":"NVDA leads semis","metrics":{"price":"142.5","peTtm":"NaN","upDownVolumeRatio":"Infinity","volumeRatio":"-Infinity","changePercent":-0.0,"marketCap":1040000000000}}}
+        """
+        let fetch = try JSONDecoder()
+            .decode(GetStockInsightResponseDTO.self, from: Data(nonFiniteMetricsJSON.utf8))
+            .toDomain(fallbackSymbol: " nvda ")
+        guard case let .ready(insight, _) = fetch else {
+            Issue.record("expected ready insight with resilient metric decoding, got \(fetch)")
+            return
+        }
+        #expect(insight.symbol == "NVDA")
+        #expect(insight.metrics.price == 142.5)
+        #expect(insight.metrics.peTtm == nil)
+        #expect(insight.metrics.upDownVolumeRatio == nil)
+        #expect(insight.metrics.volumeRatio == nil)
+        #expect(insight.metrics.changePercent == 0)
+        #expect(insight.metrics.marketCap == 1_040_000_000_000)
+    }
+
+    @Test
+    func stockInsightFormatterHandlesNegativeZeroAndTrillionMarketCap() {
+        #expect(AppFormatter.signedPercent(-0.0) == "+0.00%")
+        #expect(AppFormatter.signedMoney(-0.0) == "+$0.00")
+        #expect(AppFormatter.compactMoney(1_040_000_000_000.0, fractionLength: 2) == "$1.04T")
+    }
+
+    @Test @MainActor
+    func appModelNormalizesStockInsightLookupAndResetsState() async {
+        let insight = CloudStockInsight(
+            symbol: "NVDA",
+            sessionDateISO: "2026-12-04",
+            slot: .intraday,
+            headlineEn: "NVDA holds gains",
+            headlineZh: "NVDA 维持涨幅",
+            driversEn: "",
+            driversZh: "",
+            valuationEn: "",
+            valuationZh: "",
+            levelsEn: "",
+            levelsZh: "",
+            metrics: StockInsightMetrics(),
+            sources: [],
+            generatedAt: nil
+        )
+        let services = AppServices(
+            alpaca: AlpacaClient(),
+            vicuMarketIntelligence: StubMarketIntelligenceService(
+                stockInsightResult: .ready(insight, refreshing: true)
+            ),
+            credentialStore: KeychainCredentialStore(),
+            configurationStore: MemoryAppConfigurationStore(),
+            pageCache: MemoryPageCacheStore()
+        )
+        let app = AppModel(services: services)
+        let now = Date()
+        app.vicuSession = VicuSession(
+            accessToken: "at",
+            accessExpiresAt: now.addingTimeInterval(600),
+            refreshToken: "rt",
+            refreshExpiresAt: now.addingTimeInterval(3600),
+            userID: "user-1",
+            displayName: "Trader",
+            identities: []
+        )
+
+        let fetch = await app.fetchStockInsight(symbol: " nvda ")
+        #expect(fetch == .ready(insight, refreshing: true))
+        #expect(app.stockInsight(for: "nvda") == insight)
+        #expect(app.stockInsight(for: " NVDA ") == insight)
+        #expect(app.isStockInsightRefreshing(for: "nvda"))
+
+        app.resetInvestmentThemesState()
+        #expect(app.stockInsightsBySymbol.isEmpty)
+        #expect(app.stockInsight(for: "NVDA") == nil)
+        #expect(!app.isStockInsightRefreshing(for: "NVDA"))
+    }
+}
+
+private struct StubMarketIntelligenceService: VicuMarketIntelligenceServicing {
+    let stockInsightResult: StockInsightFetch
+
+    func fetchMarketPulse() async throws -> CloudMarketPulse? { nil }
+    func fetchThemeBrief(slug: String) async throws -> CloudThemeBrief? { nil }
+    func fetchStockInsight(symbol: String) async throws -> StockInsightFetch { stockInsightResult }
 }
 
 private extension ThemeQuoteSummary {

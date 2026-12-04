@@ -1329,6 +1329,38 @@ enum L10n {
         static var themeBriefDisclaimer: LocalizedStringKey { "markets.theme.brief_disclaimer" }
         static var themeBriefOpenHint: LocalizedStringKey { "markets.theme.brief_open_hint" }
         static var themeBriefUnavailable: LocalizedStringKey { "markets.theme.brief_unavailable" }
+
+        // Stock AI insight
+        static var insightTitle: LocalizedStringKey { "markets.insight.title" }
+        static var insightPending: LocalizedStringKey { "markets.insight.pending" }
+        static var insightUnavailable: LocalizedStringKey { "markets.insight.unavailable" }
+        static var insightOpenDetails: LocalizedStringKey { "markets.insight.open_details" }
+        static var insightOpenHint: LocalizedStringKey { "markets.insight.open_hint" }
+        static var insightSectionDrivers: LocalizedStringKey { "markets.insight.section_drivers" }
+        static var insightSectionValuation: LocalizedStringKey { "markets.insight.section_valuation" }
+        static var insightSectionLevels: LocalizedStringKey { "markets.insight.section_levels" }
+        static var insightSectionTrendFigures: LocalizedStringKey { "markets.insight.section_trend_figures" }
+        static var insightSectionValuationFigures: LocalizedStringKey { "markets.insight.section_valuation_figures" }
+        static var insightFigurePrice: LocalizedStringKey { "markets.insight.figure_price" }
+        static var insightFigureDayChange: LocalizedStringKey { "markets.insight.figure_day_change" }
+        static var insightFigureMA20: LocalizedStringKey { "markets.insight.figure_ma20" }
+        static var insightFigureMA50: LocalizedStringKey { "markets.insight.figure_ma50" }
+        static var insightFigureRange20: LocalizedStringKey { "markets.insight.figure_range_20" }
+        static var insightFigureRange60: LocalizedStringKey { "markets.insight.figure_range_60" }
+        static var insightFigureChange5: LocalizedStringKey { "markets.insight.figure_change_5" }
+        static var insightFigureChange10: LocalizedStringKey { "markets.insight.figure_change_10" }
+        static var insightFigureChange30: LocalizedStringKey { "markets.insight.figure_change_30" }
+        static var insightFigureChangeHalfYear: LocalizedStringKey { "markets.insight.figure_change_half_year" }
+        static var insightFigureChangeYTD: LocalizedStringKey { "markets.insight.figure_change_ytd" }
+        static var insightFigureUpDownVolume: LocalizedStringKey { "markets.insight.figure_up_down_volume" }
+        static var insightFigureMarketCap: LocalizedStringKey { "markets.insight.figure_market_cap" }
+        static var insightFigurePE: LocalizedStringKey { "markets.insight.figure_pe" }
+        static var insightFigurePB: LocalizedStringKey { "markets.insight.figure_pb" }
+        static var insightFigureDividendYield: LocalizedStringKey { "markets.insight.figure_dividend_yield" }
+        static var insightFigureTurnoverRate: LocalizedStringKey { "markets.insight.figure_turnover_rate" }
+        static var insightFigureVolumeRatio: LocalizedStringKey { "markets.insight.figure_volume_ratio" }
+        static var insightFigureNetInflow: LocalizedStringKey { "markets.insight.figure_net_inflow" }
+        static var insightFigureLargeNetInflow: LocalizedStringKey { "markets.insight.figure_large_net_inflow" }
         static var themeAlpacaVerifiedFootnote: LocalizedStringKey { "markets.theme.alpaca_verified_footnote" }
         static var copilotTitle: LocalizedStringKey { "markets.copilot.title" }
         static var copilotWelcomeTitle: LocalizedStringKey { "markets.copilot.welcome_title" }

@@ -181,12 +181,22 @@ struct ThemeBriefDetailView: View {
 struct ThemeBriefMetaLine: View {
     @Environment(\.locale) private var locale
 
-    let brief: ThemeBriefSnapshot
+    let slot: ThemeBriefSlot?
+    let generatedAt: Date?
+
+    init(brief: ThemeBriefSnapshot) {
+        self.init(slot: brief.slot, generatedAt: brief.generatedAt)
+    }
+
+    init(slot: ThemeBriefSlot?, generatedAt: Date?) {
+        self.slot = slot
+        self.generatedAt = generatedAt
+    }
 
     var body: some View {
-        if let generatedAt = brief.generatedAt {
+        if let generatedAt {
             HStack(spacing: 6) {
-                if let slot = brief.slot {
+                if let slot {
                     Text(slotLabel(slot))
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.secondary)
@@ -194,7 +204,7 @@ struct ThemeBriefMetaLine: View {
                 Text(L10n.format(
                     "markets.theme.brief_updated_format",
                     locale: locale,
-                    generatedAt.formatted(.relative(presentation: .named))
+                    generatedAt.formatted(.relative(presentation: .named).locale(locale))
                 ))
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.tertiary)
@@ -213,7 +223,8 @@ struct ThemeBriefMetaLine: View {
 }
 
 /// One news article a brief relied on. Opens the article when it has a link.
-private struct ThemeBriefSourceRow: View {
+struct ThemeBriefSourceRow: View {
+    @Environment(\.locale) private var locale
     let source: ThemeBriefSource
 
     private var metaText: String {
@@ -223,7 +234,7 @@ private struct ThemeBriefSourceRow: View {
             parts.append(publisher.prefix(1).uppercased() + publisher.dropFirst())
         }
         if let publishedAt = source.publishedAt {
-            parts.append(publishedAt.formatted(.relative(presentation: .named)))
+            parts.append(publishedAt.formatted(.relative(presentation: .named).locale(locale)))
         }
         if !source.symbols.isEmpty {
             parts.append(source.symbols.prefix(3).joined(separator: " "))

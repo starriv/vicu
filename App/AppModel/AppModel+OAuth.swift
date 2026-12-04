@@ -404,6 +404,7 @@ extension AppModel {
         let wasUsingManaged = activeAccountContext?.isVicuManaged == true
         await services.vicuAuth.logout()
         vicuSession = nil
+        resetInvestmentThemesState()
         recomputeActiveAccountContext()
 
         if wasUsingManaged {
@@ -417,6 +418,7 @@ extension AppModel {
         let wasUsingManaged = activeAccountContext?.isVicuManaged == true
         try await services.vicuAuth.deleteAccount()
         vicuSession = nil
+        resetInvestmentThemesState()
         for env in TradeEnvironment.allCases {
             services.configurationStore.removeValue(for: AppConfigurationKeys.Auth.preferredIdentityID(for: env))
         }
@@ -434,6 +436,7 @@ extension AppModel {
     func handleServerSessionInvalidated() async {
         let wasManaged = activeAccountContext?.isVicuManaged == true
         vicuSession = nil
+        resetInvestmentThemesState()
         recomputeActiveAccountContext()
         if wasManaged {
             await resetActiveSessionState(clearingStockStreamFor: nil)
@@ -468,6 +471,7 @@ extension AppModel {
                 linkChallenge = try await services.vicuAuth.startLinkAlpacaOAuth(environment: targetEnvironment)
             } catch VicuServerError.unauthenticatedSession {
                 vicuSession = nil
+                resetInvestmentThemesState()
                 recomputeActiveAccountContext()
                 linkChallenge = nil
             }
@@ -507,6 +511,7 @@ extension AppModel {
                 return try await services.vicuAuth.linkAlpacaOAuth(code: code, state: state)
             } catch VicuServerError.unauthenticatedSession {
                 vicuSession = nil
+                resetInvestmentThemesState()
                 recomputeActiveAccountContext()
                 throw VicuServerError.unauthenticatedSession
             }

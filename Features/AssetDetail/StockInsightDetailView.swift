@@ -1,0 +1,241 @@
+import SwiftUI
+
+/// The full AI insight for one stock: the read itself, the figures it was
+/// written from, and the news it cited. Pushed from the insight card on the
+/// asset screen; reads the insight from the app model so one that is rewritten
+/// while the screen is open shows up in place.
+struct StockInsightDetailView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.locale) private var locale
+
+    let symbol: String
+    let displayName: String
+
+    private var insight: StockInsightSnapshot? {
+        app.stockInsight(for: symbol)?.snapshot(locale: locale)
+    }
+
+    private var normalizedSymbol: String {
+        app.normalizedStockInsightSymbol(symbol)
+    }
+
+    private var subtitleText: String {
+        let trimmedName = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedName.isEmpty,
+              trimmedName != AppFormatter.placeholder,
+              trimmedName.caseInsensitiveCompare(normalizedSymbol) != .orderedSame else {
+            return normalizedSymbol
+        }
+        return "\(normalizedSymbol)  \(trimmedName)"
+    }
+
+    var body: some View {
+        ScrollView {
+            if let insight {
+                VStack(alignment: .leading, spacing: AppTheme.Spacing.section) {
+                    header(insight)
+
+                    textSection(L10n.Markets.insightSectionDrivers, insight.drivers)
+                    textSection(L10n.Markets.insightSectionValuation, insight.valuation)
+                    textSection(L10n.Markets.insightSectionLevels, insight.levels)
+
+                    figureSection(L10n.Markets.insightSectionTrendFigures, trendFigures(insight.metrics))
+                    figureSection(L10n.Markets.insightSectionValuationFigures, valuationFigures(insight.metrics))
+
+                    if !insight.sources.isEmpty {
+                        section(L10n.Markets.themeBriefSectionSources) {
+                            indexedRows(insight.sources) { source in
+                                ThemeBriefSourceRow(source: source)
+                            }
+                        }
+                    }
+
+                    Text(L10n.Markets.themeBriefDisclaimer)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
+                .padding(.top, AppTheme.Spacing.pageTop)
+                .padding(.bottom, AppTheme.Spacing.pageBottom)
+            } else {
+                ContentUnavailableView {
+                    Label(L10n.Markets.insightUnavailable, systemImage: AppIcon.Intelligence.copilot)
+                } description: {
+                    EmptyView()
+                } actions: {
+                    if app.canLoadInvestmentThemes {
+                        Button(L10n.Markets.retry) {
+                            Task {
+                                await app.pollStockInsight(symbol: symbol, forceRefresh: true)
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 280)
+            }
+        }
+        .background(AppTheme.ColorToken.pageBackground.ignoresSafeArea())
+        .navigationTitle(L10n.Markets.insightTitle)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+        .task(id: normalizedSymbol) {
+            if app.stockInsight(for: symbol) == nil || app.isStockInsightRefreshing(for: symbol) {
+                await app.pollStockInsight(symbol: symbol, forceRefresh: true)
+            }
+        }
+        .refreshable {
+            await app.pollStockInsight(symbol: symbol, forceRefresh: true)
+        }
+    }
+
+    private func header(_ insight: StockInsightSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(subtitleText)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+
+            Text(insight.headline)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            ThemeBriefMetaLine(slot: insight.slot, generatedAt: insight.generatedAt)
+        }
+    }
+
+    // MARK: - Figures
+
+    private struct Figure: Identifiable {
+        let id: String
+        let title: LocalizedStringKey
+        let value: String
+    }
+
+    private func trendFigures(_ m: StockInsightMetrics) -> [Figure] {
+        [
+            figure("price", L10n.Markets.insightFigurePrice, m.price.map { AppFormatter.money($0) }),
+            figure("dayChange", L10n.Markets.insightFigureDayChange, percentPoints(m.changePercent)),
+            figure("ma20", L10n.Markets.insightFigureMA20, m.ma20.map { AppFormatter.money($0) }),
+            figure("ma50", L10n.Markets.insightFigureMA50, m.ma50.map { AppFormatter.money($0) }),
+            figure("range20", L10n.Markets.insightFigureRange20, range(m.low20d, m.high20d)),
+            figure("range60", L10n.Markets.insightFigureRange60, range(m.low60d, m.high60d)),
+            figure("change5", L10n.Markets.insightFigureChange5, percentPoints(m.change5dPercent)),
+            figure("change10", L10n.Markets.insightFigureChange10, percentPoints(m.change10dPercent)),
+            figure("change30", L10n.Markets.insightFigureChange30, percentPoints(m.change30dPercent)),
+            figure("changeHalfYear", L10n.Markets.insightFigureChangeHalfYear, percentPoints(m.changeHalfYearPercent)),
+            figure("changeYtd", L10n.Markets.insightFigureChangeYTD, percentPoints(m.changeYtdPercent)),
+            figure("upDownVolume", L10n.Markets.insightFigureUpDownVolume, m.upDownVolumeRatio.map { ratio($0) + "×" })
+        ].compactMap { $0 }
+    }
+
+    private func valuationFigures(_ m: StockInsightMetrics) -> [Figure] {
+        [
+            figure("marketCap", L10n.Markets.insightFigureMarketCap, m.marketCap.map { AppFormatter.compactMoney($0, fractionLength: 2) }),
+            figure("pe", L10n.Markets.insightFigurePE, m.peTtm.map { ratio($0) }),
+            figure("pb", L10n.Markets.insightFigurePB, m.pb.map { ratio($0) }),
+            figure("dividend", L10n.Markets.insightFigureDividendYield, m.dividendYieldPercent.map { AppFormatter.percent($0 / 100) }),
+            figure("turnover", L10n.Markets.insightFigureTurnoverRate, m.turnoverRatePercent.map { AppFormatter.percent($0 / 100) }),
+            figure("volumeRatio", L10n.Markets.insightFigureVolumeRatio, m.volumeRatio.map { ratio($0) }),
+            figure("netInflow", L10n.Markets.insightFigureNetInflow, m.netInflow.map { AppFormatter.signedCompactMoney($0, fractionLength: 2) }),
+            figure("largeNetInflow", L10n.Markets.insightFigureLargeNetInflow, m.largeNetInflow.map { AppFormatter.signedCompactMoney($0, fractionLength: 2) })
+        ].compactMap { $0 }
+    }
+
+    private func figure(_ id: String, _ title: LocalizedStringKey, _ value: String?) -> Figure? {
+        value.map { Figure(id: id, title: title, value: $0) }
+    }
+
+    private func range(_ low: Double?, _ high: Double?) -> String? {
+        guard let low, let high else { return nil }
+        return "\(AppFormatter.money(low)) – \(AppFormatter.money(high))"
+    }
+
+    /// The server sends percentages as points (1.5 means 1.5%).
+    private func percentPoints(_ value: Double?) -> String? {
+        value.map { AppFormatter.signedPercent($0 / 100) }
+    }
+
+    private func ratio(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(0...2)).locale(locale))
+    }
+
+    // MARK: - Sections
+
+    @ViewBuilder
+    private func textSection(_ title: LocalizedStringKey, _ text: String?) -> some View {
+        if let text {
+            section(title) {
+                Text(text)
+                    .font(.callout.monospacedDigit())
+                    .foregroundStyle(.primary)
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func figureSection(_ title: LocalizedStringKey, _ figures: [Figure]) -> some View {
+        if !figures.isEmpty {
+            section(title) {
+                VStack(spacing: 0) {
+                    ForEach(figures) { figure in
+                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                            Text(figure.title)
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+
+                            Spacer(minLength: 8)
+
+                            Text(figure.value)
+                                .font(.callout.monospacedDigit().weight(.medium))
+                                .foregroundStyle(.primary)
+                                .multilineTextAlignment(.trailing)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .accessibilityElement(children: .combine)
+
+                        if figure.id != figures.last?.id {
+                            Divider()
+                                .padding(.leading, 16)
+                                .opacity(0.6)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func section(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: AppTheme.Spacing.group) {
+            AppSectionHeader(title)
+                .accessibilityAddTraits(.isHeader)
+
+            content()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    AppTheme.ColorToken.groupedSurface,
+                    in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
+                )
+        }
+    }
+
+    private func indexedRows<Item>(_ items: [Item], @ViewBuilder row: @escaping (Item) -> some View) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                row(item)
+                if index < items.count - 1 {
+                    Divider()
+                        .padding(.leading, 16)
+                        .opacity(0.6)
+                }
+            }
+        }
+    }
+}

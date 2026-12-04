@@ -3,6 +3,7 @@ import Foundation
 protocol VicuMarketIntelligenceServicing: Sendable {
     func fetchMarketPulse() async throws -> CloudMarketPulse?
     func fetchThemeBrief(slug: String) async throws -> CloudThemeBrief?
+    func fetchStockInsight(symbol: String) async throws -> StockInsightFetch
 }
 
 /// Connect-JSON client for `vicu.app.v1.MarketIntelligenceService` (L2 shared AI pulse & theme briefs).
@@ -32,11 +33,23 @@ struct VicuMarketIntelligenceClient: VicuMarketIntelligenceServicing {
         )
         return response.brief?.toDomain()
     }
+
+    func fetchStockInsight(symbol: String) async throws -> StockInsightFetch {
+        let normalized = symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !normalized.isEmpty else { return .unavailable }
+        let response: GetStockInsightResponseDTO = try await connect.post(
+            path: APIPaths.VicuServer.MarketIntelligence.getStockInsight,
+            body: GetStockInsightRequestDTO(symbol: normalized),
+            auth: .requiredAppSession
+        )
+        return response.toDomain(fallbackSymbol: normalized)
+    }
 }
 
 struct NoopVicuMarketIntelligenceClient: VicuMarketIntelligenceServicing {
     func fetchMarketPulse() async throws -> CloudMarketPulse? { nil }
     func fetchThemeBrief(slug: String) async throws -> CloudThemeBrief? { nil }
+    func fetchStockInsight(symbol: String) async throws -> StockInsightFetch { .unavailable }
 }
 
 // MARK: - Connect-JSON DTOs
@@ -225,6 +238,267 @@ struct CloudThemeBriefSourceDTO: Decodable, Sendable {
             url: url.flatMap { URL(string: $0) }.flatMap { ["https", "http"].contains($0.scheme?.lowercased() ?? "") ? $0 : nil },
             symbols: symbols ?? [],
             publishedAt: VicuProtoJSON.parseTimestamp(publishedAt)
+        )
+    }
+}
+
+// MARK: - Stock insight
+
+private struct GetStockInsightRequestDTO: Encodable, Sendable {
+    let symbol: String
+}
+
+struct GetStockInsightResponseDTO: Decodable, Sendable {
+    let state: String?
+    let insight: CloudStockInsightDTO?
+    let refreshing: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case state
+        case insight
+        case refreshing
+    }
+
+    init(state: String? = nil, insight: CloudStockInsightDTO? = nil, refreshing: Bool? = nil) {
+        self.state = state
+        self.insight = insight
+        self.refreshing = refreshing
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.state = try? c.decode(String.self, forKey: .state)
+        self.insight = try? c.decode(CloudStockInsightDTO.self, forKey: .insight)
+        self.refreshing = try? c.decode(Bool.self, forKey: .refreshing)
+    }
+
+    func toDomain(fallbackSymbol: String? = nil) -> StockInsightFetch {
+        switch state {
+        case "STOCK_INSIGHT_STATE_READY":
+            guard let insight = insight?.toDomain(fallbackSymbol: fallbackSymbol) else { return .unavailable }
+            return .ready(insight, refreshing: refreshing ?? false)
+        case "STOCK_INSIGHT_STATE_PENDING":
+            return .pending
+        default:
+            return .unavailable
+        }
+    }
+}
+
+struct CloudStockInsightDTO: Decodable, Sendable {
+    let symbol: String?
+    let sessionDateIso: String?
+    let slot: String?
+    let headlineEn: String?
+    let headlineZh: String?
+    let driversEn: String?
+    let driversZh: String?
+    let valuationEn: String?
+    let valuationZh: String?
+    let levelsEn: String?
+    let levelsZh: String?
+    let metrics: StockInsightMetricsDTO?
+    let sources: [CloudThemeBriefSourceDTO]?
+    let generatedAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case symbol
+        case sessionDateIso
+        case slot
+        case headlineEn
+        case headlineZh
+        case driversEn
+        case driversZh
+        case valuationEn
+        case valuationZh
+        case levelsEn
+        case levelsZh
+        case metrics
+        case sources
+        case generatedAt
+    }
+
+    init(
+        symbol: String?,
+        sessionDateIso: String?,
+        slot: String?,
+        headlineEn: String?,
+        headlineZh: String?,
+        driversEn: String?,
+        driversZh: String?,
+        valuationEn: String?,
+        valuationZh: String?,
+        levelsEn: String?,
+        levelsZh: String?,
+        metrics: StockInsightMetricsDTO?,
+        sources: [CloudThemeBriefSourceDTO]?,
+        generatedAt: String?
+    ) {
+        self.symbol = symbol
+        self.sessionDateIso = sessionDateIso
+        self.slot = slot
+        self.headlineEn = headlineEn
+        self.headlineZh = headlineZh
+        self.driversEn = driversEn
+        self.driversZh = driversZh
+        self.valuationEn = valuationEn
+        self.valuationZh = valuationZh
+        self.levelsEn = levelsEn
+        self.levelsZh = levelsZh
+        self.metrics = metrics
+        self.sources = sources
+        self.generatedAt = generatedAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.symbol = try? c.decode(String.self, forKey: .symbol)
+        self.sessionDateIso = try? c.decode(String.self, forKey: .sessionDateIso)
+        self.slot = try? c.decode(String.self, forKey: .slot)
+        self.headlineEn = try? c.decode(String.self, forKey: .headlineEn)
+        self.headlineZh = try? c.decode(String.self, forKey: .headlineZh)
+        self.driversEn = try? c.decode(String.self, forKey: .driversEn)
+        self.driversZh = try? c.decode(String.self, forKey: .driversZh)
+        self.valuationEn = try? c.decode(String.self, forKey: .valuationEn)
+        self.valuationZh = try? c.decode(String.self, forKey: .valuationZh)
+        self.levelsEn = try? c.decode(String.self, forKey: .levelsEn)
+        self.levelsZh = try? c.decode(String.self, forKey: .levelsZh)
+        self.metrics = try? c.decode(StockInsightMetricsDTO.self, forKey: .metrics)
+        self.sources = try? c.decode([CloudThemeBriefSourceDTO].self, forKey: .sources)
+        self.generatedAt = try? c.decode(String.self, forKey: .generatedAt)
+    }
+
+    /// Nil when the server sent no headline in either language: there is
+    /// nothing to show without one.
+    func toDomain(fallbackSymbol: String? = nil) -> CloudStockInsight? {
+        let trimmedEn = (headlineEn ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedZh = (headlineZh ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedEn.isEmpty || !trimmedZh.isEmpty else { return nil }
+        let resolvedSlot: ThemeBriefSlot? = switch slot {
+        case "THEME_BRIEF_SLOT_PRE_MARKET": .preMarket
+        case "THEME_BRIEF_SLOT_INTRADAY": .intraday
+        case "THEME_BRIEF_SLOT_POST_MARKET": .postMarket
+        default: nil
+        }
+        let resolvedSymbol = (VicuProtoJSON.nonEmptyString(symbol) ?? VicuProtoJSON.nonEmptyString(fallbackSymbol) ?? "").uppercased()
+        return CloudStockInsight(
+            symbol: resolvedSymbol,
+            sessionDateISO: VicuProtoJSON.nonEmptyString(sessionDateIso),
+            slot: resolvedSlot,
+            headlineEn: trimmedEn,
+            headlineZh: trimmedZh,
+            driversEn: driversEn ?? "",
+            driversZh: driversZh ?? "",
+            valuationEn: valuationEn ?? "",
+            valuationZh: valuationZh ?? "",
+            levelsEn: levelsEn ?? "",
+            levelsZh: levelsZh ?? "",
+            metrics: metrics?.toDomain() ?? StockInsightMetrics(),
+            sources: (sources ?? []).compactMap { $0.toDomain() },
+            generatedAt: VicuProtoJSON.parseTimestamp(generatedAt)
+        )
+    }
+}
+
+struct StockInsightMetricsDTO: Decodable, Sendable {
+    let price: Double?
+    let changePercent: Double?
+    let ma20: Double?
+    let ma50: Double?
+    let high20d: Double?
+    let low20d: Double?
+    let high60d: Double?
+    let low60d: Double?
+    let change5dPercent: Double?
+    let change10dPercent: Double?
+    let change30dPercent: Double?
+    let changeHalfYearPercent: Double?
+    let changeYtdPercent: Double?
+    let upDownVolumeRatio: Double?
+    let marketCap: Double?
+    let peTtm: Double?
+    let pb: Double?
+    let dividendYieldPercent: Double?
+    let turnoverRatePercent: Double?
+    let volumeRatio: Double?
+    let netInflow: Double?
+    let largeNetInflow: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case price
+        case changePercent
+        case ma20
+        case ma50
+        case high20d
+        case low20d
+        case high60d
+        case low60d
+        case change5dPercent
+        case change10dPercent
+        case change30dPercent
+        case changeHalfYearPercent
+        case changeYtdPercent
+        case upDownVolumeRatio
+        case marketCap
+        case peTtm
+        case pb
+        case dividendYieldPercent
+        case turnoverRatePercent
+        case volumeRatio
+        case netInflow
+        case largeNetInflow
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.price = c.decodeProtoDoubleIfPresent(forKey: .price)
+        self.changePercent = c.decodeProtoDoubleIfPresent(forKey: .changePercent)
+        self.ma20 = c.decodeProtoDoubleIfPresent(forKey: .ma20)
+        self.ma50 = c.decodeProtoDoubleIfPresent(forKey: .ma50)
+        self.high20d = c.decodeProtoDoubleIfPresent(forKey: .high20d)
+        self.low20d = c.decodeProtoDoubleIfPresent(forKey: .low20d)
+        self.high60d = c.decodeProtoDoubleIfPresent(forKey: .high60d)
+        self.low60d = c.decodeProtoDoubleIfPresent(forKey: .low60d)
+        self.change5dPercent = c.decodeProtoDoubleIfPresent(forKey: .change5dPercent)
+        self.change10dPercent = c.decodeProtoDoubleIfPresent(forKey: .change10dPercent)
+        self.change30dPercent = c.decodeProtoDoubleIfPresent(forKey: .change30dPercent)
+        self.changeHalfYearPercent = c.decodeProtoDoubleIfPresent(forKey: .changeHalfYearPercent)
+        self.changeYtdPercent = c.decodeProtoDoubleIfPresent(forKey: .changeYtdPercent)
+        self.upDownVolumeRatio = c.decodeProtoDoubleIfPresent(forKey: .upDownVolumeRatio)
+        self.marketCap = c.decodeProtoDoubleIfPresent(forKey: .marketCap)
+        self.peTtm = c.decodeProtoDoubleIfPresent(forKey: .peTtm)
+        self.pb = c.decodeProtoDoubleIfPresent(forKey: .pb)
+        self.dividendYieldPercent = c.decodeProtoDoubleIfPresent(forKey: .dividendYieldPercent)
+        self.turnoverRatePercent = c.decodeProtoDoubleIfPresent(forKey: .turnoverRatePercent)
+        self.volumeRatio = c.decodeProtoDoubleIfPresent(forKey: .volumeRatio)
+        self.netInflow = c.decodeProtoDoubleIfPresent(forKey: .netInflow)
+        self.largeNetInflow = c.decodeProtoDoubleIfPresent(forKey: .largeNetInflow)
+    }
+
+    func toDomain() -> StockInsightMetrics {
+        StockInsightMetrics(
+            price: price,
+            changePercent: changePercent,
+            ma20: ma20,
+            ma50: ma50,
+            high20d: high20d,
+            low20d: low20d,
+            high60d: high60d,
+            low60d: low60d,
+            change5dPercent: change5dPercent,
+            change10dPercent: change10dPercent,
+            change30dPercent: change30dPercent,
+            changeHalfYearPercent: changeHalfYearPercent,
+            changeYtdPercent: changeYtdPercent,
+            upDownVolumeRatio: upDownVolumeRatio,
+            marketCap: marketCap,
+            peTtm: peTtm,
+            pb: pb,
+            dividendYieldPercent: dividendYieldPercent,
+            turnoverRatePercent: turnoverRatePercent,
+            volumeRatio: volumeRatio,
+            netInflow: netInflow,
+            largeNetInflow: largeNetInflow
         )
     }
 }

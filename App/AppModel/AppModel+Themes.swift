@@ -213,6 +213,10 @@ extension AppModel {
             task.cancel()
         }
         inFlightThemeDetailTasks.removeAll()
+        for task in inFlightStockInsightTasks.values {
+            task.cancel()
+        }
+        inFlightStockInsightTasks.removeAll()
         investmentThemes = []
         investmentThemesUpdatedAt = nil
         isLoadingInvestmentThemes = false
@@ -222,6 +226,10 @@ extension AppModel {
         cloudMarketPulse = nil
         cloudMarketPulseUpdatedAt = nil
         cloudThemeBriefsBySlug = [:]
+        stockInsightsBySymbol = [:]
+        stockInsightOrder = []
+        stockInsightFetchedAtBySymbol = [:]
+        stockInsightRefreshingSymbols = []
     }
 
     func fetchCloudMarketPulse(forceRefresh: Bool = false) async {
@@ -263,5 +271,154 @@ extension AppModel {
             // Keep the last brief; the view falls back to the local price-only line.
         }
         return cloudThemeBriefsBySlug[normalized]
+    }
+
+    private static let stockInsightFreshTTL: TimeInterval = 30
+    private static let stockInsightCacheLimit = 50
+
+    func normalizedStockInsightSymbol(_ symbol: String) -> String {
+        symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+    }
+
+    func stockInsight(for symbol: String) -> CloudStockInsight? {
+        let normalized = normalizedStockInsightSymbol(symbol)
+        guard !normalized.isEmpty else { return nil }
+        return stockInsightsBySymbol[normalized]
+    }
+
+    func isStockInsightRefreshing(for symbol: String) -> Bool {
+        let normalized = normalizedStockInsightSymbol(symbol)
+        guard !normalized.isEmpty else { return false }
+        return stockInsightRefreshingSymbols.contains(normalized)
+    }
+
+    /// Asks the server for a stock's shared AI insight and keeps the latest
+    /// one for the symbol. A failed request reports `.unavailable` but leaves
+    /// the insight already held in place.
+    @discardableResult
+    func fetchStockInsight(symbol: String, forceRefresh: Bool = false) async -> StockInsightFetch {
+        let normalized = normalizedStockInsightSymbol(symbol)
+        do {
+            return try await fetchStockInsightThrowing(symbol: normalized, forceRefresh: forceRefresh)
+        } catch {
+            return .unavailable
+        }
+    }
+
+    /// Polls for an insight while the server is writing one. Does not surface
+    /// pending state until the server confirms `.pending`, avoiding layout jump
+    /// on symbols with no insight.
+    func pollStockInsight(
+        symbol: String,
+        forceRefresh: Bool = false,
+        onPendingChange: ((Bool) -> Void)? = nil
+    ) async {
+        let normalized = normalizedStockInsightSymbol(symbol)
+        guard canLoadInvestmentThemes, !normalized.isEmpty else {
+            onPendingChange?(false)
+            return
+        }
+        defer { onPendingChange?(false) }
+
+        var attempts = 0
+        var consecutiveErrors = 0
+        var hasActiveGeneration = false
+
+        while !Task.isCancelled {
+            do {
+                let fetch = try await fetchStockInsightThrowing(
+                    symbol: normalized,
+                    forceRefresh: forceRefresh || attempts > 0
+                )
+                consecutiveErrors = 0
+                switch fetch {
+                case .pending:
+                    hasActiveGeneration = true
+                case .ready(_, refreshing: true):
+                    hasActiveGeneration = true
+                case .ready(_, refreshing: false), .unavailable:
+                    break
+                }
+                onPendingChange?(fetch == .pending && stockInsightsBySymbol[normalized] == nil)
+                guard StockInsightRefreshPolicy.shouldPoll(after: fetch, attempts: attempts) else {
+                    break
+                }
+                attempts += 1
+                try? await Task.sleep(for: .seconds(StockInsightRefreshPolicy.pollInterval))
+            } catch where error.isRequestCancellation || Task.isCancelled {
+                break
+            } catch {
+                if hasActiveGeneration,
+                   consecutiveErrors < 2,
+                   attempts < StockInsightRefreshPolicy.pollLimit {
+                    consecutiveErrors += 1
+                    attempts += 1
+                    try? await Task.sleep(for: .seconds(StockInsightRefreshPolicy.pollInterval))
+                } else {
+                    break
+                }
+            }
+        }
+    }
+
+    private func fetchStockInsightThrowing(
+        symbol normalized: String,
+        forceRefresh: Bool
+    ) async throws -> StockInsightFetch {
+        guard canLoadInvestmentThemes, !normalized.isEmpty else { return .unavailable }
+
+        if !forceRefresh,
+           let cached = stockInsightsBySymbol[normalized],
+           !stockInsightRefreshingSymbols.contains(normalized),
+           let fetchedAt = stockInsightFetchedAtBySymbol[normalized],
+           Date().timeIntervalSince(fetchedAt) < Self.stockInsightFreshTTL {
+            return .ready(cached, refreshing: false)
+        }
+
+        if let existingTask = inFlightStockInsightTasks[normalized] {
+            return try await existingTask.value
+        }
+
+        let marketIntel = services.vicuMarketIntelligence
+        let task = Task<StockInsightFetch, Error> {
+            try await marketIntel.fetchStockInsight(symbol: normalized)
+        }
+        inFlightStockInsightTasks[normalized] = task
+        defer {
+            inFlightStockInsightTasks.removeValue(forKey: normalized)
+        }
+
+        let fetch = try await task.value
+        guard canLoadInvestmentThemes else { return .unavailable }
+
+        switch fetch {
+        case let .ready(insight, refreshing):
+            storeStockInsight(insight, for: normalized)
+            stockInsightFetchedAtBySymbol[normalized] = Date()
+            if refreshing {
+                stockInsightRefreshingSymbols.insert(normalized)
+            } else {
+                stockInsightRefreshingSymbols.remove(normalized)
+            }
+        case .pending:
+            stockInsightFetchedAtBySymbol.removeValue(forKey: normalized)
+        case .unavailable:
+            stockInsightRefreshingSymbols.remove(normalized)
+        }
+        return fetch
+    }
+
+    private func storeStockInsight(_ insight: CloudStockInsight, for normalizedSymbol: String) {
+        if stockInsightsBySymbol[normalizedSymbol] != insight {
+            stockInsightsBySymbol[normalizedSymbol] = insight
+        }
+        stockInsightOrder.removeAll { $0 == normalizedSymbol }
+        stockInsightOrder.append(normalizedSymbol)
+        while stockInsightOrder.count > Self.stockInsightCacheLimit {
+            let evicted = stockInsightOrder.removeFirst()
+            stockInsightsBySymbol.removeValue(forKey: evicted)
+            stockInsightFetchedAtBySymbol.removeValue(forKey: evicted)
+            stockInsightRefreshingSymbols.remove(evicted)
+        }
     }
 }
