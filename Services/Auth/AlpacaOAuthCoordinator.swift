@@ -46,7 +46,7 @@ final class NoopAlpacaOAuthCoordinator: AlpacaOAuthCoordinating {
     }
 }
 
-/// Presents `ASWebAuthenticationSession` for Alpaca OAuth 2.0 authorization (`docs/broker-abstraction-and-oauth.md` §5.2).
+/// Presents `ASWebAuthenticationSession` for Alpaca OAuth 2.0 authorization.
 @MainActor
 final class AlpacaOAuthCoordinator: NSObject, AlpacaOAuthCoordinating, ASWebAuthenticationPresentationContextProviding {
     private var activeSession: ASWebAuthenticationSession?

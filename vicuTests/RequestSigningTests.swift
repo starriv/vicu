@@ -4,7 +4,7 @@ import XCTest
 @testable import vicu
 
 final class RequestSigningTests: XCTestCase {
-    // MARK: - Official VICU-SIG-V1 Test Vector (docs/request-signing.md §5.5)
+    // MARK: - Official VICU-SIG-V1 Test Vector (vicu-server/docs/request-signing.md §5.5)
 
     func testCanonicalRequestMatchesOfficialSpecTestVector() {
         let input = VicuCanonicalRequestInput(

@@ -8,8 +8,7 @@ protocol VicuSessionStoring: Sendable {
     func clear() throws
 }
 
-/// Keychain store for `VicuSession` isolated under `com.starriv.vicu.session`
-/// (`docs/broker-abstraction-and-oauth.md` §3.2).
+/// Keychain store for `VicuSession` isolated under `com.starriv.vicu.session`.
 final class KeychainVicuSessionStore: VicuSessionStoring, @unchecked Sendable {
     private let service: String
     private let account: String

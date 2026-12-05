@@ -1,6 +1,6 @@
 import Foundation
 
-/// Machine-readable broker errors surfaced by `BrokerGateway` (`docs/broker-abstraction-and-oauth.md` §4.3).
+/// Machine-readable broker errors surfaced by `BrokerGateway`.
 enum BrokerError: LocalizedError, Equatable, Sendable {
     case oauthReconnectRequired(environment: TradeEnvironment, identityID: String?, reason: VicuTradingErrorReason)
     case brokerRejected(message: String)
@@ -73,7 +73,7 @@ protocol VicuTradingServicing: Sendable {
     func cancelOrder(target: VicuAccountTargetDTO, orderID: String) async throws
 }
 
-/// Client for all 9 RPCs of `vicu.app.v1.TradingService` (`docs/broker-abstraction-and-oauth.md` §5.3).
+/// Client for all 9 RPCs of `vicu.app.v1.TradingService`.
 struct VicuTradingClient: VicuTradingServicing {
     let connect: VicuConnectTransport
     let sessionCoordinator: VicuSessionCoordinator

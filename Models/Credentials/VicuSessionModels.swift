@@ -87,7 +87,7 @@ struct VicuSession: Codable, Sendable, Equatable {
     }
 }
 
-/// High-level connection mode for UI status presentation (`docs/broker-abstraction-and-oauth.md` §2).
+/// High-level connection mode for UI status presentation.
 enum AccountConnectionModeKind: Sendable, Equatable {
     case directOnly
     case hybrid
@@ -233,7 +233,7 @@ struct AccountContextResolution: Sendable, Equatable {
     let expiredServerIdentity: VicuLinkedIdentity?
 }
 
-/// Pure, deterministic route & anti-cross-account resolver (`docs/broker-abstraction-and-oauth.md` §3.3).
+/// Pure, deterministic route & anti-cross-account resolver.
 enum AccountContextResolver {
     static func resolve(
         environment: TradeEnvironment,

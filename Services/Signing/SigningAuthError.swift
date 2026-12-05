@@ -2,7 +2,7 @@ import Foundation
 
 /// Authentication and request-signing error reasons returned by `vicu-server`
 /// in `google.rpc.ErrorInfo` (`domain = "vicu.trading"`) and WebSocket JSON error bodies
-/// (`docs/request-signing.md` section 6.2).
+/// (`vicu-server/docs/request-signing.md` section 6.2).
 enum VicuAuthErrorReason: String, CaseIterable, Equatable, Sendable {
     case signatureMissing = "SIGNATURE_MISSING"
     case signatureInvalid = "SIGNATURE_INVALID"

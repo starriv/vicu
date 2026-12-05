@@ -121,7 +121,7 @@ protocol VicuAuthServicing: Sendable {
     func logout() async
 }
 
-/// Client for `vicu.auth.v1.AuthService` (`docs/broker-abstraction-and-oauth.md` §5.2).
+/// Client for `vicu.auth.v1.AuthService`.
 struct VicuAuthClient: VicuAuthServicing {
     private struct StartOAuthRequest: Encodable, Sendable {
         let env: String

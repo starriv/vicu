@@ -33,7 +33,7 @@ enum VicuServerError: LocalizedError, Equatable, Sendable {
 }
 
 /// Coordinates single-flight token refresh (`Refresh` RPC) and synchronized lifecycle cleanup
-/// of `VicuSessionStore` + `DeviceKeyStoring` (`docs/broker-abstraction-and-oauth.md` §3.2 & §5.1).
+/// of `VicuSessionStore` + `DeviceKeyStoring`.
 actor VicuSessionCoordinator {
     private struct RefreshPayload: Encodable {
         let refreshToken: String
@@ -459,7 +459,7 @@ enum VicuProtoJSON {
     }
 
     /// Validates and normalizes a base-10 decimal string strictly via `Decimal(string:locale:POSIX)`
-    /// without ever touching `Double` (`docs/broker-abstraction-and-oauth.md` §4.3).
+    /// without ever touching `Double`.
     static func canonicalDecimalString(_ raw: String?) -> String? {
         guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
               !trimmed.isEmpty

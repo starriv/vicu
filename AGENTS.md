@@ -31,13 +31,13 @@ Every change that affects the iOS app (Swift code, SwiftUI views, resources, loc
 
 - Do **not** treat simulator-only builds or tests as sufficient when iOS app files have changed — always complete the physical device installation step.
 - If no physical iOS device is currently connected, unlocked, or reachable (or if code signing requires user intervention), explicitly report the block to the user rather than silently skipping installation.
-- Changes strictly limited to non-iOS files (such as `docs/`, `website/`, or rule/config markdown files) do not require rebuilding and reinstalling the iOS app unless the user requests it.
+- Changes strictly limited to non-iOS files (such as `website/`, or rule/config markdown files) do not require rebuilding and reinstalling the iOS app unless the user requests it.
 
 ---
 
 ## 2. iOS Design System & Apple HIG Rules (iOS 26+)
 
-> **Full Specification & Pre-Ship Checklist**: Always consult [`docs/ios-design-guidelines.md`](docs/ios-design-guidelines.md) before designing or implementing any new screen, sheet, module, or UI refactor.
+> **Full Specification & Pre-Ship Checklist**: Always consult [`.claude/rules/ios-design-guidelines.md`](.claude/rules/ios-design-guidelines.md) before designing or implementing any new screen, sheet, module, or UI refactor.
 
 All UI work in Vicu must follow Apple Human Interface Guidelines (iOS 26) pragmatically—preserving proven high-efficiency trading patterns (zero-re-render custom trade keypad, directional chart gesture arbitration, fixed-pixel offscreen share posters) while maintaining native iOS hierarchy, clarity, restraint, and financial rigor.
 
@@ -71,4 +71,4 @@ All UI work in Vicu must follow Apple Human Interface Guidelines (iOS 26) pragma
 ### Financial Domain Rigor
 - **Exact `Decimal` math**: Perform all sizing, price stepping, buying power, and P&L math in `Decimal`.
 - **Cash-first defaults & uniform display**: Default spot trading to cash-only (opt-in margin/short toggle), shares mode for market orders with extended hours off by default (when the user opts in, submit as a `DAY` limit with a `±3%` protective collar and show the hint), and uniform share/contract quantities in order lists.
-- **True FIFO P&L & institutional terminology**: Compute **Realized P&L (`已实现盈亏`)** strictly from FIFO-matched Buy vs Sell fills (`100×` option multiplier) for closed/closing trades, and **Unrealized P&L (`未实现盈亏`)** strictly for still-open lots; never compare closed trades against spot price or fabricate missing cost basis. Follow the bilingual brokerage glossary in `docs/ios-design-guidelines.md`.
+- **True FIFO P&L & institutional terminology**: Compute **Realized P&L (`已实现盈亏`)** strictly from FIFO-matched Buy vs Sell fills (`100×` option multiplier) for closed/closing trades, and **Unrealized P&L (`未实现盈亏`)** strictly for still-open lots; never compare closed trades against spot price or fabricate missing cost basis. Follow the bilingual brokerage glossary in `.claude/rules/ios-design-guidelines.md`.

@@ -22,7 +22,7 @@ struct NoopVicuMarketStreamClient: VicuMarketStreaming {
 }
 
 /// Multiplexes `/ws/v1/market/quotes` (`VICU-SIG-V1` signed WebSocket upgrade) across active symbol subscribers
-/// for pure OAuth (`vicuManaged`) mode (`docs/broker-abstraction-and-oauth.md` §5.5).
+/// for pure OAuth (`vicuManaged`) mode.
 final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
     private static let logger = Logger(subsystem: "com.starriv.vicu", category: "VicuMarketStream")
 

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Capabilities exposed by the active `BrokerGateway` route (`docs/broker-abstraction-and-oauth.md` §4.2).
+/// Capabilities exposed by the active `BrokerGateway` route.
 struct BrokerCapabilities: Sendable, Equatable {
     let supportsAccountActivities: Bool
     let supportsRemoteWatchlists: Bool
@@ -23,7 +23,7 @@ struct BrokerCapabilities: Sendable, Equatable {
 }
 
 /// Unified brokerage execution gateway abstracting local Alpaca API Key direct access
-/// and `vicu-server` OAuth-managed access (`docs/broker-abstraction-and-oauth.md` §4.2).
+/// and `vicu-server` OAuth-managed access.
 protocol BrokerGateway: Sendable {
     func capabilities(for context: ActiveAccountContext) -> BrokerCapabilities
 

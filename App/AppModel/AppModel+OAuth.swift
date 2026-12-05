@@ -211,7 +211,7 @@ extension AppModel {
     }
 
     /// Executes OAuth authorization from `VicuOAuthUpgradeSheet` (direct-to-hybrid upgrade, Pie/AI gating, or expired reconnect)
-    /// and strictly enforces anti-cross-account `subject == expectedAlpacaAccountID` matching (`docs/broker-abstraction-and-oauth.md` §6.2).
+    /// and strictly enforces anti-cross-account `subject == expectedAlpacaAccountID` matching.
     @discardableResult
     func authorizeOAuthForUpgradePrompt(_ prompt: OAuthUpgradePromptRequest) async -> CredentialConnectResult {
         guard !isOAuthAuthorizing else { return .cancelled }
