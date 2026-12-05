@@ -21,8 +21,7 @@ permissions:
 env:
   SCHEME: vicu
   PROJECT: vicu.xcodeproj
-  # Build numbers continue from the last manual upload (6): run 1 -> 101.
-  BUILD_NUMBER_BASE: 100
+  BUNDLE_ID: com.starriv.vicu
 
 jobs:
   upload:
@@ -51,13 +50,28 @@ jobs:
           printf '%s\n' "$ASC_KEY_P8" > "$KEY_PATH"
           chmod 600 "$KEY_PATH"
           echo "ASC_KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
-          echo "BUILD_NUMBER=$((BUILD_NUMBER_BASE + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
 
       - name: Resolve Swift packages
         run: |
           xcodebuild -resolvePackageDependencies \
             -project "$PROJECT" -scheme "$SCHEME" \
             -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm"
+
+      # Next number after the highest build already uploaded for this version,
+      # or the project's build number if that is higher (e.g. a new version).
+      - name: Pick build number
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          SETTINGS=$(xcodebuild -showBuildSettings -project "$PROJECT" -scheme "$SCHEME" \
+            -configuration Release -clonedSourcePackagesDirPath "$RUNNER_TEMP/spm" 2>/dev/null)
+          MARKETING_VERSION=$(awk -F' = ' '/ MARKETING_VERSION = /{print $2; exit}' <<<"$SETTINGS")
+          PROJECT_BUILD=$(awk -F' = ' '/ CURRENT_PROJECT_VERSION = /{print $2; exit}' <<<"$SETTINGS")
+          BUILD_NUMBER=$(ruby .github/scripts/next-build-number.rb "$BUNDLE_ID" "$MARKETING_VERSION" "$PROJECT_BUILD")
+          echo "MARKETING_VERSION=$MARKETING_VERSION" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
 
       - name: Archive
         env:
@@ -95,7 +109,7 @@ jobs:
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
           {
             echo "### Uploaded to TestFlight"
-            echo "- Build: \`$BUILD_NUMBER\`"
+            echo "- Build: \`$MARKETING_VERSION ($BUILD_NUMBER)\`"
             echo "- Commit: \`${GITHUB_SHA::7}\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
