@@ -45,7 +45,7 @@ Vicu does not integrate advertising SDKs, third-party analytics or trackers.
 
 You can log in with Alpaca or connect directly with your own API keys. Saved keys are stored in the iOS Keychain on your device. Vicu does not sell personal information. The client source code is public in this repository.
 
-[Read the privacy policy](docs/privacy-policy.md)
+[Read the privacy policy](https://vicu.trading/privacy/)
 
 ### Full-featured. From account to order.
 
@@ -72,7 +72,18 @@ Every statement is grounded in data shown on the same screen. Where no news expl
 - Interface languages: English and Simplified Chinese.
 - Your own Alpaca account.
 
-### Disclosures
+### Affiliation
+
+The Vicu client in this repository is open source. Vicu Server is a separate, proprietary service operated by the Vicu team and is not part of this repository.
+
+Vicu Server is the value-added service provider for the Vicu app. It currently delivers the AI features described above and will deliver further value-added services over time, all intended to enhance the app experience.
+
+How the app connects determines the role Vicu Server plays:
+
+- **Log in with Alpaca.** Authorization is granted to Vicu Server, which holds the resulting OAuth credentials and relays account and trading requests to Alpaca on your behalf.
+- **Direct Connect.** Account and trading requests go from your device directly to Alpaca using your own API keys, which remain in the iOS Keychain on your device.
+
+### Disclaimer
 
 Screenshots use a Paper Trading account. Vicu is an independent third-party client, not affiliated with or endorsed by Alpaca. It does not open brokerage accounts, hold customer funds or provide investment advice. AI content is informational only. Trading involves risk, including loss of principal.
 
@@ -107,7 +118,7 @@ Vicu 不接入广告 SDK、第三方统计或追踪工具。
 
 你可以通过 Alpaca 登录，也可以使用自己的 API 密钥直接连接。保存的密钥存储在本机的 iOS 钥匙串中。Vicu 不出售个人信息。客户端源代码在本仓库公开。
 
-[阅读隐私政策](docs/privacy-policy.md)
+[阅读隐私政策](https://vicu.trading/privacy/)
 
 ### 功能齐全。从账户到下单。
 
@@ -134,6 +145,17 @@ Vicu 的 AI 从市场、公司、行业三个层面生成简报，帮助你快�
 - 界面语言：英文和简体中文。
 - 你自己的 Alpaca 账户。
 
-### 声明
+### 关联关系
+
+本仓库中的 Vicu 客户端为开源软件。Vicu Server 是由 Vicu 团队运营的独立闭源服务，不包含在本仓库中。
+
+Vicu Server 是 Vicu App 的增值服务提供方，目前提供上文所述的 AI 功能，未来将陆续提供更多增值服务，用于增强 App 的使用体验。
+
+App 的连接方式决定了 Vicu Server 所承担的角色：
+
+- **通过 Alpaca 登录。** 授权授予 Vicu Server，由其保管相应的 OAuth 凭据，并代你向 Alpaca 转发账户与交易请求。
+- **直接连接。** 账户与交易请求由你的设备使用你自己的 API 密钥直接发送至 Alpaca，密钥始终保存在本机的 iOS 钥匙串中。
+
+### 免责声明
 
 截图来自 Paper Trading 模拟账户。Vicu 是独立第三方客户端，与 Alpaca 无隶属或背书关系。Vicu 不开立证券账户，不持有客户资金，不提供投资建议。AI 内容仅供参考。交易有风险，可能损失本金。
