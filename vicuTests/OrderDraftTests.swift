@@ -1470,6 +1470,38 @@ final class TradeStoreEstimationTests: XCTestCase {
         XCTAssertTrue(sellStore.validation.canSubmit)
     }
 
+    func testTypedDecimalCanOptIntoFractionalShares() {
+        let seed = TradeSeedContext(
+            account: makeAccount(buyingPower: "1000.00"),
+            asset: makeAsset(fractionable: true),
+            latestQuote: makeQuote(bid: 199.98, ask: 200.00),
+            latestTrade: makeTrade(price: 200.00)
+        )
+        let store = TradeStore(symbol: "AAPL", sizingMode: .shares, allowsFractionalShares: false, seed: seed)
+        XCTAssertEqual(store.maxShareInputScale, 0)
+        XCTAssertEqual(store.manualShareInputScale, 6)
+        XCTAssertTrue(store.canEnableFractionalSharesByInput)
+
+        store.setAllowsFractionalShares(true)
+        store.setSimpleInputText("1.5")
+        XCTAssertEqual(store.maxShareInputScale, 6)
+        XCTAssertFalse(store.canEnableFractionalSharesByInput)
+        XCTAssertTrue(store.validation.canSubmit)
+
+        // Orders or assets that cannot take fractions never flip the preference.
+        let wholeOnlySeed = TradeSeedContext(
+            account: makeAccount(buyingPower: "1000.00"),
+            asset: makeAsset(fractionable: false)
+        )
+        let wholeOnly = TradeStore(symbol: "AAPL", allowsFractionalShares: false, seed: wholeOnlySeed)
+        XCTAssertEqual(wholeOnly.manualShareInputScale, 0)
+        XCTAssertFalse(wholeOnly.canEnableFractionalSharesByInput)
+
+        let gtc = TradeStore(symbol: "AAPL", orderType: .limit, allowsFractionalShares: false, seed: seed)
+        gtc.draft.timeInForce = .gtc
+        XCTAssertFalse(gtc.canEnableFractionalSharesByInput)
+    }
+
     func testOptionTradeStorePrecisionSteppingAndContractQuickFill() throws {
         let descriptor = OptionContractDescriptor(symbol: "NVDA261218C00140000")
         let payloadData = Data(#"{"latestQuote":{"bp":4.20,"ap":4.30,"bs":15,"as":20}}"#.utf8)

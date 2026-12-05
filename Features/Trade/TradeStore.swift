@@ -508,14 +508,29 @@ final class TradeStore {
     }
 
     var maxShareInputScale: Int {
-        guard supportsFractionalShares else { return 0 }
+        allowsFractionalShares ? orderShareInputScale : 0
+    }
+
+    /// Share precision for manually typed quantities. Typing a decimal point opts into fractional shares,
+    /// so this ignores the preference and only honors what the asset and current order accept.
+    var manualShareInputScale: Int {
+        orderShareInputScale
+    }
+
+    /// Whether a hand-typed decimal point should turn the fractional-shares preference on.
+    var canEnableFractionalSharesByInput: Bool {
+        !allowsFractionalShares && orderShareInputScale > 0
+    }
+
+    private var orderShareInputScale: Int {
+        guard assetSupportsFractionalShares else { return 0 }
         if draft.takeProfitStopLossEnabled {
             return 0
         }
         if draft.timeInForce != .day {
             return 0
         }
-        if draft.extendedHours && !supportsExtendedHoursFractionalShares {
+        if draft.extendedHours && !assetSupportsExtendedHoursFractionalShares {
             return 0
         }
         return 6

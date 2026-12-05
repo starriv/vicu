@@ -299,6 +299,10 @@ private struct TradeMarketContentLayout: View {
     let environment: TradeEnvironment
     let review: () -> Void
 
+    @Environment(AppModel.self) private var app
+    @Environment(AppToastCenter.self) private var toastCenter
+    @Environment(\.locale) private var locale
+
     var body: some View {
         VStack(spacing: 0) {
             Spacer(minLength: 12)
@@ -343,11 +347,14 @@ private struct TradeMarketContentLayout: View {
                 key,
                 to: current,
                 maxIntegerDigits: TradeInputLimit.sharesMaxIntegerDigits,
-                maxFractionDigits: store.maxShareInputScale,
+                maxFractionDigits: key == .decimal ? store.manualShareInputScale : store.maxShareInputScale,
                 maxTotalDigits: TradeInputLimit.sharesMaxTotalDigits
             )
         }
         guard updated != current else { return }
+        if key == .decimal, store.sizingMode == .shares, store.canEnableFractionalSharesByInput {
+            enableFractionalShares(store: store, app: app, toastCenter: toastCenter, locale: locale)
+        }
         store.setSimpleInputText(updated)
     }
 }
@@ -742,6 +749,19 @@ private struct TradeSimpleOrderCard: View {
         }
         return nil
     }
+}
+
+/// Persists the fractional-shares preference when the user types a decimal quantity, and says so.
+@MainActor
+private func enableFractionalShares(
+    store: TradeStore,
+    app: AppModel,
+    toastCenter: AppToastCenter,
+    locale: Locale
+) {
+    store.setAllowsFractionalShares(true)
+    app.allowsFractionalShares = true
+    toastCenter.show(L10n.Trade.fractionalEnabledByInput(locale: locale), duration: .seconds(2.4))
 }
 
 private struct TradeSimpleQuickFillSection: View {
@@ -1195,6 +1215,8 @@ private struct TradeLimitQuantityCard: View {
     let store: TradeStore
     let focusedField: FocusState<TradeLimitFocusedField?>.Binding
 
+    @Environment(AppModel.self) private var app
+    @Environment(AppToastCenter.self) private var toastCenter
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -1229,9 +1251,14 @@ private struct TradeLimitQuantityCard: View {
                         value: store.draft.quantityText,
                         sanitize: sanitizeQuantity
                     ) { sanitized in
+                        if sanitized.contains("."),
+                           !store.draft.quantityText.contains("."),
+                           store.canEnableFractionalSharesByInput {
+                            enableFractionalShares(store: store, app: app, toastCenter: toastCenter, locale: locale)
+                        }
                         store.setLimitQuantityText(sanitized)
                     }
-                        .keyboardType(store.maxShareInputScale > 0 ? .decimalPad : .numberPad)
+                        .keyboardType(store.manualShareInputScale > 0 ? .decimalPad : .numberPad)
                         .focused(focusedField, equals: .quantity)
                         .multilineTextAlignment(.center)
                         .font(.system(size: 34, weight: .bold, design: .rounded).monospacedDigit())
@@ -1297,7 +1324,7 @@ private struct TradeLimitQuantityCard: View {
         TradeInputFormat.sanitize(
             rawValue,
             maxIntegerDigits: TradeInputLimit.sharesMaxIntegerDigits,
-            maxFractionDigits: store.maxShareInputScale
+            maxFractionDigits: store.manualShareInputScale
         )
     }
 

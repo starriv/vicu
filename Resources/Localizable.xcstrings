@@ -16016,13 +16016,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When off, orders and quick-fill percentages default to whole shares. Selling Max on an existing fractional position still liquidates the full holding."
+            "value": "When off, orders and quick-fill percentages default to whole shares. Typing a decimal point in a share quantity turns this on. Selling Max on an existing fractional position still liquidates the full holding."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关闭时默认按整股下单与快捷取整；卖出已有碎股持仓点击「最大」时仍支持全额清仓。"
+            "value": "关闭时默认按整股下单与快捷取整；在股数中输入小数点会自动开启。卖出已有碎股持仓点击「最大」时仍支持全额清仓。"
           }
         }
       }
@@ -18431,6 +18431,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "仅支持整股"
+          }
+        }
+      }
+    },
+    "trade.toast.fractional_enabled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fractional shares turned on"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已开启碎股交易"
           }
         }
       }

@@ -1742,6 +1742,9 @@ enum L10n {
         static func assetNotFractionable(locale: Locale) -> String {
             L10n.string("trade.error.asset_not_fractionable", locale: locale)
         }
+        static func fractionalEnabledByInput(locale: Locale) -> String {
+            L10n.string("trade.toast.fractional_enabled", locale: locale)
+        }
         static func fractionalRequiresDay(locale: Locale) -> String {
             L10n.string("trade.error.fractional_requires_day", locale: locale)
         }
