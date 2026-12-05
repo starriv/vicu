@@ -757,7 +757,7 @@ private struct OrdersActiveFiltersStrip: View {
                 ForEach(sortedSymbols, id: \.self) { symbol in
                     removablePill(symbol) {
                         withAnimation(.snappy) {
-                            criteria.symbols.remove(symbol)
+                            _ = criteria.symbols.remove(symbol)
                         }
                     }
                 }
