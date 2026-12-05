@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vicu App Store posters</title>
+<style>
+  /* Master size 1320 x 2868 (iPhone 6.9"). Open with ?p=1..10 to show one poster. */
+  :root {
+    --bg: oklch(0.975 0.008 165);
+    --ink: oklch(0.2 0.02 165);
+    --muted: oklch(0.47 0.02 165);
+    --bar-green: oklch(0.89 0.07 165);
+    --bar-red: oklch(0.9 0.055 22);
+    --bezel: oklch(0.16 0.01 165);
+    --bezel-edge: oklch(0.42 0.01 165);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { background: var(--bg); }
+  body {
+    display: flex;
+    font-family: -apple-system, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  .poster {
+    position: relative;
+    flex: none;
+    width: 1320px;
+    height: 2868px;
+    overflow: hidden;
+    background: var(--bg);
+  }
+  .bar {
+    position: absolute;
+    width: 560px;
+    height: 2500px;
+    border-radius: 280px;
+    transform-origin: 50% 100%;
+  }
+  .bar.green { background: var(--bar-green); transform: rotate(27deg); }
+  .bar.red { background: var(--bar-red); transform: rotate(-27deg); }
+
+  .copy {
+    position: absolute;
+    left: 155px;
+    right: 120px;
+    top: 132px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 26px;
+    margin-bottom: 44px;
+    font-size: 60px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .brand img { width: 104px; height: 104px; border-radius: 24px; display: block; }
+  .hero .copy { top: 84px; }
+  h1 {
+    font-size: 112px;
+    line-height: 1.06;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+  .sub {
+    margin-top: 30px;
+    font-size: 52px;
+    line-height: 1.28;
+    font-weight: 400;
+    color: var(--muted);
+    letter-spacing: -0.005em;
+    text-wrap: balance;
+  }
+
+  .phone {
+    position: absolute;
+    left: 155px;
+    top: 606px;
+    width: 1010px;
+    padding: 20px;
+    border-radius: 170px;
+    background: var(--bezel);
+    box-shadow: 0 0 0 3px var(--bezel-edge);
+  }
+  .phone img {
+    display: block;
+    width: 970px;
+    height: 2109px;
+    border-radius: 150px;
+  }
+  .phone::before { /* Dynamic Island */
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 48px;
+    width: 300px;
+    height: 88px;
+    margin-left: -150px;
+    border-radius: 44px;
+    background: #000;
+  }
+  :lang(zh-Hans) body { font-family: "PingFang SC", -apple-system, sans-serif; }
+  :lang(zh-Hans) h1 { font-weight: 600; letter-spacing: 0; line-height: 1.16; font-size: 108px; }
+  :lang(zh-Hans) .sub { letter-spacing: 0; margin-top: 26px; }
+  /* Text-only privacy poster: the one inverted panel in the set. */
+  .poster.dark { background: var(--ink); color: oklch(0.97 0.01 165); }
+  .dark .copy { top: 250px; }
+  .dark h1 { font-size: 160px; line-height: 1.06; white-space: nowrap; }
+  :lang(zh-Hans) .dark h1 { font-size: 200px; line-height: 1.14; }
+  .facts { position: absolute; left: 155px; right: 155px; top: 940px; list-style: none; padding: 0; }
+  .facts li {
+    padding: 66px 0;
+    border-top: 2px solid oklch(0.42 0.03 165);
+    font-size: 80px;
+    line-height: 1.22;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  .facts li:last-child { border-bottom: 2px solid oklch(0.42 0.03 165); }
+  .facts small { display: block; margin-top: 14px; font-size: 44px; font-weight: 400; color: oklch(0.78 0.03 165); letter-spacing: 0; }
+  :lang(zh-Hans) .facts li { letter-spacing: 0; }
+  .dark .brand { position: absolute; left: 155px; bottom: 170px; margin: 0; }
+  .note {
+    position: absolute;
+    left: 0; right: 0; bottom: 34px;
+    text-align: center;
+    font-size: 30px;
+    color: var(--muted);
+  }
+</style>
+</head>
+<body>
+
+<section class="poster hero" data-p="1">
+  <div class="bar red" style="left: 380px; bottom: -160px;"></div>
+  <div class="bar green" style="left: 380px; bottom: -160px;"></div>
+  <div class="copy">
+    <div class="brand"><img src="../../brand/vicu-app-icon-light.png" alt="">Vicu</div>
+    <h1 data-zh="自带 API 密钥，|直接连接">Bring your own API keys.</h1>
+    <p class="sub" data-zh="通过 Alpaca 登录，或用自己的密钥直连。">Log in with Alpaca, or connect directly.</p>
+  </div>
+  <div class="phone"><img src="../iphone/12-sign-in.png" data-zh-src="../iphone-zh-Hans/12-sign-in.png" alt=""></div>
+  <p class="note" data-zh="独立第三方客户端，与 Alpaca 无关联，未获其背书。">Independent client. Not affiliated with or endorsed by Alpaca.</p>
+</section>
+
+<section class="poster " data-p="2">
+  <div class="copy">
+    <h1 data-zh="清爽看盘，|安心交易">Trade without the noise.</h1>
+    <p class="sub" data-zh="无广告，无推销，只有你的账户。">No ads. No upsells. Just your account.</p>
+  </div>
+  <div class="phone"><img src="../iphone/01-home.png" data-zh-src="../iphone-zh-Hans/01-home.png" alt=""></div>
+</section>
+
+<section class="poster " data-p="3">
+  <div class="copy">
+    <h1 data-zh="市场全貌，|一屏看清">The whole market on one screen.</h1>
+    <p class="sub" data-zh="交易时段、指数、市场温度和 AI 脉搏。">Session, indices, temperature and AI pulse.</p>
+  </div>
+  <div class="phone"><img src="../iphone/11-markets.png" data-zh-src="../iphone-zh-Hans/11-markets.png" alt=""></div>
+</section>
+
+<section class="poster " data-p="4">
+  <div class="copy">
+    <h1 data-zh="看准行情，|随手下单">Live quotes, one tap from an order.</h1>
+    <p class="sub" data-zh="图表、买卖报价和价差，都在一屏。">Bid, ask and spread under every chart.</p>
+  </div>
+  <div class="phone"><img src="../iphone/02-asset.png" data-zh-src="../iphone-zh-Hans/02-asset.png" alt=""></div>
+</section>
+
+<section class="poster " data-p="5">
+  <div class="copy">
+    <h1 data-zh="下单，|干净利落">A clean ticket for every order.</h1>
+    <p class="sub" data-zh="市价或限价，按股数或按金额。">Market or limit, by shares or by dollars.</p>
+  </div>
+  <div class="phone"><img src="../iphone/10-trade.png" data-zh-src="../iphone-zh-Hans/10-trade.png" alt=""></div>
+</section>
+
+<section class="poster " data-p="6">
+  <div class="copy">
+    <h1 data-zh="跟踪主题，|不只是个股">Follow themes, not just tickers.</h1>
+    <p class="sub" data-zh="哪些主题里有你的持仓，一目了然。">See which ones you already hold.</p>
+  </div>
+  <div class="phone"><img src="../iphone/09-markets-themes.png" data-zh-src="../iphone-zh-Hans/09-markets-themes.png" alt=""></div>
+</section>
+
+<section class="poster " data-p="7">
+  <div class="copy">
+    <h1 data-zh="给市场|量个体温">Take the market’s temperature.</h1>
+    <p class="sub" data-zh="五个维度，汇成一个 0 到 100 的读数。">Five dimensions, one reading from 0 to 100.</p>
+  </div>
+  <div class="phone"><img src="../iphone/05-temperature.png" data-zh-src="../iphone-zh-Hans/05-temperature.png" alt=""></div>
+</section>
+
+<section class="poster " data-p="8">
+  <div class="copy">
+    <h1 data-zh="AI 市场简报，|三行读懂今天">The market, briefed by AI.</h1>
+    <p class="sub" data-zh="大盘、资金和主线，各一句话。">Indices, flows and themes, one line each.</p>
+  </div>
+  <div class="phone"><img src="../iphone/08-pulse.png" data-zh-src="../iphone-zh-Hans/08-pulse.png" alt=""></div>
+</section>
+
+<section class="poster " data-p="9">
+  <div class="copy">
+    <h1 data-zh="个股 AI 速览，|用数据说话">AI insight, built on the numbers.</h1>
+    <p class="sub" data-zh="驱动因素、估值和关键价位。|不构成投资建议。">Drivers, valuation and key levels. Not investment advice.</p>
+  </div>
+  <div class="phone"><img src="../iphone/07-insight.png" data-zh-src="../iphone-zh-Hans/07-insight.png" alt=""></div>
+</section>
+
+<section class="poster dark" data-p="10">
+  <div class="copy">
+    <h1 data-zh="无广告。|无追踪。">No ads.<br>No tracking.</h1>
+  </div>
+  <ul class="facts">
+    <li data-zh="不接入任何广告 SDK">No advertising SDKs</li>
+    <li data-zh="不接入第三方统计与追踪">No third-party analytics or trackers</li>
+    <li data-zh="API 密钥只存在本机钥匙串">API keys stay in your iPhone’s Keychain</li>
+    <li data-zh="不出售你的个人信息">We never sell your personal information</li>
+    <li data-zh="开放客户端源代码">Open-source client</li>
+  </ul>
+  <div class="brand"><img src="../../brand/vicu-app-icon-light.png" alt="">Vicu</div>
+</section>
+
+<script>
+  // ?p=1..10 shows one poster; ?w=1206 scales the 1320 master to another export width.
+  const q = new URLSearchParams(location.search);
+  const p = q.get("p");
+  if (q.get("lang") === "zh") {  // ?lang=zh swaps in the Simplified Chinese copy
+    document.documentElement.lang = "zh-Hans";
+    document.querySelectorAll("[data-zh-src]").forEach(el => { el.src = el.dataset.zhSrc; });
+    document.querySelectorAll("[data-zh]").forEach(el => {
+      el.textContent = "";
+      el.dataset.zh.split("|").forEach((line, i) => {
+        if (i) el.append(document.createElement("br"));
+        el.append(line);
+      });
+    });
+  }
+  if (q.get("w")) document.body.style.zoom = q.get("w") / 1320;
+  if (p) document.querySelectorAll(".poster").forEach(el => {
+    if (el.dataset.p !== p) el.remove();
+  });
+</script>
+</body>
+</html>

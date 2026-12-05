@@ -4,121 +4,136 @@
 ![Swift](https://img.shields.io/badge/Swift-6.0-orange)
 ![UI](https://img.shields.io/badge/SwiftUI-Liquid%20Glass-7d4bff)
 
-A native iOS client for your Alpaca brokerage account, built in SwiftUI.
+A radically simple, private, full-featured, AI-native iOS client for Alpaca.
 
-一款为 Alpaca 证券开发的非官方 iOS 客户端, 设计精美, 功能完善.
+极致简洁、安全隐私、功能齐全的 AI 原生 Alpaca iOS 客户端。
 
->Vicu is named after the vicuña, a close relative of the alpaca.
+> Vicu is named after the vicuña, a close relative of the alpaca.
+>
+> Vicu 取意于 vicuña，一种与 alpaca 亲缘相近的南美驼科动物。
 
->Vicu 取意于 vicuña，一种与 alpaca 亲缘相近的南美驼科动物.
-
-English | [简体中文](#简体中文)
----
-
-## Screenshots / 截图
-
-Current UI, captured on iPhone 17 Pro (iOS 26.5). Portfolio and trading screenshots use a Paper Trading account. Light and dark appearances are shown side by side.
-
-在 iPhone 17 Pro（iOS 26.5）上截取的新版界面，浅色与深色对照展示。投资组合与交易截图使用 Paper Trading 账户。
-
-### Sign In / 登录
-
-| Light | Dark |
-|:---:|:---:|
-| <img src="assets/screenshots/light/account-sign-in.png" width="250" alt="Alpaca sign-in — Light"> | <img src="assets/screenshots/dark/account-sign-in.png" width="250" alt="Alpaca sign-in — Dark"> |
-
-### Home / 首页
-
-| Light | Dark |
-|:---:|:---:|
-| <img src="assets/screenshots/light/home-1.png" width="250" alt="Portfolio overview — Light"> | <img src="assets/screenshots/dark/home-1.png" width="250" alt="Portfolio overview — Dark"> |
-| <img src="assets/screenshots/light/home-2.png" width="250" alt="Allocation, positions and recent orders — Light"> | <img src="assets/screenshots/dark/home-2.png" width="250" alt="Allocation, positions and recent orders — Dark"> |
-| <img src="assets/screenshots/light/copilot.png" width="250" alt="Portfolio Copilot — Light"> | <img src="assets/screenshots/dark/copilot.png" width="250" alt="Portfolio Copilot — Dark"> |
-
-### Markets / 行情
-
-| Light | Dark |
-|:---:|:---:|
-| <img src="assets/screenshots/light/markets.png" width="250" alt="Markets — Light"> | <img src="assets/screenshots/dark/markets.png" width="250" alt="Markets — Dark"> |
-| <img src="assets/screenshots/light/search.png" width="250" alt="Symbol search and most active stocks — Light"> | <img src="assets/screenshots/dark/search.png" width="250" alt="Symbol search and most active stocks — Dark"> |
-
-### Assets & Positions / 资产与持仓
-
-| Light | Dark |
-|:---:|:---:|
-| <img src="assets/screenshots/light/asset-detail.png" width="250" alt="Asset charts and quotes — Light"> | <img src="assets/screenshots/dark/asset-detail.png" width="250" alt="Asset charts and quotes — Dark"> |
-| <img src="assets/screenshots/light/position.png" width="250" alt="Position details — Light"> | <img src="assets/screenshots/dark/position.png" width="250" alt="Position details — Dark"> |
-| <img src="assets/screenshots/light/news.png" width="250" alt="Asset news — Light"> | <img src="assets/screenshots/dark/news.png" width="250" alt="Asset news — Dark"> |
-
-### Trade & Options / 交易与期权
-
-| Light | Dark |
-|:---:|:---:|
-| <img src="assets/screenshots/light/stock-market-entry.png" width="250" alt="Stock market order entry — Light"> | <img src="assets/screenshots/dark/stock-market-entry.png" width="250" alt="Stock market order entry — Dark"> |
-| <img src="assets/screenshots/light/stock-limit-entry.png" width="250" alt="Stock limit order with bid, mid and ask — Light"> | <img src="assets/screenshots/dark/stock-limit-entry.png" width="250" alt="Stock limit order with bid, mid and ask — Dark"> |
-| <img src="assets/screenshots/light/stock-order-review.png" width="250" alt="Stock order review and Paper environment — Light"> | <img src="assets/screenshots/dark/stock-order-review.png" width="250" alt="Stock order review and Paper environment — Dark"> |
-| <img src="assets/screenshots/light/option-chain.png" width="250" alt="Options chain by expiration — Light"> | <img src="assets/screenshots/dark/option-chain.png" width="250" alt="Options chain by expiration — Dark"> |
-| <img src="assets/screenshots/light/option-order-payoff.png" width="250" alt="Option order with expiration payoff chart — Light"> | <img src="assets/screenshots/dark/option-order-payoff.png" width="250" alt="Option order with expiration payoff chart — Dark"> |
-| <img src="assets/screenshots/light/option-order-review.png" width="250" alt="Option contract and order review — Light"> | <img src="assets/screenshots/dark/option-order-review.png" width="250" alt="Option contract and order review — Dark"> |
-
-### Orders / 订单
-
-| Light | Dark |
-|:---:|:---:|
-| <img src="assets/screenshots/light/order-list.png" width="250" alt="Orders — Light"> | <img src="assets/screenshots/dark/order-list.png" width="250" alt="Orders — Dark"> |
-| <img src="assets/screenshots/light/order-detail.png" width="250" alt="Order details — Light"> | <img src="assets/screenshots/dark/order-detail.png" width="250" alt="Order details — Dark"> |
-
-### More & Settings / 更多与设置
-
-| Light | Dark |
-|:---:|:---:|
-| <img src="assets/screenshots/light/more.png" width="250" alt="More — Light"> | <img src="assets/screenshots/dark/more.png" width="250" alt="More — Dark"> |
-| <img src="assets/screenshots/light/settings.png" width="250" alt="Appearance and settings — Light"> | <img src="assets/screenshots/dark/settings.png" width="250" alt="Appearance and settings — Dark"> |
+[English](#english) | [简体中文](#简体中文)
 
 ---
 
 ## English
 
-Vicu is a native iOS app for your Alpaca brokerage account. It's written entirely in SwiftUI — no web views — and you sign in with your own Alpaca API keys.
+<p>
+  <img src="assets/appstore/marketing/en/iphone-6.9/01.png" width="19%" alt="Bring your own API keys: the sign-in screen">
+  <img src="assets/appstore/marketing/en/iphone-6.9/02.png" width="19%" alt="Trade without the noise: the portfolio home screen">
+  <img src="assets/appstore/marketing/en/iphone-6.9/03.png" width="19%" alt="The whole market on one screen: the Markets tab">
+  <img src="assets/appstore/marketing/en/iphone-6.9/04.png" width="19%" alt="Live quotes, one tap from an order: the asset detail screen">
+  <img src="assets/appstore/marketing/en/iphone-6.9/05.png" width="19%" alt="A clean ticket for every order: the order entry screen">
+</p>
+<p>
+  <img src="assets/appstore/marketing/en/iphone-6.9/06.png" width="19%" alt="Follow themes, not just tickers: investment themes on the Markets tab">
+  <img src="assets/appstore/marketing/en/iphone-6.9/07.png" width="19%" alt="Take the market's temperature: the Market Temperature screen">
+  <img src="assets/appstore/marketing/en/iphone-6.9/08.png" width="19%" alt="The market, briefed by AI: the Market Pulse screen">
+  <img src="assets/appstore/marketing/en/iphone-6.9/09.png" width="19%" alt="AI insight, built on the numbers: a per-stock AI insight">
+  <img src="assets/appstore/marketing/en/iphone-6.9/10.png" width="19%" alt="No ads, no tracking: Vicu's privacy commitments">
+</p>
 
-### Features
-- Portfolio and positions, with detail for each holding
-- Account summary: buying power, cash, market value, and activity history
-- Buy and sell orders — market or limit, by share count or dollar amount
-- Order history with filters and live status
-- Market browser and symbol search
-- Asset pages with charts, quotes, level-one book, news, and options
-- Live Activities for order progress and the US trading session on the Lock Screen and Dynamic Island
-- Light and dark themes, plus Liquid Glass on iOS 26
-- API keys stored in the Keychain, with optional Face ID
+Vicu is a native iOS client for your existing Alpaca account, built on four principles: simplicity, privacy, complete functionality and AI at its core.
+
+### Simple. Clear and focused.
+
+Vicu contains no advertising, no promotional prompts and no content feed. The interface is built entirely in SwiftUI and follows the system design language, including Liquid Glass on iOS 26 and light and dark appearance.
+
+### Private. No ads, no tracking.
+
+Vicu does not integrate advertising SDKs, third-party analytics or trackers.
+
+You can log in with Alpaca or connect directly with your own API keys. Saved keys are stored in the iOS Keychain on your device. Vicu does not sell personal information. The client source code is public in this repository.
+
+[Read the privacy policy](docs/privacy-policy.md)
+
+### Full-featured. From account to order.
+
+- **Account.** Portfolio value and performance, buying power, positions and profit or loss.
+- **Markets.** Trading session, major indices, Market Temperature and investment themes on one screen.
+- **Quotes.** Charts across time ranges, with bid, ask and spread for each stock.
+- **Stock trading.** Market and limit orders, sized by shares or by dollar amount, with optional extended hours and margin.
+- **Options.** Option chains organized by expiration date, with order entry for each contract.
+- **Orders.** Full order history with live status, plus Live Activities on the Lock Screen and in the Dynamic Island.
+
+### AI-native. Market updates, company briefs, industry digests.
+
+Vicu's AI produces concise briefs at three levels: the market, the company and the industry.
+
+- **Market updates.** Market Pulse summarizes the session: index performance, fund flows and leading themes, one line each.
+- **Company briefs.** Each stock has an AI insight covering its drivers, valuation and key price levels.
+- **Industry digests.** Each investment theme has an AI Theme Brief covering its leaders, its laggards and the news behind the move.
+
+Every statement is grounded in data shown on the same screen. Where no news explains a move, Vicu says so. AI content describes the market and is not investment advice.
 
 ### Requirements
-- iOS 18 or later (Liquid Glass needs iOS 26)
-- An Alpaca account and your own API keys
 
-### Disclaimer
-Vicu is an independent third-party client. It isn't affiliated with or endorsed by Alpaca, and it needs your own Alpaca account and API keys. Trading carries risk.
+- iOS 18 or later. Liquid Glass requires iOS 26.
+- Interface languages: English and Simplified Chinese.
+- Your own Alpaca account.
+
+### Disclosures
+
+Screenshots use a Paper Trading account. Vicu is an independent third-party client, not affiliated with or endorsed by Alpaca. It does not open brokerage accounts, hold customer funds or provide investment advice. AI content is informational only. Trading involves risk, including loss of principal.
 
 ---
 
 ## 简体中文
 
-Vicu 是一个用 SwiftUI 写的 Alpaca 券商账户原生 iOS 客户端,没有网页套壳。用你自己的 Alpaca API 密钥登录即可。
+<p>
+  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/01.png" width="19%" alt="自带 API 密钥，直接连接：登录页">
+  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/02.png" width="19%" alt="清爽看盘，安心交易：投资组合首页">
+  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/03.png" width="19%" alt="市场全貌，一屏看清：市场页">
+  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/04.png" width="19%" alt="看准行情，随手下单：个股详情页">
+  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/05.png" width="19%" alt="下单，干净利落：下单页">
+</p>
+<p>
+  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/06.png" width="19%" alt="跟踪主题，不只是个股：市场页的投资主题">
+  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/07.png" width="19%" alt="给市场量个体温：市场温度页">
+  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/08.png" width="19%" alt="AI 市场简报，三行读懂今天：市场脉搏页">
+  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/09.png" width="19%" alt="个股 AI 速览，用数据说话：个股 AI 速览页">
+  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/10.png" width="19%" alt="无广告，无追踪：Vicu 的隐私承诺">
+</p>
 
-### 功能
-- 投资组合与持仓,每只持仓都有详情页
-- 账户概览:购买力、现金、市值、活动记录
-- 买入/卖出:市价或限价,按股数或按金额
-- 订单记录,支持筛选与实时状态
-- 行情浏览与代码搜索
-- 资产页:图表、报价、一档盘口、新闻、期权
-- 锁屏与灵动岛上的订单进度与交易日时段实时活动(Live Activities)
-- 浅色/深色主题,iOS 26 上支持 Liquid Glass
-- API 密钥存于钥匙串,可选 Face ID
+Vicu 是一款原生 iOS 客户端，用于管理你已有的 Alpaca 账户。它围绕四点构建：极致简洁、安全隐私、功能齐全、AI 原生。
 
-### 运行要求
-- iOS 18 及以上(Liquid Glass 需 iOS 26)
-- 一个 Alpaca 账户及你自己的 API 密钥
+### 极致简洁。清晰，专注。
 
-### 免责声明
-Vicu 是独立第三方客户端,与 Alpaca 无隶属或背书关系,需自备 Alpaca 账户与 API 密钥。交易有风险。
+Vicu 不含广告、推销提示或信息流。界面完全使用 SwiftUI 构建，遵循系统设计语言，支持 iOS 26 的 Liquid Glass 以及浅色与深色外观。
+
+### 安全隐私。无广告，无追踪。
+
+Vicu 不接入广告 SDK、第三方统计或追踪工具。
+
+你可以通过 Alpaca 登录，也可以使用自己的 API 密钥直接连接。保存的密钥存储在本机的 iOS 钥匙串中。Vicu 不出售个人信息。客户端源代码在本仓库公开。
+
+[阅读隐私政策](docs/privacy-policy.md)
+
+### 功能齐全。从账户到下单。
+
+- **账户。** 投资组合市值与收益、购买力、持仓与盈亏。
+- **市场。** 交易时段、主要指数、「市场温度」与「投资主题」，同在一屏。
+- **行情。** 多个时间范围的图表，以及每只股票的买价、卖价与价差。
+- **股票交易。** 支持市价单与限价单，可按股数或按金额下单，可选盘前盘后与融资。
+- **期权。** 期权链按到期日排列，可对每份合约下单。
+- **订单。** 完整的订单记录与实时状态，并通过实时活动显示在锁屏和灵动岛。
+
+### AI 原生。市场动态、公司简报、行业摘要。
+
+Vicu 的 AI 从市场、公司、行业三个层面生成简报，帮助你快速掌握要点。
+
+- **市场动态。**「市场脉搏」概括当日行情：指数表现、资金流向与领涨主线，各以一句话呈现。
+- **公司简报。** 每只股票均提供「AI 速览」，涵盖驱动因素、估值水平与关键价位。
+- **行业摘要。** 每个投资主题均配有「AI 主题速览」，梳理领涨与领跌标的，并结合新闻说明涨跌原因。
+
+所有结论均以同屏可见的数据为依据。缺乏新闻依据时，Vicu 会明确说明。AI 内容仅描述市场，不构成投资建议。
+
+### 使用要求
+
+- iOS 18 或更高版本。Liquid Glass 需要 iOS 26。
+- 界面语言：英文和简体中文。
+- 你自己的 Alpaca 账户。
+
+### 声明
+
+截图来自 Paper Trading 模拟账户。Vicu 是独立第三方客户端，与 Alpaca 无隶属或背书关系。Vicu 不开立证券账户，不持有客户资金，不提供投资建议。AI 内容仅供参考。交易有风险，可能损失本金。
