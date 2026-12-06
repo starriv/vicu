@@ -463,12 +463,29 @@ extension AppModel {
 
     @discardableResult
     func replaceOrderPrice(_ order: AlpacaOrder, field: AlpacaOrderPriceField, priceText: String) async throws -> AlpacaOrder {
+        let price = try normalizedOrderPrice(priceText)
+        let request = AlpacaReplaceOrderRequest.priceUpdate(price, field: field)
+        return try await replaceOrder(order, request: request)
+    }
+
+    @discardableResult
+    func replaceOrder(_ order: AlpacaOrder, request: AlpacaReplaceOrderRequest) async throws -> AlpacaOrder {
         guard order.supportsPriceReplacement else {
             throw APIClientError.underlying(L10n.Orders.actionNotReplaceable(locale: appLanguage.locale))
         }
 
-        let price = try normalizedOrderPrice(priceText)
-        let request = AlpacaReplaceOrderRequest.priceUpdate(price, field: field)
+        let hasMutation = [
+            request.qty,
+            request.time_in_force,
+            request.limit_price,
+            request.stop_price,
+            request.trail
+        ].contains { value in
+            !(value?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+        }
+        guard hasMutation else {
+            throw APIClientError.underlying(L10n.Orders.noChanges(locale: appLanguage.locale))
+        }
 
         guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))

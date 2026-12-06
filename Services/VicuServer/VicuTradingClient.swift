@@ -529,6 +529,7 @@ struct VicuTradingAccountDTO: Decodable, Sendable {
     let id: String
     let accountNumber: String?
     let status: String?
+    let cryptoStatus: String?
     let currency: String?
     let cash: String?
     let buyingPower: String?
@@ -548,6 +549,7 @@ struct VicuTradingAccountDTO: Decodable, Sendable {
         case id
         case accountNumber
         case status
+        case cryptoStatus
         case currency
         case cash
         case buyingPower
@@ -569,6 +571,7 @@ struct VicuTradingAccountDTO: Decodable, Sendable {
         id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
         accountNumber = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .accountNumber))
         status = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .status))
+        cryptoStatus = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .cryptoStatus))
         currency = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .currency))
         cash = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .cash))
         buyingPower = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .buyingPower))
@@ -620,7 +623,7 @@ struct VicuTradingAccountDTO: Decodable, Sendable {
             sma: nil,
             daytradeCount: daytradeCount,
             balanceAsOf: nil,
-            cryptoStatus: nil,
+            cryptoStatus: cryptoStatus,
             optionsApprovedLevel: nil,
             optionsTradingLevel: nil,
             cryptoTier: nil,

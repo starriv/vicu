@@ -334,7 +334,7 @@ private struct AccountRowModel: Identifiable {
     }
 }
 
-private enum AccountDetailFormatter {
+enum AccountDetailFormatter {
     static func clean(_ value: String?) -> String? {
         guard let value else {
             return nil
@@ -397,7 +397,11 @@ private enum AccountDetailFormatter {
     }
 
     static func statusTint(_ value: String?) -> Color {
-        text(value).uppercased() == "ACTIVE" ? AppTheme.ColorToken.positive : AppTheme.ColorToken.warning
+        guard let cleaned = clean(value) else {
+            return .secondary
+        }
+
+        return cleaned.uppercased() == "ACTIVE" ? AppTheme.ColorToken.positive : AppTheme.ColorToken.warning
     }
 }
 

@@ -1554,6 +1554,11 @@ enum L10n {
         static func actionNotCancelable(locale: Locale) -> String { L10n.string("orders.error.not_cancelable", locale: locale) }
         static func actionNotReplaceable(locale: Locale) -> String { L10n.string("orders.error.not_replaceable", locale: locale) }
         static func invalidPrice(locale: Locale) -> String { L10n.string("orders.error.invalid_price", locale: locale) }
+        static func noChanges(locale: Locale) -> String { L10n.string("orders.error.no_changes", locale: locale) }
+        static func invalidQuantity(locale: Locale) -> String { L10n.string("orders.error.invalid_quantity", locale: locale) }
+        static func quantityBelowFilled(_ filled: String, locale: Locale) -> String { L10n.format("orders.error.quantity_below_filled_format", locale: locale, filled) }
+        static func gtcRequiresWholeShares(locale: Locale) -> String { L10n.string("orders.error.gtc_requires_whole_shares", locale: locale) }
+        static func modifyFilledHint(_ filled: String, locale: Locale) -> String { L10n.format("orders.modify.filled_hint_format", locale: locale, filled) }
 
         enum Detail {
             static var navigationTitle: LocalizedStringKey { "orders.detail.navigation_title" }
@@ -2150,6 +2155,8 @@ enum L10n {
     enum VicuOAuth {
         // Onboarding & Dual Login
         static var authorizingAction: LocalizedStringKey { "vicu_oauth.onboarding.authorizing" }
+        static var dashboardRedirectHint: LocalizedStringKey { "vicu_oauth.onboarding.dashboard_redirect_hint" }
+        static var dashboardRetryHint: LocalizedStringKey { "vicu_oauth.onboarding.dashboard_retry_hint" }
 
         // Mandatory Authorization Disclosure
         static func disclosureTitle(locale: Locale = .current) -> String {

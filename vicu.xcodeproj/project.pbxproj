@@ -202,6 +202,8 @@
 		0A00000000000000000001FE /* Models/Trade/TradeSubmitResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000002FE /* Models/Trade/TradeSubmitResult.swift */; };
 		0A00000000000000000001FF /* Shared/Utilities/APIClientError+Authentication.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000002FF /* Shared/Utilities/APIClientError+Authentication.swift */; };
 		0A90A90A90A90A90A90A9001 /* DesignSystem/Components/QuoteSizeRatioBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A90A90A90A90A90A90A9002 /* DesignSystem/Components/QuoteSizeRatioBar.swift */; };
+		0A90A90A90A90A90A90A9011 /* DesignSystem/Components/OrderPriceEditorCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A90A90A90A90A90A90A9012 /* DesignSystem/Components/OrderPriceEditorCard.swift */; };
+		0A90A90A90A90A90A90A9013 /* Features/Orders/OrderModificationSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A90A90A90A90A90A90A9014 /* Features/Orders/OrderModificationSheet.swift */; };
 		0A91A91A91A91A91A91A9101 /* DesignSystem/Components/AppMarqueeText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A91A91A91A91A91A91A9102 /* DesignSystem/Components/AppMarqueeText.swift */; };
 		0A92A92A92A92A92A92A9201 /* DesignSystem/Components/AppScreenHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A92A92A92A92A92A92A9202 /* DesignSystem/Components/AppScreenHeader.swift */; };
 		0A93A93A93A93A93A93A9301 /* DesignSystem/Components/AppSettingsComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A93A93A93A93A93A93A9302 /* DesignSystem/Components/AppSettingsComponents.swift */; };
@@ -488,6 +490,8 @@
 		0A00000000000000000002FF /* Shared/Utilities/APIClientError+Authentication.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Shared/Utilities/APIClientError+Authentication.swift"; sourceTree = "<group>"; };
 		0A0000000000000000000301 /* vicu.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = vicu.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0A90A90A90A90A90A90A9002 /* DesignSystem/Components/QuoteSizeRatioBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/Components/QuoteSizeRatioBar.swift; sourceTree = "<group>"; };
+		0A90A90A90A90A90A90A9012 /* DesignSystem/Components/OrderPriceEditorCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/Components/OrderPriceEditorCard.swift; sourceTree = "<group>"; };
+		0A90A90A90A90A90A90A9014 /* Features/Orders/OrderModificationSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Orders/OrderModificationSheet.swift; sourceTree = "<group>"; };
 		0A91A91A91A91A91A91A9102 /* DesignSystem/Components/AppMarqueeText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/Components/AppMarqueeText.swift; sourceTree = "<group>"; };
 		0A92A92A92A92A92A92A9202 /* DesignSystem/Components/AppScreenHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/Components/AppScreenHeader.swift; sourceTree = "<group>"; };
 		0A93A93A93A93A93A93A9302 /* DesignSystem/Components/AppSettingsComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/Components/AppSettingsComponents.swift; sourceTree = "<group>"; };
@@ -704,6 +708,7 @@
 				0A0000000000000000000265 /* Features/Orders/OrderSummaryListCard.swift */,
 				0A0000000000000000000266 /* Features/Orders/OrdersFilterState.swift */,
 				0A0000000000000000000267 /* Features/Orders/OrdersFilterSheet.swift */,
+				0A90A90A90A90A90A90A9014 /* Features/Orders/OrderModificationSheet.swift */,
 				0A0000000000000000000290 /* Features/Orders/OrderDetailView.swift */,
 				0B2A00000000000000000001 /* Shared/LiveActivities/LiveActivityModels.swift */,
 				0B2A00000000000000000002 /* Shared/LiveActivities/ActivityDesign.swift */,
@@ -774,6 +779,7 @@
 				0A0F80000000000000000211 /* DesignSystem/Charts/Rendering/FinancialChartTradeMarkerRenderer.swift */,
 				0A0F80000000000000000212 /* Features/AssetDetail/Chart/AssetTradeMarkerMapper.swift */,
 				0A90A90A90A90A90A90A9002 /* DesignSystem/Components/QuoteSizeRatioBar.swift */,
+				0A90A90A90A90A90A90A9012 /* DesignSystem/Components/OrderPriceEditorCard.swift */,
 				0A91A91A91A91A91A91A9102 /* DesignSystem/Components/AppMarqueeText.swift */,
 				0A0000000000000000000263 /* Shared/Reactive/RxPolling.swift */,
 				0A0000000000000000000226 /* Localization/L10n.swift */,
@@ -1192,6 +1198,8 @@
 				0A0F80000000000000000111 /* DesignSystem/Charts/Rendering/FinancialChartTradeMarkerRenderer.swift in Sources */,
 				0A0F80000000000000000112 /* Features/AssetDetail/Chart/AssetTradeMarkerMapper.swift in Sources */,
 				0A90A90A90A90A90A90A9001 /* DesignSystem/Components/QuoteSizeRatioBar.swift in Sources */,
+				0A90A90A90A90A90A90A9011 /* DesignSystem/Components/OrderPriceEditorCard.swift in Sources */,
+				0A90A90A90A90A90A90A9013 /* Features/Orders/OrderModificationSheet.swift in Sources */,
 				0A91A91A91A91A91A91A9101 /* DesignSystem/Components/AppMarqueeText.swift in Sources */,
 				0A0000000000000000000163 /* Shared/Reactive/RxPolling.swift in Sources */,
 				0A0000000000000000000126 /* Localization/L10n.swift in Sources */,

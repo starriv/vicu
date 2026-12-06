@@ -9,12 +9,14 @@ struct VicuOAuthUpgradeSheet: View {
 
     @State private var errorMessage: String?
     @State private var successTrigger = 0
+    @State private var showDashboardRetryHint = false
 
     var body: some View {
         AlpacaAuthorizationDisclosureSheet(
             prompt: prompt,
             isSubmitting: app.isOAuthAuthorizing,
             errorMessage: errorMessage,
+            retryHint: showDashboardRetryHint ? L10n.VicuOAuth.dashboardRetryHint : nil,
             dismissesOnAction: false,
             onDeny: {
                 app.dismissOAuthUpgradeSheet(authorized: false)
@@ -30,6 +32,7 @@ struct VicuOAuthUpgradeSheet: View {
 
     private func authorize() async {
         errorMessage = nil
+        showDashboardRetryHint = false
         let result = await app.authorizeOAuthForUpgradePrompt(prompt)
         switch result {
         case .success:
@@ -43,7 +46,9 @@ struct VicuOAuthUpgradeSheet: View {
                 errorMessage = message
             }
         case .cancelled:
-            break
+            withAnimation(.easeOut(duration: 0.15)) {
+                showDashboardRetryHint = true
+            }
         }
     }
 }
@@ -57,6 +62,7 @@ struct AlpacaAuthorizationDisclosureSheet: View {
     let prompt: OAuthUpgradePromptRequest?
     let isSubmitting: Bool
     let errorMessage: String?
+    let retryHint: LocalizedStringKey?
     let dismissesOnAction: Bool
     let onDeny: () -> Void
     let onAllow: () -> Void
@@ -65,6 +71,7 @@ struct AlpacaAuthorizationDisclosureSheet: View {
         prompt: OAuthUpgradePromptRequest? = nil,
         isSubmitting: Bool = false,
         errorMessage: String? = nil,
+        retryHint: LocalizedStringKey? = nil,
         dismissesOnAction: Bool = true,
         onDeny: @escaping () -> Void,
         onAllow: @escaping () -> Void
@@ -72,6 +79,7 @@ struct AlpacaAuthorizationDisclosureSheet: View {
         self.prompt = prompt
         self.isSubmitting = isSubmitting
         self.errorMessage = errorMessage
+        self.retryHint = retryHint
         self.dismissesOnAction = dismissesOnAction
         self.onDeny = onDeny
         self.onAllow = onAllow
@@ -183,6 +191,15 @@ struct AlpacaAuthorizationDisclosureSheet: View {
                         message: errorMessage,
                         tint: AppTheme.ColorToken.negative
                     )
+                }
+
+                if let retryHint, errorMessage == nil {
+                    Text(retryHint)
+                        .font(AppTypography.caption)
+                        .foregroundStyle(.secondary)
+                        .lineSpacing(AppTypography.secondaryLineSpacing)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 2)
                 }
 
                 Text(disclosureDisclaimerText)

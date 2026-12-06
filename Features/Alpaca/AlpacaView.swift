@@ -181,12 +181,14 @@ private struct AlpacaOAuthLoginView: View {
 
     @State private var oauthSuccessTrigger = 0
     @State private var isAuthorizationDisclosurePresented = false
+    @State private var showDashboardRetryHint = false
 
     private var environmentBinding: Binding<TradeEnvironment> {
         Binding(
             get: { app.environment },
             set: { newEnv in
                 guard newEnv != app.environment, !app.isOAuthAuthorizing else { return }
+                showDashboardRetryHint = false
                 Task {
                     await app.updateEnvironment(newEnv)
                 }
@@ -257,6 +259,30 @@ private struct AlpacaOAuthLoginView: View {
                     in: RoundedRectangle(cornerRadius: 20, style: .continuous)
                 )
 
+                if showDashboardRetryHint {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: "info.circle")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+
+                        Text(L10n.VicuOAuth.dashboardRetryHint)
+                            .font(AppTypography.detail)
+                            .foregroundStyle(.secondary)
+                            .lineSpacing(AppTypography.secondaryLineSpacing)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 14)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        AppTheme.ColorToken.groupedSurface,
+                        in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
+                    )
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("oauth.login.dashboardRetryHint")
+                }
+
                 Button {
                     isAuthorizationDisclosurePresented = true
                 } label: {
@@ -284,7 +310,18 @@ private struct AlpacaOAuthLoginView: View {
                 .buttonStyle(AppSheetPressButtonStyle())
                 .disabled(app.isOAuthAuthorizing)
                 .accessibilityLabel(app.isOAuthAuthorizing ? L10n.VicuOAuth.authorizingAction : L10n.Alpaca.oauthContinue)
+
+                if !showDashboardRetryHint {
+                    Text(L10n.VicuOAuth.dashboardRedirectHint)
+                        .font(AppTypography.caption)
+                        .foregroundStyle(.tertiary)
+                        .lineSpacing(AppTypography.secondaryLineSpacing)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 8)
+                }
             }
+            .animation(.easeOut(duration: 0.15), value: showDashboardRetryHint)
             .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
             .padding(.top, 20)
             .padding(.bottom, 32)
@@ -306,6 +343,7 @@ private struct AlpacaOAuthLoginView: View {
     }
 
     private func authorize() {
+        showDashboardRetryHint = false
         Task {
             switch await app.signInWithAlpacaOAuth(environment: app.environment) {
             case .success(let environment):
@@ -316,7 +354,9 @@ private struct AlpacaOAuthLoginView: View {
             case .failure(let message):
                 toastCenter.showErrorMessage(message)
             case .cancelled:
-                break
+                withAnimation(.easeOut(duration: 0.15)) {
+                    showDashboardRetryHint = true
+                }
             }
         }
     }
@@ -1421,6 +1461,7 @@ private struct AlpacaConnectEnvironmentSheet: View {
     @State private var isSubmitting = false
     @State private var errorMessage: String?
     @State private var isAuthorizationDisclosurePresented = false
+    @State private var showDashboardRetryHint = false
     @FocusState private var focusedField: CredentialField?
 
     private var canConnectAPIKey: Bool {
@@ -1543,6 +1584,16 @@ private struct AlpacaConnectEnvironmentSheet: View {
                 }
 
                 if method == .oauth {
+                    if showDashboardRetryHint && errorMessage == nil {
+                        Text(L10n.VicuOAuth.dashboardRetryHint)
+                            .font(AppTypography.caption)
+                            .foregroundStyle(.secondary)
+                            .lineSpacing(AppTypography.secondaryLineSpacing)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 2)
+                    }
+
                     AppSheetActionButton(
                         title: L10n.VicuOAuth.connectSheetContinueOAuthAction,
                         submittingTitle: L10n.string("vicu_oauth.onboarding.authorizing", locale: locale),
@@ -1573,6 +1624,7 @@ private struct AlpacaConnectEnvironmentSheet: View {
                 }
             }
             .animation(.easeInOut(duration: 0.16), value: method)
+            .animation(.easeOut(duration: 0.15), value: showDashboardRetryHint)
         }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
@@ -1595,6 +1647,7 @@ private struct AlpacaConnectEnvironmentSheet: View {
         }
         .onChange(of: method) { _, nextMethod in
             errorMessage = nil
+            showDashboardRetryHint = false
             if nextMethod == .apiKey {
                 focusedField = .keyID
             } else {
@@ -1607,6 +1660,7 @@ private struct AlpacaConnectEnvironmentSheet: View {
         guard !isSheetBusy else { return }
         focusedField = nil
         errorMessage = nil
+        showDashboardRetryHint = false
         let result = await app.signInWithAlpacaOAuth(environment: targetEnvironment)
         switch result {
         case .success:
@@ -1615,7 +1669,9 @@ private struct AlpacaConnectEnvironmentSheet: View {
         case .failure(let message):
             errorMessage = message
         case .cancelled:
-            break
+            withAnimation(.easeOut(duration: 0.15)) {
+                showDashboardRetryHint = true
+            }
         }
     }
 

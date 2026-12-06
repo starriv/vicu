@@ -2191,4 +2191,337 @@ final class OrderPerformanceLedgerTests: XCTestCase {
         XCTAssertNil(OrderBracketRole.resolve(for: plainBuy, in: [plainBuy, plainSell]))
         XCTAssertNil(OrderBracketRole.resolve(for: plainSell, in: [plainBuy, plainSell]))
     }
+
+    func testOrderActionEligibilityBlocksReplacedAndTerminalStatuses() {
+        func makeOrder(
+            id: String = "ord-1",
+            type: String = "limit",
+            status: String? = "new",
+            limitPrice: String? = "105.50",
+            stopPrice: String? = nil,
+            notional: String? = nil,
+            replacedAt: String? = nil,
+            replacedBy: String? = nil,
+            replaces: String? = nil
+        ) -> AlpacaOrder {
+            AlpacaOrder(
+                id: id,
+                clientOrderID: nil,
+                createdAt: "2026-12-04T19:18:00Z",
+                updatedAt: "2026-12-04T19:19:00Z",
+                submittedAt: "2026-12-04T19:18:00Z",
+                filledAt: nil,
+                expiredAt: nil,
+                canceledAt: nil,
+                failedAt: nil,
+                replacedAt: replacedAt,
+                replacedBy: replacedBy,
+                replaces: replaces,
+                assetID: nil,
+                symbol: "SNDK",
+                assetClass: "us_equity",
+                quantity: notional == nil ? "200" : nil,
+                filledQuantity: "0",
+                filledAveragePrice: nil,
+                notional: notional,
+                orderClass: "simple",
+                orderType: type,
+                side: "buy",
+                type: type,
+                positionIntent: nil,
+                timeInForce: "day",
+                limitPrice: limitPrice,
+                stopPrice: stopPrice,
+                status: status,
+                extendedHours: false,
+                legs: nil,
+                trailPercent: nil,
+                trailPrice: nil,
+                highWaterMark: nil,
+                subtag: nil,
+                source: nil,
+                expiresAt: nil
+            )
+        }
+
+        // Active statuses that support both price replacement and cancellation
+        for status in ["new", "partially_filled", "held"] {
+            let order = makeOrder(status: status)
+            XCTAssertFalse(order.isReplaced, "status \(status) should not be marked replaced")
+            XCTAssertTrue(order.supportsPriceReplacement, "status \(status) should allow price replacement")
+            XCTAssertTrue(order.supportsCancellation, "status \(status) should allow cancellation")
+        }
+
+        // Terminal, pending-mutation, and unknown statuses must block both actions (fail-closed)
+        for status in [
+            "replaced",
+            "filled",
+            "canceled",
+            "cancelled",
+            "expired",
+            "rejected",
+            "failed",
+            "done_for_day",
+            "pending_cancel",
+            "pending_replace",
+            "some_future_status"
+        ] {
+            let order = makeOrder(status: status)
+            XCTAssertFalse(order.supportsPriceReplacement, "status \(status) must not allow price replacement")
+            XCTAssertFalse(order.supportsCancellation, "status \(status) must not allow cancellation")
+        }
+        XCTAssertTrue(makeOrder(status: "replaced").isReplaced)
+
+        // Active-but-unreplaceable statuses allow cancellation only
+        for status in ["accepted", "pending_new", "accepted_for_bidding", "stopped", "suspended", "calculated"] {
+            let order = makeOrder(status: status)
+            XCTAssertFalse(order.supportsPriceReplacement, "status \(status) must not allow price replacement")
+            XCTAssertTrue(order.supportsCancellation, "status \(status) should allow cancellation")
+        }
+
+        // Orders already superseded by a replacement (even with stale "new" status) must block actions
+        let supersededByID = makeOrder(status: "new", replacedBy: "ord-2")
+        XCTAssertTrue(supersededByID.isReplaced)
+        XCTAssertFalse(supersededByID.supportsPriceReplacement)
+        XCTAssertFalse(supersededByID.supportsCancellation)
+
+        let supersededByTime = makeOrder(status: "new", replacedAt: "2026-12-04T19:19:00Z")
+        XCTAssertTrue(supersededByTime.isReplaced)
+        XCTAssertFalse(supersededByTime.supportsPriceReplacement)
+        XCTAssertFalse(supersededByTime.supportsCancellation)
+
+        // The NEW active replacement order carries `replaces` and remains eligible
+        let replacementOrder = makeOrder(id: "ord-2", status: "new", limitPrice: "105.55", replaces: "ord-1")
+        XCTAssertFalse(replacementOrder.isReplaced)
+        XCTAssertTrue(replacementOrder.supportsPriceReplacement)
+        XCTAssertTrue(replacementOrder.supportsCancellation)
+
+        // Market and notional orders cannot have their price replaced
+        let marketOrder = makeOrder(type: "market", status: "new", limitPrice: nil)
+        XCTAssertFalse(marketOrder.supportsPriceReplacement)
+
+        let notionalOrder = makeOrder(type: "limit", status: "new", notional: "1000")
+        XCTAssertFalse(notionalOrder.supportsPriceReplacement)
+    }
+
+    func testOrderPriceSteppingAndModificationDraft() {
+        func makeOrder(
+            symbol: String = "SNDK",
+            assetClass: String = "us_equity",
+            type: String = "limit",
+            orderClass: String? = "simple",
+            quantity: String? = "200",
+            filledQuantity: String = "0",
+            limitPrice: String? = "105.50",
+            stopPrice: String? = nil,
+            trailPrice: String? = nil,
+            trailPercent: String? = nil,
+            timeInForce: String? = "day",
+            extendedHours: Bool = false
+        ) -> AlpacaOrder {
+            AlpacaOrder(
+                id: "ord-mod-1",
+                clientOrderID: nil,
+                createdAt: "2026-12-04T19:18:00Z",
+                updatedAt: "2026-12-04T19:18:00Z",
+                submittedAt: "2026-12-04T19:18:00Z",
+                filledAt: nil,
+                expiredAt: nil,
+                canceledAt: nil,
+                failedAt: nil,
+                replacedAt: nil,
+                replacedBy: nil,
+                replaces: nil,
+                assetID: nil,
+                symbol: symbol,
+                assetClass: assetClass,
+                quantity: quantity,
+                filledQuantity: filledQuantity,
+                filledAveragePrice: nil,
+                notional: nil,
+                orderClass: orderClass,
+                orderType: type,
+                side: "buy",
+                type: type,
+                positionIntent: nil,
+                timeInForce: timeInForce,
+                limitPrice: limitPrice,
+                stopPrice: stopPrice,
+                status: "new",
+                extendedHours: extendedHours,
+                legs: nil,
+                trailPercent: trailPercent,
+                trailPrice: trailPrice,
+                highWaterMark: nil,
+                subtag: nil,
+                source: nil,
+                expiresAt: nil
+            )
+        }
+
+        // 1. Price stepping rules across equity (>$1, <$1, ==$1) and option ($0.01 min)
+        XCTAssertEqual(
+            OrderPriceStepping.stepPrice(currentText: "105.50", fallbackReference: nil, steps: 1, precision: .equity),
+            "105.51"
+        )
+        XCTAssertEqual(
+            OrderPriceStepping.stepPrice(currentText: "1", fallbackReference: nil, steps: -1, precision: .equity),
+            "0.99"
+        )
+        XCTAssertEqual(
+            OrderPriceStepping.stepPrice(currentText: "0.5000", fallbackReference: nil, steps: 1, precision: .equity),
+            "0.5001"
+        )
+        XCTAssertEqual(
+            OrderPriceStepping.stepPrice(currentText: "0.01", fallbackReference: nil, steps: -1, precision: .option),
+            "0.01"
+        )
+
+        // 1b. Option prices stay whole-cent; crypto keeps sub-cent precision
+        XCTAssertEqual(OrderPricePrecision.option.apiPriceText(Decimal(string: "0.425")!), "0.43")
+        XCTAssertEqual(OrderPricePrecision.option.sanitize("0.4251"), "0.42")
+        XCTAssertEqual(OrderPricePrecision.option.sanitize("12345"), "1234")
+        XCTAssertEqual(OptionTradeStore.sanitizeLimitPriceText("12345.678"), "1234.67")
+        XCTAssertEqual(
+            OrderPriceStepping.stepPrice(currentText: "0.42", fallbackReference: nil, steps: 1, precision: .option),
+            "0.43"
+        )
+        XCTAssertEqual(OrderPricePrecision.crypto.sanitize("0,0000123456789"), "0.000012345")
+        XCTAssertEqual(OrderPricePrecision.crypto.apiPriceText(Decimal(string: "0.00001234")!), "0.00001234")
+        XCTAssertEqual(
+            OrderPriceStepping.stepPrice(currentText: "0.00001234", fallbackReference: nil, steps: 1, precision: .crypto),
+            "0.000012341"
+        )
+        XCTAssertEqual(
+            OrderPriceStepping.stepPrice(currentText: "100000", fallbackReference: nil, steps: -1, precision: .crypto),
+            "99990"
+        )
+
+        // 2. Equivalent decimal formatting does not count as a change
+        let equityDraft = OrderModificationDraft(order: makeOrder(), field: .limitPrice)
+        XCTAssertFalse(equityDraft.hasChanges(priceText: "105.5", quantityText: "200.0", timeInForce: .day))
+        XCTAssertNil(equityDraft.makeReplaceRequest(priceText: "105.5", quantityText: "200", timeInForce: .day))
+
+        // 3. Price-only / qty-only / TIF-only / combined diffs
+        let priceOnly = equityDraft.makeReplaceRequest(priceText: "106.00", quantityText: "200", timeInForce: .day)
+        XCTAssertEqual(priceOnly?.limit_price, "106")
+        XCTAssertNil(priceOnly?.qty)
+        XCTAssertNil(priceOnly?.time_in_force)
+
+        let qtyOnly = equityDraft.makeReplaceRequest(priceText: "105.50", quantityText: "250", timeInForce: .day)
+        XCTAssertNil(qtyOnly?.limit_price)
+        XCTAssertEqual(qtyOnly?.qty, "250")
+        XCTAssertNil(qtyOnly?.time_in_force)
+
+        let tifOnly = equityDraft.makeReplaceRequest(priceText: "105.50", quantityText: "200", timeInForce: .gtc)
+        XCTAssertNil(tifOnly?.limit_price)
+        XCTAssertNil(tifOnly?.qty)
+        XCTAssertEqual(tifOnly?.time_in_force, "gtc")
+
+        let combined = equityDraft.makeReplaceRequest(priceText: "106.25", quantityText: "300", timeInForce: .gtc)
+        XCTAssertEqual(combined?.limit_price, "106.25")
+        XCTAssertEqual(combined?.qty, "300")
+        XCTAssertEqual(combined?.time_in_force, "gtc")
+
+        // 4. Partially filled order blocks qty <= filledQuantity
+        let partialOrder = makeOrder(quantity: "200", filledQuantity: "50")
+        let partialDraft = OrderModificationDraft(order: partialOrder, field: .limitPrice)
+        XCTAssertNotNil(
+            partialDraft.validationError(
+                priceText: "105.50",
+                quantityText: "50",
+                timeInForce: .day,
+                locale: Locale(identifier: "en")
+            )
+        )
+        XCTAssertNil(
+            partialDraft.validationError(
+                priceText: "105.50",
+                quantityText: "51",
+                timeInForce: .day,
+                locale: Locale(identifier: "en")
+            )
+        )
+
+        // 5. Option order locks TIF editing and rejects fractional contracts
+        let optionOrder = makeOrder(
+            symbol: "AAPL261218C00200000",
+            assetClass: "us_option",
+            quantity: "2",
+            limitPrice: "4.20"
+        )
+        let optionDraft = OrderModificationDraft(order: optionOrder, field: .limitPrice)
+        XCTAssertTrue(optionDraft.isOption)
+        XCTAssertFalse(optionDraft.supportsTimeInForceEditing)
+        XCTAssertEqual(optionDraft.maxQuantityFractionDigits(allowsFractionalShares: true, timeInForce: .day), 0)
+        XCTAssertNotNil(
+            optionDraft.validationError(
+                priceText: "4.20",
+                quantityText: "1.5",
+                timeInForce: .day,
+                locale: Locale(identifier: "en")
+            )
+        )
+
+        // 6. Extended-hours order locks TIF editing; equity GTC rejects fractional shares
+        let extendedOrder = makeOrder(extendedHours: true)
+        let extendedDraft = OrderModificationDraft(order: extendedOrder, field: .limitPrice)
+        XCTAssertFalse(extendedDraft.supportsTimeInForceEditing)
+
+        let fractionalOrder = makeOrder(quantity: "1.5")
+        let fractionalDraft = OrderModificationDraft(order: fractionalOrder, field: .limitPrice)
+        XCTAssertNotNil(
+            fractionalDraft.validationError(
+                priceText: "105.50",
+                quantityText: "1.5",
+                timeInForce: .gtc,
+                locale: Locale(identifier: "en")
+            )
+        )
+
+        // 6b. Crypto keeps its GTC time in force, allows 9 qty decimals and large quantities
+        let cryptoOrder = makeOrder(
+            symbol: "SHIB/USD",
+            assetClass: "crypto",
+            quantity: "50000000",
+            limitPrice: "0.00001234",
+            timeInForce: "gtc"
+        )
+        let cryptoDraft = OrderModificationDraft(order: cryptoOrder, field: .limitPrice)
+        XCTAssertTrue(cryptoDraft.isCrypto)
+        XCTAssertEqual(cryptoDraft.pricePrecision, .crypto)
+        XCTAssertFalse(cryptoDraft.supportsTimeInForceEditing)
+        XCTAssertEqual(cryptoDraft.maxQuantityFractionDigits(allowsFractionalShares: false, timeInForce: .gtc), 9)
+        XCTAssertGreaterThanOrEqual(cryptoDraft.maxQuantityIntegerDigits, 8)
+        let cryptoPrice = cryptoDraft.makeReplaceRequest(
+            priceText: "0.00001300",
+            quantityText: "50000000",
+            timeInForce: .day
+        )
+        XCTAssertEqual(cryptoPrice?.limit_price, "0.000013")
+        XCTAssertNil(cryptoPrice?.time_in_force, "Crypto orders must never be switched to DAY")
+
+        // 6c. Bracket / OCO / OTO legs edit price only
+        for orderClass in ["bracket", "oco", "oto"] {
+            let legDraft = OrderModificationDraft(order: makeOrder(orderClass: orderClass), field: .limitPrice)
+            XCTAssertTrue(legDraft.isMultiLegOrder)
+            XCTAssertFalse(legDraft.supportsQuantityEditing, "\(orderClass) legs must not edit qty")
+            XCTAssertNil(legDraft.makeReplaceRequest(priceText: "105.50", quantityText: "100", timeInForce: .day))
+            XCTAssertEqual(
+                legDraft.makeReplaceRequest(priceText: "106", quantityText: "100", timeInForce: .day)?.qty,
+                nil
+            )
+        }
+
+        // 7. Trailing percent order disables Bid/Mid/Ask book chips
+        let trailOrder = makeOrder(
+            type: "trailing_stop",
+            limitPrice: nil,
+            trailPercent: "2.5",
+            timeInForce: "gtc"
+        )
+        let trailDraft = OrderModificationDraft(order: trailOrder, field: .trail)
+        XCTAssertTrue(trailDraft.isTrailingPercent)
+        XCTAssertFalse(trailDraft.showsBookChips)
+    }
 }

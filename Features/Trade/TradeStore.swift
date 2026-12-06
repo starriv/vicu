@@ -2199,7 +2199,7 @@ private func tradeQuoteStreamUpdates(
     return Observable.merge(connectionUpdates, quoteUpdates, tradeUpdates)
 }
 
-private extension Decimal {
+extension Decimal {
     var isFractional: Bool {
         var magnitude = self < 0 ? -self : self
         var truncated = Decimal()

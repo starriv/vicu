@@ -66,7 +66,7 @@ struct OrdersView: View {
                     availableSymbols: filterResult.availableSymbols
                 )
             case .replacePrice(let draft):
-                OrderPriceReplacementSheet(draft: draft)
+                OrderModificationSheet(draft: draft)
             case .cancelOrder(let draft):
                 OrderCancellationConfirmationSheet(draft: draft) {
                     await cancel(draft.order)
@@ -145,7 +145,7 @@ struct OrdersView: View {
                         presentCancellationSheet(for: order)
                     },
                     onReplacePrice: { order, field in
-                        presentedSheet = .replacePrice(OrderPriceReplacementDraft(order: order, field: field))
+                        presentedSheet = .replacePrice(OrderModificationDraft(order: order, field: field))
                     }
                 )
             }
@@ -291,7 +291,7 @@ struct OrdersView: View {
 
 private enum OrdersSheet: Identifiable {
     case filters
-    case replacePrice(OrderPriceReplacementDraft)
+    case replacePrice(OrderModificationDraft)
     case cancelOrder(OrderCancellationDraft)
 
     var id: String {
@@ -489,217 +489,6 @@ private struct OrderCancellationHeroHeader: View {
     }
 }
 
-struct OrderPriceReplacementDraft: Identifiable {
-    let order: AlpacaOrder
-    let field: AlpacaOrderPriceField
-
-    var id: String { "\(order.id)-\(field.rawValue)" }
-
-    var initialPriceText: String {
-        NumberText.trimTrailingZeros(field.currentValue(in: order) ?? "")
-    }
-}
-
-struct OrderPriceReplacementSheet: View {
-    @Environment(AppModel.self) private var app
-    @Environment(AppToastCenter.self) private var toastCenter
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.locale) private var locale
-
-    let draft: OrderPriceReplacementDraft
-    var onReplaced: ((AlpacaOrder) -> Void)? = nil
-    @State private var priceText: String
-    @State private var isSubmitting = false
-    @FocusState private var isFocused: Bool
-
-    init(draft: OrderPriceReplacementDraft, onReplaced: ((AlpacaOrder) -> Void)? = nil) {
-        self.draft = draft
-        self.onReplaced = onReplaced
-        _priceText = State(initialValue: draft.initialPriceText)
-    }
-
-    private var order: AlpacaOrder { draft.order }
-
-    var body: some View {
-        AppActionSheetContainer(
-            title: L10n.Orders.replacePriceTitle,
-            isSubmitting: isSubmitting,
-            minHeight: 380,
-            maxHeight: 560,
-            fallbackHeight: 410,
-            allowsLargeDetent: true
-        ) {
-            VStack(spacing: 0) {
-                heroHeader
-                    .padding(.top, 6)
-                    .padding(.bottom, 22)
-
-                priceInputCard
-
-                AppSheetActionButton(
-                    title: L10n.Orders.savePrice(locale: locale),
-                    submittingTitle: L10n.Trade.simpleSubmitting(locale: locale),
-                    tint: AppTheme.ColorToken.actionPrimary,
-                    isEnabled: canSubmit,
-                    isSubmitting: isSubmitting
-                ) {
-                    await submit()
-                }
-                .padding(.top, 20)
-                .padding(.bottom, 4)
-            }
-        }
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button(L10n.Trade.optionDone(locale: locale)) {
-                    isFocused = false
-                }
-                .font(.subheadline.weight(.semibold))
-            }
-        }
-        .task {
-            isFocused = true
-        }
-    }
-
-    private var heroHeader: some View {
-        VStack(alignment: .center, spacing: 0) {
-            AppSheetBadgePill(
-                title: sideOrderBadgeText,
-                tint: OrderDisplay.sideTint(order.side)
-            )
-
-            Text(order.symbol)
-                .font(.system(size: 36, weight: .bold, design: .rounded))
-                .foregroundStyle(.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.58)
-                .padding(.top, 12)
-
-            HStack(spacing: 6) {
-                Text(L10n.Orders.currentPrice)
-                    .foregroundStyle(.secondary)
-
-                Text(AppFormatter.money(draft.field.currentValue(in: order)))
-                    .foregroundStyle(.primary.opacity(0.82))
-            }
-            .font(.subheadline.weight(.semibold).monospacedDigit())
-            .lineLimit(1)
-            .padding(.top, 6)
-        }
-        .frame(maxWidth: .infinity)
-    }
-
-    private var priceInputCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(draft.field.title(locale: locale))
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
-
-                Spacer()
-
-                if !priceText.isEmpty {
-                    Button {
-                        priceText = ""
-                        isFocused = true
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(.tertiary)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(L10n.Common.clear)
-                }
-            }
-
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(verbatim: "$")
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
-                    .foregroundStyle(.secondary)
-
-                TextField("0.00", text: $priceText)
-                    .font(.system(size: 34, weight: .bold, design: .rounded).monospacedDigit())
-                    .foregroundStyle(.primary)
-                    .keyboardType(.decimalPad)
-                    .focused($isFocused)
-                    .onChange(of: priceText) { _, value in
-                        let normalized = Self.normalizedDecimalInput(value)
-                        if normalized != value {
-                            priceText = normalized
-                        }
-                    }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .appSheetCard(horizontalPadding: 18, verticalPadding: 16)
-    }
-
-    private var sideOrderBadgeText: String {
-        let side = OrderDisplay.sideText(order.side, locale: locale)
-        let type = OrderDisplay.orderTypeText(order.type ?? order.orderType, locale: locale)
-        return "\(side) · \(type)"
-    }
-
-    private var canSubmit: Bool {
-        guard let decimal = NumberParser.decimal(from: NumberText.trimTrailingZeros(priceText)) else {
-            return false
-        }
-
-        return decimal > 0 && NumberText.trimTrailingZeros(priceText) != draft.initialPriceText
-    }
-
-    private func submit() async {
-        guard canSubmit, !isSubmitting else {
-            return
-        }
-
-        isSubmitting = true
-        defer { isSubmitting = false }
-
-        do {
-            let replaced = try await app.replaceOrderPrice(draft.order, field: draft.field, priceText: priceText)
-            toastCenter.show(L10n.Orders.priceReplacedToast(symbol: draft.order.symbol, locale: locale))
-            onReplaced?(replaced)
-            dismiss()
-        } catch {
-            toastCenter.showError(error, locale: locale)
-        }
-    }
-
-    private static func normalizedDecimalInput(_ value: String) -> String {
-        var result = ""
-        var hasDecimalSeparator = false
-
-        for character in value {
-            if let scalar = character.unicodeScalars.first, scalar.value >= 48, scalar.value <= 57 {
-                result.append(character)
-            } else if (character == "." || character == ","), !hasDecimalSeparator {
-                hasDecimalSeparator = true
-                result.append(".")
-            }
-        }
-
-        guard !result.isEmpty else {
-            return ""
-        }
-
-        if let separatorIndex = result.firstIndex(of: ".") {
-            let integerPart = normalizedInteger(String(result[..<separatorIndex]))
-            let fractionPart = String(result[result.index(after: separatorIndex)...].prefix(4))
-            return "\(integerPart).\(fractionPart)"
-        }
-
-        return normalizedInteger(result)
-    }
-
-    private static func normalizedInteger(_ value: String) -> String {
-        let trimmed = value.drop { $0 == "0" }
-        return trimmed.isEmpty ? "0" : String(trimmed)
-    }
-}
-
 private struct OrdersQuickStatusControl: View {
     @Binding var selection: OrderStatusFilter
     let locale: Locale
@@ -859,8 +648,8 @@ private struct OrderListRow: View {
         OrderStatusFilter.open.matches(order)
     }
 
-    private var isCanceledOrder: Bool {
-        OrderStatusFilter.canceled.matches(order)
+    private var isInactiveOrder: Bool {
+        OrderStatusFilter.canceled.matches(order) || order.isReplaced
     }
 
     private var sideTint: Color {
@@ -949,7 +738,7 @@ private struct OrderListRow: View {
 
                     Text(primaryValueText)
                         .font(.body.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(isCanceledOrder ? .secondary : .primary)
+                        .foregroundStyle(isInactiveOrder ? .secondary : .primary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.78)
                 }

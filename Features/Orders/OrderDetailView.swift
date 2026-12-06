@@ -270,7 +270,7 @@ struct OrderDetailView: View {
                     Menu {
                         if order.supportsPriceReplacement, let field = order.editablePriceField {
                             Button {
-                                activeActionSheet = .replacePrice(OrderPriceReplacementDraft(order: order, field: field))
+                                activeActionSheet = .replacePrice(OrderModificationDraft(order: order, field: field))
                             } label: {
                                 Label(L10n.Orders.replacePrice(locale: locale), systemImage: "pencil")
                             }
@@ -297,7 +297,7 @@ struct OrderDetailView: View {
         .sheet(item: $activeActionSheet) { sheet in
             switch sheet {
             case .replacePrice(let draft):
-                OrderPriceReplacementSheet(draft: draft) { replacedOrder in
+                OrderModificationSheet(draft: draft) { replacedOrder in
                     order = replacedOrder
                     loadState = .loaded(replacedOrder)
                     actionFeedbackCounter += 1
@@ -1385,6 +1385,10 @@ private struct OrderDetailHeroHeader: View {
         OrderStatusFilter.canceled.matches(order)
     }
 
+    private var isInactive: Bool {
+        isCanceled || order.isReplaced
+    }
+
     private var isFilled: Bool {
         OrderStatusFilter.filled.matches(order)
     }
@@ -1447,7 +1451,7 @@ private struct OrderDetailHeroHeader: View {
 
             Text(primaryHeroText)
                 .font(.system(size: 36, weight: .bold, design: .rounded).monospacedDigit())
-                .foregroundStyle(isCanceled ? Color.secondary : Color.primary)
+                .foregroundStyle(isInactive ? Color.secondary : Color.primary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.58)
                 .padding(.top, 12)
@@ -2050,7 +2054,7 @@ private struct OrderDetailRow: View {
 }
 
 private enum OrderDetailActionSheet: Identifiable {
-    case replacePrice(OrderPriceReplacementDraft)
+    case replacePrice(OrderModificationDraft)
     case cancelOrder(OrderCancellationDraft)
 
     var id: String {

@@ -1007,194 +1007,48 @@ private struct TradeLimitAssetHeader: View {
     }
 }
 
-/// System-keyboard numeric field that keeps the displayed text identical to the sanitized store value.
-///
-/// A plain `TextField(text: Binding(get:set:))` keeps showing rejected keystrokes (e.g. a third price decimal)
-/// when the sanitized value equals the current store value, because no observable state changes and SwiftUI
-/// never pushes the sanitized text back. This wrapper owns the editing text and always reconciles it.
-private struct TradeSanitizedTextField: View {
-    let placeholder: String
-    let value: String
-    let sanitize: (String) -> String
-    let commit: (String) -> Void
-
-    @State private var text: String
-
-    init(
-        _ placeholder: String,
-        value: String,
-        sanitize: @escaping (String) -> String,
-        commit: @escaping (String) -> Void
-    ) {
-        self.placeholder = placeholder
-        self.value = value
-        self.sanitize = sanitize
-        self.commit = commit
-        _text = State(initialValue: value)
-    }
-
-    var body: some View {
-        TextField(placeholder, text: $text)
-            .onChange(of: text) { _, newText in
-                let sanitized = sanitize(newText)
-                if sanitized != newText {
-                    text = sanitized
-                }
-                if sanitized != value {
-                    commit(sanitized)
-                }
-            }
-            .onChange(of: value) { _, newValue in
-                // External updates (steppers, presets, book chips, clear buttons, symbol reloads).
-                if newValue != text {
-                    text = newValue
-                }
-            }
-    }
-}
-
-private enum TradeLimitBookSelection: Equatable {
-    case bid
-    case mid
-    case ask
-}
-
 private struct TradeLimitPriceCard: View {
     let store: TradeStore
     let focusedField: FocusState<TradeLimitFocusedField?>.Binding
 
     @Environment(\.locale) private var locale
-    @State private var selectedBookChip: TradeLimitBookSelection?
+    @State private var selectedBookChip: OrderPriceBookSelection?
 
     var body: some View {
-        VStack(spacing: 14) {
-            HStack(spacing: 8) {
-                Text(L10n.Trade.limitPrice(locale: locale))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(isFocused ? .primary : .secondary)
-
-                Spacer(minLength: 8)
-
-                if let deltaInfo = priceDeltaDisplay {
-                    Text(deltaInfo.text)
-                        .font(.caption.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(deltaInfo.tint)
-                        .lineLimit(1)
-                }
-            }
-            .frame(minHeight: 20)
-
-            HStack(spacing: 12) {
-                TradeLimitStepperButton(
-                    systemImage: "minus",
-                    accessibilityLabel: L10n.Trade.limitDecreasePrice(locale: locale)
-                ) {
-                    TradeKeypadHaptics.keyTap()
-                    selectedBookChip = nil
-                    store.stepLimitPrice(steps: -1)
-                }
-                .disabled(!canStepPrice)
-
-                HStack(alignment: .center, spacing: 2) {
-                    Text(verbatim: "$")
-                        .font(.system(size: 20, weight: .semibold, design: .rounded))
-                        .foregroundStyle(hasPrice ? .secondary : Color(.tertiaryLabel))
-                        .fixedSize(horizontal: true, vertical: false)
-
-                    TradeSanitizedTextField(
-                        "0.00",
-                        value: store.draft.limitPriceText,
-                        sanitize: TradeInputFormat.sanitizePrice
-                    ) { sanitized in
-                        selectedBookChip = nil
-                        store.setLimitPriceText(sanitized)
-                    }
-                        .keyboardType(.decimalPad)
-                        .focused(focusedField, equals: .limitPrice)
-                        .multilineTextAlignment(.center)
-                        .font(.system(size: 34, weight: .bold, design: .rounded).monospacedDigit())
-                        .foregroundStyle(.primary)
-                        .tint(store.draft.side.tradeActionTint)
-                        .frame(maxWidth: .infinity)
-                }
-                .frame(maxWidth: .infinity)
-                .frame(height: 50, alignment: .center)
-
-                TradeLimitStepperButton(
-                    systemImage: "plus",
-                    accessibilityLabel: L10n.Trade.limitIncreasePrice(locale: locale)
-                ) {
-                    TradeKeypadHaptics.keyTap()
-                    selectedBookChip = nil
-                    store.stepLimitPrice(steps: 1)
-                }
-                .disabled(!canStepPrice)
-            }
-
-            HStack(spacing: 8) {
-                TradeLimitBookChip(
-                    title: L10n.Trade.limitBid(locale: locale),
-                    price: store.bidPrice,
-                    currencyCode: store.currencyCode,
-                    isSelected: selectedBookChip == .bid
-                ) {
-                    TradeKeypadHaptics.selection()
-                    selectedBookChip = .bid
+        OrderPriceEditorCard(
+            title: L10n.Trade.limitPrice(locale: locale),
+            value: store.draft.limitPriceText,
+            accentTint: store.draft.side.tradeActionTint,
+            focusedField: focusedField,
+            focusValue: .limitPrice,
+            deltaDisplay: priceDeltaDisplay,
+            canStep: canStepPrice,
+            bidPrice: store.bidPrice,
+            midPrice: store.defaultLimitReferencePrice,
+            askPrice: store.askPrice,
+            currencyCode: store.currencyCode,
+            selectedBookChip: $selectedBookChip,
+            sanitize: TradeInputFormat.sanitizePrice,
+            onCommitText: { store.setLimitPriceText($0) },
+            onStep: { store.stepLimitPrice(steps: $0) },
+            onSelectBookChip: { selection in
+                switch selection {
+                case .bid:
                     store.fillLimitFromBid()
-                    focusedField.wrappedValue = nil
-                }
-
-                TradeLimitBookChip(
-                    title: L10n.Trade.limitMid(locale: locale),
-                    price: store.defaultLimitReferencePrice,
-                    currencyCode: store.currencyCode,
-                    isSelected: selectedBookChip == .mid
-                ) {
-                    TradeKeypadHaptics.selection()
-                    selectedBookChip = .mid
+                case .mid:
                     store.fillLimitFromMid()
-                    focusedField.wrappedValue = nil
-                }
-
-                TradeLimitBookChip(
-                    title: L10n.Trade.limitAsk(locale: locale),
-                    price: store.askPrice,
-                    currencyCode: store.currencyCode,
-                    isSelected: selectedBookChip == .ask
-                ) {
-                    TradeKeypadHaptics.selection()
-                    selectedBookChip = .ask
+                case .ask:
                     store.fillLimitFromAsk()
-                    focusedField.wrappedValue = nil
                 }
             }
-        }
-        .padding(16)
-        .background(
-            AppTheme.ColorToken.groupedSurface,
-            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
         )
-        .overlay {
-            if isFocused {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(store.draft.side.tradeActionTint.opacity(0.55), lineWidth: 1.5)
-            }
-        }
         .onChange(of: store.normalizedSymbol) { _, _ in
             selectedBookChip = nil
         }
     }
 
-    private var isFocused: Bool {
-        focusedField.wrappedValue == .limitPrice
-    }
-
-    private var hasPrice: Bool {
-        !store.draft.limitPriceText.isEmpty
-    }
-
     private var canStepPrice: Bool {
-        hasPrice || store.defaultLimitReferencePrice != nil || store.marketReferencePrice != nil
+        !store.draft.limitPriceText.isEmpty || store.defaultLimitReferencePrice != nil || store.marketReferencePrice != nil
     }
 
     private var priceDeltaDisplay: (text: String, tint: Color)? {
@@ -2002,99 +1856,6 @@ private struct TradeLimitActionSection: View {
             tint: tint,
             isEnabled: store.validation.canSubmit
         )
-    }
-}
-
-struct TradeLimitStepperButton: View {
-    let systemImage: String
-    let accessibilityLabel: String
-    let action: () -> Void
-
-    @Environment(\.isEnabled) private var isEnabled
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: 16, weight: .bold))
-                .foregroundStyle(isEnabled ? .primary : Color(.tertiaryLabel))
-                .frame(width: 42, height: 42)
-                .background(
-                    Color(.tertiarySystemFill),
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-                )
-                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        }
-        .buttonStyle(TradeFlatPressButtonStyle())
-        .accessibilityLabel(accessibilityLabel)
-    }
-}
-
-struct TradeLimitBookChip: View {
-    let title: String
-    let price: Decimal?
-    let currencyCode: String
-    var isSelected: Bool = false
-    var priceFormatter: ((Decimal?) -> String)? = nil
-    let action: () -> Void
-
-    private var activeSelected: Bool {
-        isSelected && price != nil
-    }
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                Text(title)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(titleColor)
-
-                Text(formattedPrice)
-                    .font(.caption.weight(.bold).monospacedDigit())
-                    .foregroundStyle(priceColor)
-            }
-            .lineLimit(1)
-            .minimumScaleFactor(0.75)
-            .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity)
-            .frame(height: 38)
-            .background(
-                fillColor,
-                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        }
-        .buttonStyle(TradeFlatPressButtonStyle())
-        .disabled(price == nil)
-        .accessibilityAddTraits(activeSelected ? .isSelected : [])
-        .animation(.easeOut(duration: 0.14), value: activeSelected)
-    }
-
-    private var titleColor: Color {
-        if price == nil {
-            return Color(.tertiaryLabel)
-        }
-        return activeSelected ? Color(.systemBackground).opacity(0.78) : .secondary
-    }
-
-    private var priceColor: Color {
-        if price == nil {
-            return Color(.tertiaryLabel)
-        }
-        return activeSelected ? Color(.systemBackground) : .primary
-    }
-
-    private var fillColor: Color {
-        if price == nil {
-            return Color(.tertiarySystemFill).opacity(0.35)
-        }
-        return activeSelected ? Color.primary : Color(.tertiarySystemFill).opacity(0.72)
-    }
-
-    private var formattedPrice: String {
-        if let priceFormatter {
-            return priceFormatter(price)
-        }
-        return TradeFormat.price(price, currency: currencyCode)
     }
 }
 

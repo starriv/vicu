@@ -925,7 +925,7 @@ enum PositionDisplay {
     }
 }
 
-private enum PositionQuantityUnit {
+enum PositionQuantityUnit {
     case shares
     case contracts
     case crypto(String?)

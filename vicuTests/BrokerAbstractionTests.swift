@@ -1,5 +1,6 @@
 import Foundation
 import RxSwift
+import SwiftUI
 import XCTest
 @testable import vicu
 
@@ -144,13 +145,14 @@ final class BrokerAbstractionTests: XCTestCase {
         XCTAssertEqual(notionalJSON?["notional"] as? String, "250.55")
         XCTAssertNil(notionalJSON?["qty"], "Protobuf oneof size must never emit qty when notional is set")
 
-        // Verify exact Decimal string preservation in VicuTradingAccountDTO
+        // Verify exact Decimal string preservation and cryptoStatus decoding in VicuTradingAccountDTO
         let accountJSON = Data("""
         {
           "account": {
             "id": "acct-uuid-1",
             "accountNumber": "PA123456",
             "status": "ACTIVE",
+            "cryptoStatus": "ACTIVE",
             "currency": "USD",
             "cash": "98765.432109",
             "buyingPower": "197530.864218",
@@ -160,10 +162,40 @@ final class BrokerAbstractionTests: XCTestCase {
         }
         """.utf8)
         let decodedAccount = try JSONDecoder().decode(GetAccountResponseDTO.self, from: accountJSON).account?.toAlpacaAccount()
+        XCTAssertEqual(decodedAccount?.cryptoStatus, "ACTIVE")
         XCTAssertEqual(decodedAccount?.cash, "98765.432109")
         XCTAssertEqual(decodedAccount?.buyingPower, "197530.864218")
         XCTAssertEqual(decodedAccount?.equity, "100000.000001")
         XCTAssertNil(decodedAccount?.portfolioValue, "Invalid non-decimal strings must be sanitized to nil")
+
+        let emptyCryptoJSON = Data("""
+        {
+          "account": {
+            "id": "acct-uuid-2",
+            "cryptoStatus": ""
+          }
+        }
+        """.utf8)
+        let emptyCryptoAccount = try JSONDecoder().decode(GetAccountResponseDTO.self, from: emptyCryptoJSON).account?.toAlpacaAccount()
+        XCTAssertNil(emptyCryptoAccount?.cryptoStatus)
+
+        let omittedCryptoJSON = Data("""
+        {
+          "account": {
+            "id": "acct-uuid-3"
+          }
+        }
+        """.utf8)
+        let omittedCryptoAccount = try JSONDecoder().decode(GetAccountResponseDTO.self, from: omittedCryptoJSON).account?.toAlpacaAccount()
+        XCTAssertNil(omittedCryptoAccount?.cryptoStatus)
+
+        // Verify AccountDetailFormatter.statusTint treats nil/blank as neutral secondary gray
+        XCTAssertEqual(AccountDetailFormatter.statusTint(nil), .secondary)
+        XCTAssertEqual(AccountDetailFormatter.statusTint(""), .secondary)
+        XCTAssertEqual(AccountDetailFormatter.statusTint("   "), .secondary)
+        XCTAssertEqual(AccountDetailFormatter.statusTint("ACTIVE"), AppTheme.ColorToken.positive)
+        XCTAssertEqual(AccountDetailFormatter.statusTint(" active "), AppTheme.ColorToken.positive)
+        XCTAssertEqual(AccountDetailFormatter.statusTint("INACTIVE"), AppTheme.ColorToken.warning)
 
         // Verify BROKER_OAUTH_EXPIRED marks identity disconnected while BROKER_REJECTED preserves OAuth state
         let now = Date(timeIntervalSince1970: 1_700_000_000)

@@ -120,38 +120,24 @@ struct AlpacaReplaceOrderRequest: Encodable, Sendable {
     let client_order_id: String?
 
     static func priceUpdate(_ value: String, field: AlpacaOrderPriceField) -> AlpacaReplaceOrderRequest {
-        switch field {
-        case .limitPrice:
-            AlpacaReplaceOrderRequest(
-                qty: nil,
-                notional: nil,
-                time_in_force: nil,
-                limit_price: value,
-                stop_price: nil,
-                trail: nil,
-                client_order_id: nil
-            )
-        case .stopPrice:
-            AlpacaReplaceOrderRequest(
-                qty: nil,
-                notional: nil,
-                time_in_force: nil,
-                limit_price: nil,
-                stop_price: value,
-                trail: nil,
-                client_order_id: nil
-            )
-        case .trail:
-            AlpacaReplaceOrderRequest(
-                qty: nil,
-                notional: nil,
-                time_in_force: nil,
-                limit_price: nil,
-                stop_price: nil,
-                trail: value,
-                client_order_id: nil
-            )
-        }
+        modify(field: field, price: value, quantity: nil, timeInForce: nil)
+    }
+
+    static func modify(
+        field: AlpacaOrderPriceField,
+        price: String?,
+        quantity: String?,
+        timeInForce: TimeInForce?
+    ) -> AlpacaReplaceOrderRequest {
+        AlpacaReplaceOrderRequest(
+            qty: quantity,
+            notional: nil,
+            time_in_force: timeInForce?.rawValue,
+            limit_price: field == .limitPrice ? price : nil,
+            stop_price: field == .stopPrice ? price : nil,
+            trail: field == .trail ? price : nil,
+            client_order_id: nil
+        )
     }
 }
 
@@ -171,6 +157,15 @@ enum AlpacaOrderPriceField: String, Identifiable, Sendable {
         case .trail:
             L10n.string("orders.detail.trail_price", locale: locale)
         }
+    }
+
+    func title(for order: AlpacaOrder, locale: Locale) -> String {
+        if self == .trail,
+           order.trailPrice?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true,
+           !(order.trailPercent?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) {
+            return L10n.string("orders.detail.trail_percent", locale: locale)
+        }
+        return title(locale: locale)
     }
 
     func currentValue(in order: AlpacaOrder) -> String? {
@@ -236,43 +231,28 @@ extension AlpacaOrder {
         )
     }
 
+    var isReplaced: Bool {
+        normalizedStatus == "replaced" || isSupersededByReplacement
+    }
+
     var supportsCancellation: Bool {
-        guard let status = normalizedStatus else {
+        guard !isSupersededByReplacement,
+              let status = normalizedStatus else {
             return false
         }
 
-        return [
-            "accepted",
-            "accepted_for_bidding",
-            "new",
-            "pending_new",
-            "partially_filled",
-            "held",
-            "stopped",
-            "suspended",
-            "calculated"
-        ].contains(status)
+        return Self.cancellableStatuses.contains(status)
     }
 
     var supportsPriceReplacement: Bool {
         guard editablePriceField != nil,
-              let status = normalizedStatus,
-              !isNotionalOrder else {
+              !isNotionalOrder,
+              !isSupersededByReplacement,
+              let status = normalizedStatus else {
             return false
         }
 
-        let blockedStatuses: Set<String> = [
-            "accepted",
-            "pending_new",
-            "pending_cancel",
-            "pending_replace",
-            "filled",
-            "canceled",
-            "expired",
-            "rejected",
-            "failed"
-        ]
-        return !blockedStatuses.contains(status)
+        return Self.replaceableStatuses.contains(status)
     }
 
     var editablePriceField: AlpacaOrderPriceField? {
@@ -290,6 +270,24 @@ extension AlpacaOrder {
         }
     }
 
+    private static let cancellableStatuses: Set<String> = [
+        "accepted",
+        "accepted_for_bidding",
+        "new",
+        "pending_new",
+        "partially_filled",
+        "held",
+        "stopped",
+        "suspended",
+        "calculated"
+    ]
+
+    private static let replaceableStatuses: Set<String> = [
+        "new",
+        "partially_filled",
+        "held"
+    ]
+
     private var normalizedType: String {
         (type ?? orderType ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
@@ -297,6 +295,12 @@ extension AlpacaOrder {
     private var normalizedStatus: String? {
         let value = status?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
         return value.isEmpty ? nil : value
+    }
+
+    private var isSupersededByReplacement: Bool {
+        let hasReplacedBy = !(replacedBy?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+        let hasReplacedAt = !(replacedAt?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+        return hasReplacedBy || hasReplacedAt
     }
 
     private var isNotionalOrder: Bool {

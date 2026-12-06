@@ -553,18 +553,13 @@ final class OptionTradeStore {
         }
     }
 
+    /// Option limits are whole-cent prices; the price card and the store must share this exact rule.
+    nonisolated static func sanitizeLimitPriceText(_ rawText: String) -> String {
+        OrderPricePrecision.option.sanitize(rawText)
+    }
+
     func setLimitPriceText(_ rawText: String) {
-        let maxFractionDigits: Int = {
-            if let value = NumberParser.decimal(from: rawText) {
-                return value >= 1 ? 2 : 4
-            }
-            return 4
-        }()
-        let sanitized = TradeInputFormat.sanitize(
-            rawText,
-            maxIntegerDigits: OptionTradeInputLimit.priceMaxIntegerDigits,
-            maxFractionDigits: maxFractionDigits
-        )
+        let sanitized = Self.sanitizeLimitPriceText(rawText)
         message = nil
         if intent.side == .buy {
             activeQuickFillPercent = nil
@@ -965,14 +960,7 @@ final class OptionTradeStore {
     }
 
     private static func apiPriceNumber(_ value: Decimal) -> String {
-        apiNumber(value, scale: value >= 1 ? 2 : 4)
-    }
-
-    private static func apiNumber(_ value: Decimal, scale: Int) -> String {
-        var value = value
-        var rounded = Decimal()
-        NSDecimalRound(&rounded, &value, scale, .plain)
-        return NumberText.trimTrailingZeros(NSDecimalNumber(decimal: rounded).stringValue)
+        OrderPricePrecision.option.apiPriceText(value)
     }
 
     private static func displayWholeNumber(_ value: Decimal) -> String {
@@ -1041,7 +1029,6 @@ private enum OptionTradeFocusedField: Hashable {
 
 private enum OptionTradeInputLimit {
     static let contractsMaxDigits = 5
-    static let priceMaxIntegerDigits = 4
 }
 
 private struct OptionTradeIntentMenu: View {
@@ -1169,144 +1156,41 @@ private struct OptionTradePriceCard: View {
     let focusedField: FocusState<OptionTradeFocusedField?>.Binding
 
     @Environment(\.locale) private var locale
-    @State private var selectedBookChip: OptionTradePriceFillSource?
+    @State private var selectedBookChip: OrderPriceBookSelection?
 
     var body: some View {
-        VStack(spacing: 14) {
-            HStack(spacing: 8) {
-                Text(L10n.Trade.limitPrice(locale: locale))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(isFocused ? .primary : .secondary)
-
-                Spacer(minLength: 8)
-
-                if let deltaInfo = priceDeltaDisplay {
-                    Text(deltaInfo.text)
-                        .font(.caption.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(deltaInfo.tint)
-                        .lineLimit(1)
-                }
-            }
-            .frame(minHeight: 20)
-
-            HStack(spacing: 12) {
-                TradeLimitStepperButton(
-                    systemImage: "minus",
-                    accessibilityLabel: L10n.Trade.limitDecreasePrice(locale: locale)
-                ) {
-                    TradeKeypadHaptics.keyTap()
-                    selectedBookChip = nil
-                    store.stepLimitPrice(steps: -1)
-                }
-                .disabled(!canStepPrice)
-
-                HStack(alignment: .center, spacing: 2) {
-                    Text(verbatim: "$")
-                        .font(.system(size: 20, weight: .semibold, design: .rounded))
-                        .foregroundStyle(hasPrice ? .secondary : Color(.tertiaryLabel))
-                        .fixedSize(horizontal: true, vertical: false)
-
-                    TextField("0.00", text: limitPriceBinding)
-                        .keyboardType(.decimalPad)
-                        .focused(focusedField, equals: .limitPrice)
-                        .multilineTextAlignment(.center)
-                        .font(.system(size: 34, weight: .bold, design: .rounded).monospacedDigit())
-                        .foregroundStyle(.primary)
-                        .tint(store.intent.side.tradeActionTint)
-                        .frame(maxWidth: .infinity)
-                }
-                .frame(maxWidth: .infinity)
-                .frame(height: 50)
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    focusedField.wrappedValue = .limitPrice
-                }
-
-                TradeLimitStepperButton(
-                    systemImage: "plus",
-                    accessibilityLabel: L10n.Trade.limitIncreasePrice(locale: locale)
-                ) {
-                    TradeKeypadHaptics.keyTap()
-                    selectedBookChip = nil
-                    store.stepLimitPrice(steps: 1)
-                }
-                .disabled(!canStepPrice)
-            }
-
-            HStack(spacing: 8) {
-                TradeLimitBookChip(
-                    title: L10n.Trade.limitBid(locale: locale),
-                    price: store.bidPrice,
-                    currencyCode: store.currencyCode,
-                    isSelected: selectedBookChip == .bid,
-                    priceFormatter: OptionTradeFormat.optionPrice
-                ) {
-                    TradeKeypadHaptics.selection()
-                    selectedBookChip = .bid
+        OrderPriceEditorCard(
+            title: L10n.Trade.limitPrice(locale: locale),
+            value: store.draft.limitPriceText,
+            accentTint: store.intent.side.tradeActionTint,
+            focusedField: focusedField,
+            focusValue: .limitPrice,
+            deltaDisplay: priceDeltaDisplay,
+            canStep: canStepPrice,
+            bidPrice: store.bidPrice,
+            midPrice: store.midPrice ?? store.defaultLimitReferencePrice,
+            askPrice: store.askPrice,
+            currencyCode: store.currencyCode,
+            priceFormatter: OrderPriceFormatting.optionPrice,
+            selectedBookChip: $selectedBookChip,
+            sanitize: OptionTradeStore.sanitizeLimitPriceText,
+            onCommitText: { store.setLimitPriceText($0) },
+            onStep: { store.stepLimitPrice(steps: $0) },
+            onSelectBookChip: { selection in
+                switch selection {
+                case .bid:
                     store.selectPrice(.bid)
-                    focusedField.wrappedValue = nil
-                }
-
-                TradeLimitBookChip(
-                    title: L10n.Trade.limitMid(locale: locale),
-                    price: store.midPrice ?? store.defaultLimitReferencePrice,
-                    currencyCode: store.currencyCode,
-                    isSelected: selectedBookChip == .mid,
-                    priceFormatter: OptionTradeFormat.optionPrice
-                ) {
-                    TradeKeypadHaptics.selection()
-                    selectedBookChip = .mid
+                case .mid:
                     store.selectPrice(.mid)
-                    focusedField.wrappedValue = nil
-                }
-
-                TradeLimitBookChip(
-                    title: L10n.Trade.limitAsk(locale: locale),
-                    price: store.askPrice,
-                    currencyCode: store.currencyCode,
-                    isSelected: selectedBookChip == .ask,
-                    priceFormatter: OptionTradeFormat.optionPrice
-                ) {
-                    TradeKeypadHaptics.selection()
-                    selectedBookChip = .ask
+                case .ask:
                     store.selectPrice(.ask)
-                    focusedField.wrappedValue = nil
                 }
             }
-        }
-        .padding(16)
-        .background(
-            AppTheme.ColorToken.groupedSurface,
-            in: RoundedRectangle(cornerRadius: 20, style: .continuous)
         )
-        .overlay {
-            if isFocused {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(store.intent.side.tradeActionTint.opacity(0.55), lineWidth: 1.5)
-            }
-        }
-    }
-
-    private var limitPriceBinding: Binding<String> {
-        Binding(
-            get: { store.draft.limitPriceText },
-            set: {
-                selectedBookChip = nil
-                store.setLimitPriceText($0)
-            }
-        )
-    }
-
-    private var isFocused: Bool {
-        focusedField.wrappedValue == .limitPrice
-    }
-
-    private var hasPrice: Bool {
-        !store.draft.limitPriceText.isEmpty
     }
 
     private var canStepPrice: Bool {
-        hasPrice || store.defaultLimitReferencePrice != nil || store.marketReferencePrice != nil
+        !store.draft.limitPriceText.isEmpty || store.defaultLimitReferencePrice != nil || store.marketReferencePrice != nil
     }
 
     private var priceDeltaDisplay: (text: String, tint: Color)? {

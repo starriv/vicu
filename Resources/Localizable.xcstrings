@@ -11417,13 +11417,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Price"
+            "value": "Modify"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "改价"
+            "value": "改单"
           }
         }
       }
@@ -11434,13 +11434,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save"
+            "value": "Save Changes"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存"
+            "value": "确认改单"
           }
         }
       }
@@ -13132,6 +13132,23 @@
         }
       }
     },
+    "orders.error.gtc_requires_whole_shares": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GTC orders require whole shares."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GTC 订单仅支持整数股"
+          }
+        }
+      }
+    },
     "orders.error.invalid_price": {
       "extractionState": "manual",
       "localizations": {
@@ -13145,6 +13162,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "请输入有效价格。"
+          }
+        }
+      }
+    },
+    "orders.error.invalid_quantity": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a valid quantity."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入有效数量。"
+          }
+        }
+      }
+    },
+    "orders.error.no_changes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No changes to submit."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有需要提交的修改。"
           }
         }
       }
@@ -13172,13 +13223,30 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This order price cannot be changed."
+            "value": "This order can no longer be modified."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前订单不可改价。"
+            "value": "当前订单不可修改。"
+          }
+        }
+      }
+    },
+    "orders.error.quantity_below_filled_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quantity must be greater than filled quantity (%@)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "数量需大于已成交数量 (%@)"
           }
         }
       }
@@ -13698,6 +13766,23 @@
         }
       }
     },
+    "orders.modify.filled_hint_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filled %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已成交 %@"
+          }
+        }
+      }
+    },
     "orders.notional_prefix": {
       "extractionState": "manual",
       "localizations": {
@@ -13801,13 +13886,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Change Price"
+            "value": "Modify Order"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "改价"
+            "value": "订单修改"
           }
         }
       }
@@ -13902,13 +13987,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ price update sent."
+            "value": "%@ order update sent."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 改价已提交"
+            "value": "%@ 改单已提交"
           }
         }
       }
@@ -18941,6 +19026,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在请求 Alpaca 授权…"
+          }
+        }
+      }
+    },
+    "vicu_oauth.onboarding.dashboard_redirect_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If signing in to Alpaca for the first time lands on the dashboard, close the page and tap again to authorize."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "首次登录 Alpaca 后若停留在主页，关闭网页再次点击即可进入授权页。"
+          }
+        }
+      }
+    },
+    "vicu_oauth.onboarding.dashboard_retry_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed in to Alpaca but landed on the dashboard? Tap below again to go straight to the authorization screen."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成 Alpaca 登录但停留在主页？再次点击下方按钮即可直接进入授权确认页。"
           }
         }
       }
