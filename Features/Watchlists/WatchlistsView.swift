@@ -1800,32 +1800,28 @@ private struct WatchlistDeleteConfirmationSheet: View {
         AppActionSheetContainer(
             title: L10n.Watchlists.deleteConfirmTitle,
             isSubmitting: isSubmitting,
-            minHeight: 340,
+            minHeight: 260,
             maxHeight: 520,
-            fallbackHeight: 370
+            fallbackHeight: 290
         ) {
             VStack(spacing: 0) {
-                VStack(alignment: .center, spacing: 0) {
-                    AppSheetBadgePill(
-                        title: L10n.Watchlists.assetCount(watchlist.symbols.count, locale: locale),
-                        tint: AppTheme.ColorToken.negative
-                    )
-
+                VStack(spacing: 8) {
                     Text(watchlist.name)
                         .font(.system(size: 34, weight: .bold, design: .rounded))
                         .foregroundStyle(.primary)
                         .lineLimit(2)
                         .multilineTextAlignment(.center)
                         .minimumScaleFactor(0.68)
-                        .padding(.top, 14)
+
+                    Text(L10n.Watchlists.deleteConfirmDetail(symbolCount: watchlist.symbols.count, locale: locale))
+                        .font(AppTypography.detail)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.top, 6)
-                .padding(.bottom, 22)
-
-                AppSheetWarningBanner(
-                    message: L10n.Watchlists.deleteConfirmMessage(name: watchlist.name, locale: locale)
-                )
+                .padding(.bottom, 8)
 
                 AppSheetActionButton(
                     title: L10n.Watchlists.deleteAction,

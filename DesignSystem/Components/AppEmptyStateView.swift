@@ -140,10 +140,17 @@ struct AppEmptyStateActionButton: View {
     }
 
     var body: some View {
-        if let systemImage {
-            Label(title, systemImage: systemImage)
-        } else {
-            Text(title)
+        // Inside a List row the system may collapse a Label to its icon and stretch the
+        // bordered capsule vertically; pin the title and the label's natural size.
+        Group {
+            if let systemImage {
+                Label(title, systemImage: systemImage)
+                    .labelStyle(.titleAndIcon)
+            } else {
+                Text(title)
+            }
         }
+        .lineLimit(1)
+        .fixedSize()
     }
 }

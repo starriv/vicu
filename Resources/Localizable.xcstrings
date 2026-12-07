@@ -19830,6 +19830,52 @@
         }
       }
     },
+    "watchlists.delete.confirm.detail_empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This can't be undone."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此操作无法撤销。"
+          }
+        }
+      }
+    },
+    "watchlists.delete.confirm.detail_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The symbol in this list will be removed with it. This can't be undone."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The %lld symbols in this list will be removed with it. This can't be undone."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "列表中的 %lld 个标的会一并移除，无法撤销。"
+          }
+        }
+      }
+    },
     "watchlists.delete.confirm.message_format": {
       "extractionState": "manual",
       "localizations": {

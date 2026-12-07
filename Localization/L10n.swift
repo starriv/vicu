@@ -1529,6 +1529,13 @@ enum L10n {
             L10n.format("watchlists.delete.confirm.message_format", locale: locale, name)
         }
 
+        static func deleteConfirmDetail(symbolCount: Int, locale: Locale) -> String {
+            guard symbolCount > 0 else {
+                return L10n.string("watchlists.delete.confirm.detail_empty", locale: locale)
+            }
+            return L10n.format("watchlists.delete.confirm.detail_format", locale: locale, symbolCount)
+        }
+
         static func duplicateSymbol(symbol: String, locale: Locale) -> String {
             L10n.format("watchlists.duplicate_symbol_format", locale: locale, symbol)
         }
