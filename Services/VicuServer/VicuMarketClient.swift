@@ -1,13 +1,23 @@
 import Foundation
 
+struct VicuMarketOverviewData: Sendable {
+    let indexQuotes: [MarketIndexQuote]
+    let mostActive: [MarketActiveSymbol]
+}
+
+struct VicuAssetMarketData: Sendable {
+    let stockSnapshot: AlpacaStockSnapshot?
+    let bars: [AlpacaMarketBar]
+    let chartBaseline: Double?
+    let latestBar: AlpacaMarketBar?
+}
+
 protocol VicuMarketServicing: Sendable {
-    func fetchMarketOverview() async throws -> MarketOverview
+    func fetchMarketOverviewData() async throws -> VicuMarketOverviewData
     func fetchMarketIndexQuotes() async throws -> [MarketIndexQuote]
     func fetchAssets(assetClass: String?) async throws -> [AlpacaAsset]
-    func fetchAsset(symbolOrAssetID: String) async throws -> AlpacaAsset
-    func fetchAssetDetail(symbol: String, range: AssetChartRange, feed: AlpacaMarketDataFeed) async throws -> AssetDetailSnapshot
+    func fetchAssetMarketData(symbol: String, range: AssetChartRange) async throws -> VicuAssetMarketData
     func fetchStockSnapshot(symbol: String) async throws -> AlpacaStockSnapshot?
-    func fetchCurrentStockSnapshot(symbol: String, feed: AlpacaMarketDataFeed) async throws -> AlpacaResolvedStockSnapshot
     func fetchLatestStockBar(symbol: String) async throws -> AlpacaMarketBar?
     func fetchHistoricalStockQuotes(symbol: String, limit: Int) async throws -> AlpacaStockQuotesPage
     func fetchOptionChain(
@@ -86,9 +96,7 @@ struct VicuMarketClient: VicuMarketServicing {
         self.connect = connect
     }
 
-    func fetchMarketOverview() async throws -> MarketOverview {
-        let now = connect.signer.clock.serverNow()
-        let schedule = Self.synthesizedMarketSchedule(now: now)
+    func fetchMarketOverviewData() async throws -> VicuMarketOverviewData {
         let leaderEntries = Array(Self.curatedCatalog.prefix(10))
         let symbols = Array(Set(Self.indexProxies.map(\.symbol) + leaderEntries.map(\.symbol)))
 
@@ -104,13 +112,8 @@ struct VicuMarketClient: VicuMarketServicing {
             )
         }
 
-        return MarketOverview(
-            clock: schedule.clock,
-            calendar: schedule.calendar,
-            overnightCalendar: [],
+        return VicuMarketOverviewData(
             indexQuotes: indexQuotes,
-            gainers: [],
-            losers: [],
             mostActive: leaders
         )
     }
@@ -135,74 +138,27 @@ struct VicuMarketClient: VicuMarketServicing {
                 symbol: item.symbol,
                 name: item.companyName,
                 status: "active",
-                tradable: true,
-                marginable: true,
+                tradable: nil,
+                marginable: nil,
                 maintenanceMarginRequirement: nil,
                 marginRequirementLong: nil,
                 marginRequirementShort: nil,
-                shortable: true,
-                easyToBorrow: true,
+                shortable: nil,
+                easyToBorrow: nil,
                 borrowStatus: nil,
-                fractionable: true,
-                attributes: ["fractional_eh_enabled", "has_options"]
+                fractionable: nil,
+                attributes: nil
             )
         }
     }
 
-    func fetchAsset(symbolOrAssetID: String) async throws -> AlpacaAsset {
-        let symbol = Self.normalizedSymbol(symbolOrAssetID)
-        guard !symbol.isEmpty else {
-            throw APIClientError.invalidURL
-        }
-
-        let response: GetStaticInfoResponseDTO? = try? await connect.post(
-            path: APIPaths.VicuServer.Market.getStaticInfo,
-            body: SymbolsRequestDTO(symbols: [symbol]),
-            auth: .requiredAppSession
-        )
-
-        let info = response?.infos.first
-        let fallbackEntry = Self.curatedCatalog.first { $0.symbol == symbol }
-        let resolvedName: String? = if AppLocale.resolvedIdentifier(for: AppLocale.current).hasPrefix("zh") {
-            VicuProtoJSON.nonEmptyString(info?.nameCn)
-                ?? VicuProtoJSON.nonEmptyString(info?.nameEn)
-                ?? fallbackEntry?.companyName
-        } else {
-            VicuProtoJSON.nonEmptyString(info?.nameEn)
-                ?? VicuProtoJSON.nonEmptyString(info?.nameCn)
-                ?? fallbackEntry?.companyName
-        }
-
-        return AlpacaAsset(
-            id: symbol,
-            assetClass: "us_equity",
-            exchange: VicuProtoJSON.nonEmptyString(info?.exchange) ?? fallbackEntry?.exchange ?? "NASDAQ",
-            symbol: symbol,
-            name: resolvedName,
-            status: "active",
-            tradable: true,
-            marginable: true,
-            maintenanceMarginRequirement: nil,
-            marginRequirementLong: nil,
-            marginRequirementShort: nil,
-            shortable: true,
-            easyToBorrow: true,
-            borrowStatus: nil,
-            fractionable: true,
-            attributes: ["fractional_eh_enabled", "has_options"]
-        )
-    }
-
-    func fetchAssetDetail(
+    func fetchAssetMarketData(
         symbol: String,
-        range: AssetChartRange,
-        feed: AlpacaMarketDataFeed
-    ) async throws -> AssetDetailSnapshot {
+        range: AssetChartRange
+    ) async throws -> VicuAssetMarketData {
         let normalized = Self.normalizedSymbol(symbol)
         let now = connect.signer.clock.serverNow()
-        let schedule = Self.synthesizedMarketSchedule(now: now)
 
-        async let assetTask = fetchAsset(symbolOrAssetID: normalized)
         async let quoteResultTask: Result<[String: VicuStockQuoteDTO], Error> = {
             do {
                 return .success(try await getQuotesBySymbol([normalized]))
@@ -223,20 +179,16 @@ struct VicuMarketClient: VicuMarketServicing {
             try? await fetchLatestDepthQuote(symbol: normalized)
         }
 
-        let asset = try await assetTask
         let quoteResult = await quoteResultTask
         let barsResult = await barsResultTask
         let depthQuote = await depthQuoteTask
 
         let quote: VicuStockQuoteDTO?
-        let quoteError: Error?
         switch quoteResult {
         case .success(let bySymbol):
             quote = bySymbol[normalized]
-            quoteError = nil
-        case .failure(let error):
+        case .failure:
             quote = nil
-            quoteError = error
         }
 
         let bars: [AlpacaMarketBar]
@@ -265,24 +217,16 @@ struct VicuMarketClient: VicuMarketServicing {
             nil
         }
 
-        let activeInterval = MarketSessionSchedule.activeInterval(at: now, in: schedule.calendar)
-        let progress = activeInterval.map {
-            MarketSessionSchedule.progress(for: $0, in: schedule.calendar, at: now)
-        }
         let baseline: Double? = if range == .oneDay {
             quote?.prevClose ?? bars.first?.open
         } else {
             bars.first?.close ?? quote?.prevClose
         }
 
-        return AssetDetailSnapshot(
-            asset: asset,
+        return VicuAssetMarketData(
             stockSnapshot: stockSnapshot,
             bars: bars,
             chartBaseline: baseline,
-            range: range,
-            feed: .vicuServer,
-            sessionProgress: progress,
             latestBar: bars.last
         )
     }
@@ -298,22 +242,6 @@ struct VicuMarketClient: VicuMarketServicing {
             return quote.toAlpacaStockSnapshot(latestQuote: depthQuote)
         }
         return depthQuote.map { AlpacaStockSnapshot.empty.withLatestQuote($0) }
-    }
-
-    func fetchCurrentStockSnapshot(
-        symbol: String,
-        feed: AlpacaMarketDataFeed
-    ) async throws -> AlpacaResolvedStockSnapshot {
-        let normalized = Self.normalizedSymbol(symbol)
-        let now = connect.signer.clock.serverNow()
-        let schedule = Self.synthesizedMarketSchedule(now: now)
-        let snapshot = try? await fetchStockSnapshot(symbol: normalized)
-        return AlpacaResolvedStockSnapshot(
-            snapshot: snapshot,
-            feed: .vicuServer,
-            activeSession: schedule.clock.activeSession,
-            latestBar: snapshot?.minuteBar ?? snapshot?.dailyBar
-        )
     }
 
     func fetchLatestStockBar(symbol: String) async throws -> AlpacaMarketBar? {
@@ -688,85 +616,6 @@ struct VicuMarketClient: VicuMarketServicing {
             impliedVolatility: iv
         )
     }
-
-    /// Synthesizes authoritative US Eastern weekday trading sessions (`04:00` pre, `09:30–16:00` regular, `16:00–20:00` post)
-    /// when operating without direct Alpaca `/v3/clock` credentials.
-    static func synthesizedMarketSchedule(now: Date = Date()) -> (clock: AlpacaMarketClock, calendar: [AlpacaCalendarDay]) {
-        var nyCalendar = Calendar(identifier: .gregorian)
-        nyCalendar.timeZone = TimeZone(identifier: "America/New_York") ?? .current
-
-        var days: [AlpacaCalendarDay] = []
-        for offset in -2...10 {
-            guard let date = nyCalendar.date(byAdding: .day, value: offset, to: now) else { continue }
-            let weekday = nyCalendar.component(.weekday, from: date)
-            guard weekday != 1 && weekday != 7 else { continue } // Mon..Fri
-
-            let comps = nyCalendar.dateComponents([.year, .month, .day], from: date)
-            guard let year = comps.year, let month = comps.month, let day = comps.day else { continue }
-            let dateText = String(format: "%04d-%02d-%02d", year, month, day)
-
-            func makeNYTimestamp(hour: Int, minute: Int) -> String? {
-                nyCalendar.date(
-                    from: DateComponents(
-                        timeZone: nyCalendar.timeZone,
-                        year: year,
-                        month: month,
-                        day: day,
-                        hour: hour,
-                        minute: minute,
-                        second: 0
-                    )
-                ).map(VicuProtoJSON.formatTimestamp)
-            }
-
-            if let coreStart = makeNYTimestamp(hour: 9, minute: 30),
-               let coreEnd = makeNYTimestamp(hour: 16, minute: 0) {
-                days.append(
-                    AlpacaCalendarDay(
-                        date: dateText,
-                        coreStart: coreStart,
-                        coreEnd: coreEnd,
-                        preStart: makeNYTimestamp(hour: 4, minute: 0),
-                        preEnd: coreStart,
-                        postStart: coreEnd,
-                        postEnd: makeNYTimestamp(hour: 20, minute: 0),
-                        settlementDate: nil
-                    )
-                )
-            }
-        }
-
-        let intervals = MarketSessionSchedule.intervals(from: days)
-        let active = MarketSessionSchedule.activeInterval(at: now, in: intervals)
-        let phase: String = switch active?.session {
-        case .regular: "open"
-        case .preMarket: "pre_market"
-        case .afterHours: "post_market"
-        case .overnight: "overnight"
-        case nil: "closed"
-        }
-
-        let nextOpen = days
-            .compactMap { AlpacaDateParser.date($0.coreStart).map { ($0, $0) } }
-            .first { $0.0 > now }
-            .map { VicuProtoJSON.formatTimestamp($0.0) }
-        let nextClose = days
-            .compactMap { AlpacaDateParser.date($0.coreEnd).map { ($0, $0) } }
-            .first { $0.0 > now }
-            .map { VicuProtoJSON.formatTimestamp($0.0) }
-
-        let weekday = nyCalendar.component(.weekday, from: now)
-        let clock = AlpacaMarketClock(
-            timestamp: VicuProtoJSON.formatTimestamp(now),
-            isMarketDay: weekday != 1 && weekday != 7,
-            isOpen: active?.session == .regular,
-            nextOpen: nextOpen,
-            nextClose: nextClose,
-            phase: phase,
-            phaseUntil: active.map { VicuProtoJSON.formatTimestamp($0.end) }
-        )
-        return (clock, days)
-    }
 }
 
 private extension AlpacaOptionTrade {
@@ -949,22 +798,6 @@ private struct GetCandlesticksResponseDTO: Decodable, Sendable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         candlesticks = try c.decodeIfPresent([CandleDTO].self, forKey: .candlesticks) ?? []
-    }
-}
-
-private struct GetStaticInfoResponseDTO: Decodable, Sendable {
-    struct InfoDTO: Decodable, Sendable {
-        let symbol: String?
-        let nameEn: String?
-        let nameCn: String?
-        let exchange: String?
-    }
-
-    let infos: [InfoDTO]
-    enum CodingKeys: String, CodingKey { case infos }
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        infos = try c.decodeIfPresent([InfoDTO].self, forKey: .infos) ?? []
     }
 }
 

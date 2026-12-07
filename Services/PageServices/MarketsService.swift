@@ -108,10 +108,16 @@ extension MarketsServicing {
 struct MarketsService: MarketsServicing {
     private let alpaca: any AlpacaServicing
     private let vicuMarket: any VicuMarketServicing
+    private let broker: any BrokerGateway
 
-    init(alpaca: any AlpacaServicing, vicuMarket: any VicuMarketServicing) {
+    init(
+        alpaca: any AlpacaServicing,
+        vicuMarket: any VicuMarketServicing,
+        broker: any BrokerGateway
+    ) {
         self.alpaca = alpaca
         self.vicuMarket = vicuMarket
+        self.broker = broker
     }
 
     func fetchMarketOverview(context: ActiveAccountContext) async throws -> MarketOverview {
@@ -119,7 +125,18 @@ struct MarketsService: MarketsServicing {
         case .direct(let credentials):
             return try await alpaca.fetchMarketOverview(credentials: credentials)
         case .vicuManaged:
-            return try await vicuMarket.fetchMarketOverview()
+            async let dataTask = vicuMarket.fetchMarketOverviewData()
+            async let scheduleTask = broker.fetchMarketSchedule(startDate: nil, endDate: nil, context: context)
+            let (data, schedule) = try await (dataTask, scheduleTask)
+            return MarketOverview(
+                clock: schedule.clock,
+                calendar: schedule.calendar,
+                overnightCalendar: schedule.overnightCalendar,
+                indexQuotes: data.indexQuotes,
+                gainers: [],
+                losers: [],
+                mostActive: data.mostActive
+            )
         }
     }
 
@@ -145,12 +162,7 @@ struct MarketsService: MarketsServicing {
     }
 
     func fetchAsset(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaAsset {
-        switch context.route {
-        case .direct(let credentials):
-            return try await alpaca.fetchAsset(symbolOrAssetID: symbolOrAssetID, credentials: credentials)
-        case .vicuManaged:
-            return try await vicuMarket.fetchAsset(symbolOrAssetID: symbolOrAssetID)
-        }
+        try await broker.fetchAsset(symbolOrAssetID: symbolOrAssetID, context: context)
     }
 
     func fetchAssetDetail(
@@ -160,10 +172,36 @@ struct MarketsService: MarketsServicing {
         context: ActiveAccountContext
     ) async throws -> AssetDetailSnapshot {
         if context.usesVicuMarketData {
-            let detail = try await vicuMarket.fetchAssetDetail(symbol: symbol, range: range, feed: .vicuServer)
+            let now = Date()
+            let startDate = Self.easternCalendarDateString(daysAfter: -14, from: now)
+            let endDate = Self.easternCalendarDateString(daysAfter: 7, from: now)
+
+            async let marketDataTask = vicuMarket.fetchAssetMarketData(symbol: symbol, range: range)
+            async let assetTask = broker.fetchAsset(symbolOrAssetID: symbol, context: context)
+            async let scheduleTask = broker.fetchMarketSchedule(startDate: startDate, endDate: endDate, context: context)
+
+            let marketData = try await marketDataTask
+            let asset = try await assetTask
+            let schedule = try await scheduleTask
+
+            let referenceDate = AlpacaDateParser.date(schedule.clock.timestamp) ?? now
+            let activeInterval = MarketSessionSchedule.activeInterval(
+                at: referenceDate,
+                in: schedule.calendar,
+                overnightDays: schedule.overnightCalendar
+            )
+            let sessionProgress = activeInterval.map { interval in
+                MarketSessionSchedule.progress(
+                    for: interval,
+                    in: schedule.calendar,
+                    overnightDays: schedule.overnightCalendar,
+                    at: referenceDate
+                )
+            }
+
             // The direct-key quote fallback is a second network hop after the page data is
             // already here; cap it so a slow Alpaca call cannot delay first paint.
-            let serverSnapshot = detail.stockSnapshot
+            let serverSnapshot = marketData.stockSnapshot
             let filledSnapshot = await firstResult(within: .seconds(1)) {
                 await fillMissingQuoteFromDirectIfNeeded(
                     serverSnapshot,
@@ -173,21 +211,22 @@ struct MarketsService: MarketsServicing {
                 )
             } ?? serverSnapshot
             return AssetDetailSnapshot(
-                asset: detail.asset,
+                asset: asset,
                 stockSnapshot: filledSnapshot,
-                bars: detail.bars,
-                chartBaseline: detail.chartBaseline,
-                range: detail.range,
-                feed: detail.feed,
-                sessionProgress: detail.sessionProgress,
-                latestBar: detail.latestBar
+                bars: marketData.bars,
+                chartBaseline: marketData.chartBaseline,
+                range: range,
+                feed: .vicuServer,
+                sessionProgress: sessionProgress,
+                latestBar: marketData.latestBar
             )
         }
+
         switch context.route {
         case .direct(let credentials):
             return try await alpaca.fetchAssetDetail(symbol: symbol, range: range, feed: feed, credentials: credentials)
         case .vicuManaged:
-            return try await vicuMarket.fetchAssetDetail(symbol: symbol, range: range, feed: .vicuServer)
+            preconditionFailure("vicuManaged always sets usesVicuMarketData = true")
         }
     }
 
@@ -219,25 +258,31 @@ struct MarketsService: MarketsServicing {
         context: ActiveAccountContext
     ) async throws -> AlpacaResolvedStockSnapshot {
         if context.usesVicuMarketData {
-            let resolved = try await vicuMarket.fetchCurrentStockSnapshot(symbol: symbol, feed: .vicuServer)
+            async let snapshotTask: AlpacaStockSnapshot? = try? await vicuMarket.fetchStockSnapshot(symbol: symbol)
+            async let scheduleTask = firstResult(within: .seconds(1)) {
+                try? await broker.fetchMarketSchedule(startDate: nil, endDate: nil, context: context)
+            }
+
+            let snapshot = await snapshotTask
+            let schedule = await scheduleTask
             let filledSnapshot = await fillMissingQuoteFromDirectIfNeeded(
-                resolved.snapshot,
+                snapshot,
                 symbol: symbol,
                 feed: feed,
                 context: context
             )
             return AlpacaResolvedStockSnapshot(
                 snapshot: filledSnapshot,
-                feed: resolved.feed,
-                activeSession: resolved.activeSession,
-                latestBar: resolved.latestBar
+                feed: .vicuServer,
+                activeSession: schedule?.clock.activeSession,
+                latestBar: filledSnapshot?.minuteBar ?? filledSnapshot?.dailyBar
             )
         }
         switch context.route {
         case .direct(let credentials):
             return try await alpaca.fetchCurrentStockSnapshot(symbol: symbol, feed: feed, credentials: credentials)
         case .vicuManaged:
-            return try await vicuMarket.fetchCurrentStockSnapshot(symbol: symbol, feed: .vicuServer)
+            preconditionFailure("vicuManaged always sets usesVicuMarketData = true")
         }
     }
 
@@ -526,6 +571,17 @@ struct MarketsService: MarketsServicing {
         let hasBid = quote.bidPrice.map { $0.isFinite && $0 > 0 } ?? false
         let hasAsk = quote.askPrice.map { $0.isFinite && $0 > 0 } ?? false
         return hasBid || hasAsk
+    }
+
+    private static func easternCalendarDateString(daysAfter offset: Int, from date: Date) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/New_York") ?? .current
+        let shifted = calendar.date(byAdding: .day, value: offset, to: date) ?? date
+        let comps = calendar.dateComponents([.year, .month, .day], from: shifted)
+        guard let year = comps.year, let month = comps.month, let day = comps.day else {
+            return ""
+        }
+        return String(format: "%04d-%02d-%02d", year, month, day)
     }
 
     private static func directFallbackFeed(for feed: AlpacaMarketDataFeed) -> AlpacaMarketDataFeed {

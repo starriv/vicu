@@ -30,7 +30,7 @@ struct TradeService: TradeServicing {
     }
 
     func fetchAsset(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaAsset {
-        try await markets.fetchAsset(symbolOrAssetID: symbolOrAssetID, context: context)
+        try await broker.fetchAsset(symbolOrAssetID: symbolOrAssetID, context: context)
     }
 
     func fetchOpenPosition(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaPosition? {

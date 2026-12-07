@@ -179,10 +179,6 @@ final class OptionTradeStore {
     private(set) var account: AlpacaAccount? {
         didSet { refreshDerivedState() }
     }
-    /// True on the `vicuManaged` route, whose `TradingAccount` has no options level to check locally.
-    private(set) var defersOptionLevelToServer = false {
-        didSet { refreshDerivedState() }
-    }
     private(set) var position: AlpacaPosition? {
         didSet { refreshDerivedState() }
     }
@@ -473,8 +469,6 @@ final class OptionTradeStore {
         isLoading = true
         defer { isLoading = false }
 
-        defersOptionLevelToServer = app.activeAccountContext?.isVicuManaged == true
-
         async let underlyingSnapshotTask: AlpacaResolvedStockSnapshot? = try? app.fetchTradeSnapshot(
             symbol: descriptor.underlyingSymbol
         )
@@ -683,35 +677,20 @@ final class OptionTradeStore {
             return L10n.Trade.accountTradingBlocked(locale: locale)
         }
 
-        // `vicuManaged` accounts omit `optionsTradingLevel` (`nil`) in `TradingAccount`;
-        // only for that route, and only once the account has loaded, defer enforcement to
-        // server-side `PlaceOrder`. A direct account without a level, or one not loaded yet, stays blocked.
-        let explicitLevel: Int
-        if let reportedLevel = account?.optionsTradingLevel {
-            explicitLevel = reportedLevel
-        } else if account != nil, defersOptionLevelToServer {
-            if intent == .sellToOpen, descriptor.type == nil {
-                return L10n.Trade.simpleOrderUnavailable(locale: locale)
-            }
-            return nil
-        } else {
-            explicitLevel = 0
-        }
-
-        guard explicitLevel > 0 else {
+        guard optionsTradingLevel > 0 else {
             return L10n.Trade.optionErrorDisabled(locale: locale)
         }
 
         switch intent {
         case .buyToOpen:
-            return explicitLevel >= 2 ? nil : L10n.Trade.optionErrorLevel2Required(locale: locale)
+            return optionsTradingLevel >= 2 ? nil : L10n.Trade.optionErrorLevel2Required(locale: locale)
         case .sellToOpen:
-            guard explicitLevel >= 1 else {
+            guard optionsTradingLevel >= 1 else {
                 return L10n.Trade.optionErrorLevel1Required(locale: locale)
             }
             return descriptor.type == nil ? L10n.Trade.simpleOrderUnavailable(locale: locale) : nil
         case .buyToClose, .sellToClose:
-            return explicitLevel >= 1 ? nil : L10n.Trade.optionErrorCloseRequiresAccess(locale: locale)
+            return optionsTradingLevel >= 1 ? nil : L10n.Trade.optionErrorCloseRequiresAccess(locale: locale)
         }
     }
 

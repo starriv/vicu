@@ -150,6 +150,8 @@ enum APIPaths {
             static let placeOrder = "vicu.app.v1.TradingService/PlaceOrder"
             static let replaceOrder = "vicu.app.v1.TradingService/ReplaceOrder"
             static let cancelOrder = "vicu.app.v1.TradingService/CancelOrder"
+            static let getAsset = "vicu.app.v1.TradingService/GetAsset"
+            static let getMarketSchedule = "vicu.app.v1.TradingService/GetMarketSchedule"
         }
 
         enum Market {

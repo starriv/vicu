@@ -96,7 +96,8 @@ struct AppServices: Sendable {
         )
         let resolvedMarkets = markets ?? MarketsService(
             alpaca: alpaca,
-            vicuMarket: resolvedVicuMarket
+            vicuMarket: resolvedVicuMarket,
+            broker: resolvedBroker
         )
 
         self.alpaca = alpaca

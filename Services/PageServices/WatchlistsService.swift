@@ -248,15 +248,15 @@ struct WatchlistsService: WatchlistsServicing {
             symbol: symbol,
             name: nil,
             status: "active",
-            tradable: true,
-            marginable: true,
+            tradable: nil,
+            marginable: nil,
             maintenanceMarginRequirement: nil,
             marginRequirementLong: nil,
             marginRequirementShort: nil,
-            shortable: true,
-            easyToBorrow: true,
+            shortable: nil,
+            easyToBorrow: nil,
             borrowStatus: nil,
-            fractionable: true,
+            fractionable: nil,
             attributes: nil
         )
     }

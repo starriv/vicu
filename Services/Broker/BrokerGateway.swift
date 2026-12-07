@@ -1,5 +1,11 @@
 import Foundation
 
+struct BrokerMarketSchedule: Sendable {
+    let clock: AlpacaMarketClock
+    let calendar: [AlpacaCalendarDay]
+    let overnightCalendar: [AlpacaCalendarDay]
+}
+
 /// Capabilities exposed by the active `BrokerGateway` route.
 struct BrokerCapabilities: Sendable, Equatable {
     let supportsAccountActivities: Bool
@@ -28,6 +34,12 @@ protocol BrokerGateway: Sendable {
     func capabilities(for context: ActiveAccountContext) -> BrokerCapabilities
 
     func fetchAccount(context: ActiveAccountContext) async throws -> AlpacaAccount
+    func fetchAsset(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaAsset
+    func fetchMarketSchedule(
+        startDate: String?,
+        endDate: String?,
+        context: ActiveAccountContext
+    ) async throws -> BrokerMarketSchedule
     func fetchPortfolioHistory(
         range: PortfolioHistoryRange,
         accountCreatedAt: String?,
@@ -80,6 +92,22 @@ struct DirectAlpacaBrokerAdapter: BrokerGateway {
 
     func fetchAccount(context: ActiveAccountContext) async throws -> AlpacaAccount {
         try await alpaca.fetchAccount(credentials: try requireCredentials(from: context))
+    }
+
+    func fetchAsset(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaAsset {
+        try await alpaca.fetchAsset(symbolOrAssetID: symbolOrAssetID, credentials: try requireCredentials(from: context))
+    }
+
+    func fetchMarketSchedule(
+        startDate: String?,
+        endDate: String?,
+        context: ActiveAccountContext
+    ) async throws -> BrokerMarketSchedule {
+        try await alpaca.fetchMarketSchedule(
+            startDate: startDate,
+            endDate: endDate,
+            credentials: try requireCredentials(from: context)
+        )
     }
 
     func fetchPortfolioHistory(
@@ -201,6 +229,22 @@ struct VicuTradingBrokerAdapter: BrokerGateway {
 
     func fetchAccount(context: ActiveAccountContext) async throws -> AlpacaAccount {
         try await trading.getAccount(target: try makeTarget(from: context))
+    }
+
+    func fetchAsset(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaAsset {
+        try await trading.getAsset(target: try makeTarget(from: context), symbolOrAssetID: symbolOrAssetID)
+    }
+
+    func fetchMarketSchedule(
+        startDate: String?,
+        endDate: String?,
+        context: ActiveAccountContext
+    ) async throws -> BrokerMarketSchedule {
+        try await trading.getMarketSchedule(
+            target: try makeTarget(from: context),
+            startDate: startDate,
+            endDate: endDate
+        )
     }
 
     func fetchPortfolioHistory(
@@ -362,6 +406,22 @@ struct RoutingBrokerGateway: BrokerGateway {
 
     func fetchAccount(context: ActiveAccountContext) async throws -> AlpacaAccount {
         try await adapter(for: context).fetchAccount(context: context)
+    }
+
+    func fetchAsset(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaAsset {
+        try await adapter(for: context).fetchAsset(symbolOrAssetID: symbolOrAssetID, context: context)
+    }
+
+    func fetchMarketSchedule(
+        startDate: String?,
+        endDate: String?,
+        context: ActiveAccountContext
+    ) async throws -> BrokerMarketSchedule {
+        try await adapter(for: context).fetchMarketSchedule(
+            startDate: startDate,
+            endDate: endDate,
+            context: context
+        )
     }
 
     func fetchPortfolioHistory(

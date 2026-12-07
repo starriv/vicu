@@ -71,9 +71,15 @@ protocol VicuTradingServicing: Sendable {
         request: AlpacaReplaceOrderRequest
     ) async throws -> AlpacaOrder
     func cancelOrder(target: VicuAccountTargetDTO, orderID: String) async throws
+    func getAsset(target: VicuAccountTargetDTO, symbolOrAssetID: String) async throws -> AlpacaAsset
+    func getMarketSchedule(
+        target: VicuAccountTargetDTO,
+        startDate: String?,
+        endDate: String?
+    ) async throws -> BrokerMarketSchedule
 }
 
-/// Client for all 9 RPCs of `vicu.app.v1.TradingService`.
+/// Client for all 11 RPCs of `vicu.app.v1.TradingService`.
 struct VicuTradingClient: VicuTradingServicing {
     let connect: VicuConnectTransport
     let sessionCoordinator: VicuSessionCoordinator
@@ -239,6 +245,43 @@ struct VicuTradingClient: VicuTradingServicing {
         )
     }
 
+    func getAsset(target: VicuAccountTargetDTO, symbolOrAssetID: String) async throws -> AlpacaAsset {
+        let normalized = symbolOrAssetID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let response: GetAssetResponseDTO = try await sendTradingRPC(
+            path: APIPaths.VicuServer.Trading.getAsset,
+            body: GetAssetRequestDTO(target: target, symbolOrAssetId: normalized),
+            target: target
+        )
+        guard let asset = response.asset else {
+            throw APIClientError.invalidResponse
+        }
+        return asset.toAlpacaAsset()
+    }
+
+    func getMarketSchedule(
+        target: VicuAccountTargetDTO,
+        startDate: String?,
+        endDate: String?
+    ) async throws -> BrokerMarketSchedule {
+        let response: GetMarketScheduleResponseDTO = try await sendTradingRPC(
+            path: APIPaths.VicuServer.Trading.getMarketSchedule,
+            body: GetMarketScheduleRequestDTO(
+                target: target,
+                startDate: VicuProtoJSON.nonEmptyString(startDate),
+                endDate: VicuProtoJSON.nonEmptyString(endDate)
+            ),
+            target: target
+        )
+        guard let clock = response.clock else {
+            throw APIClientError.invalidResponse
+        }
+        return BrokerMarketSchedule(
+            clock: clock.toAlpacaMarketClock(),
+            calendar: response.calendar.map { $0.toAlpacaCalendarDay() },
+            overnightCalendar: response.overnightCalendar.map { $0.toAlpacaCalendarDay() }
+        )
+    }
+
     // MARK: - Error Mapping (`BROKER_OAUTH_*` vs `BROKER_REJECTED`)
 
     private func sendTradingRPC<Request: Encodable & Sendable, Response: Decodable & Sendable>(
@@ -359,6 +402,17 @@ private struct GetOrderRequestDTO: Encodable, Sendable {
 private struct CancelOrderRequestDTO: Encodable, Sendable {
     let target: VicuAccountTargetDTO
     let orderId: String
+}
+
+private struct GetAssetRequestDTO: Encodable, Sendable {
+    let target: VicuAccountTargetDTO
+    let symbolOrAssetId: String
+}
+
+private struct GetMarketScheduleRequestDTO: Encodable, Sendable {
+    let target: VicuAccountTargetDTO
+    let startDate: String?
+    let endDate: String?
 }
 
 /// Encodes `PlaceOrderRequest` strictly respecting Protobuf `oneof size` (never emitting both `qty` and `notional`).
@@ -544,6 +598,13 @@ struct VicuTradingAccountDTO: Decodable, Sendable {
     let transfersBlocked: Bool
     let accountBlocked: Bool
     let createdAt: String?
+    let shortingEnabled: Bool
+    let multiplier: String?
+    let nonMarginableBuyingPower: String?
+    let tradeSuspendedByUser: Bool
+    let optionsBuyingPower: String?
+    let optionsApprovedLevel: Int?
+    let optionsTradingLevel: Int?
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -564,6 +625,13 @@ struct VicuTradingAccountDTO: Decodable, Sendable {
         case transfersBlocked
         case accountBlocked
         case createdAt
+        case shortingEnabled
+        case multiplier
+        case nonMarginableBuyingPower
+        case tradeSuspendedByUser
+        case optionsBuyingPower
+        case optionsApprovedLevel
+        case optionsTradingLevel
     }
 
     init(from decoder: Decoder) throws {
@@ -586,6 +654,14 @@ struct VicuTradingAccountDTO: Decodable, Sendable {
         transfersBlocked = try c.decodeIfPresent(Bool.self, forKey: .transfersBlocked) ?? false
         accountBlocked = try c.decodeIfPresent(Bool.self, forKey: .accountBlocked) ?? false
         createdAt = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .createdAt))
+        // Proto JSON omits false, so a missing key means shorting is not enabled.
+        shortingEnabled = try c.decodeIfPresent(Bool.self, forKey: .shortingEnabled) ?? false
+        multiplier = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .multiplier))
+        nonMarginableBuyingPower = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .nonMarginableBuyingPower))
+        tradeSuspendedByUser = try c.decodeIfPresent(Bool.self, forKey: .tradeSuspendedByUser) ?? false
+        optionsBuyingPower = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .optionsBuyingPower))
+        optionsApprovedLevel = try c.decodeIfPresent(Int.self, forKey: .optionsApprovedLevel)
+        optionsTradingLevel = try c.decodeIfPresent(Int.self, forKey: .optionsTradingLevel)
     }
 
     func toAlpacaAccount() -> AlpacaAccount {
@@ -599,8 +675,8 @@ struct VicuTradingAccountDTO: Decodable, Sendable {
             regtBuyingPower: nil,
             daytradingBuyingPower: nil,
             effectiveBuyingPower: buyingPower,
-            nonMarginableBuyingPower: nil,
-            optionsBuyingPower: nil,
+            nonMarginableBuyingPower: nonMarginableBuyingPower,
+            optionsBuyingPower: optionsBuyingPower,
             bodDtbp: nil,
             cash: cash,
             accruedFees: nil,
@@ -609,9 +685,9 @@ struct VicuTradingAccountDTO: Decodable, Sendable {
             tradingBlocked: tradingBlocked,
             transfersBlocked: transfersBlocked,
             accountBlocked: accountBlocked,
-            tradeSuspendedByUser: nil,
-            multiplier: nil,
-            shortingEnabled: nil,
+            tradeSuspendedByUser: tradeSuspendedByUser,
+            multiplier: multiplier,
+            shortingEnabled: shortingEnabled,
             equity: equity,
             lastEquity: lastEquity,
             longMarketValue: longMarketValue,
@@ -624,8 +700,8 @@ struct VicuTradingAccountDTO: Decodable, Sendable {
             daytradeCount: daytradeCount,
             balanceAsOf: nil,
             cryptoStatus: cryptoStatus,
-            optionsApprovedLevel: nil,
-            optionsTradingLevel: nil,
+            optionsApprovedLevel: optionsApprovedLevel,
+            optionsTradingLevel: optionsTradingLevel,
             cryptoTier: nil,
             intradayAdjustments: nil,
             pendingRegTAFFees: nil
@@ -703,6 +779,7 @@ struct VicuPositionDTO: Decodable, Sendable {
     let symbol: String
     let exchange: String?
     let assetClass: String?
+    let assetMarginable: Bool?
     let side: String?
     let qty: String?
     let qtyAvailable: String?
@@ -722,6 +799,7 @@ struct VicuPositionDTO: Decodable, Sendable {
         case symbol
         case exchange
         case assetClass
+        case assetMarginable
         case side
         case qty
         case qtyAvailable
@@ -743,6 +821,7 @@ struct VicuPositionDTO: Decodable, Sendable {
         symbol = try c.decodeIfPresent(String.self, forKey: .symbol) ?? ""
         exchange = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .exchange))
         assetClass = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .assetClass))
+        assetMarginable = try c.decodeIfPresent(Bool.self, forKey: .assetMarginable)
         side = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .side))
         qty = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .qty))
         qtyAvailable = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .qtyAvailable))
@@ -764,7 +843,7 @@ struct VicuPositionDTO: Decodable, Sendable {
             symbol: symbol,
             exchange: exchange,
             assetClass: assetClass,
-            assetMarginable: nil,
+            assetMarginable: assetMarginable,
             quantity: qty,
             quantityAvailable: qtyAvailable,
             averageEntryPrice: avgEntryPrice,
@@ -827,6 +906,11 @@ struct VicuOrderDTO: Decodable, Sendable {
     let positionIntent: String?
     let replacedBy: String?
     let replaces: String?
+    let orderClass: String?
+    let legs: [VicuOrderDTO]?
+    let failedAt: String?
+    let replacedAt: String?
+    let highWaterMark: String?
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -856,6 +940,11 @@ struct VicuOrderDTO: Decodable, Sendable {
         case positionIntent
         case replacedBy
         case replaces
+        case orderClass
+        case legs
+        case failedAt
+        case replacedAt
+        case highWaterMark
     }
 
     init(from decoder: Decoder) throws {
@@ -887,6 +976,11 @@ struct VicuOrderDTO: Decodable, Sendable {
         positionIntent = Self.domainPositionIntent(try c.decodeIfPresent(String.self, forKey: .positionIntent))
         replacedBy = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .replacedBy))
         replaces = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .replaces))
+        orderClass = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .orderClass))
+        legs = try c.decodeIfPresent([VicuOrderDTO].self, forKey: .legs)
+        failedAt = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .failedAt))
+        replacedAt = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .replacedAt))
+        highWaterMark = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .highWaterMark))
     }
 
     func toAlpacaOrder() -> AlpacaOrder {
@@ -899,8 +993,8 @@ struct VicuOrderDTO: Decodable, Sendable {
             filledAt: filledAt,
             expiredAt: expiredAt,
             canceledAt: canceledAt,
-            failedAt: nil,
-            replacedAt: nil,
+            failedAt: failedAt,
+            replacedAt: replacedAt,
             replacedBy: replacedBy,
             replaces: replaces,
             assetID: assetId,
@@ -910,7 +1004,7 @@ struct VicuOrderDTO: Decodable, Sendable {
             filledQuantity: filledQty,
             filledAveragePrice: filledAvgPrice,
             notional: notional,
-            orderClass: "simple",
+            orderClass: orderClass,
             orderType: orderType,
             side: side,
             type: orderType,
@@ -920,10 +1014,10 @@ struct VicuOrderDTO: Decodable, Sendable {
             stopPrice: stopPrice,
             status: status,
             extendedHours: extendedHours,
-            legs: nil,
+            legs: legs.flatMap { $0.isEmpty ? nil : $0.map { $0.toAlpacaOrder() } },
             trailPercent: trailPercent,
             trailPrice: trailPrice,
-            highWaterMark: nil,
+            highWaterMark: highWaterMark,
             subtag: nil,
             source: nil,
             expiresAt: expiredAt
@@ -990,5 +1084,201 @@ struct VicuOrderDTO: Decodable, Sendable {
         default:
             nil
         }
+    }
+}
+
+struct GetAssetResponseDTO: Decodable, Sendable {
+    let asset: VicuAssetDTO?
+}
+
+struct VicuAssetDTO: Decodable, Sendable {
+    let id: String
+    let assetClass: String?
+    let exchange: String?
+    let symbol: String
+    let name: String?
+    let status: String?
+    let tradable: Bool
+    let marginable: Bool
+    let maintenanceMarginRequirement: Double?
+    let marginRequirementLong: String?
+    let marginRequirementShort: String?
+    let shortable: Bool
+    let easyToBorrow: Bool
+    let borrowStatus: String?
+    let fractionable: Bool
+    let attributes: [String]?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case assetClass
+        case exchange
+        case symbol
+        case name
+        case status
+        case tradable
+        case marginable
+        case maintenanceMarginRequirement
+        case marginRequirementLong
+        case marginRequirementShort
+        case shortable
+        case easyToBorrow
+        case borrowStatus
+        case fractionable
+        case attributes
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+        assetClass = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .assetClass))
+        exchange = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .exchange))
+        symbol = try c.decodeIfPresent(String.self, forKey: .symbol) ?? ""
+        name = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .name))
+        status = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .status))
+        tradable = try c.decodeIfPresent(Bool.self, forKey: .tradable) ?? false
+        marginable = try c.decodeIfPresent(Bool.self, forKey: .marginable) ?? false
+        maintenanceMarginRequirement = c.decodeProtoDoubleIfPresent(forKey: .maintenanceMarginRequirement)
+        marginRequirementLong = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .marginRequirementLong))
+        marginRequirementShort = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .marginRequirementShort))
+        shortable = try c.decodeIfPresent(Bool.self, forKey: .shortable) ?? false
+        easyToBorrow = try c.decodeIfPresent(Bool.self, forKey: .easyToBorrow) ?? false
+        borrowStatus = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .borrowStatus))
+        fractionable = try c.decodeIfPresent(Bool.self, forKey: .fractionable) ?? false
+        let rawAttributes = try c.decodeIfPresent([String].self, forKey: .attributes) ?? []
+        let cleanedAttributes = rawAttributes
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        attributes = cleanedAttributes.isEmpty ? nil : cleanedAttributes
+    }
+
+    func toAlpacaAsset() -> AlpacaAsset {
+        AlpacaAsset(
+            id: id,
+            assetClass: assetClass,
+            exchange: exchange,
+            symbol: symbol,
+            name: name,
+            status: status,
+            tradable: tradable,
+            marginable: marginable,
+            maintenanceMarginRequirement: maintenanceMarginRequirement,
+            marginRequirementLong: marginRequirementLong,
+            marginRequirementShort: marginRequirementShort,
+            shortable: shortable,
+            easyToBorrow: easyToBorrow,
+            borrowStatus: borrowStatus,
+            fractionable: fractionable,
+            attributes: attributes
+        )
+    }
+}
+
+struct GetMarketScheduleResponseDTO: Decodable, Sendable {
+    let clock: VicuMarketClockDTO?
+    let calendar: [VicuMarketCalendarDayDTO]
+    let overnightCalendar: [VicuMarketCalendarDayDTO]
+
+    enum CodingKeys: String, CodingKey {
+        case clock
+        case calendar
+        case overnightCalendar
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        clock = try c.decodeIfPresent(VicuMarketClockDTO.self, forKey: .clock)
+        calendar = try c.decodeIfPresent([VicuMarketCalendarDayDTO].self, forKey: .calendar) ?? []
+        overnightCalendar = try c.decodeIfPresent([VicuMarketCalendarDayDTO].self, forKey: .overnightCalendar) ?? []
+    }
+}
+
+struct VicuMarketClockDTO: Decodable, Sendable {
+    let timestamp: String?
+    let isMarketDay: Bool
+    let isOpen: Bool
+    let nextOpen: String?
+    let nextClose: String?
+    let phase: String?
+    let phaseUntil: String?
+
+    enum CodingKeys: String, CodingKey {
+        case timestamp
+        case isMarketDay
+        case isOpen
+        case nextOpen
+        case nextClose
+        case phase
+        case phaseUntil
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        timestamp = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .timestamp))
+        isMarketDay = try c.decodeIfPresent(Bool.self, forKey: .isMarketDay) ?? false
+        isOpen = try c.decodeIfPresent(Bool.self, forKey: .isOpen) ?? false
+        nextOpen = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .nextOpen))
+        nextClose = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .nextClose))
+        phase = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .phase))
+        phaseUntil = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .phaseUntil))
+    }
+
+    func toAlpacaMarketClock() -> AlpacaMarketClock {
+        AlpacaMarketClock(
+            timestamp: timestamp,
+            isMarketDay: isMarketDay,
+            isOpen: isOpen,
+            nextOpen: nextOpen,
+            nextClose: nextClose,
+            phase: phase,
+            phaseUntil: phaseUntil
+        )
+    }
+}
+
+struct VicuMarketCalendarDayDTO: Decodable, Sendable {
+    let date: String
+    let coreStart: String
+    let coreEnd: String
+    let preStart: String?
+    let preEnd: String?
+    let postStart: String?
+    let postEnd: String?
+    let settlementDate: String?
+
+    enum CodingKeys: String, CodingKey {
+        case date
+        case coreStart
+        case coreEnd
+        case preStart
+        case preEnd
+        case postStart
+        case postEnd
+        case settlementDate
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        date = try c.decodeIfPresent(String.self, forKey: .date) ?? ""
+        coreStart = try c.decodeIfPresent(String.self, forKey: .coreStart) ?? ""
+        coreEnd = try c.decodeIfPresent(String.self, forKey: .coreEnd) ?? ""
+        preStart = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .preStart))
+        preEnd = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .preEnd))
+        postStart = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .postStart))
+        postEnd = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .postEnd))
+        settlementDate = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .settlementDate))
+    }
+
+    func toAlpacaCalendarDay() -> AlpacaCalendarDay {
+        AlpacaCalendarDay(
+            date: date,
+            coreStart: coreStart,
+            coreEnd: coreEnd,
+            preStart: preStart,
+            preEnd: preEnd,
+            postStart: postStart,
+            postEnd: postEnd,
+            settlementDate: settlementDate
+        )
     }
 }

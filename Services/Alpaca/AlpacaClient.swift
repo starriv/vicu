@@ -14,6 +14,11 @@ protocol AlpacaServicing: Sendable {
     func cancelOrder(id: String, credentials: AlpacaCredentials) async throws
     func replaceOrder(id: String, request: AlpacaReplaceOrderRequest, credentials: AlpacaCredentials) async throws -> AlpacaOrder
     func fetchMarketOverview(credentials: AlpacaCredentials) async throws -> MarketOverview
+    func fetchMarketSchedule(
+        startDate: String?,
+        endDate: String?,
+        credentials: AlpacaCredentials
+    ) async throws -> BrokerMarketSchedule
     func fetchMarketIndexQuotes(feed: AlpacaMarketDataFeed, credentials: AlpacaCredentials) async throws -> [MarketIndexQuote]
     func fetchMarketCalendar(market: String, start: String, end: String, credentials: AlpacaCredentials) async throws -> [AlpacaCalendarDay]
     func fetchAssets(assetClass: String?, credentials: AlpacaCredentials) async throws -> [AlpacaAsset]
@@ -251,29 +256,14 @@ struct AlpacaClient: AlpacaServicing {
     func fetchMarketOverview(credentials: AlpacaCredentials) async throws -> MarketOverview {
         let indexSymbols = Self.indexProxies.map(\.symbol)
         let snapshotSymbols = Array(Set(indexSymbols + Self.marketCapLeaders.map(\.symbol)))
-        let calendarStart = Self.marketCalendarDateString(daysAfter: -1, from: nil)
-        let calendarEnd = Self.marketCalendarDateString(daysAfter: 14, from: nil)
 
-        async let clockRequest: AlpacaMarketClockResponse = request(.marketClock, credentials: credentials)
-        async let calendarRequest = fetchMarketCalendar(
-            market: "NYSE",
-            start: calendarStart,
-            end: calendarEnd,
-            credentials: credentials
-        )
-        async let overnightCalendarRequest = fetchOvernightMarketCalendar(
-            start: calendarStart,
-            end: calendarEnd,
-            credentials: credentials
-        )
+        async let scheduleRequest = fetchMarketSchedule(startDate: nil, endDate: nil, credentials: credentials)
         async let snapshotsRequest: AlpacaStockSnapshotsResponse? = try? marketDataRequest(
             .stockSnapshots(symbols: snapshotSymbols, feed: .iex),
             credentials: credentials
         )
 
-        let (clockResponse, calendar) = try await (clockRequest, calendarRequest)
-        let clock = try clockResponse.clock(market: "NYSE")
-        let overnightCalendar = await overnightCalendarRequest
+        let schedule = try await scheduleRequest
         let snapshots = await snapshotsRequest ?? AlpacaStockSnapshotsResponse(snapshots: [:])
         let indexQuotes = Self.indexProxies.map { proxy in
             Self.indexQuote(title: proxy.title, symbol: proxy.symbol, snapshot: snapshots.snapshots[proxy.symbol])
@@ -287,13 +277,44 @@ struct AlpacaClient: AlpacaServicing {
         }
 
         return MarketOverview(
-            clock: clock,
-            calendar: calendar,
-            overnightCalendar: overnightCalendar,
+            clock: schedule.clock,
+            calendar: schedule.calendar,
+            overnightCalendar: schedule.overnightCalendar,
             indexQuotes: indexQuotes,
             gainers: [],
             losers: [],
             mostActive: marketCapLeaders
+        )
+    }
+
+    func fetchMarketSchedule(
+        startDate: String?,
+        endDate: String?,
+        credentials: AlpacaCredentials
+    ) async throws -> BrokerMarketSchedule {
+        let calendarStart = (startDate?.isEmpty == false) ? startDate! : Self.marketCalendarDateString(daysAfter: -1, from: nil)
+        let calendarEnd = (endDate?.isEmpty == false) ? endDate! : Self.marketCalendarDateString(daysAfter: 14, from: nil)
+
+        async let clockRequest: AlpacaMarketClockResponse = request(.marketClock, credentials: credentials)
+        async let calendarRequest = fetchMarketCalendar(
+            market: "NYSE",
+            start: calendarStart,
+            end: calendarEnd,
+            credentials: credentials
+        )
+        async let overnightCalendarRequest = fetchOvernightMarketCalendar(
+            start: calendarStart,
+            end: calendarEnd,
+            credentials: credentials
+        )
+
+        let (clockResponse, calendar) = try await (clockRequest, calendarRequest)
+        let clock = try clockResponse.clock(market: "NYSE")
+        let overnightCalendar = await overnightCalendarRequest
+        return BrokerMarketSchedule(
+            clock: clock,
+            calendar: calendar,
+            overnightCalendar: overnightCalendar
         )
     }
 

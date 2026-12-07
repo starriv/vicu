@@ -145,7 +145,7 @@ final class BrokerAbstractionTests: XCTestCase {
         XCTAssertEqual(notionalJSON?["notional"] as? String, "250.55")
         XCTAssertNil(notionalJSON?["qty"], "Protobuf oneof size must never emit qty when notional is set")
 
-        // Verify exact Decimal string preservation and cryptoStatus decoding in VicuTradingAccountDTO
+        // Verify exact Decimal string preservation and account capability fields in VicuTradingAccountDTO
         let accountJSON = Data("""
         {
           "account": {
@@ -157,7 +157,14 @@ final class BrokerAbstractionTests: XCTestCase {
             "cash": "98765.432109",
             "buyingPower": "197530.864218",
             "equity": "100000.000001",
-            "portfolioValue": "not-a-decimal"
+            "portfolioValue": "not-a-decimal",
+            "shortingEnabled": true,
+            "multiplier": "2",
+            "nonMarginableBuyingPower": "98765.43",
+            "tradeSuspendedByUser": true,
+            "optionsBuyingPower": "50000.25",
+            "optionsApprovedLevel": 2,
+            "optionsTradingLevel": 2
           }
         }
         """.utf8)
@@ -167,17 +174,36 @@ final class BrokerAbstractionTests: XCTestCase {
         XCTAssertEqual(decodedAccount?.buyingPower, "197530.864218")
         XCTAssertEqual(decodedAccount?.equity, "100000.000001")
         XCTAssertNil(decodedAccount?.portfolioValue, "Invalid non-decimal strings must be sanitized to nil")
+        XCTAssertEqual(decodedAccount?.shortingEnabled, true)
+        XCTAssertEqual(decodedAccount?.multiplier, "2")
+        XCTAssertEqual(decodedAccount?.nonMarginableBuyingPower, "98765.43")
+        XCTAssertEqual(decodedAccount?.tradeSuspendedByUser, true)
+        XCTAssertEqual(decodedAccount?.optionsBuyingPower, "50000.25")
+        XCTAssertEqual(decodedAccount?.optionsApprovedLevel, 2)
+        XCTAssertEqual(decodedAccount?.optionsTradingLevel, 2)
 
         let emptyCryptoJSON = Data("""
         {
           "account": {
             "id": "acct-uuid-2",
-            "cryptoStatus": ""
+            "cryptoStatus": "",
+            "shortingEnabled": false,
+            "multiplier": "",
+            "nonMarginableBuyingPower": "not-a-decimal",
+            "optionsBuyingPower": "bad-bp",
+            "optionsApprovedLevel": 0,
+            "optionsTradingLevel": 0
           }
         }
         """.utf8)
         let emptyCryptoAccount = try JSONDecoder().decode(GetAccountResponseDTO.self, from: emptyCryptoJSON).account?.toAlpacaAccount()
         XCTAssertNil(emptyCryptoAccount?.cryptoStatus)
+        XCTAssertEqual(emptyCryptoAccount?.shortingEnabled, false)
+        XCTAssertNil(emptyCryptoAccount?.multiplier)
+        XCTAssertNil(emptyCryptoAccount?.nonMarginableBuyingPower)
+        XCTAssertNil(emptyCryptoAccount?.optionsBuyingPower)
+        XCTAssertEqual(emptyCryptoAccount?.optionsApprovedLevel, 0)
+        XCTAssertEqual(emptyCryptoAccount?.optionsTradingLevel, 0)
 
         let omittedCryptoJSON = Data("""
         {
@@ -188,6 +214,13 @@ final class BrokerAbstractionTests: XCTestCase {
         """.utf8)
         let omittedCryptoAccount = try JSONDecoder().decode(GetAccountResponseDTO.self, from: omittedCryptoJSON).account?.toAlpacaAccount()
         XCTAssertNil(omittedCryptoAccount?.cryptoStatus)
+        XCTAssertEqual(omittedCryptoAccount?.shortingEnabled, false, "Proto JSON omits false booleans")
+        XCTAssertNil(omittedCryptoAccount?.multiplier)
+        XCTAssertNil(omittedCryptoAccount?.nonMarginableBuyingPower)
+        XCTAssertEqual(omittedCryptoAccount?.tradeSuspendedByUser, false)
+        XCTAssertNil(omittedCryptoAccount?.optionsBuyingPower)
+        XCTAssertNil(omittedCryptoAccount?.optionsApprovedLevel)
+        XCTAssertNil(omittedCryptoAccount?.optionsTradingLevel)
 
         // Verify AccountDetailFormatter.statusTint treats nil/blank as neutral secondary gray
         XCTAssertEqual(AccountDetailFormatter.statusTint(nil), .secondary)
@@ -368,9 +401,26 @@ final class BrokerAbstractionTests: XCTestCase {
     func testLocalWatchlistIsolationAndUpgradeMismatchProtection() async throws {
         let configStore = MemoryAppConfigurationStore()
         let alpaca = AlpacaClient()
+        let broker = RoutingBrokerGateway(
+            alpaca: alpaca,
+            vicuTrading: VicuTradingClient(
+                connect: VicuConnectTransport(
+                    signer: VicuRequestSigner(keyStore: InMemoryDeviceKeyStore()),
+                    sessionCoordinator: VicuSessionCoordinator(
+                        sessionStore: InMemoryVicuSessionStore(),
+                        signer: VicuRequestSigner(keyStore: InMemoryDeviceKeyStore())
+                    )
+                ),
+                sessionCoordinator: VicuSessionCoordinator(
+                    sessionStore: InMemoryVicuSessionStore(),
+                    signer: VicuRequestSigner(keyStore: InMemoryDeviceKeyStore())
+                )
+            )
+        )
         let markets = MarketsService(
             alpaca: alpaca,
-            vicuMarket: StubVicuMarketService()
+            vicuMarket: StubVicuMarketService(),
+            broker: broker
         )
         let watchlists = WatchlistsService(
             alpaca: alpaca,
@@ -590,18 +640,13 @@ final class BrokerAbstractionTests: XCTestCase {
             json: #"{"code":"failed_precondition","message":"market data is not configured"}"#
         )
         do {
-            _ = try await marketClient.fetchMarketOverview()
-            XCTFail("Expected fetchMarketOverview to throw when GetQuotes fails")
+            _ = try await marketClient.fetchMarketOverviewData()
+            XCTFail("Expected fetchMarketOverviewData to throw when GetQuotes fails")
         } catch let error as VicuServerError {
             XCTAssertEqual(error.statusCode, 400)
         }
 
-        // 2) Asset detail degrades gracefully when GetQuotes succeeds but GetCandlesticks fails.
-        await transport.setResponse(
-            forPathSuffix: APIPaths.VicuServer.Market.getStaticInfo,
-            statusCode: 200,
-            json: #"{"infos":[{"symbol":"SPY","nameEn":"SPDR S&P 500 ETF Trust","exchange":"ARCA"}]}"#
-        )
+        // 2) Asset market data degrades gracefully when GetQuotes succeeds but GetCandlesticks fails.
         await transport.setResponse(
             forPathSuffix: APIPaths.VicuServer.Market.getQuotes,
             statusCode: 200,
@@ -613,33 +658,31 @@ final class BrokerAbstractionTests: XCTestCase {
             json: #"{"code":"unavailable","message":"candlesticks unavailable"}"#
         )
 
-        let partial = try await marketClient.fetchAssetDetail(symbol: "SPY", range: .oneDay, feed: .iex)
-        XCTAssertEqual(partial.asset.symbol, "SPY")
+        let partial = try await marketClient.fetchAssetMarketData(symbol: "SPY", range: .oneDay)
         XCTAssertEqual(partial.stockSnapshot?.latestTrade?.price, 602.5)
         XCTAssertTrue(partial.bars.isEmpty)
 
-        // 3) Asset detail throws when both GetQuotes and GetCandlesticks fail.
+        // 3) Asset market data throws when both GetQuotes and GetCandlesticks fail.
         await transport.setResponse(
             forPathSuffix: APIPaths.VicuServer.Market.getQuotes,
             statusCode: 503,
             json: #"{"code":"unavailable","message":"quotes unavailable"}"#
         )
         do {
-            _ = try await marketClient.fetchAssetDetail(symbol: "SPY", range: .oneDay, feed: .iex)
-            XCTFail("Expected fetchAssetDetail to throw when both quotes and candlesticks fail")
+            _ = try await marketClient.fetchAssetMarketData(symbol: "SPY", range: .oneDay)
+            XCTFail("Expected fetchAssetMarketData to throw when both quotes and candlesticks fail")
         } catch let error as VicuServerError {
             XCTAssertEqual(error.statusCode, 503)
         }
 
         // 4) An empty-but-successful bars response (pre-open, holiday) is not a failure,
-        //    even when GetQuotes fails: the page still renders asset metadata.
+        //    even when GetQuotes fails.
         await transport.setResponse(
             forPathSuffix: APIPaths.VicuServer.Market.getCandlesticks,
             statusCode: 200,
             json: #"{"candlesticks":[]}"#
         )
-        let emptyBars = try await marketClient.fetchAssetDetail(symbol: "SPY", range: .oneDay, feed: .iex)
-        XCTAssertEqual(emptyBars.asset.symbol, "SPY")
+        let emptyBars = try await marketClient.fetchAssetMarketData(symbol: "SPY", range: .oneDay)
         XCTAssertNil(emptyBars.stockSnapshot)
         XCTAssertTrue(emptyBars.bars.isEmpty)
 
@@ -655,11 +698,6 @@ final class BrokerAbstractionTests: XCTestCase {
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         let (marketClient, transport) = try makeVicuMarketTestClient(now: now)
 
-        await transport.setResponse(
-            forPathSuffix: APIPaths.VicuServer.Market.getStaticInfo,
-            statusCode: 200,
-            json: #"{"infos":[{"symbol":"SOXL","nameEn":"Direxion Daily Semiconductor Bull 3X","exchange":"AMEX"}]}"#
-        )
         await transport.setResponse(
             forPathSuffix: APIPaths.VicuServer.Market.getQuotes,
             statusCode: 200,
@@ -689,13 +727,13 @@ final class BrokerAbstractionTests: XCTestCase {
             """
         )
 
-        let detail = try await marketClient.fetchAssetDetail(symbol: "SOXL", range: .oneDay, feed: .vicuServer)
-        XCTAssertEqual(detail.stockSnapshot?.latestTrade?.price, 47.70)
-        XCTAssertEqual(detail.stockSnapshot?.latestQuote?.askPrice, 47.71)
-        XCTAssertEqual(detail.stockSnapshot?.latestQuote?.askSize, 120)
-        XCTAssertEqual(detail.stockSnapshot?.latestQuote?.bidPrice, 47.69)
-        XCTAssertNil(detail.stockSnapshot?.latestQuote?.bidSize)
-        XCTAssertEqual(detail.stockSnapshot?.latestQuote?.spread ?? -1, 0.02, accuracy: 0.0001)
+        let marketData = try await marketClient.fetchAssetMarketData(symbol: "SOXL", range: .oneDay)
+        XCTAssertEqual(marketData.stockSnapshot?.latestTrade?.price, 47.70)
+        XCTAssertEqual(marketData.stockSnapshot?.latestQuote?.askPrice, 47.71)
+        XCTAssertEqual(marketData.stockSnapshot?.latestQuote?.askSize, 120)
+        XCTAssertEqual(marketData.stockSnapshot?.latestQuote?.bidPrice, 47.69)
+        XCTAssertNil(marketData.stockSnapshot?.latestQuote?.bidSize)
+        XCTAssertEqual(marketData.stockSnapshot?.latestQuote?.spread ?? -1, 0.02, accuracy: 0.0001)
 
         let snapshot = try await marketClient.fetchStockSnapshot(symbol: "SOXL")
         XCTAssertEqual(snapshot?.latestQuote?.askPrice, 47.71)
@@ -715,11 +753,6 @@ final class BrokerAbstractionTests: XCTestCase {
         let (marketClient, transport) = try makeVicuMarketTestClient(now: now)
 
         await transport.setResponse(
-            forPathSuffix: APIPaths.VicuServer.Market.getStaticInfo,
-            statusCode: 200,
-            json: #"{"infos":[{"symbol":"SOXL","nameEn":"Direxion Daily Semiconductor Bull 3X","exchange":"AMEX"}]}"#
-        )
-        await transport.setResponse(
             forPathSuffix: APIPaths.VicuServer.Market.getQuotes,
             statusCode: 200,
             json: #"{"quotes":[{"symbol":"SOXL","lastDone":47.70,"prevClose":42.09}]}"#
@@ -735,10 +768,10 @@ final class BrokerAbstractionTests: XCTestCase {
             json: #"{"code":"unavailable","message":"depth unavailable"}"#
         )
 
-        let detail = try await marketClient.fetchAssetDetail(symbol: "SOXL", range: .oneDay, feed: .vicuServer)
-        XCTAssertEqual(detail.stockSnapshot?.latestTrade?.price, 47.70)
-        XCTAssertNil(detail.stockSnapshot?.latestQuote)
-        XCTAssertEqual(detail.bars.count, 1)
+        let marketData = try await marketClient.fetchAssetMarketData(symbol: "SOXL", range: .oneDay)
+        XCTAssertEqual(marketData.stockSnapshot?.latestTrade?.price, 47.70)
+        XCTAssertNil(marketData.stockSnapshot?.latestQuote)
+        XCTAssertEqual(marketData.bars.count, 1)
     }
 
     func testVicuMarketStreamClientDepthPollingEmitsDeduplicatesAndRespectsIncludeDepth() async throws {
@@ -847,6 +880,36 @@ final class BrokerAbstractionTests: XCTestCase {
         )
 
         // 1) When VicuMarket lacks latestQuote in Hybrid mode, fallback fills it from Alpaca using .iex feed.
+        let soxlAsset = AlpacaAsset(
+            id: "SOXL",
+            assetClass: "us_equity",
+            exchange: "AMEX",
+            symbol: "SOXL",
+            name: "SOXL",
+            status: "active",
+            tradable: true,
+            marginable: true,
+            maintenanceMarginRequirement: nil,
+            marginRequirementLong: nil,
+            marginRequirementShort: nil,
+            shortable: true,
+            easyToBorrow: true,
+            borrowStatus: nil,
+            fractionable: true,
+            attributes: nil
+        )
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let (_, _, connect) = try makeVicuMarketTestTransportAndClient(now: now)
+        let keyStore = InMemoryDeviceKeyStore()
+        try keyStore.generatePendingKey().commit()
+        let coordinator = VicuSessionCoordinator(
+            sessionStore: InMemoryVicuSessionStore(),
+            signer: VicuRequestSigner(keyStore: keyStore, clock: VicuSigningClock(nowProvider: { now })),
+            transport: MockConnectHTTPTransport(),
+            baseURL: URL(string: "https://api.vicu.trading")!
+        )
+        let dummyTrading = VicuTradingClient(connect: connect, sessionCoordinator: coordinator)
+
         let alpacaStub1 = RecordingAlpacaMarketService(
             snapshotToReturn: AlpacaStockSnapshot(
                 latestTrade: nil,
@@ -854,39 +917,23 @@ final class BrokerAbstractionTests: XCTestCase {
                 minuteBar: nil,
                 dailyBar: nil,
                 previousDailyBar: nil
-            )
+            ),
+            assetToReturn: soxlAsset
         )
         let vicuStub1 = ConfigurableVicuMarketService(
-            assetDetailSnapshot: AssetDetailSnapshot(
-                asset: AlpacaAsset(
-                    id: "SOXL",
-                    assetClass: "us_equity",
-                    exchange: "AMEX",
-                    symbol: "SOXL",
-                    name: "SOXL",
-                    status: "active",
-                    tradable: true,
-                    marginable: true,
-                    maintenanceMarginRequirement: nil,
-                    marginRequirementLong: nil,
-                    marginRequirementShort: nil,
-                    shortable: true,
-                    easyToBorrow: true,
-                    borrowStatus: nil,
-                    fractionable: true,
-                    attributes: nil
-                ),
+            assetMarketData: VicuAssetMarketData(
                 stockSnapshot: tradeOnlySnapshot,
                 bars: [],
                 chartBaseline: 42.09,
-                range: .oneDay,
-                feed: .vicuServer,
-                sessionProgress: nil,
                 latestBar: nil
             ),
             stockSnapshot: tradeOnlySnapshot
         )
-        let service1 = MarketsService(alpaca: alpacaStub1, vicuMarket: vicuStub1)
+        let service1 = MarketsService(
+            alpaca: alpacaStub1,
+            vicuMarket: vicuStub1,
+            broker: RoutingBrokerGateway(alpaca: alpacaStub1, vicuTrading: dummyTrading)
+        )
 
         let filledDetail = try await service1.fetchAssetDetail(
             symbol: "SOXL",
@@ -915,21 +962,21 @@ final class BrokerAbstractionTests: XCTestCase {
         XCTAssertEqual(historyFeeds, [.iex])
 
         // 3) When VicuMarket already has a valid quote, Alpaca is NOT called.
-        let alpacaStub2 = RecordingAlpacaMarketService(snapshotToReturn: nil)
+        let alpacaStub2 = RecordingAlpacaMarketService(snapshotToReturn: nil, assetToReturn: soxlAsset)
         let vicuWithQuote = ConfigurableVicuMarketService(
-            assetDetailSnapshot: AssetDetailSnapshot(
-                asset: filledDetail.asset,
+            assetMarketData: VicuAssetMarketData(
                 stockSnapshot: tradeOnlySnapshot.withLatestQuote(vicuQuote),
                 bars: [],
                 chartBaseline: 42.09,
-                range: .oneDay,
-                feed: .vicuServer,
-                sessionProgress: nil,
                 latestBar: nil
             ),
             stockSnapshot: tradeOnlySnapshot.withLatestQuote(vicuQuote)
         )
-        let service2 = MarketsService(alpaca: alpacaStub2, vicuMarket: vicuWithQuote)
+        let service2 = MarketsService(
+            alpaca: alpacaStub2,
+            vicuMarket: vicuWithQuote,
+            broker: RoutingBrokerGateway(alpaca: alpacaStub2, vicuTrading: dummyTrading)
+        )
         let resolved = try await service2.fetchCurrentStockSnapshot(
             symbol: "SOXL",
             feed: .vicuServer,
@@ -1067,6 +1114,402 @@ final class BrokerAbstractionTests: XCTestCase {
         XCTAssertEqual(startLinkEnvironments, [.live, .live])
         let linkCalls = await authStub.linkCallCount
         XCTAssertEqual(linkCalls, 1)
+    }
+
+    // MARK: - 9. Authoritative Alpaca Assets, Parity Fields, & Market Schedule
+
+    func testVicuPositionOrderAssetAndScheduleDTOsAndRPCs() async throws {
+        // 1) VicuPositionDTO preserves true, false, and nil (omitted) assetMarginable.
+        let posTrue = try JSONDecoder().decode(VicuPositionDTO.self, from: Data(#"{"symbol":"AAPL","assetMarginable":true}"#.utf8)).toAlpacaPosition()
+        let posFalse = try JSONDecoder().decode(VicuPositionDTO.self, from: Data(#"{"symbol":"GME","assetMarginable":false}"#.utf8)).toAlpacaPosition()
+        let posNil = try JSONDecoder().decode(VicuPositionDTO.self, from: Data(#"{"symbol":"NVDA"}"#.utf8)).toAlpacaPosition()
+        XCTAssertEqual(posTrue.assetMarginable, true)
+        XCTAssertEqual(posFalse.assetMarginable, false)
+        XCTAssertNil(posNil.assetMarginable)
+
+        // 2) VicuOrderDTO decodes bracket orderClass, recursive legs, timestamps, and hwm, defaulting omitted orderClass to "simple".
+        let bracketOrderJSON = Data("""
+        {
+          "id": "ord-parent",
+          "symbol": "AAPL",
+          "side": "ORDER_SIDE_BUY",
+          "orderType": "ORDER_TYPE_TRAILING_STOP",
+          "timeInForce": "TIME_IN_FORCE_DAY",
+          "status": "new",
+          "orderClass": "bracket",
+          "failedAt": "2026-12-07T15:00:00Z",
+          "replacedAt": "2026-12-07T15:01:00Z",
+          "highWaterMark": "245.50",
+          "legs": [
+            {
+              "id": "ord-tp",
+              "symbol": "AAPL",
+              "side": "ORDER_SIDE_SELL",
+              "orderType": "ORDER_TYPE_LIMIT",
+              "timeInForce": "TIME_IN_FORCE_GTC",
+              "status": "held",
+              "limitPrice": "260.00"
+            }
+          ]
+        }
+        """.utf8)
+        let bracketOrder = try JSONDecoder().decode(VicuOrderDTO.self, from: bracketOrderJSON).toAlpacaOrder()
+        XCTAssertEqual(bracketOrder.orderClass, "bracket")
+        XCTAssertEqual(bracketOrder.failedAt, "2026-12-07T15:00:00Z")
+        XCTAssertEqual(bracketOrder.replacedAt, "2026-12-07T15:01:00Z")
+        XCTAssertEqual(bracketOrder.highWaterMark, "245.50")
+        XCTAssertEqual(bracketOrder.legs?.count, 1)
+        XCTAssertEqual(bracketOrder.legs?.first?.id, "ord-tp")
+        XCTAssertEqual(bracketOrder.legs?.first?.limitPrice, "260.00")
+
+        let simpleOrder = try JSONDecoder().decode(VicuOrderDTO.self, from: Data(#"{"id":"ord-simple","symbol":"SPY"}"#.utf8)).toAlpacaOrder()
+        XCTAssertNil(simpleOrder.orderClass)
+        XCTAssertNil(simpleOrder.legs)
+
+        // 3) VicuTradingClient.getAsset & getMarketSchedule
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let (_, transport, connect) = try makeVicuMarketTestTransportAndClient(now: now)
+        let sessionStore = InMemoryVicuSessionStore()
+        let keyStore = InMemoryDeviceKeyStore()
+        try keyStore.generatePendingKey().commit()
+        let coordinator = VicuSessionCoordinator(
+            sessionStore: sessionStore,
+            signer: VicuRequestSigner(keyStore: keyStore, clock: VicuSigningClock(nowProvider: { now })),
+            transport: transport,
+            baseURL: URL(string: "https://api.vicu.trading")!
+        )
+        let tradingClient = VicuTradingClient(connect: connect, sessionCoordinator: coordinator)
+        let target = VicuAccountTargetDTO(provider: .alpaca, environment: .paper, identityID: "id-paper-1")
+
+        // Omitted bools (shortable, easyToBorrow, marginable) decode as false (proto3 wire semantics).
+        await transport.setResponse(
+            forPathSuffix: APIPaths.VicuServer.Trading.getAsset,
+            statusCode: 200,
+            json: """
+            {
+              "asset": {
+                "id": "asset-pltr",
+                "assetClass": "us_equity",
+                "exchange": "NASDAQ",
+                "symbol": "PLTR",
+                "name": "Palantir Technologies Inc.",
+                "status": "active",
+                "tradable": true,
+                "maintenanceMarginRequirement": 100,
+                "marginRequirementLong": "100",
+                "marginRequirementShort": "100",
+                "borrowStatus": "hard_to_borrow",
+                "fractionable": true,
+                "attributes": ["has_options"]
+              }
+            }
+            """
+        )
+        let asset = try await tradingClient.getAsset(target: target, symbolOrAssetID: "PLTR")
+        XCTAssertEqual(asset.symbol, "PLTR")
+        XCTAssertEqual(asset.tradable, true)
+        XCTAssertEqual(asset.marginable, false)
+        XCTAssertEqual(asset.shortable, false)
+        XCTAssertEqual(asset.easyToBorrow, false)
+        XCTAssertEqual(asset.borrowStatus, "hard_to_borrow")
+        XCTAssertEqual(asset.fractionable, true)
+        XCTAssertEqual(asset.maintenanceMarginRequirement, 100)
+        XCTAssertEqual(asset.attributes, ["has_options"])
+
+        await transport.setResponse(
+            forPathSuffix: APIPaths.VicuServer.Trading.getMarketSchedule,
+            statusCode: 200,
+            json: """
+            {
+              "clock": {
+                "timestamp": "2026-12-25T15:00:00Z",
+                "isMarketDay": false,
+                "isOpen": false,
+                "nextOpen": "2026-12-28T14:30:00Z",
+                "nextClose": "2026-12-28T21:00:00Z",
+                "phase": "closed"
+              },
+              "calendar": [
+                {
+                  "date": "2026-12-24",
+                  "coreStart": "2026-12-24T14:30:00Z",
+                  "coreEnd": "2026-12-24T18:00:00Z",
+                  "preStart": "2026-12-24T09:00:00Z",
+                  "preEnd": "2026-12-24T14:30:00Z",
+                  "postStart": "2026-12-24T18:00:00Z",
+                  "postEnd": "2026-12-24T22:00:00Z",
+                  "settlementDate": "2026-12-28"
+                }
+              ],
+              "overnightCalendar": [
+                {
+                  "date": "2026-12-24",
+                  "coreStart": "2026-12-24T01:00:00Z",
+                  "coreEnd": "2026-12-24T09:00:00Z"
+                }
+              ]
+            }
+            """
+        )
+        let schedule = try await tradingClient.getMarketSchedule(target: target, startDate: "2026-12-24", endDate: "2026-12-28")
+        XCTAssertFalse(schedule.clock.isMarketDay)
+        XCTAssertFalse(schedule.clock.isOpen)
+        XCTAssertEqual(schedule.clock.phase, "closed")
+        XCTAssertEqual(schedule.calendar.count, 1)
+        XCTAssertEqual(schedule.calendar.first?.coreEnd, "2026-12-24T18:00:00Z")
+        XCTAssertEqual(schedule.overnightCalendar.count, 1)
+    }
+
+    @MainActor
+    func testVicuMarketClientDoesNotFabricatePermissionsAndMarketsServiceUsesAuthoritativeAssetAndSchedule() async throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let (marketClient, transport, connect) = try makeVicuMarketTestTransportAndClient(now: now)
+
+        // 1) VicuMarketClient curated assets list must never fabricate trading permissions.
+        let curatedAssets = try await marketClient.fetchAssets(assetClass: "us_equity")
+        XCTAssertFalse(curatedAssets.isEmpty)
+        XCTAssertTrue(curatedAssets.allSatisfy {
+            $0.tradable == nil && $0.marginable == nil && $0.shortable == nil && $0.fractionable == nil && $0.attributes == nil
+        })
+
+        // 2) MarketsService in Managed mode uses authoritative Alpaca asset and real market schedule.
+        let sessionStore = InMemoryVicuSessionStore()
+        let keyStore = InMemoryDeviceKeyStore()
+        try keyStore.generatePendingKey().commit()
+        let coordinator = VicuSessionCoordinator(
+            sessionStore: sessionStore,
+            signer: VicuRequestSigner(keyStore: keyStore, clock: VicuSigningClock(nowProvider: { now })),
+            transport: transport,
+            baseURL: URL(string: "https://api.vicu.trading")!
+        )
+        let tradingClient = VicuTradingClient(connect: connect, sessionCoordinator: coordinator)
+        let managedGateway = RoutingBrokerGateway(
+            alpaca: RecordingAlpacaMarketService(snapshotToReturn: nil),
+            vicuTrading: tradingClient
+        )
+
+        let vicuMarketStub = ConfigurableVicuMarketService(
+            assetMarketData: VicuAssetMarketData(
+                stockSnapshot: nil,
+                bars: [],
+                chartBaseline: nil,
+                latestBar: nil
+            ),
+            stockSnapshot: nil
+        )
+        let managedMarkets = MarketsService(
+            alpaca: RecordingAlpacaMarketService(snapshotToReturn: nil),
+            vicuMarket: vicuMarketStub,
+            broker: managedGateway
+        )
+        let managedContext = ActiveAccountContext(
+            environment: .paper,
+            route: .vicuManaged(provider: .alpaca, identityID: "id-paper-1", alpacaAccountID: "acct-1"),
+            serverOAuthIdentityID: "id-paper-1",
+            displayLabel: "••0001"
+        )
+
+        await transport.setResponse(
+            forPathSuffix: APIPaths.VicuServer.Trading.getAsset,
+            statusCode: 200,
+            json: """
+            {
+              "asset": {
+                "id": "gme-uuid",
+                "assetClass": "us_equity",
+                "exchange": "NYSE",
+                "symbol": "GME",
+                "name": "GameStop Corp.",
+                "status": "active",
+                "tradable": true,
+                "marginable": false,
+                "shortable": false,
+                "easyToBorrow": false,
+                "fractionable": true,
+                "attributes": ["has_options"]
+              }
+            }
+            """
+        )
+        await transport.setResponse(
+            forPathSuffix: APIPaths.VicuServer.Trading.getMarketSchedule,
+            statusCode: 200,
+            json: """
+            {
+              "clock": {
+                "timestamp": "2026-12-25T15:00:00Z",
+                "isMarketDay": false,
+                "isOpen": false,
+                "phase": "closed"
+              },
+              "calendar": [
+                {
+                  "date": "2026-12-24",
+                  "coreStart": "2026-12-24T14:30:00Z",
+                  "coreEnd": "2026-12-24T18:00:00Z"
+                }
+              ],
+              "overnightCalendar": []
+            }
+            """
+        )
+
+        let managedDetail = try await managedMarkets.fetchAssetDetail(
+            symbol: "GME",
+            range: .oneDay,
+            feed: .vicuServer,
+            context: managedContext
+        )
+        XCTAssertEqual(managedDetail.asset.id, "gme-uuid")
+        XCTAssertEqual(managedDetail.asset.name, "GameStop Corp.")
+        XCTAssertEqual(managedDetail.asset.marginable, false)
+        XCTAssertEqual(managedDetail.asset.shortable, false)
+        XCTAssertEqual(managedDetail.asset.fractionable, true)
+        XCTAssertEqual(managedDetail.asset.attributes, ["has_options"])
+        XCTAssertNil(managedDetail.sessionProgress)
+
+        let managedOverview = try await managedMarkets.fetchMarketOverview(context: managedContext)
+        XCTAssertFalse(managedOverview.clock.isMarketDay)
+        XCTAssertEqual(managedOverview.clock.phase, "closed")
+        XCTAssertEqual(managedOverview.calendar.first?.coreEnd, "2026-12-24T18:00:00Z")
+
+        let managedCurrentSnapshot = try await managedMarkets.fetchCurrentStockSnapshot(
+            symbol: "GME",
+            feed: .vicuServer,
+            context: managedContext
+        )
+        XCTAssertNil(managedCurrentSnapshot.activeSession)
+
+        // When GetMarketSchedule fails, fetchMarketOverview and fetchAssetDetail must throw (no silent fake fallback).
+        await transport.setResponse(
+            forPathSuffix: APIPaths.VicuServer.Trading.getMarketSchedule,
+            statusCode: 501,
+            json: #"{"code":"unimplemented","message":"not implemented"}"#
+        )
+        do {
+            _ = try await managedMarkets.fetchMarketOverview(context: managedContext)
+            XCTFail("Expected fetchMarketOverview to throw when GetMarketSchedule fails")
+        } catch let error as VicuServerError {
+            XCTAssertEqual(error.statusCode, 501)
+        }
+        do {
+            _ = try await managedMarkets.fetchAssetDetail(
+                symbol: "GME",
+                range: .oneDay,
+                feed: .vicuServer,
+                context: managedContext
+            )
+            XCTFail("Expected fetchAssetDetail to throw when GetMarketSchedule fails")
+        } catch let error as VicuServerError {
+            XCTAssertEqual(error.statusCode, 501)
+        }
+
+        // 3) MarketsService in Hybrid mode also uses Direct Alpaca asset and schedule.
+        let hybridAsset = AlpacaAsset(
+            id: "alpaca-gme-id",
+            assetClass: "us_equity",
+            exchange: "NYSE",
+            symbol: "GME",
+            name: "GameStop Corp.",
+            status: "active",
+            tradable: true,
+            marginable: false,
+            maintenanceMarginRequirement: 100,
+            marginRequirementLong: nil,
+            marginRequirementShort: nil,
+            shortable: false,
+            easyToBorrow: false,
+            borrowStatus: nil,
+            fractionable: false,
+            attributes: ["overnight_tradable"]
+        )
+        let hybridAlpaca = RecordingAlpacaMarketService(snapshotToReturn: nil, assetToReturn: hybridAsset)
+        let hybridGateway = RoutingBrokerGateway(alpaca: hybridAlpaca, vicuTrading: tradingClient)
+        let hybridMarkets = MarketsService(
+            alpaca: hybridAlpaca,
+            vicuMarket: vicuMarketStub,
+            broker: hybridGateway
+        )
+        let hybridContext = ActiveAccountContext(
+            environment: .paper,
+            route: .direct(AlpacaCredentials(keyID: "PKTEST1234", secretKey: "SKTEST", environment: .paper)),
+            serverOAuthIdentityID: nil,
+            displayLabel: "Direct",
+            prefersVicuMarketData: true
+        )
+        let hybridDetail = try await hybridMarkets.fetchAssetDetail(
+            symbol: "GME",
+            range: .oneDay,
+            feed: .vicuServer,
+            context: hybridContext
+        )
+        XCTAssertEqual(hybridDetail.asset.id, "alpaca-gme-id")
+        XCTAssertEqual(hybridDetail.asset.marginable, false)
+        XCTAssertEqual(hybridDetail.asset.shortable, false)
+        XCTAssertEqual(hybridDetail.asset.fractionable, false)
+        XCTAssertEqual(hybridDetail.asset.attributes, ["overnight_tradable"])
+
+        // 4) OptionTradeStore enforces optionsTradingLevel uniformly (blocks nil and 0; no server-defer bypass).
+        func makeOptionAccount(level: Int?) -> AlpacaAccount {
+            AlpacaAccount(
+                id: "acct-opt",
+                accountNumber: "PA1",
+                createdAt: nil,
+                status: "ACTIVE",
+                currency: "USD",
+                buyingPower: "10000.00",
+                regtBuyingPower: nil,
+                daytradingBuyingPower: nil,
+                effectiveBuyingPower: "10000.00",
+                nonMarginableBuyingPower: "10000.00",
+                optionsBuyingPower: "10000.00",
+                bodDtbp: nil,
+                cash: "10000.00",
+                accruedFees: nil,
+                portfolioValue: "10000.00",
+                patternDayTrader: false,
+                tradingBlocked: false,
+                transfersBlocked: false,
+                accountBlocked: false,
+                tradeSuspendedByUser: false,
+                multiplier: "2",
+                shortingEnabled: true,
+                equity: "10000.00",
+                lastEquity: "10000.00",
+                longMarketValue: nil,
+                shortMarketValue: nil,
+                positionMarketValue: nil,
+                initialMargin: nil,
+                maintenanceMargin: nil,
+                lastMaintenanceMargin: nil,
+                sma: nil,
+                daytradeCount: 0,
+                balanceAsOf: nil,
+                cryptoStatus: nil,
+                optionsApprovedLevel: level,
+                optionsTradingLevel: level,
+                cryptoTier: nil,
+                intradayAdjustments: nil,
+                pendingRegTAFFees: nil
+            )
+        }
+
+        let optionStore = OptionTradeStore(
+            contractSymbol: "NVDA261218C00140000",
+            initialIntent: .buyToOpen,
+            initialSnapshotModel: nil
+        )
+        optionStore.draft.quantityText = "1"
+        optionStore.draft.limitPriceText = "2.50"
+
+        optionStore.configureForTesting(account: makeOptionAccount(level: nil))
+        XCTAssertFalse(optionStore.validation.issues.isEmpty, "Nil optionsTradingLevel must be blocked")
+
+        optionStore.configureForTesting(account: makeOptionAccount(level: 0))
+        XCTAssertFalse(optionStore.validation.issues.isEmpty, "optionsTradingLevel == 0 must be blocked")
+
+        optionStore.configureForTesting(account: makeOptionAccount(level: 2))
+        XCTAssertTrue(optionStore.validation.issues.isEmpty, "optionsTradingLevel == 2 must allow buyToOpen")
     }
 
     private func makeVicuMarketTestClient(now: Date) throws -> (VicuMarketClient, PathRoutedConnectTransport) {
@@ -1217,47 +1660,15 @@ private actor MockConnectHTTPTransport: APITransport {
 }
 
 private struct StubVicuMarketService: VicuMarketServicing {
-    func fetchMarketOverview() async throws -> MarketOverview {
-        let schedule = VicuMarketClient.synthesizedMarketSchedule()
-        return MarketOverview(
-            clock: schedule.clock,
-            calendar: schedule.calendar,
-            overnightCalendar: [],
-            indexQuotes: [],
-            gainers: [],
-            losers: [],
-            mostActive: []
-        )
+    func fetchMarketOverviewData() async throws -> VicuMarketOverviewData {
+        VicuMarketOverviewData(indexQuotes: [], mostActive: [])
     }
     func fetchMarketIndexQuotes() async throws -> [MarketIndexQuote] { [] }
     func fetchAssets(assetClass: String?) async throws -> [AlpacaAsset] { [] }
-    func fetchAsset(symbolOrAssetID: String) async throws -> AlpacaAsset {
-        AlpacaAsset(
-            id: symbolOrAssetID,
-            assetClass: "us_equity",
-            exchange: "NASDAQ",
-            symbol: symbolOrAssetID,
-            name: symbolOrAssetID,
-            status: "active",
-            tradable: true,
-            marginable: true,
-            maintenanceMarginRequirement: nil,
-            marginRequirementLong: nil,
-            marginRequirementShort: nil,
-            shortable: true,
-            easyToBorrow: true,
-            borrowStatus: nil,
-            fractionable: true,
-            attributes: nil
-        )
-    }
-    func fetchAssetDetail(symbol: String, range: AssetChartRange, feed: AlpacaMarketDataFeed) async throws -> AssetDetailSnapshot {
+    func fetchAssetMarketData(symbol: String, range: AssetChartRange) async throws -> VicuAssetMarketData {
         throw APIClientError.emptyResponse
     }
     func fetchStockSnapshot(symbol: String) async throws -> AlpacaStockSnapshot? { nil }
-    func fetchCurrentStockSnapshot(symbol: String, feed: AlpacaMarketDataFeed) async throws -> AlpacaResolvedStockSnapshot {
-        AlpacaResolvedStockSnapshot(snapshot: nil, feed: feed, activeSession: nil, latestBar: nil)
-    }
     func fetchLatestStockBar(symbol: String) async throws -> AlpacaMarketBar? { nil }
     func fetchHistoricalStockQuotes(symbol: String, limit: Int) async throws -> AlpacaStockQuotesPage {
         AlpacaStockQuotesPage(quotes: [], nextPageToken: nil)
@@ -1321,20 +1732,18 @@ private final class InMemoryTestCredentialStore: CredentialStore, @unchecked Sen
 }
 
 private struct ConfigurableVicuMarketService: VicuMarketServicing {
-    let assetDetailSnapshot: AssetDetailSnapshot
+    let assetMarketData: VicuAssetMarketData
     let stockSnapshot: AlpacaStockSnapshot?
 
-    func fetchMarketOverview() async throws -> MarketOverview { throw APIClientError.emptyResponse }
+    func fetchMarketOverviewData() async throws -> VicuMarketOverviewData {
+        VicuMarketOverviewData(indexQuotes: [], mostActive: [])
+    }
     func fetchMarketIndexQuotes() async throws -> [MarketIndexQuote] { [] }
     func fetchAssets(assetClass: String?) async throws -> [AlpacaAsset] { [] }
-    func fetchAsset(symbolOrAssetID: String) async throws -> AlpacaAsset { assetDetailSnapshot.asset }
-    func fetchAssetDetail(symbol: String, range: AssetChartRange, feed: AlpacaMarketDataFeed) async throws -> AssetDetailSnapshot {
-        assetDetailSnapshot
+    func fetchAssetMarketData(symbol: String, range: AssetChartRange) async throws -> VicuAssetMarketData {
+        assetMarketData
     }
     func fetchStockSnapshot(symbol: String) async throws -> AlpacaStockSnapshot? { stockSnapshot }
-    func fetchCurrentStockSnapshot(symbol: String, feed: AlpacaMarketDataFeed) async throws -> AlpacaResolvedStockSnapshot {
-        AlpacaResolvedStockSnapshot(snapshot: stockSnapshot, feed: feed, activeSession: nil, latestBar: nil)
-    }
     func fetchLatestStockBar(symbol: String) async throws -> AlpacaMarketBar? { nil }
     func fetchHistoricalStockQuotes(symbol: String, limit: Int) async throws -> AlpacaStockQuotesPage {
         AlpacaStockQuotesPage(quotes: [], nextPageToken: nil)
@@ -1356,11 +1765,13 @@ private struct ConfigurableVicuMarketService: VicuMarketServicing {
 
 private actor RecordingAlpacaMarketService: AlpacaServicing {
     let snapshotToReturn: AlpacaStockSnapshot?
+    let assetToReturn: AlpacaAsset?
     private(set) var requestedSnapshotFeeds: [AlpacaMarketDataFeed] = []
     private(set) var requestedHistoricalQuoteFeeds: [AlpacaMarketDataFeed] = []
 
-    init(snapshotToReturn: AlpacaStockSnapshot?) {
+    init(snapshotToReturn: AlpacaStockSnapshot?, assetToReturn: AlpacaAsset? = nil) {
         self.snapshotToReturn = snapshotToReturn
+        self.assetToReturn = assetToReturn
     }
 
     func testConnection(credentials: AlpacaCredentials) async throws {}
@@ -1377,10 +1788,30 @@ private actor RecordingAlpacaMarketService: AlpacaServicing {
     func cancelOrder(id: String, credentials: AlpacaCredentials) async throws {}
     func replaceOrder(id: String, request: AlpacaReplaceOrderRequest, credentials: AlpacaCredentials) async throws -> AlpacaOrder { throw APIClientError.emptyResponse }
     func fetchMarketOverview(credentials: AlpacaCredentials) async throws -> MarketOverview { throw APIClientError.emptyResponse }
+    func fetchMarketSchedule(startDate: String?, endDate: String?, credentials: AlpacaCredentials) async throws -> BrokerMarketSchedule {
+        BrokerMarketSchedule(
+            clock: AlpacaMarketClock(
+                timestamp: "2026-12-03T16:22:00Z",
+                isMarketDay: true,
+                isOpen: true,
+                nextOpen: nil,
+                nextClose: nil,
+                phase: "open",
+                phaseUntil: nil
+            ),
+            calendar: [],
+            overnightCalendar: []
+        )
+    }
     func fetchMarketIndexQuotes(feed: AlpacaMarketDataFeed, credentials: AlpacaCredentials) async throws -> [MarketIndexQuote] { [] }
     func fetchMarketCalendar(market: String, start: String, end: String, credentials: AlpacaCredentials) async throws -> [AlpacaCalendarDay] { [] }
     func fetchAssets(assetClass: String?, credentials: AlpacaCredentials) async throws -> [AlpacaAsset] { [] }
-    func fetchAsset(symbolOrAssetID: String, credentials: AlpacaCredentials) async throws -> AlpacaAsset { throw APIClientError.emptyResponse }
+    func fetchAsset(symbolOrAssetID: String, credentials: AlpacaCredentials) async throws -> AlpacaAsset {
+        if let assetToReturn {
+            return assetToReturn
+        }
+        throw APIClientError.emptyResponse
+    }
     func fetchAssetDetail(symbol: String, range: AssetChartRange, feed: AlpacaMarketDataFeed, credentials: AlpacaCredentials) async throws -> AssetDetailSnapshot {
         throw APIClientError.emptyResponse
     }
