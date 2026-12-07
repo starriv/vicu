@@ -12,6 +12,22 @@ struct CompanySearchHit: Equatable, Sendable {
     let marketCap: Double?
 }
 
+struct CompanyBrief: Equatable, Sendable {
+    let symbol: String
+    let nameEn: String?
+    let nameZh: String?
+    let sector: String?
+    let tagline: String?
+    let marketCap: Double?
+
+    func displayName(locale: Locale) -> String? {
+        if locale.language.languageCode?.identifier == "zh" {
+            return nameZh ?? nameEn
+        }
+        return nameEn ?? nameZh
+    }
+}
+
 enum CompanySearchScope: String, Sendable {
     case all = "COMPANY_SEARCH_SCOPE_UNSPECIFIED"
     case etf = "COMPANY_SEARCH_SCOPE_ETF"
@@ -28,6 +44,21 @@ protocol VicuCompanyServicing: Sendable {
         limit: Int,
         localeIdentifier: String
     ) async throws -> [CompanySearchHit]
+
+    /// Fetches compact company briefs (localized names, sector, tagline) for up to 100 symbols per batch.
+    func batchGetCompanyBriefs(
+        symbols: [String],
+        localeIdentifier: String
+    ) async throws -> [CompanyBrief]
+}
+
+extension VicuCompanyServicing {
+    func batchGetCompanyBriefs(
+        symbols: [String],
+        localeIdentifier: String
+    ) async throws -> [CompanyBrief] {
+        []
+    }
 }
 
 /// Connect-JSON client for `vicu.app.v1.CompanyService`.
@@ -77,6 +108,32 @@ struct VicuCompanyClient: VicuCompanyServicing {
             auth: .requiredAppSession
         )
         return response.hits.compactMap { $0.toDomain() }
+    }
+
+    func batchGetCompanyBriefs(
+        symbols: [String],
+        localeIdentifier: String
+    ) async throws -> [CompanyBrief] {
+        let sanitized = Self.sanitizeRestrictedSymbols(symbols)
+        guard !sanitized.isEmpty else {
+            return []
+        }
+
+        let batchSize = 100
+        var briefs: [CompanyBrief] = []
+        for start in stride(from: 0, to: sanitized.count, by: batchSize) {
+            let batch = Array(sanitized[start..<min(start + batchSize, sanitized.count)])
+            let response: BatchGetCompanyBriefsResponseDTO = try await connect.post(
+                path: APIPaths.VicuServer.Companies.batchGetCompanyBriefs,
+                body: BatchGetCompanyBriefsRequestDTO(
+                    symbols: batch,
+                    locale: localeIdentifier
+                ),
+                auth: .requiredAppSession
+            )
+            briefs.append(contentsOf: response.briefs.compactMap { $0.toDomain() })
+        }
+        return briefs
     }
 
     static func sanitizeRestrictedSymbols(_ rawSymbols: [String]) -> [String] {
@@ -175,6 +232,66 @@ struct CompanySearchHitDTO: Decodable, Sendable {
             exchange: VicuProtoJSON.nonEmptyString(exchange)?.uppercased(),
             isETF: isEtf ?? false,
             isFractionable: fractionable ?? false,
+            marketCap: marketCap
+        )
+    }
+}
+
+private struct BatchGetCompanyBriefsRequestDTO: Encodable, Sendable {
+    let symbols: [String]
+    let locale: String
+}
+
+private struct BatchGetCompanyBriefsResponseDTO: Decodable, Sendable {
+    let briefs: [CompanyBriefDTO]
+
+    enum CodingKeys: String, CodingKey {
+        case briefs
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.briefs = try container.decodeIfPresent([CompanyBriefDTO].self, forKey: .briefs) ?? []
+    }
+}
+
+private struct CompanyBriefDTO: Decodable, Sendable {
+    let symbol: String?
+    let nameEn: String?
+    let nameZh: String?
+    let sector: String?
+    let tagline: String?
+    let marketCap: Double?
+
+    enum CodingKeys: String, CodingKey {
+        case symbol
+        case nameEn
+        case nameZh
+        case sector
+        case tagline
+        case marketCap
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.symbol = try container.decodeIfPresent(String.self, forKey: .symbol)
+        self.nameEn = try container.decodeIfPresent(String.self, forKey: .nameEn)
+        self.nameZh = try container.decodeIfPresent(String.self, forKey: .nameZh)
+        self.sector = try container.decodeIfPresent(String.self, forKey: .sector)
+        self.tagline = try container.decodeIfPresent(String.self, forKey: .tagline)
+        self.marketCap = container.decodeProtoDoubleIfPresent(forKey: .marketCap)
+    }
+
+    func toDomain() -> CompanyBrief? {
+        guard let symbol = VicuProtoJSON.nonEmptyString(symbol)?.uppercased() else {
+            return nil
+        }
+        return CompanyBrief(
+            symbol: symbol,
+            nameEn: VicuProtoJSON.nonEmptyString(nameEn),
+            nameZh: VicuProtoJSON.nonEmptyString(nameZh),
+            sector: VicuProtoJSON.nonEmptyString(sector),
+            tagline: VicuProtoJSON.nonEmptyString(tagline),
             marketCap: marketCap
         )
     }

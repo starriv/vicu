@@ -1267,6 +1267,9 @@ enum L10n {
     enum Markets {
         static var title: LocalizedStringKey { "markets.title" }
         static var searchTitle: LocalizedStringKey { "markets.search_title" }
+        static var segmentDiscover: LocalizedStringKey { "markets.segment.discover" }
+        static var segmentWatchlist: LocalizedStringKey { "markets.segment.watchlist" }
+        static var segmentTitle: LocalizedStringKey { "markets.segment.title" }
         static var searchNoResults: LocalizedStringKey { "markets.search_no_results" }
         static var searchNoResultsDescription: LocalizedStringKey { "markets.search_no_results_description" }
         static var searchPopularTradesSubtitle: LocalizedStringKey { "markets.search_popular_subtitle.trades" }
@@ -1453,6 +1456,50 @@ enum L10n {
         static var emptyDescription: LocalizedStringKey { "watchlists.empty.description" }
         static var noAssetsTitle: LocalizedStringKey { "watchlists.no_assets.title" }
         static var noAssetsDescription: LocalizedStringKey { "watchlists.no_assets.description" }
+        static var sortTitle: LocalizedStringKey { "watchlists.sort.title" }
+        static var sortCustom: LocalizedStringKey { "watchlists.sort.custom" }
+        static var sortGainers: LocalizedStringKey { "watchlists.sort.gainers" }
+        static var sortLosers: LocalizedStringKey { "watchlists.sort.losers" }
+        static var sortSymbol: LocalizedStringKey { "watchlists.sort.symbol" }
+        static var quotesFailed: LocalizedStringKey { "watchlists.quotes_failed" }
+        static var priceUnavailable: LocalizedStringKey { "watchlists.price_unavailable" }
+        static var changeToggleHint: LocalizedStringKey { "watchlists.change_toggle.hint" }
+        static var editSymbolsAction: LocalizedStringKey { "watchlists.edit_symbols.action" }
+        static var addToListAction: LocalizedStringKey { "watchlists.add_to_list.action" }
+        static var moveToTopAction: LocalizedStringKey { "watchlists.move_to_top.action" }
+        static var deleteListAction: LocalizedStringKey { "watchlists.delete_list.action" }
+        static var selectAll: LocalizedStringKey { "watchlists.select_all" }
+        static var deselectAll: LocalizedStringKey { "watchlists.deselect_all" }
+        static var editDone: LocalizedStringKey { "watchlists.edit.done" }
+        static var fromPositionsTitle: LocalizedStringKey { "watchlists.from_positions.title" }
+
+        static func sessionEnds(session: String, time: String, locale: Locale) -> String {
+            L10n.format("watchlists.session.ends_format", locale: locale, session, time)
+        }
+
+        static func sessionOpens(session: String, time: String, locale: Locale) -> String {
+            L10n.format("watchlists.session.opens_format", locale: locale, session, time)
+        }
+
+        static func removeSelected(_ count: Int, locale: Locale) -> String {
+            L10n.format("watchlists.remove_selected_format", locale: locale, count)
+        }
+
+        static func removeSelectedConfirm(_ count: Int, name: String, locale: Locale) -> String {
+            L10n.format("watchlists.remove_selected.confirm_format", locale: locale, count, name)
+        }
+
+        static func addSymbolNamed(_ symbol: String, locale: Locale) -> String {
+            L10n.format("watchlists.add_symbol_named_format", locale: locale, symbol)
+        }
+
+        static func addToListsTitle(symbol: String, locale: Locale) -> String {
+            L10n.format("watchlists.add_to_lists.title_format", locale: locale, symbol)
+        }
+
+        static func symbolsAddedToast(name: String, locale: Locale) -> String {
+            L10n.format("watchlists.symbols_added_format", locale: locale, name)
+        }
 
         static func assetCount(_ count: Int, locale: Locale) -> String {
             L10n.format("watchlists.asset_count_format", locale: locale, count)

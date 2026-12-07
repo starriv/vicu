@@ -17,21 +17,25 @@ protocol WatchlistsServicing: Sendable {
 }
 
 /// Routes `.direct` watchlists to Alpaca's remote Watchlist API and `.vicuManaged` watchlists
-/// to account-scoped local persistence (`AppConfigurationStoring`) until server watchlist sync lands.
+/// to `vicu-server` `TradingService` Watchlists RPCs (falling back to account-scoped local
+/// persistence if the connected server build does not implement those RPCs yet).
 struct WatchlistsService: WatchlistsServicing {
     private static let localMutationLock = NSLock()
 
     private let alpaca: any AlpacaServicing
     private let markets: any MarketsServicing
+    private let vicuTrading: (any VicuTradingServicing)?
     private let configurationStore: any AppConfigurationStoring
 
     init(
         alpaca: any AlpacaServicing,
         markets: any MarketsServicing,
+        vicuTrading: (any VicuTradingServicing)? = nil,
         configurationStore: any AppConfigurationStoring
     ) {
         self.alpaca = alpaca
         self.markets = markets
+        self.vicuTrading = vicuTrading
         self.configurationStore = configurationStore
     }
 
@@ -40,7 +44,15 @@ struct WatchlistsService: WatchlistsServicing {
         case .direct(let credentials):
             return try await alpaca.fetchWatchlists(credentials: credentials)
         case .vicuManaged:
-            return loadLocalWatchlists(context: context)
+            return try await withManagedRemoteFallback(
+                context: context,
+                remote: { trading, target in
+                    try await trading.listWatchlists(target: target, includeAssets: true)
+                },
+                localFallback: {
+                    loadLocalWatchlists(context: context)
+                }
+            )
         }
     }
 
@@ -49,11 +61,19 @@ struct WatchlistsService: WatchlistsServicing {
         case .direct(let credentials):
             return try await alpaca.fetchWatchlist(id: id, credentials: credentials)
         case .vicuManaged:
-            let existing = loadLocalWatchlists(context: context)
-            guard let found = existing.first(where: { $0.id == id }) else {
-                throw APIClientError.requestFailed(statusCode: 404, message: "Watchlist not found.")
-            }
-            return found
+            return try await withManagedRemoteFallback(
+                context: context,
+                remote: { trading, target in
+                    try await trading.getWatchlist(target: target, watchlistID: id)
+                },
+                localFallback: {
+                    let existing = loadLocalWatchlists(context: context)
+                    guard let found = existing.first(where: { $0.id == id }) else {
+                        throw APIClientError.requestFailed(statusCode: 404, message: "Watchlist not found.")
+                    }
+                    return found
+                }
+            )
         }
     }
 
@@ -66,20 +86,29 @@ struct WatchlistsService: WatchlistsServicing {
         case .direct(let credentials):
             return try await alpaca.createWatchlist(name: name, symbols: symbols, credentials: credentials)
         case .vicuManaged(_, _, let accountID):
-            let nowText = VicuProtoJSON.formatTimestamp(Date())
+            let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
             let normalized = Self.normalizedSymbols(symbols)
-            let created = AlpacaWatchlist(
-                id: UUID().uuidString.lowercased(),
-                accountID: accountID,
-                name: name.trimmingCharacters(in: .whitespacesAndNewlines),
-                assets: normalized.map(Self.placeholderAsset(for:)),
-                createdAt: nowText,
-                updatedAt: nowText
+            return try await withManagedRemoteFallback(
+                context: context,
+                remote: { trading, target in
+                    try await trading.createWatchlist(target: target, name: trimmedName, symbols: normalized)
+                },
+                localFallback: {
+                    let nowText = VicuProtoJSON.formatTimestamp(Date())
+                    let created = AlpacaWatchlist(
+                        id: UUID().uuidString.lowercased(),
+                        accountID: accountID,
+                        name: trimmedName,
+                        assets: normalized.map(Self.placeholderAsset(for:)),
+                        createdAt: nowText,
+                        updatedAt: nowText
+                    )
+                    mutateLocalWatchlists(context: context) { list in
+                        list.append(created)
+                    }
+                    return created
+                }
             )
-            mutateLocalWatchlists(context: context) { list in
-                list.append(created)
-            }
-            return created
         }
     }
 
@@ -93,33 +122,47 @@ struct WatchlistsService: WatchlistsServicing {
         case .direct(let credentials):
             return try await alpaca.updateWatchlist(id: id, name: name, symbols: symbols, credentials: credentials)
         case .vicuManaged(_, _, let accountID):
-            let nowText = VicuProtoJSON.formatTimestamp(Date())
+            let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
             let normalized = Self.normalizedSymbols(symbols)
-            var updatedItem: AlpacaWatchlist?
-            mutateLocalWatchlists(context: context) { list in
-                guard let idx = list.firstIndex(where: { $0.id == id }) else { return }
-                let existingAssetsBySymbol = Dictionary(
-                    (list[idx].assets ?? []).map { ($0.symbol.uppercased(), $0) },
-                    uniquingKeysWith: { first, _ in first }
-                )
-                let resolvedAssets = normalized.map { symbol in
-                    existingAssetsBySymbol[symbol] ?? Self.placeholderAsset(for: symbol)
+            return try await withManagedRemoteFallback(
+                context: context,
+                remote: { trading, target in
+                    try await trading.updateWatchlist(
+                        target: target,
+                        watchlistID: id,
+                        name: trimmedName,
+                        symbols: normalized
+                    )
+                },
+                localFallback: {
+                    let nowText = VicuProtoJSON.formatTimestamp(Date())
+                    var updatedItem: AlpacaWatchlist?
+                    mutateLocalWatchlists(context: context) { list in
+                        guard let idx = list.firstIndex(where: { $0.id == id }) else { return }
+                        let existingAssetsBySymbol = Dictionary(
+                            (list[idx].assets ?? []).map { ($0.symbol.uppercased(), $0) },
+                            uniquingKeysWith: { first, _ in first }
+                        )
+                        let resolvedAssets = normalized.map { symbol in
+                            existingAssetsBySymbol[symbol] ?? Self.placeholderAsset(for: symbol)
+                        }
+                        let next = AlpacaWatchlist(
+                            id: id,
+                            accountID: list[idx].accountID ?? accountID,
+                            name: trimmedName,
+                            assets: resolvedAssets,
+                            createdAt: list[idx].createdAt ?? nowText,
+                            updatedAt: nowText
+                        )
+                        list[idx] = next
+                        updatedItem = next
+                    }
+                    guard let updatedItem else {
+                        throw APIClientError.requestFailed(statusCode: 404, message: "Watchlist not found.")
+                    }
+                    return updatedItem
                 }
-                let next = AlpacaWatchlist(
-                    id: id,
-                    accountID: list[idx].accountID ?? accountID,
-                    name: name.trimmingCharacters(in: .whitespacesAndNewlines),
-                    assets: resolvedAssets,
-                    createdAt: list[idx].createdAt ?? nowText,
-                    updatedAt: nowText
-                )
-                list[idx] = next
-                updatedItem = next
-            }
-            guard let updatedItem else {
-                throw APIClientError.requestFailed(statusCode: 404, message: "Watchlist not found.")
-            }
-            return updatedItem
+            )
         }
     }
 
@@ -128,9 +171,17 @@ struct WatchlistsService: WatchlistsServicing {
         case .direct(let credentials):
             try await alpaca.deleteWatchlist(id: id, credentials: credentials)
         case .vicuManaged:
-            mutateLocalWatchlists(context: context) { list in
-                list.removeAll { $0.id == id }
-            }
+            try await withManagedRemoteFallback(
+                context: context,
+                remote: { trading, target in
+                    try await trading.deleteWatchlist(target: target, watchlistID: id)
+                },
+                localFallback: {
+                    mutateLocalWatchlists(context: context) { list in
+                        list.removeAll { $0.id == id }
+                    }
+                }
+            )
         }
     }
 
@@ -144,30 +195,38 @@ struct WatchlistsService: WatchlistsServicing {
             return try await alpaca.addSymbol(symbol, toWatchlist: id, credentials: credentials)
         case .vicuManaged:
             let normalizedSymbol = symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-            let fetchedAsset = try? await markets.fetchAsset(symbolOrAssetID: normalizedSymbol, context: context)
-            let nowText = VicuProtoJSON.formatTimestamp(Date())
-            var updatedItem: AlpacaWatchlist?
-            mutateLocalWatchlists(context: context) { list in
-                guard let idx = list.firstIndex(where: { $0.id == id }) else { return }
-                var assets = list[idx].assets ?? []
-                if !assets.contains(where: { $0.symbol.caseInsensitiveCompare(normalizedSymbol) == .orderedSame }) {
-                    assets.append(fetchedAsset ?? Self.placeholderAsset(for: normalizedSymbol))
+            return try await withManagedRemoteFallback(
+                context: context,
+                remote: { trading, target in
+                    try await trading.addWatchlistSymbol(target: target, watchlistID: id, symbol: normalizedSymbol)
+                },
+                localFallback: {
+                    let fetchedAsset = try? await markets.fetchAsset(symbolOrAssetID: normalizedSymbol, context: context)
+                    let nowText = VicuProtoJSON.formatTimestamp(Date())
+                    var updatedItem: AlpacaWatchlist?
+                    mutateLocalWatchlists(context: context) { list in
+                        guard let idx = list.firstIndex(where: { $0.id == id }) else { return }
+                        var assets = list[idx].assets ?? []
+                        if !assets.contains(where: { $0.symbol.caseInsensitiveCompare(normalizedSymbol) == .orderedSame }) {
+                            assets.append(fetchedAsset ?? Self.placeholderAsset(for: normalizedSymbol))
+                        }
+                        let next = AlpacaWatchlist(
+                            id: list[idx].id,
+                            accountID: list[idx].accountID,
+                            name: list[idx].name,
+                            assets: assets,
+                            createdAt: list[idx].createdAt ?? nowText,
+                            updatedAt: nowText
+                        )
+                        list[idx] = next
+                        updatedItem = next
+                    }
+                    guard let updatedItem else {
+                        throw APIClientError.requestFailed(statusCode: 404, message: "Watchlist not found.")
+                    }
+                    return updatedItem
                 }
-                let next = AlpacaWatchlist(
-                    id: list[idx].id,
-                    accountID: list[idx].accountID,
-                    name: list[idx].name,
-                    assets: assets,
-                    createdAt: list[idx].createdAt ?? nowText,
-                    updatedAt: nowText
-                )
-                list[idx] = next
-                updatedItem = next
-            }
-            guard let updatedItem else {
-                throw APIClientError.requestFailed(statusCode: 404, message: "Watchlist not found.")
-            }
-            return updatedItem
+            )
         }
     }
 
@@ -181,28 +240,58 @@ struct WatchlistsService: WatchlistsServicing {
             return try await alpaca.removeSymbol(symbol, fromWatchlist: id, credentials: credentials)
         case .vicuManaged:
             let normalizedSymbol = symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-            let nowText = VicuProtoJSON.formatTimestamp(Date())
-            var updatedItem: AlpacaWatchlist?
-            mutateLocalWatchlists(context: context) { list in
-                guard let idx = list.firstIndex(where: { $0.id == id }) else { return }
-                let assets = (list[idx].assets ?? []).filter {
-                    $0.symbol.caseInsensitiveCompare(normalizedSymbol) != .orderedSame
+            return try await withManagedRemoteFallback(
+                context: context,
+                remote: { trading, target in
+                    try await trading.removeWatchlistSymbol(target: target, watchlistID: id, symbol: normalizedSymbol)
+                },
+                localFallback: {
+                    let nowText = VicuProtoJSON.formatTimestamp(Date())
+                    var updatedItem: AlpacaWatchlist?
+                    mutateLocalWatchlists(context: context) { list in
+                        guard let idx = list.firstIndex(where: { $0.id == id }) else { return }
+                        let assets = (list[idx].assets ?? []).filter {
+                            $0.symbol.caseInsensitiveCompare(normalizedSymbol) != .orderedSame
+                        }
+                        let next = AlpacaWatchlist(
+                            id: list[idx].id,
+                            accountID: list[idx].accountID,
+                            name: list[idx].name,
+                            assets: assets,
+                            createdAt: list[idx].createdAt ?? nowText,
+                            updatedAt: nowText
+                        )
+                        list[idx] = next
+                        updatedItem = next
+                    }
+                    guard let updatedItem else {
+                        throw APIClientError.requestFailed(statusCode: 404, message: "Watchlist not found.")
+                    }
+                    return updatedItem
                 }
-                let next = AlpacaWatchlist(
-                    id: list[idx].id,
-                    accountID: list[idx].accountID,
-                    name: list[idx].name,
-                    assets: assets,
-                    createdAt: list[idx].createdAt ?? nowText,
-                    updatedAt: nowText
-                )
-                list[idx] = next
-                updatedItem = next
-            }
-            guard let updatedItem else {
-                throw APIClientError.requestFailed(statusCode: 404, message: "Watchlist not found.")
-            }
-            return updatedItem
+            )
+        }
+    }
+
+    private func withManagedRemoteFallback<Result>(
+        context: ActiveAccountContext,
+        remote: (any VicuTradingServicing, VicuAccountTargetDTO) async throws -> Result,
+        localFallback: () async throws -> Result
+    ) async throws -> Result {
+        guard case .vicuManaged(let provider, let identityID, _) = context.route,
+              let vicuTrading else {
+            return try await localFallback()
+        }
+
+        let target = VicuAccountTargetDTO(
+            provider: provider,
+            environment: context.environment,
+            identityID: identityID
+        )
+        do {
+            return try await remote(vicuTrading, target)
+        } catch let serverError as VicuServerError where serverError.isUnimplemented {
+            return try await localFallback()
         }
     }
 

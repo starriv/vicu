@@ -22,7 +22,7 @@ struct BrokerCapabilities: Sendable, Equatable {
 
     static let vicuManaged = BrokerCapabilities(
         supportsAccountActivities: false,
-        supportsRemoteWatchlists: false,
+        supportsRemoteWatchlists: true,
         supportsMarketNews: false,
         supportsBracketOrders: false
     )

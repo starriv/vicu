@@ -77,6 +77,30 @@ protocol VicuTradingServicing: Sendable {
         startDate: String?,
         endDate: String?
     ) async throws -> BrokerMarketSchedule
+    func listWatchlists(target: VicuAccountTargetDTO, includeAssets: Bool) async throws -> [AlpacaWatchlist]
+    func getWatchlist(target: VicuAccountTargetDTO, watchlistID: String) async throws -> AlpacaWatchlist
+    func createWatchlist(
+        target: VicuAccountTargetDTO,
+        name: String,
+        symbols: [String]
+    ) async throws -> AlpacaWatchlist
+    func updateWatchlist(
+        target: VicuAccountTargetDTO,
+        watchlistID: String,
+        name: String,
+        symbols: [String]
+    ) async throws -> AlpacaWatchlist
+    func deleteWatchlist(target: VicuAccountTargetDTO, watchlistID: String) async throws
+    func addWatchlistSymbol(
+        target: VicuAccountTargetDTO,
+        watchlistID: String,
+        symbol: String
+    ) async throws -> AlpacaWatchlist
+    func removeWatchlistSymbol(
+        target: VicuAccountTargetDTO,
+        watchlistID: String,
+        symbol: String
+    ) async throws -> AlpacaWatchlist
 }
 
 /// Client for all 11 RPCs of `vicu.app.v1.TradingService`.
@@ -282,6 +306,105 @@ struct VicuTradingClient: VicuTradingServicing {
         )
     }
 
+    func listWatchlists(target: VicuAccountTargetDTO, includeAssets: Bool) async throws -> [AlpacaWatchlist] {
+        let response: ListWatchlistsResponseDTO = try await sendTradingRPC(
+            path: APIPaths.VicuServer.Trading.listWatchlists,
+            body: ListWatchlistsRequestDTO(target: target, includeAssets: includeAssets),
+            target: target
+        )
+        return response.watchlists.map { $0.toAlpacaWatchlist() }
+    }
+
+    func getWatchlist(target: VicuAccountTargetDTO, watchlistID: String) async throws -> AlpacaWatchlist {
+        let response: WatchlistEnvelopeResponseDTO = try await sendTradingRPC(
+            path: APIPaths.VicuServer.Trading.getWatchlist,
+            body: WatchlistIDRequestDTO(target: target, watchlistId: watchlistID),
+            target: target
+        )
+        guard let watchlist = response.watchlist else {
+            throw APIClientError.invalidResponse
+        }
+        return watchlist.toAlpacaWatchlist()
+    }
+
+    func createWatchlist(
+        target: VicuAccountTargetDTO,
+        name: String,
+        symbols: [String]
+    ) async throws -> AlpacaWatchlist {
+        let response: WatchlistEnvelopeResponseDTO = try await sendTradingRPC(
+            path: APIPaths.VicuServer.Trading.createWatchlist,
+            body: CreateWatchlistRequestDTO(target: target, name: name, symbols: symbols),
+            target: target
+        )
+        guard let watchlist = response.watchlist else {
+            throw APIClientError.invalidResponse
+        }
+        return watchlist.toAlpacaWatchlist()
+    }
+
+    func updateWatchlist(
+        target: VicuAccountTargetDTO,
+        watchlistID: String,
+        name: String,
+        symbols: [String]
+    ) async throws -> AlpacaWatchlist {
+        let response: WatchlistEnvelopeResponseDTO = try await sendTradingRPC(
+            path: APIPaths.VicuServer.Trading.updateWatchlist,
+            body: UpdateWatchlistRequestDTO(
+                target: target,
+                watchlistId: watchlistID,
+                name: name,
+                symbols: symbols
+            ),
+            target: target
+        )
+        guard let watchlist = response.watchlist else {
+            throw APIClientError.invalidResponse
+        }
+        return watchlist.toAlpacaWatchlist()
+    }
+
+    func deleteWatchlist(target: VicuAccountTargetDTO, watchlistID: String) async throws {
+        let _: EmptyAPIResponse = try await sendTradingRPC(
+            path: APIPaths.VicuServer.Trading.deleteWatchlist,
+            body: WatchlistIDRequestDTO(target: target, watchlistId: watchlistID),
+            target: target
+        )
+    }
+
+    func addWatchlistSymbol(
+        target: VicuAccountTargetDTO,
+        watchlistID: String,
+        symbol: String
+    ) async throws -> AlpacaWatchlist {
+        let response: WatchlistEnvelopeResponseDTO = try await sendTradingRPC(
+            path: APIPaths.VicuServer.Trading.addWatchlistSymbol,
+            body: WatchlistSymbolRequestDTO(target: target, watchlistId: watchlistID, symbol: symbol),
+            target: target
+        )
+        guard let watchlist = response.watchlist else {
+            throw APIClientError.invalidResponse
+        }
+        return watchlist.toAlpacaWatchlist()
+    }
+
+    func removeWatchlistSymbol(
+        target: VicuAccountTargetDTO,
+        watchlistID: String,
+        symbol: String
+    ) async throws -> AlpacaWatchlist {
+        let response: WatchlistEnvelopeResponseDTO = try await sendTradingRPC(
+            path: APIPaths.VicuServer.Trading.removeWatchlistSymbol,
+            body: WatchlistSymbolRequestDTO(target: target, watchlistId: watchlistID, symbol: symbol),
+            target: target
+        )
+        guard let watchlist = response.watchlist else {
+            throw APIClientError.invalidResponse
+        }
+        return watchlist.toAlpacaWatchlist()
+    }
+
     // MARK: - Error Mapping (`BROKER_OAUTH_*` vs `BROKER_REJECTED`)
 
     private func sendTradingRPC<Request: Encodable & Sendable, Response: Decodable & Sendable>(
@@ -413,6 +536,35 @@ private struct GetMarketScheduleRequestDTO: Encodable, Sendable {
     let target: VicuAccountTargetDTO
     let startDate: String?
     let endDate: String?
+}
+
+private struct ListWatchlistsRequestDTO: Encodable, Sendable {
+    let target: VicuAccountTargetDTO
+    let includeAssets: Bool
+}
+
+private struct WatchlistIDRequestDTO: Encodable, Sendable {
+    let target: VicuAccountTargetDTO
+    let watchlistId: String
+}
+
+private struct CreateWatchlistRequestDTO: Encodable, Sendable {
+    let target: VicuAccountTargetDTO
+    let name: String
+    let symbols: [String]
+}
+
+private struct UpdateWatchlistRequestDTO: Encodable, Sendable {
+    let target: VicuAccountTargetDTO
+    let watchlistId: String
+    let name: String
+    let symbols: [String]
+}
+
+private struct WatchlistSymbolRequestDTO: Encodable, Sendable {
+    let target: VicuAccountTargetDTO
+    let watchlistId: String
+    let symbol: String
 }
 
 /// Encodes `PlaceOrderRequest` strictly respecting Protobuf `oneof size` (never emitting both `qty` and `notional`).
@@ -1279,6 +1431,62 @@ struct VicuMarketCalendarDayDTO: Decodable, Sendable {
             postStart: postStart,
             postEnd: postEnd,
             settlementDate: settlementDate
+        )
+    }
+}
+
+private struct ListWatchlistsResponseDTO: Decodable, Sendable {
+    let watchlists: [VicuWatchlistDTO]
+
+    enum CodingKeys: String, CodingKey {
+        case watchlists
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        watchlists = try c.decodeIfPresent([VicuWatchlistDTO].self, forKey: .watchlists) ?? []
+    }
+}
+
+private struct WatchlistEnvelopeResponseDTO: Decodable, Sendable {
+    let watchlist: VicuWatchlistDTO?
+}
+
+struct VicuWatchlistDTO: Decodable, Sendable {
+    let id: String
+    let accountId: String?
+    let name: String
+    let assets: [VicuAssetDTO]
+    let createdAt: String?
+    let updatedAt: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case accountId
+        case name
+        case assets
+        case createdAt
+        case updatedAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+        accountId = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .accountId))
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        assets = try c.decodeIfPresent([VicuAssetDTO].self, forKey: .assets) ?? []
+        createdAt = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .createdAt))
+        updatedAt = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .updatedAt))
+    }
+
+    func toAlpacaWatchlist() -> AlpacaWatchlist {
+        AlpacaWatchlist(
+            id: id,
+            accountID: accountId,
+            name: name,
+            assets: assets.map { $0.toAlpacaAsset() },
+            createdAt: createdAt,
+            updatedAt: updatedAt
         )
     }
 }

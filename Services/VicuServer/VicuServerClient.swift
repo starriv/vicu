@@ -22,6 +22,13 @@ enum VicuServerError: LocalizedError, Equatable, Sendable {
         return VicuTradingErrorReason(rawValue: reason)
     }
 
+    var isUnimplemented: Bool {
+        guard case .connectError(let statusCode, let code, _, _, _) = self else {
+            return false
+        }
+        return code == "unimplemented" || statusCode == 404 || statusCode == 501
+    }
+
     var errorDescription: String? {
         switch self {
         case .unauthenticatedSession:

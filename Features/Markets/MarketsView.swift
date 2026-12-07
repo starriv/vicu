@@ -8,8 +8,27 @@ enum MarketsRoute: Hashable {
     case theme(ThemeNavigationDestination)
 }
 
+/// The two views of the Markets tab, switched from the segmented control in the navigation bar.
+enum MarketsSegment: String, CaseIterable, Identifiable {
+    case discover
+    case watchlist
+
+    var id: String { rawValue }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .discover:
+            L10n.Markets.segmentDiscover
+        case .watchlist:
+            L10n.Markets.segmentWatchlist
+        }
+    }
+}
+
 struct MarketsView: View {
     @Binding var navigationPath: [MarketsRoute]
+    @AppStorage("markets.segment") private var segment: MarketsSegment = .discover
+    @State private var isEditingWatchlist = false
     @Environment(AppModel.self) private var app
     @Environment(AppToastCenter.self) private var toastCenter
     @State private var isLoading = false
@@ -91,22 +110,31 @@ struct MarketsView: View {
         )
     }
 
+    private var showsWatchlist: Bool {
+        app.hasCredentials && segment == .watchlist
+    }
+
     var body: some View {
-        BasicLayout(L10n.Markets.title, style: .scroll(spacing: 16)) {
-            if !app.hasCredentials {
-                AppEmptyStateView(
-                    title: L10n.PortfolioEmpty.connectAlpaca,
-                    message: L10n.PortfolioEmpty.connectDescription,
-                    systemImage: AppIcon.More.alpaca,
-                    style: .page
+        Group {
+            if showsWatchlist {
+                WatchlistsView(
+                    store: app.watchlistsStore,
+                    isEditingBinding: $isEditingWatchlist,
+                    isVisible: navigationPath.isEmpty,
+                    openAsset: { symbol in navigationPath.append(.asset(symbol: symbol)) },
+                    openSearch: { navigationPath.append(.search) }
                 )
             } else {
-                MarketSearchEntryButton {
-                    navigationPath.append(.search)
-                }
-                marketDiscoveryContent
+                discoverLayout
             }
         }
+        .onChange(of: showsWatchlist) { _, visible in
+            if !visible, isEditingWatchlist {
+                isEditingWatchlist = false
+            }
+        }
+        .navigationTitle(L10n.Markets.title)
+        .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(for: MarketsRoute.self) { route in
             switch route {
             case .search:
@@ -150,38 +178,49 @@ struct MarketsView: View {
             .presentationDragIndicator(.visible)
         }
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    copilotLaunch = MarketCopilotLaunchRequest(initialPrompt: nil)
-                } label: {
-                    Image(systemName: AppIcon.Intelligence.copilot)
-                }
-                .accessibilityLabel(L10n.Markets.copilotTitle)
-            }
-
-            if #available(iOS 26.0, *) {
-                ToolbarSpacer(.fixed, placement: .topBarTrailing)
-            }
-
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    NavigationLink {
-                        WatchlistsView()
-                    } label: {
-                        Label(L10n.Watchlists.title, systemImage: AppIcon.Market.watchlists)
-                    }
-
-                    Button {
-                        Task {
-                            await refreshAll(forceRefresh: true)
+            if app.hasCredentials, !(showsWatchlist && isEditingWatchlist) {
+                ToolbarItem(placement: .principal) {
+                    Picker(selection: $segment) {
+                        ForEach(MarketsSegment.allCases) { segment in
+                            Text(segment.title).tag(segment)
                         }
                     } label: {
-                        Label(L10n.Common.refresh, systemImage: "arrow.clockwise")
+                        Text(L10n.Markets.segmentTitle)
                     }
-                } label: {
-                    Image(systemName: AppIcon.Market.more)
+                    .pickerStyle(.segmented)
+                    .frame(width: 200)
+                    .sensoryFeedback(.selection, trigger: segment)
                 }
-                .accessibilityLabel(L10n.Watchlists.actionsTitle)
+            }
+
+            if !showsWatchlist {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        copilotLaunch = MarketCopilotLaunchRequest(initialPrompt: nil)
+                    } label: {
+                        Image(systemName: AppIcon.Intelligence.copilot)
+                    }
+                    .accessibilityLabel(L10n.Markets.copilotTitle)
+                }
+
+                if #available(iOS 26.0, *) {
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                }
+
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button {
+                            Task {
+                                await refreshAll(forceRefresh: true)
+                            }
+                        } label: {
+                            Label(L10n.Common.refresh, systemImage: "arrow.clockwise")
+                        }
+                    } label: {
+                        Image(systemName: AppIcon.Market.more)
+                    }
+                    .accessibilityLabel(L10n.Markets.title)
+                }
             }
         }
         .task(id: marketContextID) {
@@ -202,9 +241,6 @@ struct MarketsView: View {
         .task(id: themesPollingID) {
             await pollInvestmentThemesWhileVisible()
         }
-        .refreshable {
-            await refreshAll(forceRefresh: true)
-        }
         .onChange(of: app.favoriteMarketSymbolsError) { _, message in
             showErrorMessage(message)
         }
@@ -217,6 +253,27 @@ struct MarketsView: View {
             if oldPath.contains(.search), !newPath.contains(.search) {
                 searchStore.clearActiveSearch()
             }
+        }
+    }
+
+    private var discoverLayout: some View {
+        BasicLayout(L10n.Markets.title, titleDisplayMode: .inline, style: .scroll(spacing: 16)) {
+            if !app.hasCredentials {
+                AppEmptyStateView(
+                    title: L10n.PortfolioEmpty.connectAlpaca,
+                    message: L10n.PortfolioEmpty.connectDescription,
+                    systemImage: AppIcon.More.alpaca,
+                    style: .page
+                )
+            } else {
+                MarketSearchEntryButton {
+                    navigationPath.append(.search)
+                }
+                marketDiscoveryContent
+            }
+        }
+        .refreshable {
+            await refreshAll(forceRefresh: true)
         }
     }
 

@@ -670,6 +670,7 @@ extension AppModel {
             favoriteMutationGeneration += 1
             favoritesWatchlist = updatedWatchlist
             updateFavoriteMarketSymbols(from: updatedWatchlist)
+            watchlistsStore.applyExternalUpsert(updatedWatchlist)
             favoriteMarketSymbolsUpdatedAt = Date()
             favoriteMarketSymbolsError = nil
             lastError = nil

@@ -5,12 +5,19 @@ struct WatchlistsLoadingView: View {
         VStack(spacing: 0) {
             WatchlistTabsSkeleton()
 
-            ScrollView(.vertical, showsIndicators: false) {
-                WatchlistAssetListSkeleton(rowCount: 6)
-                    .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
-                    .padding(.top, 12)
-                    .padding(.bottom, AppTheme.Spacing.pageBottom)
+            WatchlistSummaryHeaderSkeleton()
+                .padding(.horizontal, AppTheme.Spacing.pageHorizontal + 4)
+
+            List {
+                Section {
+                    ForEach(0..<6, id: \.self) { index in
+                        WatchlistAssetRowSkeleton(index: index)
+                    }
+                }
             }
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .contentMargins(.top, 4, for: .scrollContent)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .redacted(reason: .placeholder)
@@ -22,16 +29,16 @@ struct WatchlistsLoadingView: View {
 private struct WatchlistTabsSkeleton: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 ForEach(0..<4, id: \.self) { index in
                     WatchlistTabSkeleton(index: index)
                 }
             }
             .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
-            .padding(.top, 8)
-            .padding(.bottom, 4)
         }
         .scrollClipDisabled()
+        .frame(minHeight: 44)
+        .padding(.top, 2)
     }
 }
 
@@ -39,48 +46,34 @@ private struct WatchlistTabSkeleton: View {
     let index: Int
 
     var body: some View {
-        HStack(spacing: index == 0 ? 7 : 0) {
+        HStack(spacing: 6) {
             if index == 0 {
                 Image(systemName: "heart.fill")
-                    .font(.subheadline.weight(.semibold))
+                    .font(.caption.weight(.semibold))
                     .foregroundStyle(Color(.tertiaryLabel))
             }
 
-            VStack(alignment: .leading, spacing: 5) {
-                WatchlistsSkeletonBlock(width: titleWidth, height: 14, fill: Color(.secondarySystemFill), cornerRadius: 5)
-                WatchlistsSkeletonBlock(width: countWidth, height: 10, fill: Color(.tertiarySystemFill), cornerRadius: 4)
-            }
+            WatchlistsSkeletonBlock(width: titleWidth, height: 14, fill: Color(.secondarySystemFill), cornerRadius: 5)
         }
         .padding(.horizontal, 14)
-        .frame(height: 46)
+        .frame(height: 34)
         .background(AppTheme.ColorToken.groupedSurface, in: Capsule())
     }
 
     private var titleWidth: CGFloat {
-        [74, 68, 86, 62][index % 4]
-    }
-
-    private var countWidth: CGFloat {
-        [52, 44, 58, 40][index % 4]
+        [68, 56, 78, 52][index % 4]
     }
 }
 
-private struct WatchlistAssetListSkeleton: View {
-    let rowCount: Int
-
+private struct WatchlistSummaryHeaderSkeleton: View {
     var body: some View {
-        VStack(spacing: 0) {
-            ForEach(0..<rowCount, id: \.self) { index in
-                WatchlistAssetRowSkeleton(index: index)
+        HStack(spacing: 12) {
+            WatchlistsSkeletonBlock(width: 96, height: 12, fill: Color(.tertiarySystemFill), cornerRadius: 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
-                if index < rowCount - 1 {
-                    Divider()
-                        .padding(.leading, 52)
-                }
-            }
+            WatchlistsSkeletonBlock(width: 64, height: 12, fill: Color(.secondarySystemFill), cornerRadius: 4)
         }
-        .padding(.horizontal, 16)
-        .background(AppTheme.ColorToken.groupedSurface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .frame(minHeight: 44)
     }
 }
 
@@ -88,35 +81,31 @@ private struct WatchlistAssetRowSkeleton: View {
     let index: Int
 
     var body: some View {
-        HStack(spacing: 14) {
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
+        HStack(spacing: 12) {
+            Circle()
                 .fill(Color(.tertiarySystemFill))
-                .frame(width: 38, height: 38)
+                .frame(width: 36, height: 36)
 
-            VStack(alignment: .leading, spacing: 8) {
-                WatchlistsSkeletonBlock(width: symbolWidth, height: 18, fill: Color(.secondarySystemFill), cornerRadius: 5)
-                WatchlistsSkeletonBlock(width: nameWidth, height: 13, fill: Color(.tertiarySystemFill), cornerRadius: 4)
+            VStack(alignment: .leading, spacing: 5) {
+                WatchlistsSkeletonBlock(width: symbolWidth, height: 15, fill: Color(.secondarySystemFill), cornerRadius: 5)
+                WatchlistsSkeletonBlock(width: nameWidth, height: 11, fill: Color(.tertiarySystemFill), cornerRadius: 4)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            WatchlistsSkeletonBlock(width: exchangeWidth, height: 14, fill: Color(.secondarySystemFill), cornerRadius: 5)
-
-            WatchlistsSkeletonBlock(width: 8, height: 14, fill: Color(.tertiarySystemFill), cornerRadius: 4)
+            VStack(alignment: .trailing, spacing: 5) {
+                WatchlistsSkeletonBlock(width: 58, height: 15, fill: Color(.secondarySystemFill), cornerRadius: 5)
+                WatchlistsSkeletonBlock(width: 48, height: 11, fill: Color(.tertiarySystemFill), cornerRadius: 4)
+            }
         }
-        .frame(minHeight: 62)
-        .padding(.vertical, 8)
+        .frame(minHeight: 52)
     }
 
     private var symbolWidth: CGFloat {
-        [52, 46, 58, 44, 64, 50][index % 6]
+        [50, 44, 56, 42, 62, 48][index % 6]
     }
 
     private var nameWidth: CGFloat {
-        [174, 218, 156, 194, 132, 204][index % 6]
-    }
-
-    private var exchangeWidth: CGFloat {
-        [62, 54, 68, 58, 50, 64][index % 6]
+        [136, 172, 118, 152, 108, 160][index % 6]
     }
 }
 
@@ -142,20 +131,10 @@ private struct WatchlistsSkeletonBlock: View {
 }
 
 #Preview("Watchlists Skeleton") {
-    VStack(spacing: 0) {
-        AppScreenHeader(background: AppTheme.ColorToken.pageBackground) {
-            AppGlassIconButton(systemImage: "chevron.left", accessibilityLabel: "Back") {}
-        } center: {
-            Text("自选列表")
-                .font(.headline.weight(.semibold))
-        } trailing: {
-            Image(systemName: AppIcon.Market.more)
-                .font(.system(size: 18, weight: .bold))
-                .frame(width: 44, height: 44)
-                .modifier(AppGlassCircleModifier())
-        }
-
+    NavigationStack {
         WatchlistsLoadingView()
+            .background(AppTheme.ColorToken.pageBackground)
+            .navigationTitle("自选列表")
+            .navigationBarTitleDisplayMode(.inline)
     }
-    .background(AppTheme.ColorToken.pageBackground)
 }

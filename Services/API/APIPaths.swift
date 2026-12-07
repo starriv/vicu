@@ -152,6 +152,13 @@ enum APIPaths {
             static let cancelOrder = "vicu.app.v1.TradingService/CancelOrder"
             static let getAsset = "vicu.app.v1.TradingService/GetAsset"
             static let getMarketSchedule = "vicu.app.v1.TradingService/GetMarketSchedule"
+            static let listWatchlists = "vicu.app.v1.TradingService/ListWatchlists"
+            static let getWatchlist = "vicu.app.v1.TradingService/GetWatchlist"
+            static let createWatchlist = "vicu.app.v1.TradingService/CreateWatchlist"
+            static let updateWatchlist = "vicu.app.v1.TradingService/UpdateWatchlist"
+            static let deleteWatchlist = "vicu.app.v1.TradingService/DeleteWatchlist"
+            static let addWatchlistSymbol = "vicu.app.v1.TradingService/AddWatchlistSymbol"
+            static let removeWatchlistSymbol = "vicu.app.v1.TradingService/RemoveWatchlistSymbol"
         }
 
         enum Market {
@@ -174,6 +181,7 @@ enum APIPaths {
 
         enum Companies {
             static let searchCompanies = "vicu.app.v1.CompanyService/SearchCompanies"
+            static let batchGetCompanyBriefs = "vicu.app.v1.CompanyService/BatchGetCompanyBriefs"
         }
 
         enum MarketIntelligence {

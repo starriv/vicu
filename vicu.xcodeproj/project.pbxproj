@@ -34,6 +34,7 @@
 		0C0F90000000000000000101 /* vicuTests/PortfolioIntelligenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C0F90000000000000000201 /* PortfolioIntelligenceTests.swift */; };
 		0D100000000000000000010B /* vicuTests/InvestmentThemesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D100000000000000000020B /* InvestmentThemesTests.swift */; };
 		0C0FA1000000000000000101 /* vicuTests/MarketSearchEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C0FA1000000000000000201 /* MarketSearchEngineTests.swift */; };
+		0C0FA1999900000000000101 /* vicuTests/WatchlistsStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C0FA1999900000000000201 /* WatchlistsStoreTests.swift */; };
 		0C0FA10000000000000001B1 /* vicuTests/MarketSearchServerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C0FA10000000000000002B1 /* MarketSearchServerTests.swift */; };
 		0C0FB1000000000000000101 /* vicuTests/AssetDetailStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C0FB1000000000000000201 /* AssetDetailStoreTests.swift */; };
 		0A0FB0000000000000000101 /* Features/AssetDetail/Store/AssetDetailRealtimeBatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0FB0000000000000000201 /* Features/AssetDetail/Store/AssetDetailRealtimeBatch.swift */; };
@@ -328,6 +329,7 @@
 		0C0F90000000000000000201 /* PortfolioIntelligenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = vicuTests/PortfolioIntelligenceTests.swift; sourceTree = "<group>"; };
 		0D100000000000000000020B /* InvestmentThemesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = vicuTests/InvestmentThemesTests.swift; sourceTree = "<group>"; };
 		0C0FA1000000000000000201 /* MarketSearchEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = vicuTests/MarketSearchEngineTests.swift; sourceTree = "<group>"; };
+		0C0FA1999900000000000201 /* WatchlistsStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = vicuTests/WatchlistsStoreTests.swift; sourceTree = "<group>"; };
 		0C0FA10000000000000002B1 /* MarketSearchServerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = vicuTests/MarketSearchServerTests.swift; sourceTree = "<group>"; };
 		0C0FB1000000000000000201 /* AssetDetailStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = vicuTests/AssetDetailStoreTests.swift; sourceTree = "<group>"; };
 		0A0FB0000000000000000201 /* Features/AssetDetail/Store/AssetDetailRealtimeBatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/AssetDetail/Store/AssetDetailRealtimeBatch.swift; sourceTree = "<group>"; };
@@ -645,6 +647,7 @@
 				0C0F90000000000000000201 /* PortfolioIntelligenceTests.swift */,
 				0D100000000000000000020B /* InvestmentThemesTests.swift */,
 				0C0FA1000000000000000201 /* MarketSearchEngineTests.swift */,
+				0C0FA1999900000000000201 /* WatchlistsStoreTests.swift */,
 				0C0FA10000000000000002B1 /* MarketSearchServerTests.swift */,
 				0C0FB1000000000000000201 /* AssetDetailStoreTests.swift */,
 				0A0000000000000000000260 /* Features/Home/AccountView.swift */,
@@ -1298,6 +1301,7 @@
 				0C0F90000000000000000101 /* vicuTests/PortfolioIntelligenceTests.swift in Sources */,
 				0D100000000000000000010B /* vicuTests/InvestmentThemesTests.swift in Sources */,
 				0C0FA1000000000000000101 /* vicuTests/MarketSearchEngineTests.swift in Sources */,
+				0C0FA1999900000000000101 /* vicuTests/WatchlistsStoreTests.swift in Sources */,
 				0C0FA10000000000000001B1 /* vicuTests/MarketSearchServerTests.swift in Sources */,
 				0C0FB1000000000000000101 /* vicuTests/AssetDetailStoreTests.swift in Sources */,
 				0B5A0000000000000000000E /* vicuTests/LiveActivityTests.swift in Sources */,

@@ -102,6 +102,7 @@ final class AppModel: AssetDetailServicing {
             cachedMarketOverviewAt = nil
             favoriteMarketQuotesBySymbol = [:]
             favoriteMarketSymbolsUpdatedAt = nil
+            watchlistsStore.resetQuotes()
             pageCacheRevision += 1
         }
     }
@@ -131,6 +132,7 @@ final class AppModel: AssetDetailServicing {
     var hasLoadedFavoriteMarketSymbols = false
     var favoriteMarketSymbolsError: String?
     var portfolio = PortfolioState()
+    let watchlistsStore = WatchlistsStore()
     var lastError: String?
     var credentialMessage: String?
 

@@ -542,7 +542,7 @@ struct VicuMarketClient: VicuMarketServicing {
         quote: VicuStockQuoteDTO?
     ) -> MarketIndexQuote {
         let price = quote?.resolvedDisplayPrice
-        let prev = quote?.prevClose
+        let prev = quote?.resolvedPreviousClose
         let change: Double? = if let price, let prev, prev > 0 {
             price - prev
         } else {
@@ -571,7 +571,7 @@ struct VicuMarketClient: VicuMarketServicing {
         quote: VicuStockQuoteDTO?
     ) -> MarketActiveSymbol {
         let price = quote?.resolvedDisplayPrice
-        let prev = quote?.prevClose
+        let prev = quote?.resolvedPreviousClose
         let change: Double? = if let price, let prev, prev > 0 {
             price - prev
         } else {
@@ -669,6 +669,25 @@ private struct GetQuotesResponseDTO: Decodable, Sendable {
     }
 }
 
+struct VicuExtendedHoursQuoteDTO: Decodable, Sendable {
+    let lastDone: Double?
+    let prevClose: Double?
+    let timestamp: String?
+
+    enum CodingKeys: String, CodingKey {
+        case lastDone
+        case prevClose
+        case timestamp
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        lastDone = c.decodeProtoDoubleIfPresent(forKey: .lastDone)
+        prevClose = c.decodeProtoDoubleIfPresent(forKey: .prevClose)
+        timestamp = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .timestamp))
+    }
+}
+
 struct VicuStockQuoteDTO: Decodable, Sendable {
     let symbol: String
     let lastDone: Double?
@@ -680,7 +699,11 @@ struct VicuStockQuoteDTO: Decodable, Sendable {
     let timestamp: String?
     let changePercent: Double?
     let effectivePrice: Double?
+    let effectivePrevClose: Double?
     let effectiveTimestamp: String?
+    let preMarket: VicuExtendedHoursQuoteDTO?
+    let postMarket: VicuExtendedHoursQuoteDTO?
+    let overnight: VicuExtendedHoursQuoteDTO?
 
     enum CodingKeys: String, CodingKey {
         case symbol
@@ -693,7 +716,11 @@ struct VicuStockQuoteDTO: Decodable, Sendable {
         case timestamp
         case changePercent
         case effectivePrice
+        case effectivePrevClose
         case effectiveTimestamp
+        case preMarket
+        case postMarket
+        case overnight
     }
 
     init(from decoder: Decoder) throws {
@@ -708,7 +735,11 @@ struct VicuStockQuoteDTO: Decodable, Sendable {
         timestamp = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .timestamp))
         changePercent = c.decodeProtoDoubleIfPresent(forKey: .changePercent)
         effectivePrice = c.decodeProtoDoubleIfPresent(forKey: .effectivePrice)
+        effectivePrevClose = c.decodeProtoDoubleIfPresent(forKey: .effectivePrevClose)
         effectiveTimestamp = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .effectiveTimestamp))
+        preMarket = try c.decodeIfPresent(VicuExtendedHoursQuoteDTO.self, forKey: .preMarket)
+        postMarket = try c.decodeIfPresent(VicuExtendedHoursQuoteDTO.self, forKey: .postMarket)
+        overnight = try c.decodeIfPresent(VicuExtendedHoursQuoteDTO.self, forKey: .overnight)
     }
 
     var resolvedDisplayPrice: Double? {
@@ -719,6 +750,46 @@ struct VicuStockQuoteDTO: Decodable, Sendable {
             return lastDone
         }
         return prevClose
+    }
+
+    /// Previous close paired with `resolvedDisplayPrice`, preferring the server's
+    /// `effectivePrevClose` and falling back to session-aware inference on older servers.
+    var resolvedPreviousClose: Double? {
+        if let effectivePrevClose, effectivePrevClose > 0 {
+            return effectivePrevClose
+        }
+
+        var reference = prevClose
+        var latestDate = AlpacaDateParser.date(timestamp) ?? .distantPast
+
+        if let preMarket, let price = preMarket.lastDone, price > 0,
+           let extDate = AlpacaDateParser.date(preMarket.timestamp), extDate > latestDate {
+            latestDate = extDate
+            if let extPrev = preMarket.prevClose, extPrev > 0 {
+                reference = extPrev
+            } else if let lastDone, lastDone > 0 {
+                reference = lastDone
+            }
+        }
+
+        if let postMarket, let price = postMarket.lastDone, price > 0,
+           let extDate = AlpacaDateParser.date(postMarket.timestamp), extDate > latestDate {
+            latestDate = extDate
+            if (reference ?? 0) <= 0, let extPrev = postMarket.prevClose, extPrev > 0 {
+                reference = extPrev
+            }
+        }
+
+        if let overnight, let price = overnight.lastDone, price > 0,
+           let extDate = AlpacaDateParser.date(overnight.timestamp), extDate > latestDate {
+            if let extPrev = overnight.prevClose, extPrev > 0 {
+                reference = extPrev
+            } else if let lastDone, lastDone > 0 {
+                reference = lastDone
+            }
+        }
+
+        return reference
     }
 
     func toAlpacaStockSnapshot(latestQuote: AlpacaStockQuote? = nil) -> AlpacaStockSnapshot {

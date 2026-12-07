@@ -37,10 +37,13 @@ extension AppModel {
             pageCacheScopeID = newScope
         }
 
-        if previousRoute != resolution.context?.route, previousRoute != nil {
-            resetMarketSearchCaches()
-            resetMarketOverviewCache()
-            resetFavoriteMarketSymbols()
+        if previousRoute != resolution.context?.route {
+            watchlistsStore.reset()
+            if previousRoute != nil {
+                resetMarketSearchCaches()
+                resetMarketOverviewCache()
+                resetFavoriteMarketSymbols()
+            }
         }
     }
 

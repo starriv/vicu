@@ -232,22 +232,92 @@ struct AssetDetailShareToolbarButton: View {
 
 /// Isolates observation of `app.isFavoriteMarketSymbol` inside the native toolbar
 /// so toggling favorites never invalidates `AssetDetailView` or its chart.
+/// A tap toggles Favorites; press and hold to add the symbol to any watchlist.
 struct AssetDetailFavoriteToolbarButton: View {
     @Environment(AppModel.self) private var app
+    @Environment(AppToastCenter.self) private var toastCenter
+    @Environment(\.locale) private var locale
     let symbol: String
+
+    @State private var pendingWatchlistIDs = Set<String>()
+
+    private var normalizedSymbol: String {
+        WatchlistSymbolParser.symbol(from: symbol)
+    }
 
     var body: some View {
         let isFavorite = app.isFavoriteMarketSymbol(symbol)
+        let watchlists = app.watchlistsStore.watchlists
 
-        Button {
-            Task { await app.toggleFavoriteMarketSymbol(symbol) }
+        Menu {
+            if watchlists.isEmpty {
+                Button {
+                    Task { await app.toggleFavoriteMarketSymbol(symbol) }
+                } label: {
+                    Label(
+                        isFavorite ? L10n.Watchlists.removeSymbolAction : L10n.Markets.favorites,
+                        systemImage: isFavorite ? "heart.slash" : "heart"
+                    )
+                }
+            } else {
+                Section(L10n.Watchlists.addToListsTitle(symbol: normalizedSymbol, locale: locale)) {
+                    ForEach(watchlists) { watchlist in
+                        let contains = watchlist.symbols.contains { WatchlistSymbolParser.symbol(from: $0) == normalizedSymbol }
+                        Button {
+                            Task { await toggle(watchlist, contains: contains) }
+                        } label: {
+                            if contains {
+                                Label {
+                                    Text(verbatim: watchlist.name)
+                                } icon: {
+                                    Image(systemName: "checkmark")
+                                }
+                            } else {
+                                Text(verbatim: watchlist.name)
+                            }
+                        }
+                        .disabled(pendingWatchlistIDs.contains(watchlist.id))
+                    }
+                }
+            }
         } label: {
             Image(systemName: isFavorite ? "heart.fill" : "heart")
                 .foregroundStyle(isFavorite ? AppTheme.ColorToken.brandText : .primary)
+        } primaryAction: {
+            Task { await app.toggleFavoriteMarketSymbol(symbol) }
         }
         .sensoryFeedback(.selection, trigger: isFavorite)
         .accessibilityLabel(L10n.Markets.favorites)
         .accessibilityAddTraits(isFavorite ? .isSelected : [])
+        .task(id: app.pageCacheScopeID ?? "none") {
+            guard app.hasCredentials,
+                  !app.watchlistsStore.hasLoadedOnce,
+                  !app.watchlistsStore.isLoading else {
+                return
+            }
+            await app.watchlistsStore.load(app: app)
+        }
+    }
+
+    private func toggle(_ watchlist: AlpacaWatchlist, contains: Bool) async {
+        pendingWatchlistIDs.insert(watchlist.id)
+        defer { pendingWatchlistIDs.remove(watchlist.id) }
+
+        do {
+            _ = contains
+                ? try await app.watchlistsStore.removeSymbol(normalizedSymbol, from: watchlist, app: app)
+                : try await app.watchlistsStore.addSymbol(normalizedSymbol, to: watchlist, app: app)
+            toastCenter.show(
+                contains
+                    ? L10n.Watchlists.symbolRemovedToast(symbol: normalizedSymbol, locale: locale)
+                    : L10n.Watchlists.symbolsAddedToast(name: watchlist.name, locale: locale),
+                systemImage: contains ? "minus.circle.fill" : "plus.circle.fill"
+            )
+        } catch where error.isRequestCancellation {
+            return
+        } catch {
+            toastCenter.showError(error, locale: locale)
+        }
     }
 }
 

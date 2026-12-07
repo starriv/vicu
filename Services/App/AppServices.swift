@@ -125,6 +125,7 @@ struct AppServices: Sendable {
         self.watchlists = watchlists ?? WatchlistsService(
             alpaca: alpaca,
             markets: resolvedMarkets,
+            vicuTrading: resolvedVicuTrading,
             configurationStore: configurationStore
         )
         self.trade = trade ?? TradeService(
