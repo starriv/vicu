@@ -172,6 +172,10 @@ enum APIPaths {
             static let getTheme = "vicu.app.v1.ThemeService/GetTheme"
         }
 
+        enum Companies {
+            static let searchCompanies = "vicu.app.v1.CompanyService/SearchCompanies"
+        }
+
         enum MarketIntelligence {
             static let getMarketPulse = "vicu.app.v1.MarketIntelligenceService/GetMarketPulse"
             static let getThemeBrief = "vicu.app.v1.MarketIntelligenceService/GetThemeBrief"

@@ -67,7 +67,7 @@ struct MarketSearchResultsSkeleton: View {
         }
         .background(
             AppTheme.ColorToken.groupedSurface,
-            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+            in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
         )
         .redacted(reason: .placeholder)
         .allowsHitTesting(false)

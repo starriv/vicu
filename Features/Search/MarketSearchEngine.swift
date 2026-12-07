@@ -216,15 +216,16 @@ struct MarketSearchIndex: Sendable {
             return []
         }
 
-        let queryUpper = trimmed.uppercased()
+        let queryTickerUpper = Self.normalizedTickerQuery(trimmed)
         let queryLower = trimmed.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-        let queryUpperUTF8 = Array(queryUpper.utf8)
+        let queryUpperUTF8 = Array(queryTickerUpper.utf8)
         let queryLowerUTF8 = Array(queryLower.utf8)
-        let queryByteCount = queryUpperUTF8.count
+        let querySymbolByteCount = queryUpperUTF8.count
+        let queryNameByteCount = queryLowerUTF8.count
         let hasContextSets = !ownedSymbols.isEmpty || !favoriteSymbols.isEmpty
 
         // Fast path for single-character queries: only inspect symbols starting with that byte.
-        if queryUpper.count == 1, let firstByte = queryUpperUTF8.first {
+        if queryTickerUpper.count == 1 && queryLowerUTF8.count == 1, let firstByte = queryUpperUTF8.first {
             let bucketIndices = symbolBuckets[firstByte] ?? []
             var top: [(entryIndex: Int, score: Int, symbolLength: Int)] = []
             top.reserveCapacity(limit + 1)
@@ -262,7 +263,8 @@ struct MarketSearchIndex: Sendable {
                     entry: entry,
                     queryUpperUTF8: queryUpperUTF8,
                     queryLowerUTF8: queryLowerUTF8,
-                    queryByteCount: queryByteCount
+                    querySymbolByteCount: querySymbolByteCount,
+                    queryNameByteCount: queryNameByteCount
                 ) else {
                     continue
                 }
@@ -283,7 +285,8 @@ struct MarketSearchIndex: Sendable {
                 entry: entry,
                 queryUpperUTF8: queryUpperUTF8,
                 queryLowerUTF8: queryLowerUTF8,
-                queryByteCount: queryByteCount
+                querySymbolByteCount: querySymbolByteCount,
+                queryNameByteCount: queryNameByteCount
             ) else {
                 continue
             }
@@ -302,14 +305,15 @@ struct MarketSearchIndex: Sendable {
         entry: Entry,
         queryUpperUTF8: [UInt8],
         queryLowerUTF8: [UInt8],
-        queryByteCount: Int
+        querySymbolByteCount: Int,
+        queryNameByteCount: Int
     ) -> Int? {
         let sym = entry.symbolUTF8
-        if sym.count == queryByteCount && sym == queryUpperUTF8 {
+        if sym.count == querySymbolByteCount && sym == queryUpperUTF8 {
             return 0
         }
         if Self.utf8HasPrefix(sym, prefix: queryUpperUTF8) {
-            return 100 + entry.rankPenalty + min(sym.count - queryByteCount, 12)
+            return 100 + entry.rankPenalty + min(sym.count - querySymbolByteCount, 12)
         }
 
         let name = entry.nameUTF8
@@ -317,20 +321,20 @@ struct MarketSearchIndex: Sendable {
             if Self.utf8HasPrefix(name, prefix: queryLowerUTF8) {
                 return 200 + entry.rankPenalty
             }
-            if let matchPos = Self.utf8FirstIndex(of: queryLowerUTF8, in: name) {
-                if matchPos == 0 || name[matchPos - 1] == 0x20 /* ASCII space */ {
-                    return 260 + entry.rankPenalty
-                }
-                // Check if symbol contains query (higher priority than mid-word name match)
-                if Self.utf8FirstIndex(of: queryUpperUTF8, in: sym) != nil {
-                    return 340 + entry.rankPenalty
-                }
-                return 420 + entry.rankPenalty
+            if Self.utf8FirstWordStart(of: queryLowerUTF8, in: name) != nil {
+                return 260 + entry.rankPenalty
             }
         }
 
-        if Self.utf8FirstIndex(of: queryUpperUTF8, in: sym) != nil {
+        // Infix matches mirror the server: short queries hit too many unrelated names.
+        if querySymbolByteCount >= Self.minSymbolInfixLength,
+           Self.utf8FirstIndex(of: queryUpperUTF8, in: sym) != nil {
             return 340 + entry.rankPenalty
+        }
+        if queryNameByteCount >= Self.minNameInfixLength,
+           !name.isEmpty,
+           Self.utf8FirstIndex(of: queryLowerUTF8, in: name) != nil {
+            return 420 + entry.rankPenalty
         }
         return nil
     }
@@ -379,6 +383,33 @@ struct MarketSearchIndex: Sendable {
             }
         }
         return true
+    }
+
+    static let minSymbolInfixLength = 2
+    static let minNameInfixLength = 3
+
+    /// First position where `needle` starts a word of `haystack` (start of text or after a space).
+    @inline(__always)
+    private static func utf8FirstWordStart(of needle: [UInt8], in haystack: [UInt8]) -> Int? {
+        let needleCount = needle.count
+        let hayCount = haystack.count
+        guard needleCount > 0, hayCount >= needleCount else { return nil }
+
+        let lastStart = hayCount - needleCount
+        var i = 0
+        while i <= lastStart {
+            if i == 0 || haystack[i - 1] == 0x20 /* ASCII space */ {
+                var j = 0
+                while j < needleCount && haystack[i + j] == needle[j] {
+                    j += 1
+                }
+                if j == needleCount {
+                    return i
+                }
+            }
+            i += 1
+        }
+        return nil
     }
 
     @inline(__always)
@@ -463,13 +494,23 @@ struct MarketSearchIndex: Sendable {
         return penalty
     }
 
+    static func normalizedTickerQuery(_ raw: String) -> String {
+        raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            .uppercased()
+            .replacingOccurrences(of: "-", with: ".")
+            .replacingOccurrences(of: "/", with: ".")
+    }
+
     static func looksLikeTicker(_ query: String) -> Bool {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        guard (1...8).contains(trimmed.count) else {
+        guard (1...12).contains(trimmed.count), let first = trimmed.first else {
+            return false
+        }
+        guard first.isASCII && (first.isLetter || first.isNumber) else {
             return false
         }
         return trimmed.allSatisfy { char in
-            char.isASCII && (char.isLetter || char.isNumber || char == "." || char == "-")
+            char.isASCII && (char.isLetter || char.isNumber || char == "." || char == "-" || char == "/")
         }
     }
 }

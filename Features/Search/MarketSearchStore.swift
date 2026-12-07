@@ -5,6 +5,9 @@ struct MarketSearchRowModel: Identifiable, Equatable, Sendable {
     let symbol: String
     let assetClass: String?
     let companyName: String?
+    /// Simplified and Traditional Chinese names; only server search results carry them.
+    let nameZh: String?
+    let nameHk: String?
     let exchange: String?
     let isETF: Bool
     let isFractionable: Bool
@@ -34,6 +37,8 @@ struct MarketSearchRowModel: Identifiable, Equatable, Sendable {
             symbol: record.symbol,
             assetClass: record.assetClass,
             companyName: record.displayName,
+            nameZh: nil,
+            nameHk: nil,
             exchange: record.exchange,
             isETF: record.isETF,
             isFractionable: record.fractionable,
@@ -47,11 +52,51 @@ struct MarketSearchRowModel: Identifiable, Equatable, Sendable {
         )
     }
 
+    nonisolated static func make(
+        from hit: CompanySearchHit,
+        queryUpper: String,
+        owned: Set<String>,
+        quote: MarketActiveSymbol?
+    ) -> MarketSearchRowModel {
+        let price = quote?.price
+        let percentChange = quote?.percentChange
+        return MarketSearchRowModel(
+            symbol: hit.symbol,
+            assetClass: "us_equity",
+            companyName: hit.nameEn,
+            nameZh: hit.nameZh,
+            nameHk: hit.nameHk,
+            exchange: hit.exchange,
+            isETF: hit.isETF,
+            isFractionable: hit.isFractionable,
+            isHeld: owned.contains(hit.symbol),
+            isExactMatch: hit.symbol == queryUpper,
+            price: price,
+            percentChange: percentChange,
+            priceText: price.map { AppFormatter.money($0) },
+            percentChangeText: percentChange.map { AppFormatter.signedPercent($0) },
+            isPositive: quote?.isPositive ?? true
+        )
+    }
+
+    /// The company name to show under the symbol: Chinese for Chinese locales when the
+    /// server supplied one, English otherwise.
+    nonisolated func displayName(locale: Locale) -> String? {
+        guard locale.language.languageCode?.identifier == "zh" else {
+            return companyName
+        }
+        let prefersTraditional = locale.language.script?.identifier == "Hant"
+        let chinese = prefersTraditional ? (nameHk ?? nameZh) : (nameZh ?? nameHk)
+        return chinese ?? companyName
+    }
+
     nonisolated func updatingQuote(_ quote: MarketActiveSymbol) -> MarketSearchRowModel {
         MarketSearchRowModel(
             symbol: symbol,
             assetClass: assetClass,
             companyName: companyName,
+            nameZh: nameZh,
+            nameHk: nameHk,
             exchange: exchange,
             isETF: isETF,
             isFractionable: isFractionable,
@@ -82,11 +127,20 @@ final class MarketSearchStore {
     var hasLoadedPopularOnce = false
     var isCatalogSyncing = false
     var isSearching = false
+    /// True while the server search for the active query is still in flight.
+    var isAwaitingServerResults = false
+    /// The server search for the active query failed for a reason worth retrying (not a
+    /// missing session). Only shown when the local index found nothing either.
+    var didServerSearchFail = false
     var lastCatalogErrorMessage: String?
-    var defaultSearchSymbol = AppModel.searchPlaceholderFallbackSymbol
 
     var shouldShowPopularSkeleton: Bool {
         popularSymbols.isEmpty && (isLoadingPopular || !hasLoadedPopularOnce)
+    }
+
+    /// Results are still on their way from the local index or the server and nothing is shown yet.
+    var shouldShowResultsSkeleton: Bool {
+        results.isEmpty && (isSearching || isAwaitingServerResults)
     }
 
     var shouldShowTrendingSection: Bool {
@@ -97,6 +151,11 @@ final class MarketSearchStore {
     @ObservationIgnored private var searchTask: Task<Void, Never>?
     @ObservationIgnored private var quoteEnrichmentTask: Task<Void, Never>?
     @ObservationIgnored private var directLookupTask: Task<Void, Never>?
+    @ObservationIgnored private var serverSearchTask: Task<Void, Never>?
+    /// The search generation whose results came from the server; local results for it are ignored.
+    @ObservationIgnored private var serverAppliedGeneration: Int?
+    /// Server search is skipped until this date after the server said it cannot serve this session.
+    @ObservationIgnored private var serverSearchUnavailableUntil: Date?
     @ObservationIgnored private var popularTask: Task<Void, Never>?
     @ObservationIgnored private var activeSearchGeneration = 0
     @ObservationIgnored private var lastContextID: String?
@@ -114,7 +173,6 @@ final class MarketSearchStore {
         syncRecentSymbols(app: app)
         if let cachedPopular = app.cachedPopularMarketSymbols(sort: popularSort), !cachedPopular.isEmpty {
             popularSymbols = app.enrichPopularSymbolsWithCompanyNames(cachedPopular)
-            defaultSearchSymbol = AppModel.searchPlaceholderSymbol(from: popularSymbols)
             hasLoadedPopularOnce = true
         }
 
@@ -130,10 +188,13 @@ final class MarketSearchStore {
         quoteEnrichmentTask = nil
         directLookupTask?.cancel()
         directLookupTask = nil
+        serverSearchTask?.cancel()
+        serverSearchTask = nil
         popularTask?.cancel()
         popularTask = nil
         isLoadingPopular = false
         isSearching = false
+        isAwaitingServerResults = false
     }
 
     func resetForContextChange() {
@@ -145,10 +206,16 @@ final class MarketSearchStore {
         quoteEnrichmentTask = nil
         directLookupTask?.cancel()
         directLookupTask = nil
+        serverSearchTask?.cancel()
+        serverSearchTask = nil
         popularTask?.cancel()
         popularTask = nil
 
         activeSearchGeneration += 1
+        serverAppliedGeneration = nil
+        serverSearchUnavailableUntil = nil
+        activeQuery = ""
+        isAwaitingServerResults = false
         lastAppliedIndexTimestamp = nil
         scope = .all
         showsAllPopular = false
@@ -160,7 +227,51 @@ final class MarketSearchStore {
         isCatalogSyncing = false
         isSearching = false
         lastCatalogErrorMessage = nil
-        defaultSearchSymbol = AppModel.searchPlaceholderFallbackSymbol
+    }
+
+    func clearActiveSearch() {
+        searchTask?.cancel()
+        searchTask = nil
+        quoteEnrichmentTask?.cancel()
+        quoteEnrichmentTask = nil
+        directLookupTask?.cancel()
+        directLookupTask = nil
+        serverSearchTask?.cancel()
+        serverSearchTask = nil
+
+        activeSearchGeneration += 1
+        serverAppliedGeneration = nil
+        activeQuery = ""
+        results = []
+        scope = .all
+        isSearching = false
+        isAwaitingServerResults = false
+        didServerSearchFail = false
+    }
+
+    func resumePendingEnrichmentIfNeeded(query rawQuery: String, app: AppModel) {
+        let query = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty, app.hasCredentials else { return }
+
+        if activeQuery != query || results.isEmpty {
+            updateQuery(query, app: app, immediate: true)
+            return
+        }
+
+        let generation = activeSearchGeneration
+        if serverAppliedGeneration != generation, serverSearchTask == nil {
+            scheduleServerSearch(query: query, app: app, generation: generation, immediate: true)
+        }
+
+        let topRows = Array(results.prefix(8))
+        if quoteEnrichmentTask == nil, topRows.contains(where: { !$0.hasQuote }) {
+            scheduleQuoteEnrichment(
+                symbols: topRows.map(\.symbol),
+                app: app,
+                generation: generation,
+                immediate: true
+            )
+        }
     }
 
     func syncRecentSymbols(app: AppModel) {
@@ -173,6 +284,7 @@ final class MarketSearchStore {
     func refresh(app: AppModel) async {
         guard app.hasCredentials else { return }
 
+        serverSearchUnavailableUntil = nil
         syncRecentSymbols(app: app)
         async let favoritesRefresh: Void = app.refreshFavoriteMarketSymbols(forceReload: true)
         async let popularRefresh: Void = refreshPopularSymbolsNow(app: app)
@@ -186,23 +298,38 @@ final class MarketSearchStore {
         }
     }
 
-    func updateQuery(_ rawQuery: String, app: AppModel, immediate: Bool = false) {
+    func updateQuery(_ rawQuery: String, app: AppModel, immediate: Bool = false, retry: Bool = false) {
         let normalized = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         activeQuery = normalized
 
         searchTask?.cancel()
+        searchTask = nil
         quoteEnrichmentTask?.cancel()
+        quoteEnrichmentTask = nil
         directLookupTask?.cancel()
+        directLookupTask = nil
+        serverSearchTask?.cancel()
+        serverSearchTask = nil
+        didServerSearchFail = false
+
+        if retry {
+            serverSearchUnavailableUntil = nil
+        }
 
         guard !normalized.isEmpty, app.hasCredentials else {
             activeSearchGeneration += 1
             results = []
             isSearching = false
+            isAwaitingServerResults = false
             return
         }
 
         activeSearchGeneration += 1
         let generation = activeSearchGeneration
+
+        // The local index answers at once for symbols and English names; the server search
+        // follows with Chinese names and market-cap ranking and replaces those results.
+        scheduleServerSearch(query: normalized, app: app, generation: generation, immediate: immediate)
 
         // Immediate fast-path if index is already in memory
         if let index = app.searchIndexSnapshot(), !index.isEmpty {
@@ -218,6 +345,7 @@ final class MarketSearchStore {
         }
 
         // Cold-start path: immediately surface matches from local known universe (positions, favorites, popular)
+        let queryUpper = MarketSearchIndex.normalizedTickerQuery(normalized)
         let fallbackRecords = app.localFallbackSearchRecords()
         if !fallbackRecords.isEmpty {
             let fallbackIndex = MarketSearchIndex(records: fallbackRecords)
@@ -231,7 +359,6 @@ final class MarketSearchStore {
                 favoriteSymbols: favorites,
                 limit: 12
             )
-            let queryUpper = normalized.uppercased()
             results = localMatches.map { record in
                 MarketSearchRowModel.make(
                     from: record,
@@ -248,25 +375,25 @@ final class MarketSearchStore {
         startCatalogWarmupIfNeeded(app: app)
 
         // Fire a fast direct single-ticker lookup if the user typed a ticker and we don't have an exact match yet
-        let normalizedUpper = normalized.uppercased()
-        if MarketSearchIndex.looksLikeTicker(normalizedUpper),
-           !results.contains(where: { $0.symbol == normalizedUpper }) {
+        if MarketSearchIndex.looksLikeTicker(normalized),
+           !results.contains(where: { $0.symbol == queryUpper }) {
             directLookupTask = Task { @MainActor [weak self] in
                 guard let self else { return }
                 if !immediate {
                     try? await Task.sleep(for: .milliseconds(160))
                 }
                 guard !Task.isCancelled, self.activeSearchGeneration == generation else { return }
-                if let directRecord = await app.fetchDirectSearchAsset(symbol: normalizedUpper) {
+                if let directRecord = await app.fetchDirectSearchAsset(symbol: queryUpper) {
                     guard !Task.isCancelled, self.activeSearchGeneration == generation else { return }
                     let owned = self.ownedSymbolSet(app: app)
                     let directRow = MarketSearchRowModel.make(
                         from: directRecord,
-                        queryUpper: normalizedUpper,
+                        queryUpper: queryUpper,
                         owned: owned,
                         quote: app.cachedSearchQuote(forSymbol: directRecord.symbol)
                     )
-                    if !self.results.contains(where: { $0.symbol == directRow.symbol }) {
+                    if self.serverAppliedGeneration != generation,
+                       !self.results.contains(where: { $0.symbol == directRow.symbol }) {
                         self.results.insert(directRow, at: 0)
                         self.isSearching = false
                         self.scheduleQuoteEnrichment(
@@ -309,7 +436,6 @@ final class MarketSearchStore {
 
         if !force, let cached = app.cachedPopularMarketSymbols(sort: sort), !cached.isEmpty {
             popularSymbols = app.enrichPopularSymbolsWithCompanyNames(cached)
-            defaultSearchSymbol = AppModel.searchPlaceholderSymbol(from: popularSymbols)
             hasLoadedPopularOnce = true
         }
 
@@ -325,7 +451,6 @@ final class MarketSearchStore {
                 let symbols = try await app.fetchSearchPopularMarketSymbols(limit: 12, sort: sort)
                 guard !Task.isCancelled, self.popularSort == sort else { return }
                 self.popularSymbols = app.enrichPopularSymbolsWithCompanyNames(symbols)
-                self.defaultSearchSymbol = AppModel.searchPlaceholderSymbol(from: self.popularSymbols)
                 self.hasLoadedPopularOnce = true
             } catch where error.isRequestCancellation {
                 return
@@ -383,7 +508,6 @@ final class MarketSearchStore {
             let symbols = try await app.fetchSearchPopularMarketSymbols(limit: 12, sort: sort)
             guard !Task.isCancelled, popularSort == sort else { return }
             popularSymbols = app.enrichPopularSymbolsWithCompanyNames(symbols)
-            defaultSearchSymbol = AppModel.searchPlaceholderSymbol(from: popularSymbols)
             hasLoadedPopularOnce = true
         } catch where error.isRequestCancellation {
             return
@@ -433,7 +557,7 @@ final class MarketSearchStore {
                 guard !Task.isCancelled else { return }
                 if app.searchIndexSnapshot() == nil {
                     self.isSearching = false
-                    if !self.activeQuery.isEmpty {
+                    if !self.activeQuery.isEmpty, self.serverAppliedGeneration != self.activeSearchGeneration {
                         self.lastCatalogErrorMessage = APIErrorDisplayMessage.message(
                             for: error,
                             locale: app.appLanguage.locale
@@ -458,7 +582,7 @@ final class MarketSearchStore {
             popularSymbols = app.enrichPopularSymbolsWithCompanyNames(popularSymbols)
         }
 
-        if !activeQuery.isEmpty {
+        if !activeQuery.isEmpty, serverAppliedGeneration != activeSearchGeneration {
             let generation = activeSearchGeneration
             executeIndexedSearch(
                 query: activeQuery,
@@ -482,7 +606,7 @@ final class MarketSearchStore {
         let owned = ownedSymbolSet(app: app)
         let favorites = favoriteSymbolSet(app: app)
         let quotesSnapshot = app.cachedSearchQuotesSnapshot()
-        let queryUpper = query.uppercased()
+        let queryUpper = MarketSearchIndex.normalizedTickerQuery(query)
 
         searchTask?.cancel()
         searchTask = Task { @MainActor [weak self] in
@@ -512,7 +636,10 @@ final class MarketSearchStore {
                 }
             }.value
 
-            guard !Task.isCancelled, self.activeSearchGeneration == generation else {
+            guard !Task.isCancelled,
+                  self.activeSearchGeneration == generation,
+                  self.serverAppliedGeneration != generation
+            else {
                 return
             }
 
@@ -533,6 +660,128 @@ final class MarketSearchStore {
         }
     }
 
+    private func scheduleServerSearch(
+        query: String,
+        app: AppModel,
+        generation: Int,
+        immediate: Bool
+    ) {
+        if let unavailableUntil = serverSearchUnavailableUntil, unavailableUntil > Date() {
+            isAwaitingServerResults = false
+            return
+        }
+
+        let owned = ownedSymbolSet(app: app)
+        let serverScope: CompanySearchScope
+        var restrictedSymbols: [String] = []
+        switch scope {
+        case .all:
+            serverScope = .all
+        case .etf:
+            serverScope = .etf
+        case .fractional:
+            serverScope = .fractionable
+        case .saved:
+            serverScope = .all
+            restrictedSymbols = VicuCompanyClient.sanitizeRestrictedSymbols(
+                Array(owned.union(favoriteSymbolSet(app: app)))
+            ).sorted()
+            guard !restrictedSymbols.isEmpty else {
+                isAwaitingServerResults = false
+                return
+            }
+        }
+
+        let service = app.services.vicuCompany
+        let localeIdentifier = app.appLanguage.locale.identifier
+        let queryUpper = MarketSearchIndex.normalizedTickerQuery(query)
+        isAwaitingServerResults = true
+
+        serverSearchTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            defer {
+                if self.activeSearchGeneration == generation {
+                    self.serverSearchTask = nil
+                }
+            }
+            if !immediate {
+                try? await Task.sleep(for: .milliseconds(Self.serverSearchDebounceMilliseconds))
+            }
+            guard !Task.isCancelled, self.activeSearchGeneration == generation else { return }
+
+            do {
+                let hits = try await service.searchCompanies(
+                    query: query,
+                    scope: serverScope,
+                    symbols: restrictedSymbols,
+                    limit: Self.serverSearchLimit,
+                    localeIdentifier: localeIdentifier
+                )
+                guard !Task.isCancelled, self.activeSearchGeneration == generation else { return }
+                self.isAwaitingServerResults = false
+
+                // An empty answer never wipes local matches (for example a ticker listed today).
+                guard !hits.isEmpty else {
+                    if query.unicodeScalars.contains(where: { !$0.isASCII }) {
+                        self.isSearching = false
+                    }
+                    return
+                }
+
+                let quotesSnapshot = app.cachedSearchQuotesSnapshot()
+                let rows = hits.map { hit in
+                    MarketSearchRowModel.make(
+                        from: hit,
+                        queryUpper: queryUpper,
+                        owned: owned,
+                        quote: quotesSnapshot[hit.symbol]
+                    )
+                }
+                self.serverAppliedGeneration = generation
+                self.searchTask?.cancel()
+                self.directLookupTask?.cancel()
+                if self.results != rows {
+                    self.results = rows
+                }
+                self.isSearching = false
+                self.scheduleQuoteEnrichment(
+                    symbols: Array(rows.prefix(8).map(\.symbol)),
+                    app: app,
+                    generation: generation,
+                    immediate: true
+                )
+            } catch where error.isRequestCancellation {
+                return
+            } catch {
+                guard !Task.isCancelled, self.activeSearchGeneration == generation else { return }
+                if Self.isServerSearchUnavailable(error) {
+                    self.serverSearchUnavailableUntil = Date().addingTimeInterval(Self.serverSearchRetryInterval)
+                } else {
+                    self.didServerSearchFail = true
+                }
+                self.isAwaitingServerResults = false
+            }
+        }
+    }
+
+    private static let serverSearchDebounceMilliseconds = 180
+    private static let serverSearchLimit = 20
+    private static let serverSearchRetryInterval: TimeInterval = 600
+
+    /// No Vicu session, or a server that does not know the RPC yet: retrying on every
+    /// keystroke would only add load, so local search carries on alone for a while.
+    nonisolated static func isServerSearchUnavailable(_ error: Error) -> Bool {
+        guard let serverError = error as? VicuServerError else {
+            return false
+        }
+        switch serverError {
+        case .unauthenticatedSession:
+            return true
+        case .connectError(let statusCode, let code, _, _, _):
+            return code == "unimplemented" || code == "unauthenticated" || statusCode == 404 || statusCode == 501
+        }
+    }
+
     private func scheduleQuoteEnrichment(
         symbols: [String],
         app: AppModel,
@@ -542,6 +791,11 @@ final class MarketSearchStore {
         quoteEnrichmentTask?.cancel()
         quoteEnrichmentTask = Task { @MainActor [weak self] in
             guard let self else { return }
+            defer {
+                if self.activeSearchGeneration == generation {
+                    self.quoteEnrichmentTask = nil
+                }
+            }
             if !immediate {
                 try? await Task.sleep(for: .milliseconds(220))
             }
@@ -573,7 +827,11 @@ final class MarketSearchStore {
     }
 
     private func ownedSymbolSet(app: AppModel) -> Set<String> {
-        Set(app.portfolio.positions.map { $0.symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() })
+        Set(
+            app.portfolio.positions
+                .filter { $0.assetCategory != .option }
+                .map { $0.symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() }
+        )
     }
 
     private func favoriteSymbolSet(app: AppModel) -> Set<String> {

@@ -26,6 +26,7 @@ private struct RootView: View {
     /// nil until the first sync so the restored tab never flashes the home icon.
     @State private var displayedSelectedTab: AppTab?
     @State private var ordersNavigationPath: [OrdersRoute] = []
+    @State private var marketsNavigationPath: [MarketsRoute] = []
 
     var body: some View {
         @Bindable var app = app
@@ -98,8 +99,8 @@ private struct RootView: View {
                 image: AppIcon.Tab.assetName(for: .markets, isSelected: iconTab == .markets),
                 value: AppTab.markets
             ) {
-                NavigationStack {
-                    MarketsView()
+                NavigationStack(path: $marketsNavigationPath) {
+                    MarketsView(navigationPath: $marketsNavigationPath)
                 }
                 .tint(.accentColor)
             }
@@ -161,6 +162,11 @@ private struct RootView: View {
         }
         .onChange(of: app.environment) { _, _ in
             ordersNavigationPath = []
+            marketsNavigationPath = []
+        }
+        .onChange(of: app.pageCacheScopeID) { _, _ in
+            ordersNavigationPath = []
+            marketsNavigationPath = []
         }
     }
 

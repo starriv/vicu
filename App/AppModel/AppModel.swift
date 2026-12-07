@@ -5,8 +5,6 @@ import RxSwift
 @MainActor
 @Observable
 final class AppModel: AssetDetailServicing {
-    nonisolated static let searchPlaceholderFallbackSymbol = "AAPL"
-
     var selectedTab: AppTab = .home
     var pendingOrdersListRequest: OrdersListRequest?
     var pendingOrderDetailRequest: OrderDetailNavigationRequest?

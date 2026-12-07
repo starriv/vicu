@@ -124,15 +124,6 @@ enum MarketMostActiveSort: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    var searchPopularSubtitle: LocalizedStringKey {
-        switch self {
-        case .volume:
-            L10n.Markets.searchPopularVolumeSubtitle
-        case .trades:
-            L10n.Markets.searchPopularTradesSubtitle
-        }
-    }
-
     var icon: String {
         switch self {
         case .volume:

@@ -1422,6 +1422,9 @@ enum L10n {
         static var syncingCatalog: LocalizedStringKey { "search.syncing_catalog" }
         static var resetScope: LocalizedStringKey { "search.reset_scope" }
         static var directOpenSubtitle: LocalizedStringKey { "search.direct_open.subtitle" }
+        static var prompt: LocalizedStringKey { "search.prompt" }
+        static var loadFailedTitle: LocalizedStringKey { "search.load_failed.title" }
+        static var loadFailedDescription: LocalizedStringKey { "search.load_failed.description" }
 
         static func directOpenTitle(symbol: String, locale: Locale = .current) -> String {
             L10n.format("search.direct_open.title_format", locale: locale, symbol)

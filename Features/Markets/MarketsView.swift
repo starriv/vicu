@@ -1,16 +1,21 @@
 import SwiftUI
 
+/// Screens of the Markets tab that are pushed by value onto the shared `NavigationStack`
+/// path so search results and market discovery cards share one navigation stack.
+enum MarketsRoute: Hashable {
+    case search
+    case asset(symbol: String)
+    case theme(ThemeNavigationDestination)
+}
+
 struct MarketsView: View {
+    @Binding var navigationPath: [MarketsRoute]
     @Environment(AppModel.self) private var app
     @Environment(AppToastCenter.self) private var toastCenter
     @State private var isLoading = false
     @State private var hasLoadError = false
     @State private var themeShelfSort: ThemeShelfSort = .gainers
-    @State private var searchText = ""
-    @State private var isSearchPresented = false
     @State private var searchStore = MarketSearchStore()
-    @State private var selectedSymbolDestination: MarketAssetDestination?
-    @State private var selectedThemeDestination: ThemeNavigationDestination?
     @State private var isThemesDirectoryPresented = false
     @State private var copilotLaunch: MarketCopilotLaunchRequest?
     @State private var isPulseDetailPresented = false
@@ -20,20 +25,8 @@ struct MarketsView: View {
         app.cachedMarketOverview
     }
 
-    private var normalizedSearchQuery: String {
-        searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private var isShowingSearchResults: Bool {
-        !normalizedSearchQuery.isEmpty
-    }
-
-    private var isSearchOverlayVisible: Bool {
-        app.hasCredentials && (isSearchPresented || isShowingSearchResults)
-    }
-
     private var marketContextID: String {
-        "\(app.pageCacheScopeID ?? "none")-\(app.environment.rawValue)-\(app.hasCredentials)"
+        "\(app.pageCacheScopeID ?? "none")-\(app.environment.rawValue)-\(app.hasCredentials)-\(app.activeAccountContext?.isVicuManaged ?? false)"
     }
 
     private var portfolioExposures: [PortfolioThemeExposure] {
@@ -98,25 +91,6 @@ struct MarketsView: View {
         )
     }
 
-    private var matchingSearchThemes: [InvestmentTheme] {
-        let query = normalizedSearchQuery.lowercased()
-        guard !query.isEmpty, !app.investmentThemes.isEmpty else {
-            return []
-        }
-        let intel = LocalMarketIntelligenceService()
-        return app.investmentThemes.filter { theme in
-            if theme.nameZh.lowercased().contains(query)
-                || theme.name.lowercased().contains(query)
-                || theme.descriptionZh.lowercased().contains(query)
-                || theme.description.lowercased().contains(query)
-                || theme.slug.lowercased().contains(query) {
-                return true
-            }
-            let symbols = intel.resolvedMemberSymbols(for: theme, detailsBySlug: app.themeDetailsBySlug)
-            return symbols.contains { $0.lowercased() == query }
-        }
-    }
-
     var body: some View {
         BasicLayout(L10n.Markets.title, style: .scroll(spacing: 16)) {
             if !app.hasCredentials {
@@ -127,58 +101,21 @@ struct MarketsView: View {
                     style: .page
                 )
             } else {
+                MarketSearchEntryButton {
+                    navigationPath.append(.search)
+                }
                 marketDiscoveryContent
             }
         }
-        .accessibilityHidden(isSearchOverlayVisible)
-        .overlay {
-            if isSearchOverlayVisible {
-                MarketSearchOverlayView(
-                    normalizedQuery: normalizedSearchQuery,
-                    isShowingResults: isShowingSearchResults,
-                    searchStore: searchStore,
-                    matchingThemes: matchingSearchThemes,
-                    favoriteSymbols: favoriteSymbolSet,
-                    ownedSymbols: ownedSymbolSet,
-                    onSelectScope: { searchStore.updateScope($0, app: app) },
-                    onOpenTheme: { theme in
-                        isSearchPresented = false
-                        selectedThemeDestination = ThemeNavigationDestination(theme: theme)
-                    },
-                    onOpenAsset: { symbol, recordRecent in
-                        openAssetDetail(symbol, recordRecent: recordRecent)
-                    },
-                    onRemoveRecent: { searchStore.removeRecentSymbol($0, app: app) },
-                    onClearRecents: { searchStore.clearRecentSymbols(app: app) },
-                    onChangePopularSort: { searchStore.updatePopularSort($0, app: app) },
-                    onExpandPopular: {
-                        withAnimation(.snappy(duration: 0.2)) {
-                            searchStore.showsAllPopular = true
-                        }
-                    },
-                    onToggleFavorite: toggleFavorite(_:)
-                )
+        .navigationDestination(for: MarketsRoute.self) { route in
+            switch route {
+            case .search:
+                MarketSearchView(store: searchStore, navigationPath: $navigationPath)
+            case .asset(let symbol):
+                AssetDetailView(symbol: symbol)
+            case .theme(let destination):
+                ThemeDetailView(theme: destination.theme)
             }
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .searchable(
-            text: $searchText,
-            isPresented: $isSearchPresented,
-            placement: .navigationBarDrawer(displayMode: .always),
-            prompt: Text(searchStore.defaultSearchSymbol)
-        )
-        .keyboardType(.asciiCapable)
-        .textInputAutocapitalization(.never)
-        .autocorrectionDisabled()
-        .submitLabel(.search)
-        .onSubmit(of: .search) {
-            handleSearchSubmit()
-        }
-        .navigationDestination(item: $selectedSymbolDestination) { destination in
-            AssetDetailView(symbol: destination.symbol)
-        }
-        .navigationDestination(item: $selectedThemeDestination) { destination in
-            ThemeDetailView(theme: destination.theme)
         }
         .navigationDestination(isPresented: $isThemesDirectoryPresented) {
             ThemesDirectoryView()
@@ -258,9 +195,6 @@ struct MarketsView: View {
             async let marketsLoad: Void = loadInitialOrRevalidate()
             async let searchLoad: Void = searchStore.handleContextAppearance(contextID: marketContextID, app: app)
             _ = await (marketsLoad, searchLoad)
-            if !normalizedSearchQuery.isEmpty {
-                searchStore.updateQuery(normalizedSearchQuery, app: app, immediate: true)
-            }
         }
         .task(id: app.cachedMarketOverviewAt) {
             await refreshMarketDataAtNextBoundary()
@@ -268,19 +202,8 @@ struct MarketsView: View {
         .task(id: themesPollingID) {
             await pollInvestmentThemesWhileVisible()
         }
-        .onDisappear {
-            searchStore.onDisappear()
-        }
         .refreshable {
             await refreshAll(forceRefresh: true)
-        }
-        .onChange(of: normalizedSearchQuery) { _, newValue in
-            searchStore.updateQuery(newValue, app: app, immediate: false)
-        }
-        .onChange(of: isSearchPresented) { _, presented in
-            if presented {
-                searchStore.syncRecentSymbols(app: app)
-            }
         }
         .onChange(of: app.favoriteMarketSymbolsError) { _, message in
             showErrorMessage(message)
@@ -288,6 +211,11 @@ struct MarketsView: View {
         .onChange(of: searchStore.lastCatalogErrorMessage) { _, _ in
             if let message = searchStore.consumeCatalogErrorMessage() {
                 toastCenter.showErrorMessage(message)
+            }
+        }
+        .onChange(of: navigationPath) { oldPath, newPath in
+            if oldPath.contains(.search), !newPath.contains(.search) {
+                searchStore.clearActiveSearch()
             }
         }
     }
@@ -336,7 +264,7 @@ struct MarketsView: View {
                 errorMessage: app.investmentThemesError,
                 sort: $themeShelfSort,
                 onSelectTheme: { theme in
-                    selectedThemeDestination = ThemeNavigationDestination(theme: theme)
+                    navigationPath.append(.theme(ThemeNavigationDestination(theme: theme)))
                 },
                 onOpenDirectory: {
                     isThemesDirectoryPresented = true
@@ -351,7 +279,7 @@ struct MarketsView: View {
             PortfolioThemeLensCard(
                 exposures: portfolioExposures,
                 onSelectTheme: { theme in
-                    selectedThemeDestination = ThemeNavigationDestination(theme: theme)
+                    navigationPath.append(.theme(ThemeNavigationDestination(theme: theme)))
                 }
             )
         } else if isLoading || !hasLoadError {
@@ -371,21 +299,13 @@ struct MarketsView: View {
         }
     }
 
-    private var favoriteSymbolSet: Set<String> {
-        Set(app.favoriteMarketSymbols.map { $0.uppercased() })
-    }
-
-    private var ownedSymbolSet: Set<String> {
-        Set(app.portfolio.positions.map { $0.symbol.uppercased() })
-    }
-
     private func openTheme(slug: String) {
         if let theme = app.investmentThemes.first(where: { $0.slug == slug }) {
-            selectedThemeDestination = ThemeNavigationDestination(theme: theme)
+            navigationPath.append(.theme(ThemeNavigationDestination(theme: theme)))
         } else {
-            selectedThemeDestination = ThemeNavigationDestination(
-                theme: InvestmentTheme(id: slug, slug: slug, name: slug)
-            )
+            navigationPath.append(.theme(
+                ThemeNavigationDestination(theme: InvestmentTheme(id: slug, slug: slug, name: slug))
+            ))
         }
     }
 
@@ -394,36 +314,9 @@ struct MarketsView: View {
         case .theme(let slug):
             openTheme(slug: slug)
         case .asset(let symbol):
-            openAssetDetail(symbol, recordRecent: false)
-        }
-    }
-
-    private func handleSearchSubmit() {
-        let trimmed = normalizedSearchQuery
-        guard !trimmed.isEmpty else { return }
-
-        let upper = trimmed.uppercased()
-        if let exact = searchStore.results.first(where: { $0.symbol == upper }) {
-            openAssetDetail(exact.symbol, recordRecent: true)
-            return
-        }
-        searchStore.updateQuery(trimmed, app: app, immediate: true)
-    }
-
-    private func openAssetDetail(_ symbol: String, recordRecent: Bool) {
-        let normalizedSymbol = symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        guard !normalizedSymbol.isEmpty else { return }
-
-        if recordRecent {
-            searchStore.recordRecentSelection(normalizedSymbol, app: app)
-        }
-        isSearchPresented = false
-        selectedSymbolDestination = MarketAssetDestination(symbol: normalizedSymbol)
-    }
-
-    private func toggleFavorite(_ symbol: String) {
-        Task {
-            await app.toggleFavoriteMarketSymbol(symbol)
+            let normalizedSymbol = symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+            guard !normalizedSymbol.isEmpty else { return }
+            navigationPath.append(.asset(symbol: normalizedSymbol))
         }
     }
 
@@ -566,130 +459,37 @@ private struct MarketCopilotLaunchRequest: Identifiable {
     let initialPrompt: String?
 }
 
-private struct ThemeNavigationDestination: Identifiable, Hashable {
+struct ThemeNavigationDestination: Identifiable, Hashable {
     let theme: InvestmentTheme
     var id: String { theme.slug }
 }
 
-private struct MarketSearchOverlayView: View {
-    let normalizedQuery: String
-    let isShowingResults: Bool
-    let searchStore: MarketSearchStore
-    let matchingThemes: [InvestmentTheme]
-    let favoriteSymbols: Set<String>
-    let ownedSymbols: Set<String>
-    let onSelectScope: (MarketSearchScope) -> Void
-    let onOpenTheme: (InvestmentTheme) -> Void
-    let onOpenAsset: (String, Bool) -> Void
-    let onRemoveRecent: (String) -> Void
-    let onClearRecents: () -> Void
-    let onChangePopularSort: (MarketMostActiveSort) -> Void
-    let onExpandPopular: () -> Void
-    let onToggleFavorite: (String) -> Void
-
-    @Environment(\.locale) private var locale
+/// Opens the dedicated search screen. It looks like a search field so the most used action
+/// on Markets stays as visible as one, but the field itself lives on that screen.
+private struct MarketSearchEntryButton: View {
+    let action: () -> Void
 
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 18) {
-                if isShowingResults {
-                    if !matchingThemes.isEmpty {
-                        matchingThemesCard
-                    }
-
-                    MarketSearchResultsView(
-                        query: normalizedQuery,
-                        store: searchStore,
-                        favoriteSymbols: favoriteSymbols,
-                        onSelectScope: onSelectScope,
-                        onOpenAsset: { onOpenAsset($0, true) },
-                        onToggleFavorite: onToggleFavorite
-                    )
-                } else {
-                    MarketSearchLandingView(
-                        store: searchStore,
-                        favoriteSymbols: favoriteSymbols,
-                        ownedSymbols: ownedSymbols,
-                        onSelectRecent: { onOpenAsset($0, true) },
-                        onRemoveRecent: onRemoveRecent,
-                        onClearRecents: onClearRecents,
-                        onChangePopularSort: onChangePopularSort,
-                        onExpandPopular: onExpandPopular,
-                        onSelectPopular: { onOpenAsset($0, false) },
-                        onToggleFavorite: onToggleFavorite
-                    )
-                }
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .font(.body.weight(.medium))
+                    .accessibilityHidden(true)
+                Text(L10n.Search.prompt)
+                    .font(.body)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
-            .padding(.top, AppTheme.Spacing.pageTop)
-            .padding(.bottom, AppTheme.Spacing.pageBottom)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .background(Color(.tertiarySystemFill), in: Capsule())
+            .contentShape(Capsule())
         }
-        .scrollDismissesKeyboard(.interactively)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(AppTheme.ColorToken.pageBackground.ignoresSafeArea())
+        .buttonStyle(.plain)
+        .accessibilityLabel(L10n.Markets.searchTitle)
+        .accessibilityAddTraits(.isSearchField)
     }
-
-    private var matchingThemesCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(L10n.Markets.themesTitle)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 4)
-
-            VStack(spacing: 0) {
-                let displayed = Array(matchingThemes.prefix(3))
-                ForEach(Array(displayed.enumerated()), id: \.element.id) { index, theme in
-                    Button {
-                        onOpenTheme(theme)
-                    } label: {
-                        HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(theme.localizedName(locale: locale))
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(.primary)
-                                    .lineLimit(1)
-
-                                Text(theme.localizedDescription(locale: locale))
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-
-                            if let quote = theme.quote {
-                                Text(AppFormatter.signedPercent(quote.changeFraction))
-                                    .font(.subheadline.weight(.semibold).monospacedDigit())
-                                    .foregroundStyle(quote.isPositive ? AppTheme.ColorToken.positive : AppTheme.ColorToken.negative)
-                            }
-
-                            Image(systemName: "chevron.right")
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 11)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-
-                    if index < displayed.count - 1 {
-                        Divider()
-                            .padding(.leading, 14)
-                    }
-                }
-            }
-            .background(
-                AppTheme.ColorToken.groupedSurface,
-                in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-            )
-        }
-    }
-}
-
-private struct MarketAssetDestination: Identifiable, Hashable {
-    let symbol: String
-    var id: String { symbol }
 }
 
 struct MarketStatusCard: View {
@@ -1083,8 +883,9 @@ private enum MarketDateFormatter {
 }
 
 #Preview {
-    NavigationStack {
-        MarketsView()
+    @Previewable @State var path: [MarketsRoute] = []
+    NavigationStack(path: $path) {
+        MarketsView(navigationPath: $path)
             .environment(AppModel())
             .environment(AppToastCenter())
     }

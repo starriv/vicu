@@ -1352,11 +1352,6 @@ extension AppModel {
         }
     }
 
-    nonisolated static func searchPlaceholderSymbol(from mostActiveSymbols: [MarketActiveSymbol]) -> String {
-        normalizedMarketSymbols(mostActiveSymbols.map(\.symbol)).randomElement()
-            ?? searchPlaceholderFallbackSymbol
-    }
-
     private func ensureFavoritesWatchlist(context: ActiveAccountContext, reload: Bool = false) async throws -> AlpacaWatchlist {
         if !reload, let favoritesWatchlist {
             return favoritesWatchlist

@@ -21,6 +21,8 @@ struct SearchRecentStrip: View {
                     Text(L10n.Common.clear)
                         .font(AppTypography.caption.weight(.medium))
                         .foregroundStyle(.secondary)
+                        .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
@@ -43,7 +45,8 @@ struct SearchRecentStrip: View {
                             .padding(.trailing, 11)
                             .frame(height: 34)
                             .background(AppTheme.ColorToken.groupedSurface, in: Capsule())
-                            .contentShape(Capsule())
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .contextMenu {
@@ -70,7 +73,6 @@ struct SearchTrendingSection: View {
     let canExpand: Bool
     let favoriteSymbols: Set<String>
     let ownedSymbols: Set<String>
-    var showsSectionHeader: Bool = false
     let onChangeSort: (MarketMostActiveSort) -> Void
     let onExpand: () -> Void
     let onSelect: (String) -> Void
@@ -79,15 +81,9 @@ struct SearchTrendingSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 8) {
-                if showsSectionHeader {
-                    Text(L10n.Markets.popular)
-                        .font(AppTypography.sectionHeader)
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text(sort.searchPopularSubtitle)
-                        .font(AppTypography.caption)
-                        .foregroundStyle(.secondary)
-                }
+                Text(L10n.Markets.popular)
+                    .font(AppTypography.sectionHeader)
+                    .foregroundStyle(.secondary)
 
                 Spacer()
 
@@ -125,11 +121,12 @@ struct SearchTrendingSection: View {
                                 Text(L10n.Search.showMoreTrending)
                                     .font(AppTypography.caption.weight(.semibold))
                                 Image(systemName: "chevron.down")
-                                    .font(.system(size: 10, weight: .semibold))
+                                    .font(.caption2.weight(.semibold))
+                                    .accessibilityHidden(true)
                             }
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 38)
+                            .frame(minHeight: 44)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -137,7 +134,7 @@ struct SearchTrendingSection: View {
                 }
                 .background(
                     AppTheme.ColorToken.groupedSurface,
-                    in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
                 )
             }
         }
@@ -166,13 +163,20 @@ private struct SearchSortPillSwitch: View {
                                     .fill(Color(.tertiarySystemGroupedBackground))
                             }
                         }
-                        .contentShape(Capsule())
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
-        .padding(2)
-        .background(AppTheme.ColorToken.groupedSurface, in: Capsule())
+        .background {
+            Capsule()
+                .fill(AppTheme.ColorToken.groupedSurface)
+                .frame(height: 30)
+                .padding(.horizontal, -2)
+        }
+        .sensoryFeedback(.selection, trigger: selection)
     }
 }
 
@@ -314,20 +318,23 @@ struct SearchScopeFilterStrip: View {
                     } label: {
                         Text(scope.localizedTitle)
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(isSelected ? AppTheme.ColorToken.brandForeground : .secondary)
+                            .foregroundStyle(isSelected ? AppTheme.ColorToken.actionPrimaryForeground : .secondary)
                             .padding(.horizontal, 11)
                             .frame(height: 30)
                             .background(
-                                isSelected ? AppTheme.ColorToken.brand : AppTheme.ColorToken.groupedSurface,
+                                isSelected ? AppTheme.ColorToken.actionPrimary : AppTheme.ColorToken.groupedSurface,
                                 in: Capsule()
                             )
-                            .contentShape(Capsule())
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
             }
         }
         .scrollClipDisabled()
+        .sensoryFeedback(.selection, trigger: selection)
     }
 }
 
@@ -350,12 +357,14 @@ extension MarketSearchScope {
 
 struct SearchResultRow: View, @MainActor Equatable {
     let row: MarketSearchRowModel
+    /// The company name in the user's language, resolved by the caller from the row.
+    let displayName: String?
     let isFavorite: Bool
     let onSelect: () -> Void
     let onToggleFavorite: () -> Void
 
     static func == (lhs: SearchResultRow, rhs: SearchResultRow) -> Bool {
-        lhs.row == rhs.row && lhs.isFavorite == rhs.isFavorite
+        lhs.row == rhs.row && lhs.displayName == rhs.displayName && lhs.isFavorite == rhs.isFavorite
     }
 
     var body: some View {
@@ -381,7 +390,7 @@ struct SearchResultRow: View, @MainActor Equatable {
 
                             if let exchange = row.exchange {
                                 Text(verbatim: exchange)
-                                    .font(.system(size: 10, weight: .semibold))
+                                    .font(.caption2.weight(.semibold))
                                     .foregroundStyle(.secondary)
                                     .padding(.horizontal, 5)
                                     .padding(.vertical, 1.5)
@@ -396,8 +405,8 @@ struct SearchResultRow: View, @MainActor Equatable {
                             }
                         }
 
-                        if let companyName = row.companyName {
-                            Text(verbatim: companyName)
+                        if let displayName {
+                            Text(verbatim: displayName)
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
@@ -439,6 +448,8 @@ struct SearchDirectJumpRow: View {
     let symbol: String
     let action: () -> Void
 
+    @Environment(\.locale) private var locale
+
     var body: some View {
         Button(action: action) {
             HStack(spacing: 11) {
@@ -446,9 +457,10 @@ struct SearchDirectJumpRow: View {
                     .font(.system(size: 24))
                     .foregroundStyle(AppTheme.ColorToken.brand)
                     .frame(width: 32, height: 32)
+                    .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.Search.directOpenTitle(symbol: symbol))
+                    Text(L10n.Search.directOpenTitle(symbol: symbol, locale: locale))
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
@@ -464,14 +476,15 @@ struct SearchDirectJumpRow: View {
                 Image(systemName: "chevron.right")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
             .background(
                 AppTheme.ColorToken.groupedSurface,
-                in: RoundedRectangle(cornerRadius: 16, style: .continuous)
+                in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
             )
-            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous))
         }
         .buttonStyle(.plain)
     }
@@ -485,7 +498,7 @@ struct SearchMicroTag: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 10, weight: .semibold))
+            .font(.caption2.weight(.semibold))
             .foregroundStyle(tint == AppTheme.ColorToken.brand ? AppTheme.ColorToken.brandForeground : tint)
             .padding(.horizontal, 5)
             .padding(.vertical, 1.5)
