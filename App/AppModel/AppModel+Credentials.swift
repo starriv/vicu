@@ -122,6 +122,7 @@ extension AppModel {
             services.vicuMarketStream.reset()
             verifiedDirectAccountIDs[newCredentials.environment] = nil
             setDirectCredentials(newCredentials)
+            restartActiveTopicSubscriptionsIfNeeded()
             isCredentialBootstrapComplete = true
             selectedTab = .home
             resetMarketOverviewCache()
@@ -254,6 +255,7 @@ extension AppModel {
             services.stockStream.reset(credentials: oldCredentials)
         }
         services.vicuMarketStream.reset()
+        stopAllTopicSubscriptions()
         stopAccountEventListeners()
         await liveActivities.stop()
         realtimeCoordinator.clearDeduplicationState()

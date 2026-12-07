@@ -2,8 +2,17 @@ import Foundation
 import OSLog
 import RxSwift
 
+/// Events of a server topic on the market WebSocket.
+enum VicuMarketTopicEvent: Sendable {
+    case connection(AssetRealtimeConnectionStatus)
+    /// The JSON of one frame's `data` object.
+    case frame(Data)
+}
+
 protocol VicuMarketStreaming: Sendable {
     func stream(symbol: String, includeDepth: Bool) -> Observable<AssetRealtimeEvent>
+    /// Frames of a server-computed topic (such as `themes`) carried on the same connection as quotes.
+    func topic(_ name: String) -> Observable<VicuMarketTopicEvent>
     func reset()
 }
 
@@ -18,11 +27,15 @@ struct NoopVicuMarketStreamClient: VicuMarketStreaming {
         Observable.empty()
     }
 
+    func topic(_ name: String) -> Observable<VicuMarketTopicEvent> {
+        Observable.empty()
+    }
+
     func reset() {}
 }
 
-/// Multiplexes `/ws/v1/market/quotes` (`VICU-SIG-V1` signed WebSocket upgrade) across active symbol subscribers
-/// for pure OAuth (`vicuManaged`) mode.
+/// Multiplexes `/ws/v1/market/quotes` (`VICU-SIG-V1` signed WebSocket upgrade) across active symbol and
+/// topic subscribers. The connection stays open while anybody wants a symbol or a topic.
 final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
     private static let logger = Logger(subsystem: "com.starriv.vicu", category: "VicuMarketStream")
 
@@ -31,6 +44,12 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
         let symbol: String
         let includeDepth: Bool
         let observer: AnyObserver<AssetRealtimeEvent>
+    }
+
+    private struct TopicSubscriberEntry {
+        let id: UUID
+        let topic: String
+        let observer: AnyObserver<VicuMarketTopicEvent>
     }
 
     private struct DepthSignature: Equatable {
@@ -42,7 +61,8 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
 
     private struct OutboundFrame: Encodable {
         let action: String
-        let symbols: [String]?
+        var symbols: [String]?
+        var topic: String?
     }
 
     private struct InboundEnvelope: Decodable {
@@ -84,6 +104,7 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
         let snapshot: SnapshotPayload?
         let quote: QuotePayload?
         let message: String?
+        let topic: String?
     }
 
     private let connect: VicuConnectTransport
@@ -91,6 +112,8 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
     private let depthPollIntervalNanoseconds: UInt64
     private let lock = NSLock()
     private var subscribers: [UUID: SubscriberEntry] = [:]
+    private var topicSubscribers: [UUID: TopicSubscriberEntry] = [:]
+    private var subscribedTopics = Set<String>()
     private var activeTask: URLSessionWebSocketTask?
     private var receiveLoopTask: Task<Void, Never>?
     private var pingLoopTask: Task<Void, Never>?
@@ -132,11 +155,34 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
         }
     }
 
+    func topic(_ name: String) -> Observable<VicuMarketTopicEvent> {
+        let normalized = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !normalized.isEmpty else {
+            return Observable.empty()
+        }
+
+        return Observable.create { [weak self] observer in
+            guard let self else {
+                observer.onCompleted()
+                return Disposables.create()
+            }
+
+            let id = UUID()
+            observer.onNext(.connection(.connecting))
+            self.addTopicSubscriber(TopicSubscriberEntry(id: id, topic: normalized, observer: observer))
+
+            return Disposables.create { [weak self] in
+                self?.removeTopicSubscriber(id: id)
+            }
+        }
+    }
+
     func reset() {
-        let (taskToCancel, depthTaskToCancel): (URLSessionWebSocketTask?, Task<Void, Never>?) = lock.withLock {
+        let (taskToCancel, depthTaskToCancel, hasSubscribers): (URLSessionWebSocketTask?, Task<Void, Never>?, Bool) = lock.withLock {
             connectionGeneration += 1
             depthGeneration += 1
             subscribedSymbols.removeAll()
+            subscribedTopics.removeAll()
             lastDepthBySymbol.removeAll()
             receiveLoopTask?.cancel()
             receiveLoopTask = nil
@@ -146,10 +192,14 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
             depthPollTask = nil
             let task = activeTask
             activeTask = nil
-            return (task, depthTask)
+            let hasActive = !subscribers.isEmpty || !topicSubscribers.isEmpty
+            return (task, depthTask, hasActive)
         }
         depthTaskToCancel?.cancel()
         taskToCancel?.cancel(with: .normalClosure, reason: nil)
+        if hasSubscribers {
+            broadcast(.connection(.disconnected))
+        }
     }
 
     private func addSubscriber(
@@ -230,7 +280,7 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
             depthPollTask = nil
         }
         activeSocket = activeTask
-        shouldCloseAll = subscribers.isEmpty
+        shouldCloseAll = subscribers.isEmpty && topicSubscribers.isEmpty
         lock.unlock()
 
         depthTaskToCancel?.cancel()
@@ -240,6 +290,58 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
         } else if let symbolToUnsubscribe, let activeSocket {
             Task {
                 await self.sendFrame(OutboundFrame(action: "unsubscribe", symbols: [symbolToUnsubscribe]), on: activeSocket)
+            }
+        }
+    }
+
+    private func addTopicSubscriber(_ entry: TopicSubscriberEntry) {
+        var shouldStartSocket = false
+        var immediateTask: URLSessionWebSocketTask?
+
+        lock.lock()
+        topicSubscribers[entry.id] = entry
+        if activeTask == nil && receiveLoopTask == nil {
+            shouldStartSocket = true
+        } else if let task = activeTask {
+            immediateTask = task
+            subscribedTopics.insert(entry.topic)
+        }
+        lock.unlock()
+
+        if shouldStartSocket {
+            startSocketIfNeeded()
+        } else if let immediateTask {
+            entry.observer.onNext(.connection(.live))
+            // Subscribe even when the topic is already on: the server then restarts it with a
+            // full frame, which a newcomer needs and the others apply as a no-op.
+            let topic = entry.topic
+            Task {
+                await self.sendFrame(OutboundFrame(action: "subscribe_topic", topic: topic), on: immediateTask)
+            }
+        }
+    }
+
+    private func removeTopicSubscriber(id: UUID) {
+        var topicToUnsubscribe: String?
+        var shouldCloseAll = false
+        var activeSocket: URLSessionWebSocketTask?
+
+        lock.lock()
+        if let removed = topicSubscribers.removeValue(forKey: id) {
+            let stillWanted = topicSubscribers.values.contains { $0.topic == removed.topic }
+            if !stillWanted && subscribedTopics.remove(removed.topic) != nil {
+                topicToUnsubscribe = removed.topic
+            }
+        }
+        activeSocket = activeTask
+        shouldCloseAll = subscribers.isEmpty && topicSubscribers.isEmpty
+        lock.unlock()
+
+        if shouldCloseAll {
+            reset()
+        } else if let topicToUnsubscribe, let activeSocket {
+            Task {
+                await self.sendFrame(OutboundFrame(action: "unsubscribe_topic", topic: topicToUnsubscribe), on: activeSocket)
             }
         }
     }
@@ -262,17 +364,28 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
     }
 
     private func runConnectionLoop(generation: Int) async {
+        defer {
+            let pingToCancel: Task<Void, Never>? = lock.withLock {
+                guard connectionGeneration == generation else { return nil }
+                receiveLoopTask = nil
+                let ping = pingLoopTask
+                pingLoopTask = nil
+                activeTask = nil
+                subscribedSymbols.removeAll()
+                subscribedTopics.removeAll()
+                return ping
+            }
+            pingToCancel?.cancel()
+        }
+
         var backoffNanoseconds: UInt64 = 1_000_000_000
 
         while !Task.isCancelled {
-            let wantedSymbols: [String] = lock.withLock {
-                guard connectionGeneration == generation, !subscribers.isEmpty else {
-                    return []
-                }
-                return Array(Set(subscribers.values.map(\.symbol))).sorted()
+            let wantsAnything: Bool = lock.withLock {
+                connectionGeneration == generation && !(subscribers.isEmpty && topicSubscribers.isEmpty)
             }
 
-            guard !wantedSymbols.isEmpty else {
+            guard wantsAnything else {
                 return
             }
 
@@ -282,23 +395,30 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
 
                 // Recompute the wanted set under the lock *after* the (possibly slow) signing/refresh await:
                 // subscribers added while connecting saw `activeTask == nil` and sent no subscribe of their own.
-                let acceptedSymbols = lock.withLock { () -> [String]? in
-                    guard connectionGeneration == generation, !subscribers.isEmpty else {
+                let accepted = lock.withLock { () -> (symbols: [String], topics: [String])? in
+                    guard connectionGeneration == generation, !(subscribers.isEmpty && topicSubscribers.isEmpty) else {
                         return nil
                     }
                     activeTask = wsTask
-                    let current = Set(subscribers.values.map(\.symbol))
-                    subscribedSymbols = current
-                    return current.sorted()
+                    let symbols = Set(subscribers.values.map(\.symbol))
+                    let topics = Set(topicSubscribers.values.map(\.topic))
+                    subscribedSymbols = symbols
+                    subscribedTopics = topics
+                    return (symbols.sorted(), topics.sorted())
                 }
 
-                guard let acceptedSymbols else {
+                guard let accepted else {
                     wsTask.cancel(with: .normalClosure, reason: nil)
                     return
                 }
 
                 wsTask.resume()
-                await sendFrame(OutboundFrame(action: "subscribe", symbols: acceptedSymbols), on: wsTask)
+                if !accepted.symbols.isEmpty {
+                    await sendFrame(OutboundFrame(action: "subscribe", symbols: accepted.symbols), on: wsTask)
+                }
+                for topic in accepted.topics {
+                    await sendFrame(OutboundFrame(action: "subscribe_topic", topic: topic), on: wsTask)
+                }
                 startPingLoop(for: wsTask, generation: generation)
 
                 // Only report `.live` and reset the backoff once the server actually delivered a frame;
@@ -314,6 +434,18 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
                 if Task.isCancelled {
                     return
                 }
+                let (pingToCancel, failedTask): (Task<Void, Never>?, URLSessionWebSocketTask?) = lock.withLock {
+                    guard connectionGeneration == generation else { return (nil, nil) }
+                    let ping = pingLoopTask
+                    pingLoopTask = nil
+                    let task = activeTask
+                    activeTask = nil
+                    subscribedSymbols.removeAll()
+                    subscribedTopics.removeAll()
+                    return (ping, task)
+                }
+                pingToCancel?.cancel()
+                failedTask?.cancel(with: .normalClosure, reason: nil)
                 Self.logger.debug("Vicu market WS disconnected: \(error.localizedDescription, privacy: .public)")
                 broadcast(.connection(.reconnecting(error.localizedDescription)))
                 try? await Task.sleep(nanoseconds: backoffNanoseconds)
@@ -331,7 +463,7 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
                     self.connectionGeneration == generation && self.activeTask === wsTask
                 }
                 guard stillActive else { return }
-                await self.sendFrame(OutboundFrame(action: "ping", symbols: nil), on: wsTask)
+                await self.sendFrame(OutboundFrame(action: "ping"), on: wsTask)
             }
         }
         lock.withLock {
@@ -395,9 +527,33 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
                         emitTrade(symbol: symbol, price: price, timestamp: ts)
                     }
                 }
+            case "topic":
+                if let name = envelope.topic, let frame = Self.topicData(from: data) {
+                    emitTopicFrame(topic: name, data: frame)
+                }
             default:
                 break
             }
+        }
+    }
+
+    /// The raw JSON of a topic message's `data` object.
+    static func topicData(from message: Data) -> Data? {
+        guard let object = try? JSONSerialization.jsonObject(with: message) as? [String: Any],
+              let payload = object["data"],
+              JSONSerialization.isValidJSONObject(payload)
+        else {
+            return nil
+        }
+        return try? JSONSerialization.data(withJSONObject: payload)
+    }
+
+    private func emitTopicFrame(topic: String, data: Data) {
+        let observers: [AnyObserver<VicuMarketTopicEvent>] = lock.withLock {
+            topicSubscribers.values.filter { $0.topic == topic }.map(\.observer)
+        }
+        for observer in observers {
+            observer.onNext(.frame(data))
         }
     }
 
@@ -430,11 +586,16 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
     }
 
     private func broadcast(_ event: AssetRealtimeEvent) {
-        let allObservers: [AnyObserver<AssetRealtimeEvent>] = lock.withLock {
-            subscribers.values.map(\.observer)
+        let (allObservers, topicObservers): ([AnyObserver<AssetRealtimeEvent>], [AnyObserver<VicuMarketTopicEvent>]) = lock.withLock {
+            (subscribers.values.map(\.observer), topicSubscribers.values.map(\.observer))
         }
         for observer in allObservers {
             observer.onNext(event)
+        }
+        if case .connection(let status) = event {
+            for observer in topicObservers {
+                observer.onNext(.connection(status))
+            }
         }
     }
 

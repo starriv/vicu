@@ -231,7 +231,7 @@ struct LocalMarketIntelligenceService: MarketIntelligenceServicing {
         detail: InvestmentThemeDetail,
         locale: Locale
     ) -> ThemeBriefSnapshot {
-        let quote = detail.recomputedQuoteSummary()
+        let quote = detail.theme.quote
         let quotedMembers = detail.members
             .compactMap { member -> (ThemeMember, ThemeMemberQuote)? in
                 guard let q = member.quote else { return nil }
@@ -342,7 +342,7 @@ struct LocalMarketIntelligenceService: MarketIntelligenceServicing {
         // 2. Focused theme or theme mentioned in query
         if let theme = matchedTheme(in: query, themes: themes, focusedTheme: focusedTheme) {
             let title = theme.localizedName(locale: locale)
-            let quote = (focusedTheme?.theme.slug == theme.slug ? focusedTheme?.recomputedQuoteSummary() : nil) ?? theme.quote
+            let quote = theme.quote ?? (focusedTheme?.theme.slug == theme.slug ? focusedTheme?.theme.quote : nil)
             let changeText = quote.map { AppFormatter.signedPercent($0.changeFraction) } ?? AppFormatter.placeholder
             var parts: [String] = []
             if let quote {

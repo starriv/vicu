@@ -432,6 +432,13 @@ struct MarketsView: View {
         guard app.hasCredentials else {
             return
         }
+        // Theme summaries are pushed on the market WebSocket; polling ListThemes only stands in while it is down.
+        async let themeQuotes: Void = app.followThemeQuotes()
+        await pollMarketIntelWhileVisible()
+        await themeQuotes
+    }
+
+    private func pollMarketIntelWhileVisible() async {
         while !Task.isCancelled {
             do {
                 try await Task.sleep(for: .seconds(20))
@@ -444,7 +451,7 @@ struct MarketsView: View {
             // The server rewrites the pulse every ten minutes in session. This
             // asks on every pass and the app model spaces the requests out, so
             // a pulse on screen is never more than a couple of minutes behind.
-            async let themesTask: Void = loadInvestmentThemes(forceRefresh: true)
+            async let themesTask: Void = app.isThemeQuotesLive ? () : loadInvestmentThemes(forceRefresh: true)
             async let pulseTask: Void = app.fetchCloudMarketPulse()
             async let temperatureTask: Void = app.fetchCloudMarketTemperature()
             _ = await (themesTask, pulseTask, temperatureTask)

@@ -89,6 +89,7 @@ final class AppModel: AssetDetailServicing {
             recomputeActiveAccountContext()
             services.stockStream.reset(credentials: nil)
             services.vicuMarketStream.reset()
+            restartActiveTopicSubscriptionsIfNeeded()
             if let context = activeAccountContext {
                 let overviewKey = AppPageCacheKeys.marketOverview(context: context)
                 let favoritesKey = AppPageCacheKeys.marketFavorites(context: context)
@@ -111,12 +112,16 @@ final class AppModel: AssetDetailServicing {
     var favoriteMarketQuotesBySymbol: [String: MarketActiveSymbol] = [:]
     var cachedMarketOverview: MarketOverview?
     var isMarketOverviewFromStaleCache = false
-    var investmentThemes: [InvestmentTheme] = []
+    /// Published themes in display order, catalog fields only (`quote` is nil); summaries are in `themeQuotes`.
+    var themeCatalog: [InvestmentTheme] = []
+    /// The only place theme summaries are held, by slug, each with the server version it was computed at.
+    var themeQuotes: [String: VersionedThemeQuote] = [:]
     var investmentThemesUpdatedAt: Date?
     var isLoadingInvestmentThemes = false
     var hasLoadedInvestmentThemes = false
     var investmentThemesError: String?
-    var themeDetailsBySlug: [String: InvestmentThemeDetail] = [:]
+    /// Loaded theme details by slug: catalog entry and member quotes.
+    var themeDetailRecords: [String: ThemeDetailRecord] = [:]
     var cloudMarketPulse: CloudMarketPulse?
     var cloudMarketPulseUpdatedAt: Date?
     var cloudMarketTemperature: CloudMarketTemperature?
@@ -157,7 +162,16 @@ final class AppModel: AssetDetailServicing {
     var cachedMarketOverviewAt: Date?
     @ObservationIgnored var favoriteMarketSymbolsUpdatedAt: Date?
     @ObservationIgnored var inFlightMarketOverviewTask: Task<MarketOverview, Error>?
-    @ObservationIgnored var inFlightThemesTask: Task<[InvestmentTheme], Error>?
+    @ObservationIgnored var inFlightThemesTask: Task<InvestmentThemeList, Error>?
+    /// Server topics on the market WebSocket that are delivering frames.
+    var liveTopics: Set<String> = []
+    @ObservationIgnored var topicFollows: [String: TopicFollow] = [:]
+    @ObservationIgnored var lastTopicFollowSessionUserID: String?
+    /// Theme order of the last full `themes` frame that triggered a catalog refresh, so one mismatch asks once.
+    @ObservationIgnored var themeCatalogRefreshRequestedFor: [String]?
+    /// Member order of the last full `theme:<slug>` frame that triggered a detail refresh, per slug.
+    @ObservationIgnored var themeDetailRefreshRequestedFor: [String: [String]] = [:]
+    @ObservationIgnored var themeDetailFetchedAtBySlug: [String: Date] = [:]
     @ObservationIgnored var inFlightThemeDetailTasks: [String: Task<InvestmentThemeDetail, Error>] = [:]
     @ObservationIgnored var inFlightStockInsightTasks: [String: Task<StockInsightFetch, Error>] = [:]
     @ObservationIgnored var inFlightMarketPulseTask: Task<CloudMarketPulse?, Error>?

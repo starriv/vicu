@@ -1,4 +1,3 @@
-import RxSwift
 import SwiftUI
 
 struct ThemeDetailView: View {
@@ -7,14 +6,12 @@ struct ThemeDetailView: View {
 
     let initialTheme: InvestmentTheme
 
-    @State private var detail: InvestmentThemeDetail?
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var memberSort: ThemeMemberSort = .editorial
     @State private var isCopilotPresented = false
     @State private var isBriefDetailPresented = false
     @State private var selectedSymbolDestination: String?
-    @State private var realtimeDisposeBag = DisposeBag()
     /// True while the server's news-grounded brief has not arrived yet.
     @State private var isAwaitingCloudBrief = true
 
@@ -26,8 +23,16 @@ struct ThemeDetailView: View {
         detail?.theme ?? app.investmentThemes.first(where: { $0.slug == initialTheme.slug }) ?? initialTheme
     }
 
+    /// The loaded detail, read from the app's theme state: the member quotes the server pushes for
+    /// this theme, and the summary the Discover list shows. The view keeps no copy of its own.
+    private var detail: InvestmentThemeDetail? {
+        app.themeDetail(for: initialTheme.slug)
+    }
+
+    /// The server's summary. Until the app holds one (it may hold "none" while no member is priced),
+    /// the summary the caller navigated with stands in.
     private var activeQuote: ThemeQuoteSummary? {
-        detail?.recomputedQuoteSummary() ?? activeTheme.quote
+        app.resolvedThemeQuote(for: initialTheme.slug, fallback: initialTheme.quote)
     }
 
     private var heldSymbolsSet: Set<String> {
@@ -141,15 +146,19 @@ struct ThemeDetailView: View {
         }
         .task(id: initialTheme.slug) {
             if detail == nil {
-                detail = await app.hydrateCachedThemeDetailFromDisk(slug: initialTheme.slug)
+                _ = await app.hydrateCachedThemeDetailFromDisk(slug: initialTheme.slug)
             }
             async let briefLoop: Void = runThemeBriefRefreshLoop(slug: initialTheme.slug)
+            async let themeFrames: Void = app.followThemeDetail(slug: initialTheme.slug)
             await loadDetail(forceRefresh: false)
-            bindRealtimeIfPossible()
             await briefLoop
+            await themeFrames
         }
-        .onDisappear {
-            realtimeDisposeBag = DisposeBag()
+        .onChange(of: detail == nil) { _, isMissing in
+            // The server stopped publishing the theme: ask once more so the error state explains it.
+            if isMissing, !isLoading {
+                Task { await loadDetail(forceRefresh: true) }
+            }
         }
         .refreshable {
             async let briefLoad: CloudThemeBrief? = app.fetchCloudThemeBrief(slug: initialTheme.slug, forceRefresh: true)
@@ -241,7 +250,7 @@ struct ThemeDetailView: View {
         var awaitedSlotAt: Date?
         while !Task.isCancelled {
             let brief = await app.fetchCloudThemeBrief(slug: slug, forceRefresh: true)
-            let quote = detail?.recomputedQuoteSummary() ?? activeTheme.quote
+            let quote = activeQuote
             let pending = ThemeBriefRefreshPolicy.isPending(
                 brief: brief,
                 quoteSessionDateISO: quote?.sessionDateISO,
@@ -484,95 +493,12 @@ struct ThemeDetailView: View {
         defer { isLoading = false }
 
         do {
-            detail = try await app.fetchInvestmentThemeDetail(slug: initialTheme.slug, forceRefresh: forceRefresh)
+            _ = try await app.fetchInvestmentThemeDetail(slug: initialTheme.slug, forceRefresh: forceRefresh)
         } catch where error.isRequestCancellation {
             return
         } catch {
             if detail == nil {
                 errorMessage = error.localizedDescription
-            }
-        }
-    }
-
-    private func bindRealtimeIfPossible() {
-        guard app.hasCredentials, let members = detail?.members, !members.isEmpty else {
-            return
-        }
-
-        let symbols = members.map(\.symbol)
-        let feed: AlpacaMarketDataFeed = if let overview = app.cachedMarketOverview,
-                                            MarketSessionSnapshot.current(for: overview).session == .overnight {
-            .overnight
-        } else {
-            .iex
-        }
-
-        do {
-            let stream = try app.streamAssetMarketData(
-                symbols: symbols,
-                feed: feed,
-                channels: [.trades]
-            )
-            let bag = DisposeBag()
-            stream
-                .buffer(timeSpan: .milliseconds(1_000), count: 256, scheduler: MainScheduler.instance)
-                .observe(on: MainScheduler.instance)
-                .subscribe(
-                    onNext: { [self] events in
-                        applyRealtimeEvents(events)
-                    },
-                    onError: { _ in }
-                )
-                .disposed(by: bag)
-            realtimeDisposeBag = bag
-        } catch {
-            realtimeDisposeBag = DisposeBag()
-        }
-    }
-
-    private func applyRealtimeEvents(_ events: [AssetRealtimeEvent]) {
-        guard let currentDetail = detail, !events.isEmpty else { return }
-
-        var latestPriceBySymbol: [String: Double] = [:]
-        for event in events {
-            switch event {
-            case .trade(let trade):
-                if let price = trade.price, price.isFinite, price > 0 {
-                    latestPriceBySymbol[trade.symbol.uppercased()] = price
-                }
-            case .quote:
-                // Bid/ask is not a traded price: IEX quotes are often wide, stale or one-sided,
-                // and a midpoint would distort every member's change against previous close.
-                continue
-            case .minuteBar(let bar), .updatedBar(let bar), .dailyBar(let bar):
-                if let close = bar.close, close.isFinite, close > 0 {
-                    latestPriceBySymbol[bar.symbol.uppercased()] = close
-                }
-            case .connection, .status:
-                continue
-            }
-        }
-
-        guard !latestPriceBySymbol.isEmpty else { return }
-
-        let now = Date()
-        var didChange = false
-        let updatedMembers = currentDetail.members.map { member -> ThemeMember in
-            guard let newPrice = latestPriceBySymbol[member.symbol] else {
-                return member
-            }
-            if member.quote?.price == newPrice {
-                return member
-            }
-            didChange = true
-            return member.updating(price: newPrice, asOf: now)
-        }
-
-        if didChange {
-            let nextDetail = InvestmentThemeDetail(theme: currentDetail.theme, members: updatedMembers)
-            detail = nextDetail
-            if let recomputed = nextDetail.recomputedQuoteSummary() {
-                app.updateLiveThemeQuote(slug: currentDetail.theme.slug, quote: recomputed)
             }
         }
     }

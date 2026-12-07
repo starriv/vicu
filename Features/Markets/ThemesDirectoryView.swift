@@ -108,6 +108,10 @@ struct ThemesDirectoryView: View {
         .refreshable {
             _ = try? await app.fetchInvestmentThemes(forceRefresh: true)
         }
+        .task(id: app.hasCredentials) {
+            guard app.hasCredentials else { return }
+            await app.followThemeQuotes()
+        }
     }
 }
 

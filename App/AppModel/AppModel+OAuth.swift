@@ -45,6 +45,14 @@ extension AppModel {
                 resetFavoriteMarketSymbols()
             }
         }
+
+        let currentSessionUserID = vicuSession?.userID
+        if currentSessionUserID != lastTopicFollowSessionUserID {
+            lastTopicFollowSessionUserID = currentSessionUserID
+            if currentSessionUserID != nil, !topicFollows.isEmpty {
+                restartActiveTopicSubscriptionsIfNeeded()
+            }
+        }
     }
 
     func recordVerifiedDirectAccountID(_ accountID: String, for targetEnvironment: TradeEnvironment) {
@@ -407,6 +415,7 @@ extension AppModel {
         let wasUsingManaged = activeAccountContext?.isVicuManaged == true
         await services.vicuAuth.logout()
         vicuSession = nil
+        services.vicuMarketStream.reset()
         resetInvestmentThemesState()
         recomputeActiveAccountContext()
 
@@ -421,6 +430,7 @@ extension AppModel {
         let wasUsingManaged = activeAccountContext?.isVicuManaged == true
         try await services.vicuAuth.deleteAccount()
         vicuSession = nil
+        services.vicuMarketStream.reset()
         resetInvestmentThemesState()
         for env in TradeEnvironment.allCases {
             services.configurationStore.removeValue(for: AppConfigurationKeys.Auth.preferredIdentityID(for: env))
@@ -439,6 +449,7 @@ extension AppModel {
     func handleServerSessionInvalidated() async {
         let wasManaged = activeAccountContext?.isVicuManaged == true
         vicuSession = nil
+        services.vicuMarketStream.reset()
         resetInvestmentThemesState()
         recomputeActiveAccountContext()
         if wasManaged {
@@ -474,6 +485,7 @@ extension AppModel {
                 linkChallenge = try await services.vicuAuth.startLinkAlpacaOAuth(environment: targetEnvironment)
             } catch VicuServerError.unauthenticatedSession {
                 vicuSession = nil
+                services.vicuMarketStream.reset()
                 resetInvestmentThemesState()
                 recomputeActiveAccountContext()
                 linkChallenge = nil
@@ -514,6 +526,7 @@ extension AppModel {
                 return try await services.vicuAuth.linkAlpacaOAuth(code: code, state: state)
             } catch VicuServerError.unauthenticatedSession {
                 vicuSession = nil
+                services.vicuMarketStream.reset()
                 resetInvestmentThemesState()
                 recomputeActiveAccountContext()
                 throw VicuServerError.unauthenticatedSession

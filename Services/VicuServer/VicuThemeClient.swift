@@ -2,7 +2,7 @@ import Foundation
 import OSLog
 
 protocol VicuThemeServicing: Sendable {
-    func fetchThemes() async throws -> [InvestmentTheme]
+    func fetchThemes() async throws -> InvestmentThemeList
     func fetchThemeDetail(slug: String) async throws -> InvestmentThemeDetail
 }
 
@@ -16,7 +16,7 @@ struct VicuThemeClient: VicuThemeServicing {
         self.connect = connect
     }
 
-    func fetchThemes() async throws -> [InvestmentTheme] {
+    func fetchThemes() async throws -> InvestmentThemeList {
         do {
             let response: ListThemesResponseDTO = try await connect.post(
                 path: APIPaths.VicuServer.Themes.listThemes,
@@ -25,7 +25,7 @@ struct VicuThemeClient: VicuThemeServicing {
             )
             let themes = response.themes.map { $0.toDomain() }
             Self.logger.info("ListThemes returned \(themes.count, privacy: .public) themes")
-            return themes
+            return InvestmentThemeList(themes: themes, quotesVersion: response.quotesVersion)
         } catch {
             Self.logger.error("ListThemes failed: \(error.localizedDescription, privacy: .public)")
             throw error
@@ -48,13 +48,14 @@ struct VicuThemeClient: VicuThemeServicing {
         }
         return InvestmentThemeDetail(
             theme: themeDTO.toDomain(),
-            members: response.members.map { $0.toDomain() }
+            members: response.members.map { $0.toDomain() },
+            quotesVersion: response.quotesVersion
         )
     }
 }
 
 struct NoopVicuThemeClient: VicuThemeServicing {
-    func fetchThemes() async throws -> [InvestmentTheme] { [] }
+    func fetchThemes() async throws -> InvestmentThemeList { InvestmentThemeList(themes: [], quotesVersion: 0) }
     func fetchThemeDetail(slug: String) async throws -> InvestmentThemeDetail {
         throw VicuServerError.unauthenticatedSession
     }
@@ -70,30 +71,36 @@ private struct GetThemeRequestDTO: Encodable, Sendable {
 
 struct ListThemesResponseDTO: Decodable, Sendable {
     let themes: [ThemeDTO]
+    let quotesVersion: Int64
 
     enum CodingKeys: String, CodingKey {
         case themes
+        case quotesVersion
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.themes = try container.decodeIfPresent([ThemeDTO].self, forKey: .themes) ?? []
+        self.quotesVersion = container.decodeProtoInt64IfPresent(forKey: .quotesVersion) ?? 0
     }
 }
 
 struct GetThemeResponseDTO: Decodable, Sendable {
     let theme: ThemeDTO?
     let members: [ThemeMemberDTO]
+    let quotesVersion: Int64?
 
     enum CodingKeys: String, CodingKey {
         case theme
         case members
+        case quotesVersion
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.theme = try? container.decode(ThemeDTO.self, forKey: .theme)
         self.members = (try? container.decode([ThemeMemberDTO].self, forKey: .members)) ?? []
+        self.quotesVersion = container.decodeProtoInt64IfPresent(forKey: .quotesVersion)
     }
 }
 
@@ -280,6 +287,153 @@ struct ThemeMemberQuoteDTO: Decodable, Sendable {
             changePercent: changePercent,
             sessionDateISO: sessionDateIso,
             priceAsOf: VicuProtoJSON.parseTimestamp(priceAsOf)
+        )
+    }
+}
+
+
+// MARK: - Market WebSocket "themes" topic
+
+/// Decodes the `data` of a `themes` topic frame. Field names are snake_case and times are Unix
+/// seconds, as elsewhere on the market WebSocket.
+struct ThemeQuotesFrameDTO: Decodable, Sendable {
+    let version: Int64
+    let full: Bool
+    let themes: [Entry]
+
+    enum CodingKeys: String, CodingKey {
+        case version
+        case full
+        case themes
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.version = try container.decode(Int64.self, forKey: .version)
+        self.full = try container.decode(Bool.self, forKey: .full)
+        self.themes = try container.decodeIfPresent([Entry].self, forKey: .themes) ?? []
+    }
+
+    struct Entry: Decodable, Sendable {
+        let slug: String
+        let quote: Quote?
+    }
+
+    struct Quote: Decodable, Sendable {
+        let changePercent: Double
+        let advancers: Int
+        let decliners: Int
+        let unchanged: Int
+        let quotedCount: Int
+        let memberCount: Int
+        let sessionDateIso: String?
+        let priceAsOf: Int64?
+        let updatedAt: Int64?
+
+        enum CodingKeys: String, CodingKey {
+            case changePercent = "change_percent"
+            case advancers
+            case decliners
+            case unchanged
+            case quotedCount = "quoted_count"
+            case memberCount = "member_count"
+            case sessionDateIso = "session_date_iso"
+            case priceAsOf = "price_as_of"
+            case updatedAt = "updated_at"
+        }
+    }
+
+    static func decode(_ data: Data) throws -> ThemeQuotesFrame {
+        try JSONDecoder().decode(ThemeQuotesFrameDTO.self, from: data).toDomain()
+    }
+
+    func toDomain() -> ThemeQuotesFrame {
+        ThemeQuotesFrame(
+            version: version,
+            full: full,
+            themes: themes.compactMap { entry in
+                let slug = entry.slug.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                guard !slug.isEmpty else { return nil }
+                return ThemeQuotesFrame.Entry(slug: slug, quote: entry.quote?.toDomain())
+            }
+        )
+    }
+}
+
+extension ThemeQuotesFrameDTO.Quote {
+    func toDomain() -> ThemeQuoteSummary {
+        ThemeQuoteSummary(
+            changePercent: changePercent,
+            advancers: advancers,
+            decliners: decliners,
+            unchanged: unchanged,
+            quotedCount: quotedCount,
+            memberCount: memberCount,
+            sessionDateISO: VicuProtoJSON.nonEmptyString(sessionDateIso),
+            priceAsOf: Self.date(priceAsOf),
+            updatedAt: Self.date(updatedAt)
+        )
+    }
+
+    private static func date(_ seconds: Int64?) -> Date? {
+        guard let seconds, seconds > 0 else { return nil }
+        return Date(timeIntervalSince1970: TimeInterval(seconds))
+    }
+}
+
+/// Decodes the `data` of a `theme:<slug>` topic frame (snake_case, Unix seconds).
+struct ThemeDetailFrameDTO: Decodable, Sendable {
+    let version: Int64
+    let full: Bool
+    let slug: String
+    let removed: Bool?
+    let quote: ThemeQuotesFrameDTO.Quote?
+    let members: [Member]?
+
+    struct Member: Decodable, Sendable {
+        let symbol: String
+        let quote: Quote?
+    }
+
+    struct Quote: Decodable, Sendable {
+        let price: Double
+        let previousClose: Double
+        let changePercent: Double
+        let sessionDateIso: String?
+        let priceAsOf: Int64?
+
+        enum CodingKeys: String, CodingKey {
+            case price
+            case previousClose = "previous_close"
+            case changePercent = "change_percent"
+            case sessionDateIso = "session_date_iso"
+            case priceAsOf = "price_as_of"
+        }
+
+        func toDomain() -> ThemeMemberQuote {
+            ThemeMemberQuote(
+                price: price,
+                previousClose: previousClose,
+                changePercent: changePercent,
+                sessionDateISO: VicuProtoJSON.nonEmptyString(sessionDateIso),
+                priceAsOf: priceAsOf.flatMap { $0 > 0 ? Date(timeIntervalSince1970: TimeInterval($0)) : nil }
+            )
+        }
+    }
+
+    static func decode(_ data: Data) throws -> ThemeDetailFrame {
+        let dto = try JSONDecoder().decode(ThemeDetailFrameDTO.self, from: data)
+        return ThemeDetailFrame(
+            version: dto.version,
+            full: dto.full,
+            slug: dto.slug.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+            removed: dto.removed ?? false,
+            quote: dto.quote?.toDomain(),
+            members: (dto.members ?? []).compactMap { member in
+                let symbol = member.symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+                guard !symbol.isEmpty else { return nil }
+                return ThemeDetailFrame.Member(symbol: symbol, quote: member.quote?.toDomain())
+            }
         )
     }
 }

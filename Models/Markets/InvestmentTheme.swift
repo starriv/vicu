@@ -85,6 +85,21 @@ struct InvestmentTheme: Codable, Equatable, Hashable, Identifiable, Sendable {
         self.previewSymbols = previewSymbols
     }
 
+    func withQuote(_ quote: ThemeQuoteSummary?) -> InvestmentTheme {
+        InvestmentTheme(
+            id: id,
+            slug: slug,
+            name: name,
+            nameZh: nameZh,
+            description: description,
+            descriptionZh: descriptionZh,
+            memberCount: memberCount,
+            quote: quote,
+            updatedAt: updatedAt,
+            previewSymbols: previewSymbols
+        )
+    }
+
     func localizedName(locale: Locale) -> String {
         let isChinese = AppLocale.resolvedIdentifier(for: locale).hasPrefix("zh")
         if isChinese {
@@ -120,22 +135,6 @@ struct ThemeMemberQuote: Codable, Equatable, Hashable, Sendable {
     var isPositive: Bool {
         changePercent >= 0
     }
-
-    func updating(price newPrice: Double, asOf: Date = Date()) -> ThemeMemberQuote {
-        guard newPrice.isFinite, newPrice > 0 else { return self }
-        let nextChangePercent: Double = if previousClose > 0 {
-            ((newPrice / previousClose) - 1.0) * 100.0
-        } else {
-            changePercent
-        }
-        return ThemeMemberQuote(
-            price: newPrice,
-            previousClose: previousClose,
-            changePercent: nextChangePercent,
-            sessionDateISO: sessionDateISO,
-            priceAsOf: asOf
-        )
-    }
 }
 
 struct ThemeMember: Codable, Equatable, Hashable, Identifiable, Sendable {
@@ -154,16 +153,15 @@ struct ThemeMember: Codable, Equatable, Hashable, Identifiable, Sendable {
         return value.isEmpty ? nil : value
     }
 
-    func updating(price newPrice: Double, asOf: Date = Date()) -> ThemeMember {
-        guard let quote else { return self }
-        return ThemeMember(
+    func withQuote(_ quote: ThemeMemberQuote?) -> ThemeMember {
+        ThemeMember(
             symbol: symbol,
             name: name,
             exchange: exchange,
             fractionable: fractionable,
             note: note,
             checkedAt: checkedAt,
-            quote: quote.updating(price: newPrice, asOf: asOf)
+            quote: quote
         )
     }
 }
@@ -171,51 +169,76 @@ struct ThemeMember: Codable, Equatable, Hashable, Identifiable, Sendable {
 struct InvestmentThemeDetail: Codable, Equatable, Hashable, Sendable {
     let theme: InvestmentTheme
     let members: [ThemeMember]
+    /// Version of the server's computed quotes this detail carries (`quotes_version`); nil from older servers and caches.
+    var quotesVersion: Int64? = nil
+}
 
-    /// Recomputes equal-weighted theme quote from current member quotes (used when live stream updates arrive).
-    func recomputedQuoteSummary() -> ThemeQuoteSummary? {
-        let quotedMembers = members.compactMap(\.quote)
-        guard !quotedMembers.isEmpty else {
-            return theme.quote
-        }
+/// A theme summary and the server version it was computed at. The app keeps one per theme
+/// (`AppModel.themeQuotes`), the only place a theme summary is held.
+struct VersionedThemeQuote: Equatable, Sendable {
+    let version: Int64
+    /// Nil while no member is priced.
+    let quote: ThemeQuoteSummary?
+}
 
-        var sumChange = 0.0
-        var advancers = 0
-        var decliners = 0
-        var unchanged = 0
-        var latestAsOf: Date?
+/// A loaded theme detail: catalog entry and member quotes. Its summary is not held here but in
+/// the theme quote store, so the list and the detail always show the same one.
+struct ThemeDetailRecord: Equatable, Sendable {
+    /// Catalog fields only; `quote` is always nil.
+    let theme: InvestmentTheme
+    var members: [ThemeMember]
+    /// Server version of the member quotes.
+    var version: Int64
+}
 
-        for q in quotedMembers {
-            sumChange += q.changePercent
-            if q.changePercent > 0.0001 {
-                advancers += 1
-            } else if q.changePercent < -0.0001 {
-                decliners += 1
-            } else {
-                unchanged += 1
-            }
-            if let asOf = q.priceAsOf {
-                if let current = latestAsOf {
-                    latestAsOf = max(current, asOf)
-                } else {
-                    latestAsOf = asOf
-                }
-            }
-        }
+/// The server's published themes and the version of the computed quotes they carry.
+struct InvestmentThemeList: Equatable, Sendable {
+    let themes: [InvestmentTheme]
+    let quotesVersion: Int64
+}
 
-        let avgChange = sumChange / Double(quotedMembers.count)
-        return ThemeQuoteSummary(
-            changePercent: avgChange,
-            advancers: advancers,
-            decliners: decliners,
-            unchanged: unchanged,
-            quotedCount: quotedMembers.count,
-            memberCount: members.count,
-            sessionDateISO: theme.quote?.sessionDateISO ?? quotedMembers.first?.sessionDateISO,
-            priceAsOf: latestAsOf ?? theme.quote?.priceAsOf,
-            updatedAt: Date()
-        )
+/// One frame of a server's `theme:<slug>` topic: the theme's summary and member quotes, computed
+/// together. A full frame lists every member in display order; other frames list only members whose
+/// quote changed (nil when a member lost its price). `removed` means the theme is no longer published.
+struct ThemeDetailFrame: Equatable, Sendable {
+    struct Member: Equatable, Sendable {
+        let symbol: String
+        let quote: ThemeMemberQuote?
     }
+
+    /// Topic name prefix on the market WebSocket; the full name is `theme:<slug>`.
+    static let topicPrefix = "theme"
+
+    static func topicName(slug: String) -> String {
+        "\(topicPrefix):\(slug)"
+    }
+
+    let version: Int64
+    let full: Bool
+    let slug: String
+    let removed: Bool
+    let quote: ThemeQuoteSummary?
+    let members: [Member]
+}
+
+/// One frame of the server's `themes` topic on the market WebSocket.
+///
+/// A full frame lists every published theme in display order; themes it leaves out are gone.
+/// Other frames list only themes whose summary changed. `version` orders frames and polled
+/// responses alike: keep whichever is newer.
+struct ThemeQuotesFrame: Equatable, Sendable {
+    /// Topic name on the market WebSocket.
+    static let topicName = "themes"
+
+    struct Entry: Equatable, Sendable {
+        let slug: String
+        /// Nil when the theme has no priced member.
+        let quote: ThemeQuoteSummary?
+    }
+
+    let version: Int64
+    let full: Bool
+    let themes: [Entry]
 }
 
 enum ThemeShelfSort: String, CaseIterable, Identifiable, Sendable {

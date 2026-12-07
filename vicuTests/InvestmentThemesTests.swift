@@ -1,4 +1,5 @@
 import Foundation
+import RxSwift
 import Testing
 @testable import vicu
 
@@ -192,9 +193,10 @@ struct InvestmentThemesTests {
     }
 
     @Test
-    func decodesGetThemeAndRecomputesLiveQuotes() throws {
+    func decodesGetThemeWithQuotesVersion() throws {
         let json = """
         {
+          "quotesVersion": "1764687600123",
           "theme": {
             "id": "theme-1",
             "slug": "memory-storage",
@@ -236,16 +238,59 @@ struct InvestmentThemesTests {
         let response = try JSONDecoder().decode(GetThemeResponseDTO.self, from: Data(json.utf8))
         let theme = try #require(response.theme?.toDomain())
         let members = response.members.map { $0.toDomain() }
-        let detail = InvestmentThemeDetail(theme: theme, members: members)
+        let detail = InvestmentThemeDetail(theme: theme, members: members, quotesVersion: response.quotesVersion)
 
         #expect(detail.members.first?.symbol == "MU")
         #expect(detail.members.first?.trimmedNote == "DRAM, HBM, NAND")
+        #expect(detail.quotesVersion == 1_764_687_600_123)
+    }
 
-        let summary = try #require(detail.recomputedQuoteSummary())
-        #expect(abs(summary.changePercent - 2.5) < 0.001)
-        #expect(summary.advancers == 1)
-        #expect(summary.decliners == 1)
-        #expect(summary.quotedCount == 2)
+    @Test
+    func decodesThemesTopicFrame() throws {
+        let json = """
+        {
+          "version": 1764687600123,
+          "full": false,
+          "themes": [
+            {
+              "id": "a",
+              "slug": " Memory-Storage ",
+              "quote": {
+                "change_percent": 2.5,
+                "advancers": 3,
+                "decliners": 1,
+                "unchanged": 0,
+                "quoted_count": 4,
+                "member_count": 5,
+                "session_date_iso": "2026-12-04",
+                "price_as_of": 1764864000,
+                "updated_at": 1764864001
+              }
+            },
+            { "id": "b", "slug": "quantum" }
+          ]
+        }
+        """
+
+        let frame = try ThemeQuotesFrameDTO.decode(Data(json.utf8))
+        #expect(frame.version == 1_764_687_600_123)
+        #expect(!frame.full)
+        #expect(frame.themes.map(\.slug) == ["memory-storage", "quantum"])
+        let quote = try #require(frame.themes.first?.quote)
+        #expect(quote.changePercent == 2.5)
+        #expect(quote.quotedCount == 4)
+        #expect(quote.memberCount == 5)
+        #expect(quote.sessionDateISO == "2026-12-04")
+        #expect(quote.priceAsOf == Date(timeIntervalSince1970: 1_764_864_000))
+        #expect(frame.themes.last?.quote == nil)
+    }
+
+    @Test
+    func listThemesDecodesQuotesVersionAsString() throws {
+        let json = #"{"themes":[{"slug":"quantum","name":"Quantum"}],"quotesVersion":"42"}"#
+        let response = try JSONDecoder().decode(ListThemesResponseDTO.self, from: Data(json.utf8))
+        #expect(response.quotesVersion == 42)
+        #expect(response.themes.first?.slug == "quantum")
     }
 
     @Test
@@ -818,6 +863,443 @@ struct InvestmentThemesTests {
         await spy.releaseGate()
         await task.value
         #expect(app.cloudMarketTemperature == nil)
+    }
+
+    @Test @MainActor
+    func appModelKeepsTheNewestThemeQuotesAcrossPollsAndFrames() async throws {
+        let polled = ThemeQuoteSummary.testValue(changePercent: 1, sessionDateISO: "2026-12-04")
+        let pushed = ThemeQuoteSummary.testValue(changePercent: 3, sessionDateISO: "2026-12-04")
+        let themeService = ThemeServiceStub(
+            list: InvestmentThemeList(
+                themes: [
+                    InvestmentTheme(id: "1", slug: "quantum", name: "Quantum", quote: polled),
+                    InvestmentTheme(id: "2", slug: "robotics", name: "Robotics", quote: polled),
+                ],
+                quotesVersion: 5
+            )
+        )
+        let services = AppServices(
+            alpaca: AlpacaClient(),
+            vicuTheme: themeService,
+            credentialStore: KeychainCredentialStore(),
+            configurationStore: MemoryAppConfigurationStore(),
+            pageCache: MemoryPageCacheStore()
+        )
+        let app = AppModel(services: services)
+        app.credentials = AlpacaCredentials(keyID: "fixture", secretKey: "fixture", environment: .paper)
+        #expect(app.activeAccountContext != nil)
+
+        try await app.fetchInvestmentThemes(forceRefresh: true)
+        #expect(app.themeQuote(for: "quantum") == polled)
+
+        // A newer frame replaces only the themes it lists.
+        app.applyThemeQuotesFrame(ThemeQuotesFrame(
+            version: 10,
+            full: false,
+            themes: [.init(slug: "quantum", quote: pushed)]
+        ))
+        #expect(app.themeQuote(for: "quantum") == pushed)
+        #expect(app.themeQuote(for: "robotics") == polled)
+
+        // An older frame or a slower poll never rolls the summary back.
+        app.applyThemeQuotesFrame(ThemeQuotesFrame(
+            version: 7,
+            full: false,
+            themes: [.init(slug: "quantum", quote: polled)]
+        ))
+        try await app.fetchInvestmentThemes(forceRefresh: true)
+        #expect(app.themeQuote(for: "quantum") == pushed)
+        #expect(app.investmentThemes.map(\.slug) == ["quantum", "robotics"])
+
+        // Versions are kept per theme: the stale poll still refreshes a theme the stream has not touched.
+        #expect(app.themeQuotes["robotics"]?.version == 5)
+
+        // A frame can clear a summary when a theme loses every priced member.
+        app.applyThemeQuotesFrame(ThemeQuotesFrame(
+            version: 11,
+            full: false,
+            themes: [.init(slug: "robotics", quote: nil)]
+        ))
+        #expect(app.themeQuote(for: "robotics") == nil)
+        #expect(app.investmentThemes.first { $0.slug == "robotics" }?.quote == nil)
+        #expect(app.themeCatalog.allSatisfy { $0.quote == nil })
+
+        app.resetInvestmentThemesState()
+        #expect(app.themeQuotes.isEmpty)
+        #expect(app.investmentThemes.isEmpty)
+    }
+
+    @Test @MainActor
+    func appModelAppliesThemeDetailFramesToOneSharedState() async throws {
+        let member = { (symbol: String, price: Double) in
+            ThemeMember(
+                symbol: symbol,
+                name: symbol,
+                exchange: "NASDAQ",
+                fractionable: true,
+                note: "",
+                checkedAt: nil,
+                quote: ThemeMemberQuote(
+                    price: price,
+                    previousClose: 100,
+                    changePercent: price - 100,
+                    sessionDateISO: "2026-12-04",
+                    priceAsOf: nil
+                )
+            )
+        }
+        let fetchedSummary = ThemeQuoteSummary.testValue(changePercent: 1, sessionDateISO: "2026-12-04")
+        let detail = InvestmentThemeDetail(
+            theme: InvestmentTheme(id: "1", slug: "quantum", name: "Quantum", quote: fetchedSummary),
+            members: [member("IONQ", 101), member("RGTI", 101)],
+            quotesVersion: 20
+        )
+        let themeService = ThemeServiceStub(
+            list: InvestmentThemeList(
+                themes: [InvestmentTheme(id: "1", slug: "quantum", name: "Quantum", quote: fetchedSummary)],
+                quotesVersion: 20
+            ),
+            detail: detail
+        )
+        let services = AppServices(
+            alpaca: AlpacaClient(),
+            vicuTheme: themeService,
+            credentialStore: KeychainCredentialStore(),
+            configurationStore: MemoryAppConfigurationStore(),
+            pageCache: MemoryPageCacheStore()
+        )
+        let app = AppModel(services: services)
+        app.credentials = AlpacaCredentials(keyID: "fixture", secretKey: "fixture", environment: .paper)
+
+        try await app.fetchInvestmentThemes(forceRefresh: true)
+        try await app.fetchInvestmentThemeDetail(slug: "quantum", forceRefresh: true)
+        #expect(app.themeDetail(for: "quantum")?.members.map(\.symbol) == ["IONQ", "RGTI"])
+
+        // A detail frame moves one member and the summary; list and detail show the same summary.
+        let pushedSummary = ThemeQuoteSummary.testValue(changePercent: 2, sessionDateISO: "2026-12-04")
+        let movedQuote = ThemeMemberQuote(
+            price: 103,
+            previousClose: 100,
+            changePercent: 3,
+            sessionDateISO: "2026-12-04",
+            priceAsOf: nil
+        )
+        app.applyThemeDetailFrame(ThemeDetailFrame(
+            version: 25,
+            full: false,
+            slug: "quantum",
+            removed: false,
+            quote: pushedSummary,
+            members: [.init(symbol: "IONQ", quote: movedQuote)]
+        ))
+        let shown = try #require(app.themeDetail(for: "quantum"))
+        #expect(shown.members.first?.quote == movedQuote)
+        #expect(shown.members.last?.quote?.price == 101)
+        #expect(shown.theme.quote == pushedSummary)
+        #expect(app.investmentThemes.first?.quote == pushedSummary)
+        #expect(shown.quotesVersion == 25)
+
+        // An older frame, or the slower GetTheme it races with, changes nothing.
+        app.applyThemeDetailFrame(ThemeDetailFrame(
+            version: 22,
+            full: false,
+            slug: "quantum",
+            removed: false,
+            quote: fetchedSummary,
+            members: [.init(symbol: "IONQ", quote: nil)]
+        ))
+        try await app.fetchInvestmentThemeDetail(slug: "quantum", forceRefresh: true)
+        #expect(app.themeDetail(for: "quantum") == shown)
+
+        // A theme the server stops publishing is dropped.
+        app.applyThemeDetailFrame(ThemeDetailFrame(
+            version: 30,
+            full: true,
+            slug: "quantum",
+            removed: true,
+            quote: nil,
+            members: []
+        ))
+        #expect(app.themeDetail(for: "quantum") == nil)
+        #expect(app.themeQuote(for: "quantum") == nil)
+    }
+
+    @Test
+    func decodesThemeDetailTopicFrame() throws {
+        let json = """
+        {
+          "version": 1764687600999,
+          "full": false,
+          "slug": "Quantum",
+          "quote": {
+            "change_percent": 1.5,
+            "advancers": 1,
+            "decliners": 0,
+            "unchanged": 0,
+            "quoted_count": 1,
+            "member_count": 2,
+            "session_date_iso": "2026-12-04"
+          },
+          "members": [
+            {
+              "symbol": "ionq",
+              "quote": {
+                "price": 103,
+                "previous_close": 100,
+                "change_percent": 3,
+                "session_date_iso": "2026-12-04",
+                "price_as_of": 1764864000
+              }
+            },
+            { "symbol": "RGTI" }
+          ]
+        }
+        """
+
+        let frame = try ThemeDetailFrameDTO.decode(Data(json.utf8))
+        #expect(frame.version == 1_764_687_600_999)
+        #expect(frame.slug == "quantum")
+        #expect(!frame.removed)
+        #expect(frame.quote?.changePercent == 1.5)
+        #expect(frame.members.map(\.symbol) == ["IONQ", "RGTI"])
+        #expect(frame.members.first?.quote?.previousClose == 100)
+        #expect(frame.members.first?.quote?.priceAsOf == Date(timeIntervalSince1970: 1_764_864_000))
+        #expect(frame.members.last?.quote == nil)
+        #expect(ThemeDetailFrame.topicName(slug: "quantum") == "theme:quantum")
+
+        let removed = try ThemeDetailFrameDTO.decode(Data(#"{"version":2,"full":true,"slug":"quantum","removed":true}"#.utf8))
+        #expect(removed.removed)
+        #expect(removed.members.isEmpty)
+    }
+
+    @Test
+    func decodesThemesTopicFrameWithNullThemes() throws {
+        let json = #"{"version":42,"full":true,"themes":null}"#
+        let frame = try ThemeQuotesFrameDTO.decode(Data(json.utf8))
+        #expect(frame.version == 42)
+        #expect(frame.full)
+        #expect(frame.themes.isEmpty)
+    }
+
+    @Test @MainActor
+    func appModelDoesNotRollBackClearedQuoteOnOlderDetailResponse() async throws {
+        let oldQuote = ThemeQuoteSummary.testValue(changePercent: 1.5, sessionDateISO: "2026-12-04")
+        let staleDetail = InvestmentThemeDetail(
+            theme: InvestmentTheme(id: "2", slug: "robotics", name: "Robotics", quote: oldQuote),
+            members: [],
+            quotesVersion: 10
+        )
+        let themeService = ThemeServiceStub(
+            list: InvestmentThemeList(
+                themes: [InvestmentTheme(id: "2", slug: "robotics", name: "Robotics", quote: oldQuote)],
+                quotesVersion: 10
+            ),
+            detail: staleDetail
+        )
+        let services = AppServices(
+            alpaca: AlpacaClient(),
+            vicuTheme: themeService,
+            credentialStore: KeychainCredentialStore(),
+            configurationStore: MemoryAppConfigurationStore(),
+            pageCache: MemoryPageCacheStore()
+        )
+        let app = AppModel(services: services)
+        app.credentials = AlpacaCredentials(keyID: "fixture", secretKey: "fixture", environment: .paper)
+
+        try await app.fetchInvestmentThemes(forceRefresh: true)
+        app.applyThemeQuotesFrame(ThemeQuotesFrame(
+            version: 11,
+            full: false,
+            themes: [.init(slug: "robotics", quote: nil)]
+        ))
+        #expect(app.resolvedThemeQuote(for: "robotics", fallback: oldQuote) == nil)
+
+        // An older GetTheme response (v10) must not restore the cleared v11 quote.
+        let fetched = try await app.fetchInvestmentThemeDetail(slug: "robotics", forceRefresh: true)
+        #expect(fetched.theme.quote == nil)
+        #expect(app.themeDetail(for: "robotics")?.theme.quote == nil)
+        #expect(app.resolvedThemeQuote(for: "robotics", fallback: oldQuote) == nil)
+    }
+
+    @Test @MainActor
+    func appModelFollowThemeQuotesLifecycleAndRetryOnCatalogFetchFailure() async throws {
+        let stream = StubVicuMarketStreamClient()
+        let themeService = FailingThenSucceedingThemeService(
+            list: InvestmentThemeList(
+                themes: [InvestmentTheme(id: "1", slug: "quantum", name: "Quantum", quote: nil)],
+                quotesVersion: 2
+            )
+        )
+        let services = AppServices(
+            alpaca: AlpacaClient(),
+            vicuTheme: themeService,
+            vicuMarketStream: stream,
+            credentialStore: KeychainCredentialStore(),
+            configurationStore: MemoryAppConfigurationStore(),
+            pageCache: MemoryPageCacheStore()
+        )
+        let app = AppModel(services: services)
+        app.credentials = AlpacaCredentials(keyID: "fixture", secretKey: "fixture", environment: .paper)
+        try await app.fetchInvestmentThemes(forceRefresh: true)
+
+        // Two concurrent followers share one subscription; cancelling one keeps it alive.
+        let follower1 = Task { await app.followThemeQuotes() }
+        let follower2 = Task { await app.followThemeQuotes() }
+        await Task.yield()
+        #expect(stream.activeTopicSubscribers == 1)
+
+        // Delivering a frame flips isThemeQuotesLive on; disconnecting flips it off.
+        let fullFrame = Data(#"{"version":5,"full":true,"themes":[{"id":"2","slug":"robotics"}]}"#.utf8)
+        stream.subject.onNext(.frame(fullFrame))
+        await Task.yield()
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(app.isThemeQuotesLive)
+
+        // First catalog fetch failed, so the same full frame order should retry on the next delivery.
+        #expect(themeService.listCallCount == 2)
+        stream.subject.onNext(.frame(fullFrame))
+        await Task.yield()
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(themeService.listCallCount == 3)
+
+        stream.subject.onNext(.connection(.disconnected))
+        await Task.yield()
+        #expect(!app.isThemeQuotesLive)
+
+        // Changing data source preference resets and re-subscribes while a follower is active.
+        app.marketDataSourcePreference = .vicuServer
+        #expect(stream.resetCount == 1)
+        #expect(stream.activeTopicSubscribers == 1)
+
+        follower1.cancel()
+        await follower1.value
+        #expect(stream.activeTopicSubscribers == 1)
+
+        follower2.cancel()
+        await follower2.value
+        #expect(stream.activeTopicSubscribers == 0)
+        #expect(!app.isThemeQuotesLive)
+    }
+
+    @Test
+    func vicuMarketStreamClientClearsReceiveLoopOnUnauthenticatedAndBroadcastsDisconnectedOnReset() async throws {
+        let keyStore = InMemoryDeviceKeyStore()
+        try keyStore.generatePendingKey().commit()
+        let signer = VicuRequestSigner(keyStore: keyStore, clock: VicuSigningClock(nowProvider: Date.init))
+        let transport = NoopAPITransport()
+        let sessionStore = InMemoryVicuSessionStore(initialSession: nil)
+        let coordinator = VicuSessionCoordinator(
+            sessionStore: sessionStore,
+            signer: signer,
+            transport: transport,
+            baseURL: URL(string: "https://api.vicu.trading")!
+        )
+        let connect = VicuConnectTransport(
+            baseURL: URL(string: "https://api.vicu.trading")!,
+            transport: transport,
+            signer: signer,
+            sessionCoordinator: coordinator
+        )
+        let client = VicuMarketStreamClient(connect: connect)
+
+        var statuses: [AssetRealtimeConnectionStatus] = []
+        let bag = DisposeBag()
+        client.topic("themes")
+            .subscribe(onNext: { event in
+                if case .connection(let status) = event {
+                    statuses.append(status)
+                }
+            })
+            .disposed(by: bag)
+
+        // Give the unauthenticated connection loop a moment to fail and exit.
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(statuses.contains(where: { if case .reconnecting = $0 { return true }; return false }))
+
+        // reset() must broadcast .disconnected to active subscribers.
+        client.reset()
+        #expect(statuses.contains(.disconnected))
+
+        // Because receiveLoopTask was cleared on unauthenticated exit, a new subscriber triggers a new attempt.
+        let beforeCount = statuses.count
+        client.topic("themes")
+            .subscribe(onNext: { event in
+                if case .connection(let status) = event {
+                    statuses.append(status)
+                }
+            })
+            .disposed(by: bag)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(statuses.count > beforeCount + 1)
+    }
+}
+
+private final class StubVicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
+    let subject = PublishSubject<VicuMarketTopicEvent>()
+    private let lock = NSLock()
+    private(set) var activeTopicSubscribers = 0
+    private(set) var resetCount = 0
+
+    func stream(symbol: String, includeDepth: Bool) -> Observable<AssetRealtimeEvent> {
+        Observable.empty()
+    }
+
+    func topic(_ name: String) -> Observable<VicuMarketTopicEvent> {
+        Observable.create { [weak self] observer in
+            self?.lock.withLock { self?.activeTopicSubscribers += 1 }
+            let sub = self?.subject.subscribe(observer)
+            return Disposables.create { [weak self] in
+                sub?.dispose()
+                self?.lock.withLock { self?.activeTopicSubscribers -= 1 }
+            }
+        }
+    }
+
+    func reset() {
+        lock.withLock { resetCount += 1 }
+        subject.onNext(.connection(.disconnected))
+    }
+}
+
+private final class FailingThenSucceedingThemeService: VicuThemeServicing, @unchecked Sendable {
+    let list: InvestmentThemeList
+    private let lock = NSLock()
+    private(set) var listCallCount = 0
+
+    init(list: InvestmentThemeList) {
+        self.list = list
+    }
+
+    func fetchThemes() async throws -> InvestmentThemeList {
+        let count = lock.withLock {
+            listCallCount += 1
+            return listCallCount
+        }
+        if count == 2 {
+            throw URLError(.timedOut)
+        }
+        return list
+    }
+
+    func fetchThemeDetail(slug: String) async throws -> InvestmentThemeDetail {
+        throw VicuServerError.unauthenticatedSession
+    }
+}
+
+private struct NoopAPITransport: APITransport {
+    func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+        throw URLError(.notConnectedToInternet)
+    }
+}
+
+private struct ThemeServiceStub: VicuThemeServicing {
+    let list: InvestmentThemeList
+    var detail: InvestmentThemeDetail?
+
+    func fetchThemes() async throws -> InvestmentThemeList { list }
+    func fetchThemeDetail(slug: String) async throws -> InvestmentThemeDetail {
+        guard let detail else { throw VicuServerError.unauthenticatedSession }
+        return detail
     }
 }
 

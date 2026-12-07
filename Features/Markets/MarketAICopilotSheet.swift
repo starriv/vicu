@@ -95,7 +95,7 @@ struct MarketAICopilotSheet: View {
                     .foregroundStyle(.primary)
                     .lineLimit(1)
 
-                if let quote = focusedTheme.recomputedQuoteSummary() {
+                if let quote = app.resolvedThemeQuote(for: focusedTheme.theme.slug, fallback: focusedTheme.theme.quote) {
                     Text(verbatim: "·")
                         .foregroundStyle(.tertiary)
                     Text(AppFormatter.signedPercent(quote.changeFraction))
