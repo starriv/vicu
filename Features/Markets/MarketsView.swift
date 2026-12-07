@@ -202,25 +202,6 @@ struct MarketsView: View {
                     }
                     .accessibilityLabel(L10n.Markets.copilotTitle)
                 }
-
-                if #available(iOS 26.0, *) {
-                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                }
-
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button {
-                            Task {
-                                await refreshAll(forceRefresh: true)
-                            }
-                        } label: {
-                            Label(L10n.Common.refresh, systemImage: "arrow.clockwise")
-                        }
-                    } label: {
-                        Image(systemName: AppIcon.Market.more)
-                    }
-                    .accessibilityLabel(L10n.Markets.title)
-                }
             }
         }
         .task(id: marketContextID) {
