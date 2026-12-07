@@ -3,6 +3,7 @@ import SwiftUI
 struct ThemeDetailView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     let initialTheme: InvestmentTheme
 
@@ -167,6 +168,71 @@ struct ThemeDetailView: View {
         }
     }
 
+    /// Where the theme stands in the server's heat ranking, with the returns behind it.
+    private func heatRow(_ heat: ThemeHeat) -> some View {
+        let rankValue = L10n.format("markets.themes.heat.rank_format", locale: locale, heat.rank)
+        let change5DValue = AppFormatter.signedPercent(heat.change5DFraction)
+        let change5DTint = heat.is5DPositive ? AppTheme.ColorToken.positive : AppTheme.ColorToken.negative
+        let change20DValue = AppFormatter.signedPercent(heat.change20DFraction)
+        let change20DTint = heat.is20DPositive ? AppTheme.ColorToken.positive : AppTheme.ColorToken.negative
+
+        return VStack(alignment: .leading, spacing: 6) {
+            Divider()
+                .opacity(0.5)
+
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 8) {
+                    heatStatRow(title: L10n.Markets.themeHeatRank, value: rankValue, tint: .primary)
+                    heatStatRow(title: L10n.Markets.themeHeatChange5D, value: change5DValue, tint: change5DTint)
+                    heatStatRow(title: L10n.Markets.themeHeatChange20D, value: change20DValue, tint: change20DTint)
+                }
+            } else {
+                HStack(alignment: .bottom, spacing: 12) {
+                    heatStat(title: L10n.Markets.themeHeatRank, value: rankValue, tint: .primary)
+                    heatStat(title: L10n.Markets.themeHeatChange5D, value: change5DValue, tint: change5DTint)
+                    heatStat(title: L10n.Markets.themeHeatChange20D, value: change20DValue, tint: change20DTint)
+                }
+            }
+
+            if let heatDate = heat.sessionDateISO, heatDate != activeQuote?.sessionDateISO {
+                Text(L10n.format("markets.themes.heat.as_of_close_format", locale: locale, heatDate))
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func heatStat(title: LocalizedStringKey, value: String, tint: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+            Text(value)
+                .font(.caption.weight(.semibold).monospacedDigit())
+                .foregroundStyle(tint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func heatStatRow(title: LocalizedStringKey, value: String, tint: Color) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 8)
+            Text(value)
+                .font(.caption.weight(.semibold).monospacedDigit())
+                .foregroundStyle(tint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+    }
+
     private var heroSummaryCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
@@ -198,6 +264,10 @@ struct ThemeDetailView: View {
             }
 
             ThemeBreadthBar(quote: activeQuote, height: 5)
+
+            if let heat = activeTheme.heat {
+                heatRow(heat)
+            }
 
             let description = activeTheme.localizedDescription(locale: locale)
             if !description.isEmpty {

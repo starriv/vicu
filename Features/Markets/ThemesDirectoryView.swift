@@ -4,7 +4,7 @@ struct ThemesDirectoryView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.locale) private var locale
     @State private var searchText = ""
-    @State private var sort: ThemeDirectorySort = .featured
+    @State private var sort: ThemeDirectorySort = .hot
     @State private var selectedTheme: InvestmentTheme?
 
     private var portfolioExposures: [String: PortfolioThemeExposure] {
@@ -34,7 +34,7 @@ struct ThemesDirectoryView: View {
         }
 
         switch sort {
-        case .featured:
+        case .hot:
             return matched
         case .gainers:
             return matched.sorted {
@@ -55,7 +55,7 @@ struct ThemesDirectoryView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
                 Picker(L10n.Markets.themesSortLabel, selection: $sort) {
-                    Text(L10n.Markets.themesSortFeatured).tag(ThemeDirectorySort.featured)
+                    Text(L10n.Markets.themesSortHot).tag(ThemeDirectorySort.hot)
                     Text(L10n.Markets.themesSortGainers).tag(ThemeDirectorySort.gainers)
                     Text(L10n.Markets.themesSortLosers).tag(ThemeDirectorySort.losers)
                     Text(L10n.Markets.themesSortBreadth).tag(ThemeDirectorySort.breadth)

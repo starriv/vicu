@@ -49,6 +49,25 @@ struct ThemeQuoteSummary: Codable, Equatable, Hashable, Sendable {
     }
 }
 
+/// A theme's place in the server's heat ranking, recomputed after each trading session from the
+/// members' daily prices and volumes.
+struct ThemeHeat: Codable, Equatable, Hashable, Sendable {
+    /// 0 to 100: the theme's blended standing among all ranked themes.
+    let score: Double
+    /// 1 is the hottest theme.
+    let rank: Int
+    /// Trading date the ranking is for, `YYYY-MM-DD` (America/New_York).
+    let sessionDateISO: String?
+    /// Equal-weighted member returns in percent units (e.g. `1.5` means `+1.5%`).
+    let change5DPercent: Double
+    let change20DPercent: Double
+
+    var change5DFraction: Double { change5DPercent / 100.0 }
+    var change20DFraction: Double { change20DPercent / 100.0 }
+    var is5DPositive: Bool { change5DPercent >= 0 }
+    var is20DPositive: Bool { change20DPercent >= 0 }
+}
+
 struct InvestmentTheme: Codable, Equatable, Hashable, Identifiable, Sendable {
     let id: String
     let slug: String
@@ -60,6 +79,8 @@ struct InvestmentTheme: Codable, Equatable, Hashable, Identifiable, Sendable {
     let quote: ThemeQuoteSummary?
     let updatedAt: Date?
     let previewSymbols: [String]
+    /// Nil until the server has ranked the theme.
+    let heat: ThemeHeat?
 
     init(
         id: String,
@@ -71,7 +92,8 @@ struct InvestmentTheme: Codable, Equatable, Hashable, Identifiable, Sendable {
         memberCount: Int = 0,
         quote: ThemeQuoteSummary? = nil,
         updatedAt: Date? = nil,
-        previewSymbols: [String] = []
+        previewSymbols: [String] = [],
+        heat: ThemeHeat? = nil
     ) {
         self.id = id.isEmpty ? slug : id
         self.slug = slug
@@ -83,6 +105,7 @@ struct InvestmentTheme: Codable, Equatable, Hashable, Identifiable, Sendable {
         self.quote = quote
         self.updatedAt = updatedAt
         self.previewSymbols = previewSymbols
+        self.heat = heat
     }
 
     func withQuote(_ quote: ThemeQuoteSummary?) -> InvestmentTheme {
@@ -96,7 +119,8 @@ struct InvestmentTheme: Codable, Equatable, Hashable, Identifiable, Sendable {
             memberCount: memberCount,
             quote: quote,
             updatedAt: updatedAt,
-            previewSymbols: previewSymbols
+            previewSymbols: previewSymbols,
+            heat: heat
         )
     }
 
@@ -185,7 +209,7 @@ struct VersionedThemeQuote: Equatable, Sendable {
 /// the theme quote store, so the list and the detail always show the same one.
 struct ThemeDetailRecord: Equatable, Sendable {
     /// Catalog fields only; `quote` is always nil.
-    let theme: InvestmentTheme
+    var theme: InvestmentTheme
     var members: [ThemeMember]
     /// Server version of the member quotes.
     var version: Int64
@@ -244,13 +268,15 @@ struct ThemeQuotesFrame: Equatable, Sendable {
 enum ThemeShelfSort: String, CaseIterable, Identifiable, Sendable {
     case gainers
     case losers
-    case featured
+    /// The server's display order: editor-pinned themes first, then hottest first.
+    case hot
 
     var id: String { rawValue }
 }
 
 enum ThemeDirectorySort: String, CaseIterable, Identifiable, Sendable {
-    case featured
+    /// The server's display order: editor-pinned themes first, then hottest first.
+    case hot
     case gainers
     case losers
     case breadth

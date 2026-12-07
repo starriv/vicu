@@ -451,7 +451,9 @@ struct MarketsView: View {
             // The server rewrites the pulse every ten minutes in session. This
             // asks on every pass and the app model spaces the requests out, so
             // a pulse on screen is never more than a couple of minutes behind.
-            async let themesTask: Void = app.isThemeQuotesLive ? () : loadInvestmentThemes(forceRefresh: true)
+            async let themesTask: Void = (!app.isThemeQuotesLive || app.shouldRefreshLiveThemeCatalog())
+                ? loadInvestmentThemes(forceRefresh: true)
+                : ()
             async let pulseTask: Void = app.fetchCloudMarketPulse()
             async let temperatureTask: Void = app.fetchCloudMarketTemperature()
             _ = await (themesTask, pulseTask, temperatureTask)

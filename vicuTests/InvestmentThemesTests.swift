@@ -171,14 +171,57 @@ struct InvestmentThemesTests {
                 "quotedCount": 7,
                 "memberCount": 7,
                 "sessionDateIso": "2026-12-02"
+              },
+              "heat": {
+                "score": 86.5,
+                "rank": 2,
+                "sessionDateIso": "2026-12-01",
+                "change5dPercent": 4.2,
+                "change20dPercent": -1.5
               }
+            },
+            { "id": "theme-2", "slug": "unranked", "name": "Unranked" },
+            { "id": "theme-3", "slug": "empty-heat", "name": "Empty heat", "heat": {} },
+            { "id": "theme-4", "slug": "zero-heat", "name": "Zero heat", "heat": { "rank": 1 } },
+            {
+              "id": "theme-5",
+              "slug": "negative-rank",
+              "name": "Negative rank",
+              "heat": { "rank": -1, "score": 50 }
+            },
+            { "id": "theme-6", "slug": "null-heat", "name": "Null heat", "heat": null },
+            {
+              "id": "theme-7",
+              "slug": "non-finite-heat",
+              "name": "Non-finite heat",
+              "heat": { "rank": 3, "score": "NaN", "change5dPercent": "Infinity", "change20dPercent": "-Infinity" }
             }
           ]
         }
         """
 
         let decoded = try JSONDecoder().decode(ListThemesResponseDTO.self, from: Data(json.utf8))
-        #expect(decoded.themes.count == 1)
+        #expect(decoded.themes.count == 7)
+        #expect(decoded.themes[1].toDomain().heat == nil)
+        #expect(decoded.themes[2].toDomain().heat == nil)
+
+        let zeroHeat = try #require(decoded.themes[3].toDomain().heat)
+        #expect(zeroHeat.rank == 1)
+        #expect(zeroHeat.score == 0)
+        #expect(zeroHeat.change5DPercent == 0)
+        #expect(zeroHeat.change20DPercent == 0)
+        #expect(zeroHeat.sessionDateISO == nil)
+        #expect(zeroHeat.is5DPositive == true)
+        #expect(zeroHeat.is20DPositive == true)
+
+        #expect(decoded.themes[4].toDomain().heat == nil)
+        #expect(decoded.themes[5].toDomain().heat == nil)
+
+        let nonFiniteHeat = try #require(decoded.themes[6].toDomain().heat)
+        #expect(nonFiniteHeat.rank == 3)
+        #expect(nonFiniteHeat.score == 0)
+        #expect(nonFiniteHeat.change5DPercent == 0)
+        #expect(nonFiniteHeat.change20DPercent == 0)
 
         let theme = decoded.themes[0].toDomain()
         #expect(theme.slug == "optical-modules")
@@ -190,6 +233,30 @@ struct InvestmentThemesTests {
         #expect(theme.quote?.sessionDateISO == "2026-12-02")
         #expect(theme.quote?.isPartialQuote == false)
         #expect(abs((theme.quote?.changeFraction ?? 0) - 0.0382) < 0.00001)
+        #expect(theme.heat?.rank == 2)
+        #expect(theme.heat?.score == 86.5)
+        #expect(theme.heat?.sessionDateISO == "2026-12-01")
+        #expect(theme.heat?.change5DPercent == 4.2)
+        #expect(abs((theme.heat?.change5DFraction ?? 0) - 0.042) < 0.00001)
+        #expect(theme.heat?.is5DPositive == true)
+        #expect(abs((theme.heat?.change20DFraction ?? 0) + 0.015) < 0.00001)
+        #expect(theme.heat?.is20DPositive == false)
+        // The summary is replaced as quotes move; the ranking stays with the theme.
+        #expect(theme.withQuote(nil).heat == theme.heat)
+
+        // Codable round-trip preserves heat on both InvestmentTheme and InvestmentThemeDetail.
+        let encodedTheme = try JSONEncoder().encode(theme)
+        #expect(try JSONDecoder().decode(InvestmentTheme.self, from: encodedTheme) == theme)
+        let detailWithHeat = InvestmentThemeDetail(theme: theme, members: [], quotesVersion: 10)
+        let encodedDetail = try JSONEncoder().encode(detailWithHeat)
+        #expect(try JSONDecoder().decode(InvestmentThemeDetail.self, from: encodedDetail) == detailWithHeat)
+
+        // A theme or detail cached before the ranking existed still decodes.
+        let cachedThemeData = Data(#"{"id":"t","slug":"s","name":"N","nameZh":"","description":"","descriptionZh":"","memberCount":1,"previewSymbols":[]}"#.utf8)
+        #expect(try JSONDecoder().decode(InvestmentTheme.self, from: cachedThemeData).heat == nil)
+        let cachedDetailData = Data(#"{"theme":{"id":"t","slug":"s","name":"N","nameZh":"","description":"","descriptionZh":"","memberCount":1,"previewSymbols":[]},"members":[]}"#.utf8)
+        let decodedCachedDetail = try JSONDecoder().decode(InvestmentThemeDetail.self, from: cachedDetailData)
+        #expect(decodedCachedDetail.theme.heat == nil)
     }
 
     @Test
@@ -202,7 +269,14 @@ struct InvestmentThemesTests {
             "slug": "memory-storage",
             "name": "Memory and storage",
             "nameZh": "存储",
-            "memberCount": 2
+            "memberCount": 2,
+            "heat": {
+              "score": 91.2,
+              "rank": 1,
+              "sessionDateIso": "2026-12-01",
+              "change5dPercent": 6.4,
+              "change20dPercent": 12.1
+            }
           },
           "members": [
             {
@@ -243,6 +317,10 @@ struct InvestmentThemesTests {
         #expect(detail.members.first?.symbol == "MU")
         #expect(detail.members.first?.trimmedNote == "DRAM, HBM, NAND")
         #expect(detail.quotesVersion == 1_764_687_600_123)
+        #expect(detail.theme.heat?.rank == 1)
+        #expect(detail.theme.heat?.score == 91.2)
+        #expect(detail.theme.heat?.change5DPercent == 6.4)
+        #expect(detail.theme.heat?.change20DPercent == 12.1)
     }
 
     @Test
@@ -1232,6 +1310,109 @@ struct InvestmentThemesTests {
         try await Task.sleep(for: .milliseconds(50))
         #expect(statuses.count > beforeCount + 1)
     }
+
+    @Test @MainActor
+    func appModelPreservesHeatAcrossDiskHydrationCatalogSyncAndDetailFrameRaces() async throws {
+        let rank2Heat = ThemeHeat(score: 84, rank: 2, sessionDateISO: "2026-12-03", change5DPercent: 4.0, change20DPercent: 9.0)
+        let rank1Heat = ThemeHeat(score: 92, rank: 1, sessionDateISO: "2026-12-04", change5DPercent: 8.0, change20DPercent: 14.0)
+        let rank4Heat = ThemeHeat(score: 71, rank: 4, sessionDateISO: "2026-12-05", change5DPercent: 2.0, change20DPercent: 5.0)
+        let quote = ThemeQuoteSummary.testValue(changePercent: 1.5, sessionDateISO: "2026-12-04")
+        let oldMember = ThemeMember(
+            symbol: "IONQ",
+            name: "IonQ",
+            exchange: "NYSE",
+            fractionable: true,
+            note: "",
+            checkedAt: nil,
+            quote: ThemeMemberQuote(price: 101, previousClose: 100, changePercent: 1, sessionDateISO: "2026-12-04", priceAsOf: nil)
+        )
+
+        let themeService = MutableThemeServiceStub(
+            list: InvestmentThemeList(
+                themes: [InvestmentTheme(id: "1", slug: "quantum", name: "Quantum", quote: quote, heat: rank2Heat)],
+                quotesVersion: 120
+            ),
+            detail: InvestmentThemeDetail(
+                theme: InvestmentTheme(id: "1", slug: "quantum", name: "Quantum", quote: quote, heat: rank1Heat),
+                members: [oldMember],
+                quotesVersion: 150
+            )
+        )
+        let pageCache = MemoryPageCacheStore()
+        let services = AppServices(
+            alpaca: AlpacaClient(),
+            vicuTheme: themeService,
+            credentialStore: KeychainCredentialStore(),
+            configurationStore: MemoryAppConfigurationStore(),
+            pageCache: pageCache
+        )
+        let app = AppModel(services: services)
+        app.credentials = AlpacaCredentials(keyID: "fixture", secretKey: "fixture", environment: .paper)
+        let context = try #require(app.activeAccountContext)
+
+        // Seed disk cache with an older detail that predates heat.
+        let legacyDetail = InvestmentThemeDetail(
+            theme: InvestmentTheme(id: "1", slug: "quantum", name: "Quantum", quote: quote, heat: nil),
+            members: [oldMember],
+            quotesVersion: 100
+        )
+        pageCache.setValue(
+            legacyDetail,
+            for: AppPageCacheKeys.marketThemeDetail(slug: "quantum", context: context),
+            policy: .marketThemeDetail
+        )
+
+        try await app.fetchInvestmentThemes(forceRefresh: true)
+        let hydrated = await app.hydrateCachedThemeDetailFromDisk(slug: "quantum")
+        #expect(hydrated?.theme.heat == rank2Heat)
+        #expect(app.themeDetail(for: "quantum")?.theme.heat == rank2Heat)
+
+        // A live WebSocket frame advances member quotes and version past GetTheme's snapshot.
+        let pushedQuote = ThemeMemberQuote(
+            price: 105,
+            previousClose: 100,
+            changePercent: 5,
+            sessionDateISO: "2026-12-04",
+            priceAsOf: nil
+        )
+        app.applyThemeDetailFrame(ThemeDetailFrame(
+            version: 200,
+            full: false,
+            slug: "quantum",
+            removed: false,
+            quote: quote,
+            members: [.init(symbol: "IONQ", quote: pushedQuote)]
+        ))
+
+        // GetTheme (v150) arrives with newer heat (rank 1) while v200 member prices stay protected.
+        let refreshedDetail = try await app.fetchInvestmentThemeDetail(slug: "quantum", forceRefresh: true)
+        #expect(refreshedDetail.theme.heat == rank1Heat)
+        #expect(app.themeDetail(for: "quantum")?.theme.heat == rank1Heat)
+        #expect(app.themeDetail(for: "quantum")?.members.first?.quote?.price == 105)
+        #expect(app.investmentThemes.first(where: { $0.slug == "quantum" })?.heat == rank1Heat)
+
+        // Subsequent ListThemes refresh updates heat inside both the catalog and held detail record.
+        themeService.list = InvestmentThemeList(
+            themes: [InvestmentTheme(id: "1", slug: "quantum", name: "Quantum", quote: quote, heat: rank4Heat)],
+            quotesVersion: 250
+        )
+        try await app.fetchInvestmentThemes(forceRefresh: true)
+        #expect(app.themeDetail(for: "quantum")?.theme.heat == rank4Heat)
+
+        let now = Date()
+        #expect(app.shouldRefreshLiveThemeCatalog(now: now) == false)
+        #expect(app.shouldRefreshLiveThemeCatalog(now: now.addingTimeInterval(AppModel.liveThemeCatalogRefreshInterval + 1)) == true)
+    }
+
+    @Test
+    func heatLocalizationFormatsRankAndSessionDate() {
+        let en = Locale(identifier: "en")
+        let zh = Locale(identifier: "zh-Hans")
+        #expect(L10n.format("markets.themes.heat.rank_format", locale: en, 2) == "#2")
+        #expect(L10n.format("markets.themes.heat.rank_format", locale: zh, 2) == "第 2 名")
+        #expect(L10n.format("markets.themes.heat.as_of_close_format", locale: en, "2026-12-07") == "As of 2026-12-07 close")
+        #expect(L10n.format("markets.themes.heat.as_of_close_format", locale: zh, "2026-12-07") == "截至 2026-12-07 收盘")
+    }
 }
 
 private final class StubVicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
@@ -1301,6 +1482,30 @@ private struct ThemeServiceStub: VicuThemeServicing {
         guard let detail else { throw VicuServerError.unauthenticatedSession }
         return detail
     }
+}
+
+private final class MutableThemeServiceStub: VicuThemeServicing, @unchecked Sendable {
+    private let lock = NSLock()
+    private var _list: InvestmentThemeList
+    private var _detail: InvestmentThemeDetail
+
+    init(list: InvestmentThemeList, detail: InvestmentThemeDetail) {
+        self._list = list
+        self._detail = detail
+    }
+
+    var list: InvestmentThemeList {
+        get { lock.withLock { _list } }
+        set { lock.withLock { _list = newValue } }
+    }
+
+    var detail: InvestmentThemeDetail {
+        get { lock.withLock { _detail } }
+        set { lock.withLock { _detail = newValue } }
+    }
+
+    func fetchThemes() async throws -> InvestmentThemeList { list }
+    func fetchThemeDetail(slug: String) async throws -> InvestmentThemeDetail { detail }
 }
 
 private actor TemperatureServiceSpy: VicuMarketIntelligenceServicing {

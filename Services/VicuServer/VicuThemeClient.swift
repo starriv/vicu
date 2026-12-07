@@ -115,6 +115,7 @@ struct ThemeDTO: Decodable, Sendable {
     let quote: ThemeQuoteDTO?
     let updatedAt: String?
     let previewSymbols: [String]
+    let heat: ThemeHeatDTO?
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -127,6 +128,7 @@ struct ThemeDTO: Decodable, Sendable {
         case quote
         case updatedAt
         case previewSymbols
+        case heat
     }
 
     init(from decoder: Decoder) throws {
@@ -141,6 +143,7 @@ struct ThemeDTO: Decodable, Sendable {
         self.quote = try? container.decode(ThemeQuoteDTO.self, forKey: .quote)
         self.updatedAt = try? container.decode(String.self, forKey: .updatedAt)
         self.previewSymbols = (try? container.decode([String].self, forKey: .previewSymbols)) ?? []
+        self.heat = try? container.decode(ThemeHeatDTO.self, forKey: .heat)
     }
 
     func toDomain() -> InvestmentTheme {
@@ -155,7 +158,45 @@ struct ThemeDTO: Decodable, Sendable {
             quote: quote?.toDomain(),
             updatedAt: VicuProtoJSON.parseTimestamp(updatedAt),
             previewSymbols: previewSymbols.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() }
-                .filter { !$0.isEmpty }
+                .filter { !$0.isEmpty },
+            heat: heat?.toDomain()
+        )
+    }
+}
+
+struct ThemeHeatDTO: Decodable, Sendable {
+    let score: Double
+    let rank: Int
+    let sessionDateIso: String?
+    let change5dPercent: Double
+    let change20dPercent: Double
+
+    enum CodingKeys: String, CodingKey {
+        case score
+        case rank
+        case sessionDateIso
+        case change5dPercent
+        case change20dPercent
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.score = container.decodeProtoDoubleIfPresent(forKey: .score) ?? 0
+        self.rank = (try? container.decode(Int.self, forKey: .rank)) ?? 0
+        self.sessionDateIso = VicuProtoJSON.nonEmptyString(try? container.decode(String.self, forKey: .sessionDateIso))
+        self.change5dPercent = container.decodeProtoDoubleIfPresent(forKey: .change5dPercent) ?? 0
+        self.change20dPercent = container.decodeProtoDoubleIfPresent(forKey: .change20dPercent) ?? 0
+    }
+
+    /// Ranks start at 1; a heat without one is proto3's empty message, not a ranking.
+    func toDomain() -> ThemeHeat? {
+        guard rank > 0 else { return nil }
+        return ThemeHeat(
+            score: score,
+            rank: rank,
+            sessionDateISO: sessionDateIso,
+            change5DPercent: change5dPercent,
+            change20DPercent: change20dPercent
         )
     }
 }

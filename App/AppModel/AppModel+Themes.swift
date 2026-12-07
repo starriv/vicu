@@ -70,22 +70,55 @@ extension AppModel {
         }
     }
 
-    private func storeThemeCatalog(_ themes: [InvestmentTheme]) {
+    /// How often the live catalog is revalidated while WebSocket frames keep quotes current,
+    /// so end-of-day `heat` updates still arrive even when the catalog display order did not change.
+    static let liveThemeCatalogRefreshInterval: TimeInterval = 15 * 60
+
+    func shouldRefreshLiveThemeCatalog(now: Date = Date()) -> Bool {
+        guard let updatedAt = investmentThemesUpdatedAt else { return true }
+        return now.timeIntervalSince(updatedAt) >= Self.liveThemeCatalogRefreshInterval
+    }
+
+    private func storeThemeCatalog(_ themes: [InvestmentTheme], fromDiskCache: Bool = false) {
         let catalog = themes.map { $0.withQuote(nil) }
         if catalog != themeCatalog {
             themeCatalog = catalog
         }
+        guard !fromDiskCache else { return }
+        for entry in catalog {
+            if var record = themeDetailRecords[entry.slug], record.theme != entry {
+                record.theme = entry
+                themeDetailRecords[entry.slug] = record
+            }
+        }
     }
 
     /// Stores a fetched or cached detail: its summary through the store, its members unless newer ones are held.
-    private func storeThemeDetail(_ detail: InvestmentThemeDetail) {
+    private func storeThemeDetail(_ detail: InvestmentThemeDetail, fromDiskCache: Bool = false) {
         let slug = detail.theme.slug
-        let version = detail.quotesVersion ?? 0
-        storeThemeQuotes([(slug, detail.theme.quote)], version: version)
-        if let held = themeDetailRecords[slug], held.version > version {
+        let incomingTheme = detail.theme.withQuote(nil)
+
+        if fromDiskCache {
+            storeThemeQuotes([(slug, detail.theme.quote)], version: 0)
+            guard themeDetailRecords[slug] == nil else { return }
+            let resolvedTheme = themeCatalog.first(where: { $0.slug == slug }) ?? incomingTheme
+            themeDetailRecords[slug] = ThemeDetailRecord(theme: resolvedTheme, members: detail.members, version: 0)
             return
         }
-        let record = ThemeDetailRecord(theme: detail.theme.withQuote(nil), members: detail.members, version: version)
+
+        let version = detail.quotesVersion ?? 0
+        storeThemeQuotes([(slug, detail.theme.quote)], version: version)
+        if let index = themeCatalog.firstIndex(where: { $0.slug == slug }), themeCatalog[index] != incomingTheme {
+            themeCatalog[index] = incomingTheme
+        }
+        if var held = themeDetailRecords[slug], held.version > version {
+            if held.theme != incomingTheme {
+                held.theme = incomingTheme
+                themeDetailRecords[slug] = held
+            }
+            return
+        }
+        let record = ThemeDetailRecord(theme: incomingTheme, members: detail.members, version: version)
         if themeDetailRecords[slug] != record {
             themeDetailRecords[slug] = record
         }
@@ -111,7 +144,7 @@ extension AppModel {
         }
 
         if themeCatalog.isEmpty, let cachedThemes, !cachedThemes.value.isEmpty {
-            storeThemeCatalog(cachedThemes.value)
+            storeThemeCatalog(cachedThemes.value, fromDiskCache: true)
             storeThemeQuotes(cachedThemes.value.map { ($0.slug, $0.quote) }, version: 0)
             investmentThemesUpdatedAt = cachedThemes.cachedAt
             hasLoadedInvestmentThemes = true
@@ -210,7 +243,7 @@ extension AppModel {
             return nil
         }
 
-        storeThemeDetail(lookup.value)
+        storeThemeDetail(lookup.value, fromDiskCache: true)
         return themeDetail(for: normalized)
     }
 

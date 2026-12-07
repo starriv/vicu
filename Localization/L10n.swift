@@ -1347,7 +1347,11 @@ enum L10n {
         static var themesSortGainers: LocalizedStringKey { "markets.themes.sort.gainers" }
         static var themesSortLosers: LocalizedStringKey { "markets.themes.sort.losers" }
         static var themesSortFeatured: LocalizedStringKey { "markets.themes.sort.featured" }
+        static var themesSortHot: LocalizedStringKey { "markets.themes.sort.hot" }
         static var themesSortBreadth: LocalizedStringKey { "markets.themes.sort.breadth" }
+        static var themeHeatRank: LocalizedStringKey { "markets.themes.heat.rank_label" }
+        static var themeHeatChange5D: LocalizedStringKey { "markets.themes.heat.change_5d" }
+        static var themeHeatChange20D: LocalizedStringKey { "markets.themes.heat.change_20d" }
         static var themesSearchPrompt: LocalizedStringKey { "markets.themes.search_prompt" }
         static var themesEmpty: LocalizedStringKey { "markets.themes.empty" }
         static var themesLoadFailed: LocalizedStringKey { "markets.themes.load_failed" }

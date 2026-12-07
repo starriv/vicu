@@ -87,7 +87,7 @@ struct InvestmentThemesSection: View {
             sorted = themes.sorted {
                 ($0.quote?.changePercent ?? .infinity) < ($1.quote?.changePercent ?? .infinity)
             }
-        case .featured:
+        case .hot:
             sorted = themes
         }
         return Array(sorted.prefix(6))
@@ -189,8 +189,8 @@ struct InvestmentThemesSection: View {
             L10n.Markets.themesSortGainers
         case .losers:
             L10n.Markets.themesSortLosers
-        case .featured:
-            L10n.Markets.themesSortFeatured
+        case .hot:
+            L10n.Markets.themesSortHot
         }
     }
 
