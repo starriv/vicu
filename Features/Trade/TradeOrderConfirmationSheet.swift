@@ -136,7 +136,7 @@ struct TradeOrderConfirmationSheet: View {
                 AppSheetInfoCard(items: detailItems)
 
                 if !warningMessages.isEmpty {
-                    AppSheetWarningBanner(messages: warningMessages)
+                    AppSheetWarningBanner(messages: warningMessages, tint: AppTheme.ColorToken.warning)
                         .padding(.top, 12)
                 }
 

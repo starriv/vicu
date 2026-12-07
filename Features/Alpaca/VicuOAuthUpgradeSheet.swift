@@ -171,7 +171,7 @@ struct AlpacaAuthorizationDisclosureSheet: View {
                                 actual: prompt.mismatchedIdentityLabel ?? AppFormatter.placeholder,
                                 locale: locale
                             ),
-                            systemImage: "exclamationmark.triangle.fill",
+                            systemImage: "exclamationmark.triangle",
                             tint: AppTheme.ColorToken.warning
                         )
                     } else if let accountLabel = prompt.currentAccountLabel,

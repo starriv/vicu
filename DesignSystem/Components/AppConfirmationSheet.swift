@@ -148,31 +148,34 @@ struct AppSheetInfoCard: View {
     }
 }
 
+/// Quiet note under a sheet's details: a small icon and secondary text, no tinted box.
+/// Keep `tint` neutral for plain notices; pass `warning` only for genuine risk (margin,
+/// short, account mismatch) and `negative` for errors, so color stays meaningful.
 struct AppSheetWarningBanner: View {
     let messages: [String]
-    var systemImage: String = "exclamationmark.circle.fill"
-    var tint: Color = AppTheme.ColorToken.warning
+    var systemImage: String = "exclamationmark.circle"
+    var tint: Color = .secondary
 
-    init(message: String, systemImage: String = "exclamationmark.circle.fill", tint: Color = AppTheme.ColorToken.warning) {
+    init(message: String, systemImage: String = "exclamationmark.circle", tint: Color = .secondary) {
         self.messages = [message]
         self.systemImage = systemImage
         self.tint = tint
     }
 
-    init(messages: [String], systemImage: String = "exclamationmark.circle.fill", tint: Color = AppTheme.ColorToken.warning) {
+    init(messages: [String], systemImage: String = "exclamationmark.circle", tint: Color = .secondary) {
         self.messages = messages
         self.systemImage = systemImage
         self.tint = tint
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             ForEach(messages, id: \.self) { message in
-                HStack(alignment: .top, spacing: 10) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: systemImage)
-                        .font(.callout.weight(.semibold))
+                        .font(AppTypography.detail)
                         .foregroundStyle(tint)
-                        .frame(width: 18, height: 18)
+                        .accessibilityHidden(true)
 
                     Text(message)
                         .font(AppTypography.detail)
@@ -181,16 +184,9 @@ struct AppSheetWarningBanner: View {
                 }
             }
         }
-        .padding(14)
+        .padding(.horizontal, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            tint.opacity(0.10),
-            in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(tint.opacity(0.24), lineWidth: 0.75)
-        }
+        .accessibilityElement(children: .combine)
     }
 }
 
