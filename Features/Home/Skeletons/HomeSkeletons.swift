@@ -35,20 +35,12 @@ struct HomeOverviewMetricsSkeleton: View {
         VStack(alignment: .leading, spacing: AppTheme.Spacing.group) {
             HomeSkeletonSectionHeader(titleWidth: 86)
 
-            VStack(spacing: 0) {
-                HStack(spacing: 0) {
-                    overviewCellSkeleton(titleWidth: 72, valueWidth: 92)
-                    Divider().padding(.vertical, 12)
-                    overviewCellSkeleton(titleWidth: 46, valueWidth: 96)
-                }
-
-                Divider().padding(.horizontal, 16)
-
-                HStack(spacing: 0) {
-                    overviewCellSkeleton(titleWidth: 78, valueWidth: 94)
-                    Divider().padding(.vertical, 12)
-                    overviewCellSkeleton(titleWidth: 84, valueWidth: 82)
-                }
+            HStack(spacing: 0) {
+                overviewCellSkeleton(titleWidth: 46, valueWidth: 68)
+                Divider().padding(.vertical, 12)
+                overviewCellSkeleton(titleWidth: 54, valueWidth: 72)
+                Divider().padding(.vertical, 12)
+                overviewCellSkeleton(titleWidth: 62, valueWidth: 64)
             }
             .background(
                 AppTheme.ColorToken.groupedSurface,
@@ -65,39 +57,8 @@ struct HomeOverviewMetricsSkeleton: View {
             HomeSkeletonBlock(width: valueWidth, height: 18, fill: Color(.secondarySystemFill), cornerRadius: 5)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 12)
         .padding(.vertical, 14)
-    }
-}
-
-struct HomeAllocationSkeleton: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: AppTheme.Spacing.group) {
-            HomeSkeletonSectionHeader(titleWidth: 92)
-
-            VStack(alignment: .leading, spacing: 14) {
-                HomeSkeletonBlock(height: 6, fill: Color(.secondarySystemFill), cornerRadius: 3)
-
-                ForEach(0..<3, id: \.self) { index in
-                    HStack(spacing: 10) {
-                        HomeSkeletonBlock(width: 8, height: 8, fill: Color(.tertiarySystemFill), cornerRadius: 4)
-                        HomeSkeletonBlock(width: [68, 48, 56][index], height: 15, fill: Color(.secondarySystemFill), cornerRadius: 5)
-                        Spacer()
-                        HomeSkeletonBlock(width: [76, 68, 60][index], height: 15, fill: Color(.secondarySystemFill), cornerRadius: 5)
-                        HomeSkeletonBlock(width: 44, height: 13, fill: Color(.tertiarySystemFill), cornerRadius: 4)
-                    }
-                    .padding(.vertical, 4)
-
-                    if index < 2 {
-                        Divider().padding(.leading, 20)
-                    }
-                }
-            }
-            .padding(16)
-            .background(AppTheme.ColorToken.groupedSurface, in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous))
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .homeSkeletonPresentation()
     }
 }
 
@@ -123,12 +84,44 @@ struct HomeAccountMetricsSkeleton: View {
     }
 }
 
-struct HomePositionsSummarySkeleton: View {
+struct HomeHoldingsRingSkeleton: View {
     var body: some View {
         VStack(alignment: .leading, spacing: AppTheme.Spacing.group) {
-            HomeSkeletonSectionHeader(titleWidth: 96, countWidth: 18)
-            HomePositionCategoryFilterSkeleton()
-            HomePositionRowsSkeleton(rowCount: 3)
+            HomeSkeletonSectionHeader(titleWidth: 56, countWidth: 18)
+
+            HomeSkeletonBlock(height: 32, fill: Color(.tertiarySystemFill), cornerRadius: 9)
+
+            VStack(spacing: 12) {
+                ZStack {
+                    Circle()
+                        .stroke(Color(.tertiarySystemFill), lineWidth: 16)
+                        .frame(width: 176, height: 176)
+
+                    VStack(spacing: 6) {
+                        HomeSkeletonBlock(width: 44, height: 12, fill: Color(.tertiarySystemFill), cornerRadius: 4)
+                        HomeSkeletonBlock(width: 78, height: 28, fill: Color(.secondarySystemFill), cornerRadius: 7)
+                        HomeSkeletonBlock(width: 60, height: 14, fill: Color(.tertiarySystemFill), cornerRadius: 4)
+                    }
+                }
+                .frame(width: 200, height: 200)
+                .padding(.top, 20)
+                .padding(.bottom, 4)
+
+                VStack(spacing: 0) {
+                    ForEach(0..<3, id: \.self) { index in
+                        HomeHoldingsRingRowSkeleton(index: index)
+
+                        if index < 2 {
+                            Divider().padding(.leading, 64)
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+            .background(
+                AppTheme.ColorToken.groupedSurface,
+                in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
+            )
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .homeSkeletonPresentation()
@@ -195,70 +188,32 @@ private struct HomeMetricRowSkeleton: View {
     }
 }
 
-private struct HomePositionCategoryFilterSkeleton: View {
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(0..<4, id: \.self) { index in
-                    HStack(spacing: 7) {
-                        HomeSkeletonBlock(width: 14, height: 14, fill: Color(.tertiarySystemFill), cornerRadius: 5)
-                        HomeSkeletonBlock(width: [46, 34, 48, 42][index], height: 12, fill: Color(.secondarySystemFill), cornerRadius: 4)
-                    }
-                    .padding(.horizontal, 12)
-                    .frame(height: 36)
-                    .background(.ultraThinMaterial, in: Capsule())
-                    .overlay {
-                        Capsule()
-                            .strokeBorder(Color(.separator).opacity(index == 0 ? 0.18 : 0.08))
-                    }
-                }
-            }
-        }
-        .scrollClipDisabled()
-    }
-}
-
-private struct HomePositionRowsSkeleton: View {
-    let rowCount: Int
-
-    var body: some View {
-        VStack(spacing: 0) {
-            ForEach(0..<rowCount, id: \.self) { index in
-                HomePositionRowSkeleton(index: index)
-
-                if index < rowCount - 1 {
-                    Divider().padding(.leading, 16)
-                }
-            }
-        }
-        .padding(.horizontal, 16)
-        .background(AppTheme.ColorToken.groupedSurface, in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous))
-    }
-}
-
-private struct HomePositionRowSkeleton: View {
+private struct HomeHoldingsRingRowSkeleton: View {
     let index: Int
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                HomeSkeletonBlock(width: [54, 42, 62][index % 3], height: 18, fill: Color(.secondarySystemFill), cornerRadius: 5)
+        HStack(spacing: 12) {
+            Circle()
+                .fill(Color(.tertiarySystemFill))
+                .frame(width: 8, height: 8)
 
-                Spacer(minLength: 16)
+            HomeSkeletonBlock(width: 32, height: 32, fill: Color(.secondarySystemFill), cornerRadius: 9)
 
-                HomeSkeletonBlock(width: [92, 106, 84][index % 3], height: 18, fill: Color(.secondarySystemFill), cornerRadius: 5)
+            VStack(alignment: .leading, spacing: 5) {
+                HomeSkeletonBlock(width: [54, 46, 62][index % 3], height: 16, fill: Color(.secondarySystemFill), cornerRadius: 5)
+                HomeSkeletonBlock(width: [68, 56, 74][index % 3], height: 12, fill: Color(.tertiarySystemFill), cornerRadius: 4)
             }
 
-            HStack {
-                HomeSkeletonBlock(width: [88, 74, 96][index % 3], height: 13, fill: Color(.tertiarySystemFill), cornerRadius: 4)
+            Spacer(minLength: 12)
 
-                Spacer(minLength: 16)
-
-                HomeSkeletonBlock(width: [76, 88, 70][index % 3], height: 13, fill: Color(.tertiarySystemFill), cornerRadius: 4)
-                HomeSkeletonBlock(width: 10, height: 13, fill: Color(.tertiarySystemFill), cornerRadius: 4)
+            VStack(alignment: .trailing, spacing: 5) {
+                HomeSkeletonBlock(width: [46, 52, 42][index % 3], height: 16, fill: Color(.secondarySystemFill), cornerRadius: 5)
+                HomeSkeletonBlock(width: [58, 48, 62][index % 3], height: 12, fill: Color(.tertiarySystemFill), cornerRadius: 4)
             }
+
+            HomeSkeletonBlock(width: 10, height: 13, fill: Color(.tertiarySystemFill), cornerRadius: 4)
         }
-        .padding(.vertical, AppTheme.Spacing.rowVertical)
+        .frame(minHeight: 56)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -438,7 +393,7 @@ private extension View {
         VStack(alignment: .leading, spacing: AppTheme.Spacing.section) {
             HomeHeroSkeleton()
             HomeAccountMetricsSkeleton()
-            HomePositionsSummarySkeleton()
+            HomeHoldingsRingSkeleton()
             HomeRecentOrdersSummarySkeleton()
         }
         .padding(.horizontal, AppTheme.Spacing.pageHorizontal)

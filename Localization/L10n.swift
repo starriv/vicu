@@ -199,8 +199,34 @@ enum L10n {
 
         static var overviewSectionTitle: LocalizedStringKey { "home_ai.overview.section_title" }
         static var overviewMarketValue: LocalizedStringKey { "home_ai.overview.market_value" }
-        static var tabAllocation: LocalizedStringKey { "home_ai.structure.tab.allocation" }
         static var unrealizedPLTitle: LocalizedStringKey { "home_ai.metric.unrealized_pl" }
+
+        static var analysisTitle: LocalizedStringKey { "home_ai.analysis.title" }
+        static var analysisFindingsTitle: LocalizedStringKey { "home_ai.analysis.findings_title" }
+        static var healthTitle: LocalizedStringKey { "home_ai.health.title" }
+        static var healthDiversification: LocalizedStringKey { "home_ai.health.diversification" }
+        static var healthLiquidity: LocalizedStringKey { "home_ai.health.liquidity" }
+        static var healthMomentum: LocalizedStringKey { "home_ai.health.momentum" }
+        static var healthTopHolding: LocalizedStringKey { "home_ai.health.top_holding" }
+        static var healthCashRatio: LocalizedStringKey { "home_ai.health.cash_ratio" }
+        static var healthMaxDrawdown: LocalizedStringKey { "home_ai.health.max_drawdown" }
+        static var holdingsGrouping: LocalizedStringKey { "home_ai.holdings.grouping" }
+        static var holdingsByHolding: LocalizedStringKey { "home_ai.holdings.by_holding" }
+        static var holdingsByCategory: LocalizedStringKey { "home_ai.holdings.by_category" }
+
+        static func healthGrade(_ grade: PortfolioHealthGrade, locale: Locale = .current) -> String {
+            switch grade {
+            case .strong: L10n.string("home_ai.health.grade.strong", locale: locale)
+            case .balanced: L10n.string("home_ai.health.grade.balanced", locale: locale)
+            case .caution: L10n.string("home_ai.health.grade.caution", locale: locale)
+            case .atRisk: L10n.string("home_ai.health.grade.at_risk", locale: locale)
+            case .empty: AppFormatter.placeholder
+            }
+        }
+
+        static func holdingsOthers(count: Int, locale: Locale = .current) -> String {
+            L10n.format("home_ai.holdings.others_format", locale: locale, count)
+        }
 
         static func metricUnrealizedPL(locale: Locale = .current) -> String {
             L10n.string("home_ai.metric.unrealized_pl", locale: locale)

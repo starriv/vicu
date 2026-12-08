@@ -7,6 +7,10 @@ struct PositionsView: View {
     @State private var hasLoaded = false
     @State private var positionsSharePayload: PositionsSharePayload?
 
+    init(initialCategory: PositionAssetCategory? = nil) {
+        _selectedCategory = State(initialValue: initialCategory)
+    }
+
     var body: some View {
         let snapshot = PositionCategorySnapshot(
             positions: app.portfolio.positions,

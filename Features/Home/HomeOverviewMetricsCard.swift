@@ -19,10 +19,6 @@ struct HomeOverviewMetricsCard: View {
         return totalUnrealizedPL >= 0 ? AppTheme.ColorToken.positive : AppTheme.ColorToken.negative
     }
 
-    private var cashTint: Color {
-        allocation.cashBalance < 0 ? AppTheme.ColorToken.negative : .primary
-    }
-
     var body: some View {
         if showsInitialSkeleton {
             HomeOverviewMetricsSkeleton()
@@ -38,45 +34,32 @@ struct HomeOverviewMetricsCard: View {
                             .accessibilityHidden(true)
                     }
 
-                    VStack(spacing: 0) {
-                        HStack(spacing: 0) {
-                            metricCell(
-                                title: L10n.Account.buyingPower,
-                                value: AppFormatter.compactMoney(allocation.buyingPower, currencyCode: currencyCode),
-                                valueTint: .primary
-                            )
-
-                            Divider()
-                                .padding(.vertical, 12)
-
-                            metricCell(
-                                title: L10n.Account.cash,
-                                value: AppFormatter.compactMoney(allocation.cashBalance, currencyCode: currencyCode),
-                                valueTint: cashTint
-                            )
-                        }
+                    HStack(spacing: 0) {
+                        metricCell(
+                            title: L10n.Account.buyingPower,
+                            value: AppFormatter.compactMoney(allocation.buyingPower, currencyCode: currencyCode),
+                            valueTint: .primary
+                        )
 
                         Divider()
-                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
 
-                        HStack(spacing: 0) {
-                            metricCell(
-                                title: L10n.HomeAI.overviewMarketValue,
-                                value: AppFormatter.compactMoney(positionsMarketValue, currencyCode: currencyCode),
-                                valueTint: .primary
-                            )
+                        metricCell(
+                            title: L10n.HomeAI.overviewMarketValue,
+                            value: AppFormatter.compactMoney(positionsMarketValue, currencyCode: currencyCode),
+                            valueTint: .primary
+                        )
 
-                            Divider()
-                                .padding(.vertical, 12)
+                        Divider()
+                            .padding(.vertical, 12)
 
-                            metricCell(
-                                title: L10n.HomeAI.unrealizedPLTitle,
-                                value: hasPositions
-                                    ? AppFormatter.signedCompactMoney(totalUnrealizedPL, currencyCode: currencyCode)
-                                    : AppFormatter.placeholder,
-                                valueTint: unrealizedPLTint
-                            )
-                        }
+                        metricCell(
+                            title: L10n.HomeAI.unrealizedPLTitle,
+                            value: hasPositions
+                                ? AppFormatter.signedCompactMoney(totalUnrealizedPL, currencyCode: currencyCode)
+                                : AppFormatter.placeholder,
+                            valueTint: unrealizedPLTint
+                        )
                     }
                     .background(
                         AppTheme.ColorToken.groupedSurface,
@@ -104,10 +87,10 @@ struct HomeOverviewMetricsCard: View {
                 .font(.headline.weight(.semibold).monospacedDigit())
                 .foregroundStyle(valueTint)
                 .lineLimit(1)
-                .minimumScaleFactor(0.78)
+                .minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 12)
         .padding(.vertical, 14)
     }
 }

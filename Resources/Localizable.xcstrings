@@ -6057,6 +6057,86 @@
         }
       }
     },
+    "home_ai.analysis.findings_title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Findings"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分析意见"
+          }
+        }
+      }
+    },
+    "home_ai.analysis.task.concentration": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How concentrated my positions are"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的持仓集中度如何"
+          }
+        }
+      }
+    },
+    "home_ai.analysis.task.themes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Which themes my positions are exposed to"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的持仓押在哪些主题上"
+          }
+        }
+      }
+    },
+    "home_ai.analysis.task.today": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What drove today's change"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天的涨跌来自哪些持仓"
+          }
+        }
+      }
+    },
+    "home_ai.analysis.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Portfolio Analysis"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "组合分析"
+          }
+        }
+      }
+    },
     "home_ai.badge.execution": {
       "localizations": {
         "en": {
@@ -6302,13 +6382,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ leads exposure at %2$@."
+            "value": "%1$@ leads holdings at %2$@ of exposure."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 为第一大重仓（占比 %2$@）。"
+            "value": "%1$@ 为第一大重仓（占持仓 %2$@）。"
           }
         }
       }
@@ -6425,18 +6505,258 @@
         }
       }
     },
-    "home_ai.metric.unrealized_pl": {
+    "home_ai.health.cash_ratio": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unrealized P/L"
+            "value": "Cash"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "浮动盈亏"
+            "value": "现金占比"
+          }
+        }
+      }
+    },
+    "home_ai.health.diversification": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diversification"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分散度"
+          }
+        }
+      }
+    },
+    "home_ai.health.grade.at_risk": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At Risk"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高风险"
+          }
+        }
+      }
+    },
+    "home_ai.health.grade.balanced": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balanced"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "均衡"
+          }
+        }
+      }
+    },
+    "home_ai.health.grade.caution": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caution"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需关注"
+          }
+        }
+      }
+    },
+    "home_ai.health.grade.strong": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Strong"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "稳健"
+          }
+        }
+      }
+    },
+    "home_ai.health.liquidity": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liquidity"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "流动性"
+          }
+        }
+      }
+    },
+    "home_ai.health.max_drawdown": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Max Drawdown"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最大回撤"
+          }
+        }
+      }
+    },
+    "home_ai.health.momentum": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Momentum"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "动量"
+          }
+        }
+      }
+    },
+    "home_ai.health.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Health Score"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "健康分"
+          }
+        }
+      }
+    },
+    "home_ai.health.top_holding": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Top Exposure"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最大敞口"
+          }
+        }
+      }
+    },
+    "home_ai.holdings.by_category": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By Category"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按类别"
+          }
+        }
+      }
+    },
+    "home_ai.holdings.by_holding": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By Holding"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按标的"
+          }
+        }
+      }
+    },
+    "home_ai.holdings.grouping": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group By"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分组方式"
+          }
+        }
+      }
+    },
+    "home_ai.holdings.others_format": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d Others"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他 %d 项"
+          }
+        }
+      }
+    },
+    "home_ai.metric.unrealized_pl": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unrealized P&L"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未实现盈亏"
           }
         }
       }

@@ -6,7 +6,6 @@ struct HomeView: View {
     @State private var intelligenceSnapshot: PortfolioIntelligenceSnapshot?
     @State private var assistantLaunch: AssistantLaunch?
     @State private var activeNavigation: HomeNavigationRoute?
-    @State private var activeTrade: HomeTradeRoute?
 
     var body: some View {
         let loadingState = HomeInitialLoadingState(
@@ -29,15 +28,17 @@ struct HomeView: View {
                 showsInitialSkeleton: loadingState.account
             )
 
-            HomeAllocationCard(
+            HomeHoldingsRingCard(
                 allocation: snapshot.allocation,
-                showsInitialSkeleton: loadingState.account && loadingState.positions
+                showsInitialSkeleton: loadingState.positions || loadingState.account
             )
 
-            PositionsSummaryView(
-                showsInitialSkeleton: loadingState.positions,
-                positionWeights: snapshot.positionWeightsBySymbol
-            )
+            HomeAnalysisCard(
+                snapshot: snapshot,
+                showsInitialSkeleton: loadingState.account || loadingState.positions
+            ) {
+                activeNavigation = .analysis
+            }
 
             RecentOrdersSummaryView(showsInitialSkeleton: loadingState.orders)
         }
@@ -79,20 +80,10 @@ struct HomeView: View {
         }
         .navigationDestination(item: $activeNavigation) { route in
             switch route {
-            case .account:
-                AccountView()
-            case .orders:
-                OrdersView()
-            case .positions:
-                PositionsView()
-            case .position(let symbol):
-                if let position = app.portfolio.positions.first(where: { $0.symbol.caseInsensitiveCompare(symbol) == .orderedSame }) {
-                    PositionDetailView(position: position)
-                } else {
-                    PositionDetailView(symbol: symbol)
-                }
             case .asset(let symbol):
                 AssetDetailView(symbol: symbol)
+            case .analysis:
+                PortfolioAnalysisView(snapshot: snapshot)
             }
         }
         .sheet(item: $assistantLaunch) { launch in
@@ -107,16 +98,6 @@ struct HomeView: View {
                         // Themes live in the Markets tab; an answer about positions links to holdings.
                         break
                     }
-                }
-            }
-        }
-        .sheet(item: $activeTrade) { trade in
-            NavigationStack {
-                switch trade {
-                case .stock(let symbol, let side):
-                    TradeView(symbol: symbol, side: side, showsCloseButton: true)
-                case .option(let symbol, let intent):
-                    OptionTradeView(contractSymbol: symbol, initialIntent: intent, showsCloseButton: true)
                 }
             }
         }
@@ -144,42 +125,11 @@ struct HomeView: View {
         guard !Task.isCancelled else { return }
         intelligenceSnapshot = next
     }
-
-    private func handleActionDestination(_ destination: PortfolioAIActionDestination) {
-        switch destination {
-        case .position(let symbol):
-            activeNavigation = .position(symbol: symbol)
-        case .asset(let symbol):
-            activeNavigation = .asset(symbol: symbol)
-        case .account:
-            activeNavigation = .account
-        case .orders:
-            activeNavigation = .orders
-        case .positions:
-            activeNavigation = .positions
-        case .trade(let symbol, let side):
-            activeTrade = .stock(symbol, side)
-        case .closeOption(let symbol, let intent):
-            activeTrade = .option(symbol, intent)
-        case .assistant:
-            assistantLaunch = AssistantLaunch(scope: .portfolio)
-        }
-    }
-}
-
-private enum HomeTradeRoute: Hashable, Identifiable {
-    case stock(String, OrderSide)
-    case option(String, OrderPositionIntent)
-
-    var id: Self { self }
 }
 
 private enum HomeNavigationRoute: Hashable {
-    case account
-    case orders
-    case positions
-    case position(symbol: String)
     case asset(symbol: String)
+    case analysis
 }
 
 private struct HomeInitialLoadingState: Equatable {

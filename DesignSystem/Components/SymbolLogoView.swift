@@ -28,6 +28,12 @@ struct SymbolLogoView: View {
                         generatedBadge
                     }
                 }
+                .onCompletion { result in
+                    if case .success(let response) = result,
+                       let symbol = Self.ticker(from: response.request.url) {
+                        SymbolBrandColorStore.shared.ingestAsync(symbol: symbol, image: response.image)
+                    }
+                }
             } else {
                 generatedBadge
             }
@@ -247,6 +253,18 @@ struct SymbolLogoView: View {
         }
 
         return true
+    }
+
+    nonisolated static func ticker(from url: URL?) -> String? {
+        guard let components = url?.pathComponents,
+              let tickerIndex = components.firstIndex(of: "ticker"),
+              tickerIndex + 1 < components.count else {
+            return nil
+        }
+        let candidate = components[tickerIndex + 1]
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .uppercased()
+        return candidate.isEmpty ? nil : candidate
     }
 
     private var logoDevAPIKey: String {
