@@ -210,4 +210,55 @@ final class HomeHoldingsSegmentsTests: XCTestCase {
         XCTAssertEqual(HomeHoldingsRingCard.brandSymbol(for: nonOCCOption), "CUSTOM_OPTION_SYMBOL")
         XCTAssertEqual(HomeHoldingsRingCard.brandSymbol(for: position(" msft ", marketValue: "100")), "MSFT")
     }
+
+    func testDisplayWeightsLeaveVisibleSegmentsUntouched() {
+        let weights = HomeHoldingsSegments.displayWeights(for: [0.5, 0.3, 0.2])
+
+        XCTAssertEqual(weights[0], 0.5, accuracy: 1e-9)
+        XCTAssertEqual(weights[1], 0.3, accuracy: 1e-9)
+        XCTAssertEqual(weights[2], 0.2, accuracy: 1e-9)
+    }
+
+    func testDisplayWeightsLiftSmallSegmentsAndKeepProportionsOfTheRest() {
+        let weights = HomeHoldingsSegments.displayWeights(for: [0.6, 0.39, 0.006, 0.004], minimum: 0.025)
+
+        XCTAssertEqual(weights.reduce(0, +), 1, accuracy: 1e-9)
+        XCTAssertEqual(weights[2], 0.025, accuracy: 1e-9)
+        XCTAssertEqual(weights[3], 0.025, accuracy: 1e-9)
+        XCTAssertEqual(weights[0] / weights[1], 0.6 / 0.39, accuracy: 1e-9)
+        XCTAssertEqual(weights[0] + weights[1], 0.95, accuracy: 1e-9)
+    }
+
+    func testDisplayWeightsLiftSegmentsPushedBelowTheMinimumByTheRescale() {
+        // 0.0255 is above the minimum on its own but falls under it once the larger segments give up sweep.
+        let weights = HomeHoldingsSegments.displayWeights(for: [0.9, 0.0545, 0.0255, 0.01, 0.01], minimum: 0.025)
+
+        XCTAssertEqual(weights.reduce(0, +), 1, accuracy: 1e-9)
+        XCTAssertTrue(weights.allSatisfy { $0 >= 0.025 - 1e-9 })
+        XCTAssertEqual(weights[2], 0.025, accuracy: 1e-9)
+        XCTAssertEqual(weights[0], 0.9 * 0.925 / 0.9545, accuracy: 1e-9)
+        XCTAssertEqual(weights[0] / weights[1], 0.9 / 0.0545, accuracy: 1e-9)
+    }
+
+    func testDisplayWeightsFallBackToEqualSharesWhenTheMinimumCannotFit() {
+        let weights = HomeHoldingsSegments.displayWeights(for: [0.97, 0.01, 0.01, 0.01], minimum: 0.4)
+
+        XCTAssertEqual(weights.reduce(0, +), 1, accuracy: 1e-9)
+        XCTAssertTrue(weights.allSatisfy { abs($0 - 0.25) < 1e-9 })
+        XCTAssertTrue(HomeHoldingsSegments.displayWeights(for: []).isEmpty)
+        XCTAssertEqual(HomeHoldingsSegments.displayWeights(for: [3]), [1])
+    }
+
+    func testTinyHoldingKeepsItsTrueWeightButGetsAVisibleSweepAndTapTarget() {
+        let segments = HomeHoldingsSegments.byHolding(
+            positions: [position("NVDA", marketValue: "9950"), position("KO", marketValue: "50")],
+            cashBalance: 0
+        )
+
+        XCTAssertEqual(segments[1].weight, 0.005, accuracy: 1e-9)
+        XCTAssertEqual(segments[1].displayWeight, 0.025, accuracy: 1e-9)
+        XCTAssertEqual(segments[0].displayWeight, 0.975, accuracy: 1e-9)
+        XCTAssertEqual(HomeHoldingsSegments.index(atFraction: 0.98, in: segments), 1)
+        XCTAssertEqual(HomeHoldingsSegments.index(atFraction: 0.97, in: segments), 0)
+    }
 }

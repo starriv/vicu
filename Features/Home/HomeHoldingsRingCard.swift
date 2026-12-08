@@ -23,11 +23,49 @@ struct HomeHoldingsSegment: Identifiable, Equatable {
     /// Share of the ring, `0...1`.
     let weight: Double
     let unrealizedPL: Double?
+    /// Share of the ring's sweep. Equals `weight` unless small segments were lifted to the visible minimum;
+    /// only the drawing and hit-testing use it, every label shows `weight`.
+    var displayWeight: Double = 0
 }
 
 enum HomeHoldingsSegments {
     /// Position segments shown individually before the remainder is merged into one "others" segment.
     static let maximumPositionSegments = 7
+    /// Smallest sweep a segment is drawn with (9°), so that it stays visible and tappable past the gaps.
+    static let minimumDisplayWeight = 0.025
+
+    /// Sweep shares with every segment lifted to at least `minimum`. The lift is taken from the segments
+    /// above the minimum in proportion to their size, so their order and relative sizes are unchanged.
+    static func displayWeights(for weights: [Double], minimum: Double = minimumDisplayWeight) -> [Double] {
+        let clamped = weights.map { $0.isFinite && $0 > 0 ? $0 : 0 }
+        let total = clamped.reduce(0, +)
+        guard total > 0 else { return clamped }
+
+        let shares = clamped.map { $0 / total }
+        let floor = min(max(minimum, 0), 1 / Double(shares.count))
+        var lifted = Set<Int>()
+
+        while lifted.count < shares.count {
+            let freeSum = shares.indices.reduce(0) { lifted.contains($1) ? $0 : $0 + shares[$1] }
+            guard freeSum > 0 else { break }
+            let scale = (1 - Double(lifted.count) * floor) / freeSum
+            let below = shares.indices.filter { !lifted.contains($0) && shares[$0] * scale < floor - 1e-12 }
+            if below.isEmpty {
+                return shares.indices.map { lifted.contains($0) ? floor : shares[$0] * scale }
+            }
+            lifted.formUnion(below)
+        }
+        return shares.map { _ in 1 / Double(shares.count) }
+    }
+
+    private static func applyingDisplayWeights(_ segments: [HomeHoldingsSegment]) -> [HomeHoldingsSegment] {
+        let display = displayWeights(for: segments.map(\.weight))
+        return zip(segments, display).map { segment, displayWeight in
+            var segment = segment
+            segment.displayWeight = displayWeight
+            return segment
+        }
+    }
 
     static func byHolding(positions: [AlpacaPosition], cashBalance: Double) -> [HomeHoldingsSegment] {
         struct ParsedItem {
@@ -99,7 +137,7 @@ enum HomeHoldingsSegments {
                 )
             )
         }
-        return segments
+        return applyingDisplayWeights(segments)
     }
 
     static func byCategory(allocation: PortfolioAllocationBreakdown) -> [HomeHoldingsSegment] {
@@ -107,7 +145,7 @@ enum HomeHoldingsSegments {
         let total = visible.reduce(0) { $0 + $1.weight }
         guard total > 0 else { return [] }
 
-        return visible.map { segment in
+        return applyingDisplayWeights(visible.map { segment in
             HomeHoldingsSegment(
                 id: "category-\(segment.category.id)",
                 kind: segment.category == .cash ? .cash : .category(segment.category),
@@ -115,7 +153,7 @@ enum HomeHoldingsSegments {
                 weight: segment.weight / total,
                 unrealizedPL: segment.category == .cash ? nil : segment.unrealizedPL
             )
-        }
+        })
     }
 
     /// The segment under a point on the ring. `fraction` runs clockwise from 12 o'clock, `0..<1`.
@@ -123,7 +161,7 @@ enum HomeHoldingsSegments {
         guard !segments.isEmpty, fraction >= 0, fraction < 1 else { return nil }
         var cumulative = 0.0
         for (index, segment) in segments.enumerated() {
-            cumulative += segment.weight
+            cumulative += segment.displayWeight
             if fraction < cumulative {
                 return index
             }
@@ -254,12 +292,12 @@ struct HomeHoldingsRingCard: View {
 
         return Chart(Array(zip(segments.indices, segments)), id: \.1.id) { index, segment in
             SectorMark(
-                angle: .value("Weight", segment.weight),
+                angle: .value("Weight", segment.displayWeight),
                 innerRadius: .ratio(index == selectedIndex ? 0.72 : 0.78),
                 outerRadius: .ratio(index == selectedIndex ? 1.0 : 0.94),
                 angularInset: segments.count > 1 ? 1.5 : 0
             )
-            .cornerRadius(segment.weight >= 0.02 ? 5 : 2)
+            .cornerRadius(5)
             .foregroundStyle(colors[index])
         }
         .id(segmentIDs)
