@@ -37,8 +37,7 @@ struct MarketsView: View {
     @State private var searchStore = MarketSearchStore()
     @State private var isThemesDirectoryPresented = false
     @State private var copilotLaunch: MarketCopilotLaunchRequest?
-    @State private var isPulseDetailPresented = false
-    @State private var isTemperatureDetailPresented = false
+    @State private var isDynamicsDetailPresented = false
 
     private var overview: MarketOverview? {
         app.cachedMarketOverview
@@ -148,15 +147,12 @@ struct MarketsView: View {
         .navigationDestination(isPresented: $isThemesDirectoryPresented) {
             ThemesDirectoryView()
         }
-        .navigationDestination(isPresented: $isPulseDetailPresented) {
-            MarketPulseDetailView(
+        .navigationDestination(isPresented: $isDynamicsDetailPresented) {
+            MarketDynamicsDetailView(
                 onAskCopilot: {
                     copilotLaunch = MarketCopilotLaunchRequest(initialPrompt: nil)
                 }
             )
-        }
-        .navigationDestination(isPresented: $isTemperatureDetailPresented) {
-            MarketTemperatureDetailView()
         }
         .sheet(item: $copilotLaunch) { launch in
             MarketAICopilotSheet(
@@ -270,15 +266,10 @@ struct MarketsView: View {
                 )
             }
 
-            if let temperature = app.cloudMarketTemperature {
-                MarketTemperatureCard(temperature: temperature) {
-                    isTemperatureDetailPresented = true
-                }
-            }
-
-            AIMarketPulseCard(
+            MarketDynamicsCard(
                 pulse: pulseSnapshot,
                 cloud: app.cloudMarketPulse,
+                temperature: app.cloudMarketTemperature,
                 updatedAt: app.investmentThemesUpdatedAt ?? app.cachedMarketOverviewAt,
                 onSelectTheme: { slug in
                     openTheme(slug: slug)
@@ -287,10 +278,7 @@ struct MarketsView: View {
                     copilotLaunch = MarketCopilotLaunchRequest(initialPrompt: nil)
                 },
                 onOpenDetail: {
-                    isPulseDetailPresented = true
-                },
-                themeName: { slug in
-                    app.investmentThemes.first(where: { $0.slug == slug })?.localizedName(locale: app.preferredLocale) ?? slug
+                    isDynamicsDetailPresented = true
                 }
             )
 

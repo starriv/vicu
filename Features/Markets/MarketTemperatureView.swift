@@ -1,57 +1,11 @@
 import Charts
 import SwiftUI
 
-/// The market temperature on the Markets tab: the 0 to 100 reading of risk
-/// appetite, its level and the server's short read on what is behind it.
-/// Opens the full breakdown. Monochrome throughout: a temperature is not a
-/// gain or a loss.
-struct MarketTemperatureCard: View {
-    let temperature: CloudMarketTemperature
-    let onOpenDetail: () -> Void
-
-    var body: some View {
-        Button(action: onOpenDetail) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Label {
-                        Text(L10n.Markets.temperatureTitle)
-                            .font(.caption.weight(.semibold))
-                    } icon: {
-                        Image(systemName: "thermometer.medium")
-                            .font(.caption.weight(.semibold))
-                            .accessibilityHidden(true)
-                    }
-                    .foregroundStyle(AppTheme.ColorToken.brandText)
-
-                    Spacer(minLength: 8)
-
-                    // The whole card opens the breakdown, where the session
-                    // and update time are shown; the chevron says so.
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                        .accessibilityHidden(true)
-                }
-
-                MarketTemperatureReadout(temperature: temperature)
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                AppTheme.ColorToken.groupedSurface,
-                in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint(Text(L10n.Markets.temperatureOpenHint))
-    }
-}
-
-/// The score, its level, the change from the previous close, the scale and
-/// the reading. Shared by the card and the detail screen.
-private struct MarketTemperatureReadout: View {
+/// The score, its level, the change from the previous close and the five-step
+/// scale. Shared by the card on the Markets tab and the detail screen, so the
+/// two read the same. Monochrome throughout: a temperature is not a gain or a
+/// loss.
+struct MarketTemperatureReadout: View {
     @Environment(\.locale) private var locale
 
     let temperature: CloudMarketTemperature
@@ -75,16 +29,7 @@ private struct MarketTemperatureReadout: View {
                 }
             }
 
-            MarketTemperatureScale(score: temperature.score)
-
-            let reading = temperature.localizedReading(locale: locale)
-            if !reading.isEmpty {
-                Text(reading)
-                    .font(.subheadline)
-                    .foregroundStyle(.primary)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            MarketTemperatureLevelScale(level: temperature.level)
         }
     }
 
@@ -118,10 +63,42 @@ private struct MarketTemperatureReadout: View {
     }
 }
 
+/// The five levels of the scale, coldest first, with the current one filled.
+/// The level is spoken by the readout next to it.
+private struct MarketTemperatureLevelScale: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    let level: MarketTemperatureLevel
+
+    private static let levels: [MarketTemperatureLevel] = [.freezing, .cold, .mild, .warm, .hot]
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 3) {
+            ForEach(Self.levels, id: \.self) { step in
+                VStack(spacing: 5) {
+                    Capsule()
+                        .fill(step == level ? Color.primary : Color(.tertiarySystemFill))
+                        .frame(height: 6)
+
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        Text(step.title)
+                            .font(.caption2)
+                            .foregroundStyle(step == level ? AnyShapeStyle(.primary) : AnyShapeStyle(.tertiary))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 /// A 0 to 100 bar. The value is spoken by whoever shows the number next to it.
 private struct MarketTemperatureScale: View {
     let score: Int
-    var height: CGFloat = 6
+    var height: CGFloat = 4
 
     var body: some View {
         GeometryReader { proxy in
@@ -142,88 +119,53 @@ private struct MarketTemperatureScale: View {
     }
 }
 
-/// The full temperature: the reading, each dimension with the figure behind
-/// its score, and the daily history. Pushed from the card on the Markets tab;
-/// reads from the app model so a recomputed temperature shows up in place.
-struct MarketTemperatureDetailView: View {
-    @Environment(AppModel.self) private var app
+/// What is behind the temperature: the server's short read, each dimension
+/// with the figure behind its score, and the daily history. The temperature
+/// segment of the market dynamics screen.
+struct MarketTemperatureBreakdown: View {
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private var temperature: CloudMarketTemperature? { app.cloudMarketTemperature }
+    let temperature: CloudMarketTemperature
 
     var body: some View {
-        ScrollView {
-            if let temperature {
-                VStack(alignment: .leading, spacing: AppTheme.Spacing.section) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        MarketTemperatureReadout(temperature: temperature)
-                        ThemeBriefMetaLine(slot: temperature.slot, generatedAt: temperature.generatedAt)
-                    }
-
-                    if !temperature.components.isEmpty {
-                        section(L10n.Markets.temperatureSectionDimensions) {
-                            VStack(spacing: 0) {
-                                ForEach(Array(temperature.components.enumerated()), id: \.element.id) { index, component in
-                                    if index > 0 {
-                                        Divider()
-                                            .padding(.leading, 16)
-                                            .opacity(0.6)
-                                    }
-                                    componentRow(component)
-                                }
-                            }
-                        }
-                    }
-
-                    // A line needs a few sessions to say anything.
-                    let historySeries = MarketTemperatureHistoryChart.resolvedSeries(from: temperature.history)
-                    if historySeries.count >= 5 {
-                        section(L10n.Markets.temperatureSectionHistory) {
-                            MarketTemperatureHistoryChart(series: historySeries)
-                                .padding(16)
-                        }
-                    }
-
-                    Text(L10n.Markets.temperatureScaleNote)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
-                .padding(.top, AppTheme.Spacing.pageTop)
-                .padding(.bottom, AppTheme.Spacing.pageBottom)
-            } else {
-                ContentUnavailableView {
-                    Label(L10n.Markets.temperatureUnavailable, systemImage: "thermometer.medium")
-                } description: {
-                    EmptyView()
-                } actions: {
-                    Button(L10n.Markets.retry) {
-                        Task {
-                            await app.fetchCloudMarketTemperature(forceRefresh: true)
-                        }
-                    }
-                    .buttonStyle(.bordered)
-                }
-                .frame(maxWidth: .infinity, minHeight: 280)
+        VStack(alignment: .leading, spacing: AppTheme.Spacing.section) {
+            let reading = temperature.localizedReading(locale: locale)
+            if !reading.isEmpty {
+                Text(reading)
+                    .font(.callout)
+                    .foregroundStyle(.primary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        AppTheme.ColorToken.groupedSurface,
+                        in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
+                    )
             }
-        }
-        .background(AppTheme.ColorToken.pageBackground.ignoresSafeArea())
-        .navigationTitle(L10n.Markets.temperatureTitle)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden, for: .tabBar)
-        .refreshable {
-            await app.fetchCloudMarketTemperature(forceRefresh: true)
-        }
-        .task {
-            // The Markets tab stops polling while this screen covers it.
-            while !Task.isCancelled {
-                await app.fetchCloudMarketTemperature()
-                let delay = AppModel.nextMarketIntelPollDelay(since: app.cloudMarketTemperatureUpdatedAt)
-                do {
-                    try await Task.sleep(for: .seconds(delay))
-                } catch {
-                    return
+
+            if !temperature.components.isEmpty {
+                section(L10n.Markets.temperatureSectionDimensions) {
+                    VStack(spacing: 0) {
+                        ForEach(Array(temperature.components.enumerated()), id: \.element.id) { index, component in
+                            if index > 0 {
+                                Divider()
+                                    .padding(.leading, 16)
+                                    .opacity(0.6)
+                            }
+                            componentRow(component)
+                        }
+                    }
+                }
+            }
+
+            // A line needs a few sessions to say anything.
+            let historySeries = MarketTemperatureHistoryChart.resolvedSeries(from: temperature.history)
+            if historySeries.count >= 5 {
+                section(L10n.Markets.temperatureSectionHistory) {
+                    MarketTemperatureHistoryChart(series: historySeries)
+                        .padding(16)
                 }
             }
         }
@@ -243,21 +185,48 @@ struct MarketTemperatureDetailView: View {
         }
     }
 
+    /// The name, the score on a bar, and the figure on a line of its own so a
+    /// long one never changes the row's shape.
     private func componentRow(_ component: MarketTemperatureComponent) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(component.kind.title)
-                    .font(.callout.weight(.medium))
-                    .foregroundStyle(.primary)
+        VStack(alignment: .leading, spacing: dynamicTypeSize.isAccessibilitySize ? 8 : 4) {
+            if dynamicTypeSize.isAccessibilitySize {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(component.kind.title)
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
 
-                Spacer(minLength: 8)
+                    Spacer(minLength: 8)
 
-                Text(component.score, format: .number)
-                    .font(.callout.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(.primary)
+                    Text(component.score, format: .number)
+                        .font(.callout.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+
+                MarketTemperatureScale(score: component.score)
+            } else {
+                HStack(alignment: .center, spacing: 12) {
+                    Text(component.kind.title)
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+
+                    Spacer(minLength: 8)
+
+                    MarketTemperatureScale(score: component.score)
+                        .frame(width: 72)
+
+                    Text(component.score, format: .number)
+                        .font(.callout.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .frame(minWidth: 28, alignment: .trailing)
+                }
             }
-
-            MarketTemperatureScale(score: component.score, height: 4)
 
             if let figure = component.figure(locale: locale) {
                 Text(figure)

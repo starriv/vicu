@@ -1328,18 +1328,17 @@ enum L10n {
         static var apiNotConnectedDescription: LocalizedStringKey { "markets.api_not_connected_description" }
 
         // Investment Themes & Market Intelligence
-        static var pulseTitle: LocalizedStringKey { "markets.pulse.title" }
         static var pulseLeader: LocalizedStringKey { "markets.pulse.leader" }
         static var pulseLaggard: LocalizedStringKey { "markets.pulse.laggard" }
         static var pulseAskCopilot: LocalizedStringKey { "markets.pulse.ask_copilot" }
-        static var pulseOpenHint: LocalizedStringKey { "markets.pulse.open_hint" }
-        static var pulseTopInflow: LocalizedStringKey { "markets.pulse.top_inflow" }
-        static var pulseTopOutflow: LocalizedStringKey { "markets.pulse.top_outflow" }
-        static var pulseUnavailable: LocalizedStringKey { "markets.pulse.unavailable" }
-        static var temperatureTitle: LocalizedStringKey { "markets.temperature.title" }
-        static var temperatureOpenHint: LocalizedStringKey { "markets.temperature.open_hint" }
-        static var temperatureUnavailable: LocalizedStringKey { "markets.temperature.unavailable" }
-        static var temperatureScaleNote: LocalizedStringKey { "markets.temperature.scale_note" }
+        static var dynamicsTitle: LocalizedStringKey { "markets.dynamics.title" }
+        static var dynamicsOpenHint: LocalizedStringKey { "markets.dynamics.open_hint" }
+        static var dynamicsUnavailable: LocalizedStringKey { "markets.dynamics.unavailable" }
+        static var dynamicsSegmentInsights: LocalizedStringKey { "markets.dynamics.segment_insights" }
+        static var dynamicsSegmentTemperature: LocalizedStringKey { "markets.dynamics.segment_temperature" }
+        static var dynamicsSectionThemes: LocalizedStringKey { "markets.dynamics.section_themes" }
+        static var dynamicsSectionFlows: LocalizedStringKey { "markets.dynamics.section_flows" }
+        static var dynamicsIndexChange: LocalizedStringKey { "markets.dynamics.index_change" }
         static var temperatureSectionDimensions: LocalizedStringKey { "markets.temperature.section_dimensions" }
         static var temperatureSectionHistory: LocalizedStringKey { "markets.temperature.section_history" }
         static var temperatureLevelFreezing: LocalizedStringKey { "markets.temperature.level_freezing" }
@@ -1360,10 +1359,6 @@ enum L10n {
         static var pulseTagEvent: LocalizedStringKey { "markets.pulse.tag_event" }
         static var pulseSectionPoints: LocalizedStringKey { "markets.pulse.section_points" }
         static var pulseSectionIndices: LocalizedStringKey { "markets.pulse.section_indices" }
-        static var pulseSectionLeaders: LocalizedStringKey { "markets.pulse.section_leaders" }
-        static var pulseSectionLaggards: LocalizedStringKey { "markets.pulse.section_laggards" }
-        static var pulseSectionInflows: LocalizedStringKey { "markets.pulse.section_inflows" }
-        static var pulseSectionOutflows: LocalizedStringKey { "markets.pulse.section_outflows" }
         static var pulseSectionNews: LocalizedStringKey { "markets.pulse.section_news" }
         static var pulseSectionWatch: LocalizedStringKey { "markets.pulse.section_watch" }
         static var pulseIndexVsMA20: LocalizedStringKey { "markets.pulse.index_vs_ma20" }

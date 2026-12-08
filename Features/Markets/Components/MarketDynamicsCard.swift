@@ -1,101 +1,91 @@
 import SwiftUI
 
-/// The market pulse on the Markets tab. With the server's structured pulse it
-/// shows the one-sentence read and its tagged takeaways and opens the full
-/// pulse; without one (signed out, or nothing written yet) it falls back to
-/// the local summary with the leading and lagging theme.
-struct AIMarketPulseCard: View {
+/// Market dynamics on the Markets tab: the one-sentence read of the market
+/// and the temperature under it. Deliberately spare; the takeaways, indices,
+/// flows and the temperature's dimensions are on the screen it opens. Without
+/// a server pulse or a temperature (signed out, or nothing written yet) it
+/// falls back to the local summary with the leading and lagging theme.
+struct MarketDynamicsCard: View {
     let pulse: MarketPulseSnapshot
     /// The server pulse behind `pulse`, when there is one.
     let cloud: CloudMarketPulse?
+    let temperature: CloudMarketTemperature?
     let updatedAt: Date?
     let onSelectTheme: (String) -> Void
     let onAskCopilot: () -> Void
     let onOpenDetail: () -> Void
-    /// Resolves a theme slug to the name shown on the theme tiles.
-    var themeName: (String) -> String = { $0 }
 
     @Environment(\.locale) private var locale
 
-    /// What fits a summary card: at most three points, one per tag. A pulse
-    /// written before the server enforced that may carry more.
+    /// The server pulse when it carries the structured read.
+    private var detailedPulse: CloudMarketPulse? {
+        cloud.flatMap { $0.hasDetail ? $0 : nil }
+    }
+
+    /// Shown only when there is no temperature to carry the card: at most
+    /// three points, one per tag.
     private var points: [MarketPulsePoint] {
         var seen: Set<MarketPulsePoint.Tag> = []
         return Array(
-            (cloud?.points ?? [])
+            (detailedPulse?.points ?? [])
                 .filter { $0.text(locale: locale) != nil && seen.insert($0.tag).inserted }
                 .prefix(3)
         )
     }
 
     var body: some View {
-        if let cloud, cloud.hasDetail {
+        if detailedPulse != nil || temperature != nil {
             Button(action: onOpenDetail) {
-                detailedCard(cloud)
+                dynamicsCard
             }
             .buttonStyle(.plain)
             .accessibilityElement(children: .combine)
-            .accessibilityHint(Text(L10n.Markets.pulseOpenHint))
+            .accessibilityHint(Text(L10n.Markets.dynamicsOpenHint))
         } else {
             summaryCard
         }
     }
 
-    private func detailedCard(_ cloud: CloudMarketPulse) -> some View {
+    private var dynamicsCard: some View {
         VStack(alignment: .leading, spacing: 12) {
+            let meta = MarketDynamicsMeta.resolve(pulse: cloud, temperature: temperature)
+
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     titleLabel
                         .lineLimit(1)
                     Spacer(minLength: 8)
-                    ThemeBriefMetaLine(slot: cloud.slot, generatedAt: cloud.generatedAt)
+                    ThemeBriefMetaLine(slot: meta.slot, generatedAt: meta.generatedAt)
                         .lineLimit(1)
-                    // The whole card opens the full pulse; a chevron in the header
-                    // says so without spending a row on it.
+                    // The whole card opens the full screen; a chevron in the
+                    // header says so without spending a row on it.
                     headerChevron
                 }
 
                 HStack(alignment: .top, spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
                         titleLabel
-                        ThemeBriefMetaLine(slot: cloud.slot, generatedAt: cloud.generatedAt)
+                        ThemeBriefMetaLine(slot: meta.slot, generatedAt: meta.generatedAt)
                     }
                     Spacer(minLength: 8)
                     headerChevron
                 }
             }
 
-            Text(pulse.summaryText)
-                .font(.headline)
-                .foregroundStyle(.primary)
-                .multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
+            let summary = cloud?.localizedSummary(locale: locale) ?? ""
+            if !summary.isEmpty {
+                Text(summary)
+                    .font(.headline)
+                    .foregroundStyle(.primary)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
-            if !points.isEmpty {
+            if let temperature {
+                MarketTemperatureReadout(temperature: temperature)
+            } else if !points.isEmpty {
                 MarketPulsePointList(points: points, lineLimit: 2)
             }
-
-            let inflow = cloud.inflows?.first
-            let outflow = cloud.outflows?.first
-            if inflow != nil || outflow != nil {
-                Divider()
-                    .opacity(0.6)
-
-                HStack(alignment: .top, spacing: 12) {
-                    if let inflow {
-                        flowColumn(L10n.Markets.pulseTopInflow, inflow)
-                    }
-                    if inflow != nil && outflow != nil {
-                        Divider()
-                            .frame(height: 32)
-                            .opacity(0.6)
-                    }
-                    if let outflow {
-                        flowColumn(L10n.Markets.pulseTopOutflow, outflow)
-                    }
-                }
-            }
-
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -104,35 +94,6 @@ struct AIMarketPulseCard: View {
             in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
         )
         .contentShape(RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous))
-    }
-
-    /// The theme taking in or giving up the most capital, with the amount.
-    /// Monochrome: a flow is not a gain or a loss.
-    private func flowColumn(_ label: LocalizedStringKey, _ flow: MarketPulseThemeFlow) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(label)
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
-                .lineLimit(1)
-
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(themeName(flow.slug))
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-
-                Spacer(minLength: 4)
-
-                Text(AppFormatter.signedCompactMoney(flow.netInflow))
-                    .font(.footnote.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                    .layoutPriority(1)
-            }
-        }
-        .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-        .accessibilityElement(children: .combine)
     }
 
     private var headerChevron: some View {
@@ -144,7 +105,7 @@ struct AIMarketPulseCard: View {
 
     private var titleLabel: some View {
         Label {
-            Text(L10n.Markets.pulseTitle)
+            Text(L10n.Markets.dynamicsTitle)
                 .font(.caption.weight(.semibold))
         } icon: {
             Image(systemName: AppIcon.Intelligence.copilot)
@@ -217,8 +178,9 @@ struct AIMarketPulseCard: View {
                     Image(systemName: "chevron.right")
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
                 }
-                .frame(minHeight: 28)
+                .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -266,11 +228,34 @@ struct AIMarketPulseCard: View {
                         .lineLimit(1)
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Paired session slot and generation timestamp resolved from a single source
+/// so `slot` and `generatedAt` never mix across pulse and temperature.
+struct MarketDynamicsMeta {
+    let slot: ThemeBriefSlot?
+    let generatedAt: Date?
+
+    static func resolve(
+        pulse: CloudMarketPulse?,
+        temperature: CloudMarketTemperature?
+    ) -> MarketDynamicsMeta {
+        if let pulse, pulse.generatedAt != nil {
+            return MarketDynamicsMeta(slot: pulse.slot, generatedAt: pulse.generatedAt)
+        }
+        if let temperature, temperature.generatedAt != nil {
+            return MarketDynamicsMeta(slot: temperature.slot, generatedAt: temperature.generatedAt)
+        }
+        return MarketDynamicsMeta(
+            slot: pulse?.slot ?? temperature?.slot,
+            generatedAt: nil
+        )
     }
 }
 

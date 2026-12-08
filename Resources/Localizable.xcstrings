@@ -7373,6 +7373,142 @@
         }
       }
     },
+    "markets.dynamics.index_change": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "涨跌"
+          }
+        }
+      }
+    },
+    "markets.dynamics.open_hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens the full market read"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开完整的市场动态"
+          }
+        }
+      }
+    },
+    "markets.dynamics.section_flows": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Capital flow"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "资金流向"
+          }
+        }
+      }
+    },
+    "markets.dynamics.section_themes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Themes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题"
+          }
+        }
+      }
+    },
+    "markets.dynamics.segment_insights": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Insights"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解读"
+          }
+        }
+      }
+    },
+    "markets.dynamics.segment_temperature": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temperature"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "温度"
+          }
+        }
+      }
+    },
+    "markets.dynamics.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Market today"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "市场动态"
+          }
+        }
+      }
+    },
+    "markets.dynamics.unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No market read yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时没有市场动态"
+          }
+        }
+      }
+    },
     "markets.extended_session": {
       "localizations": {
         "en": {
@@ -8989,23 +9125,6 @@
         }
       }
     },
-    "markets.pulse.breadth_format": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$d of %2$d themes are up"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%2$d 个主题中 %1$d 个上涨"
-          }
-        }
-      }
-    },
     "markets.pulse.index_vs_ma20": {
       "extractionState": "manual",
       "localizations": {
@@ -9057,23 +9176,6 @@
         }
       }
     },
-    "markets.pulse.open_hint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opens the full market pulse"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开完整的市场脉搏"
-          }
-        }
-      }
-    },
     "markets.pulse.section_indices": {
       "extractionState": "manual",
       "localizations": {
@@ -9091,57 +9193,6 @@
         }
       }
     },
-    "markets.pulse.section_inflows": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Largest inflows"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "资金流入最多"
-          }
-        }
-      }
-    },
-    "markets.pulse.section_laggards": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lagging themes"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "领跌主题"
-          }
-        }
-      }
-    },
-    "markets.pulse.section_leaders": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leading themes"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "领涨主题"
-          }
-        }
-      }
-    },
     "markets.pulse.section_news": {
       "extractionState": "manual",
       "localizations": {
@@ -9155,23 +9206,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "要闻"
-          }
-        }
-      }
-    },
-    "markets.pulse.section_outflows": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Largest outflows"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "资金流出最多"
           }
         }
       }
@@ -9291,74 +9325,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "主线"
-          }
-        }
-      }
-    },
-    "markets.pulse.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Market Pulse"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "市场脉搏"
-          }
-        }
-      }
-    },
-    "markets.pulse.top_inflow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Largest inflow"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "资金流入最多"
-          }
-        }
-      }
-    },
-    "markets.pulse.top_outflow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Largest outflow"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "资金流出最多"
-          }
-        }
-      }
-    },
-    "markets.pulse.unavailable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No market pulse yet"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "暂时没有市场脉搏"
           }
         }
       }
@@ -9774,23 +9740,6 @@
         }
       }
     },
-    "markets.temperature.open_hint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Opens the market temperature breakdown"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "打开市场温度的构成"
-          }
-        }
-      }
-    },
     "markets.temperature.previous_format": {
       "extractionState": "manual",
       "localizations": {
@@ -9804,23 +9753,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "昨收 %d"
-          }
-        }
-      }
-    },
-    "markets.temperature.scale_note": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0 is the coldest (fear dominates) and 100 the hottest (risk appetite dominates). The temperature describes sentiment; it is not investment advice."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "0 最冷（恐慌主导），100 最热（风险偏好主导）。温度只描述市场情绪，不构成投资建议。"
           }
         }
       }
@@ -9872,40 +9804,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "每日走势"
-          }
-        }
-      }
-    },
-    "markets.temperature.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Market Temperature"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "市场温度"
-          }
-        }
-      }
-    },
-    "markets.temperature.unavailable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No market temperature yet"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "暂时没有市场温度"
           }
         }
       }
