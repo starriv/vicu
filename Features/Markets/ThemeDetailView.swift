@@ -115,7 +115,7 @@ struct ThemeDetailView: View {
                 } label: {
                     Image(systemName: AppIcon.Intelligence.copilot)
                 }
-                .accessibilityLabel(L10n.Markets.copilotTitle)
+                .accessibilityLabel(L10n.Assistant.title)
             }
         }
         .navigationDestination(item: $selectedSymbolDestination) { symbol in
@@ -130,36 +130,19 @@ struct ThemeDetailView: View {
                 .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $isCopilotPresented) {
-            let exposures = app.services.marketIntelligence.computePortfolioExposures(
-                positions: app.portfolio.positions,
-                themes: app.investmentThemes,
-                detailsBySlug: app.themeDetailsBySlug
-            )
-            let pulse = app.services.marketIntelligence.buildPulse(
-                overview: app.cachedMarketOverview,
-                themes: app.investmentThemes,
-                exposures: exposures,
-                locale: locale
-            )
-            MarketAICopilotSheet(
-                overview: app.cachedMarketOverview,
-                themes: app.investmentThemes,
-                focusedTheme: detail,
-                exposures: exposures,
-                pulse: pulse,
-                initialPrompt: nil,
-                onSelectDestination: { destination in
-                    isCopilotPresented = false
-                    Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(220))
-                        if case .asset(let symbol) = destination {
-                            selectedSymbolDestination = symbol
-                        }
+            VicuAssistantSheet(
+                launch: AssistantLaunch(
+                    scope: .theme(slug: initialTheme.slug, name: activeTheme.localizedName(locale: locale))
+                )
+            ) { destination in
+                isCopilotPresented = false
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(220))
+                    if case .asset(let symbol) = destination {
+                        selectedSymbolDestination = symbol
                     }
                 }
-            )
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
+            }
         }
         .task(id: initialTheme.slug) {
             if detail == nil {

@@ -44,7 +44,7 @@ enum PortfolioAIActionDestination: Hashable, Sendable {
     case account
     case orders
     case positions
-    case copilot(prompt: String)
+    case assistant
 }
 
 struct PortfolioHealthAssessment: Sendable, Equatable {
@@ -160,53 +160,6 @@ struct PortfolioAttributionSummary: Sendable, Equatable {
     let totalUnrealizedPL: Double
 }
 
-struct PortfolioCopilotPrompt: Identifiable, Sendable, Equatable {
-    let id: String
-    let title: String
-    let prompt: String
-    let systemImage: String
-}
-
-struct PortfolioCopilotMetric: Identifiable, Sendable, Equatable {
-    let id: String
-    let label: String
-    let value: String
-    let tone: PortfolioTagTone
-}
-
-enum PortfolioCopilotRole: String, Sendable, Equatable {
-    case user
-    case assistant
-}
-
-struct PortfolioCopilotMessage: Identifiable, Sendable, Equatable {
-    let id: UUID
-    let role: PortfolioCopilotRole
-    let text: String
-    let highlights: [PortfolioCopilotMetric]
-    let ctaTitle: String?
-    let destination: PortfolioAIActionDestination?
-    let createdAt: Date
-
-    init(
-        id: UUID = UUID(),
-        role: PortfolioCopilotRole,
-        text: String,
-        highlights: [PortfolioCopilotMetric] = [],
-        ctaTitle: String? = nil,
-        destination: PortfolioAIActionDestination? = nil,
-        createdAt: Date = Date()
-    ) {
-        self.id = id
-        self.role = role
-        self.text = text
-        self.highlights = highlights
-        self.ctaTitle = ctaTitle
-        self.destination = destination
-        self.createdAt = createdAt
-    }
-}
-
 struct PortfolioIntelligenceSnapshot: Sendable, Equatable {
     let generatedAt: Date
     let engineMode: PortfolioIntelligenceEngineMode
@@ -215,7 +168,6 @@ struct PortfolioIntelligenceSnapshot: Sendable, Equatable {
     let actions: [PortfolioAIActionCard]
     let allocation: PortfolioAllocationBreakdown
     let attribution: PortfolioAttributionSummary
-    let suggestedPrompts: [PortfolioCopilotPrompt]
     let positionWeightsBySymbol: [String: Double]
     let openOrdersCount: Int
 }

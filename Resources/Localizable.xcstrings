@@ -4290,6 +4290,550 @@
         }
       }
     },
+    "assistant.composer.limit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No requests left today"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今日次数已用完"
+          }
+        }
+      }
+    },
+    "assistant.composer.placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask about the market, themes, stocks or your positions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "问市场、主题、个股或你的持仓"
+          }
+        }
+      }
+    },
+    "assistant.context.as_of": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data as of %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "数据截至 %@"
+          }
+        }
+      }
+    },
+    "assistant.context.read": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已读取%@"
+          }
+        }
+      }
+    },
+    "assistant.generating": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generating…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "生成中…"
+          }
+        }
+      }
+    },
+    "assistant.interrupted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection lost before the answer finished"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接中断，回答未生成完"
+          }
+        }
+      }
+    },
+    "assistant.new_task": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New task"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新任务"
+          }
+        }
+      }
+    },
+    "assistant.notice.daily_limit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No requests left today"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今日提问次数已用完"
+          }
+        }
+      }
+    },
+    "assistant.notice.daily_limit_resets": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No requests left today. Resets at %@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今日提问次数已用完，%@ 重置"
+          }
+        }
+      }
+    },
+    "assistant.notice.expired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This conversation has expired. Pick a task to start again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对话已过期，请重新选择任务"
+          }
+        }
+      }
+    },
+    "assistant.notice.free_question_off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Typed questions are turned off right now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂不支持自由提问"
+          }
+        }
+      }
+    },
+    "assistant.notice.in_progress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another answer is still being written"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一个回答还在生成中"
+          }
+        }
+      }
+    },
+    "assistant.notice.positions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect your Alpaca account with OAuth to use your positions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过 Alpaca 授权连接账户后才能读取持仓"
+          }
+        }
+      }
+    },
+    "assistant.notice.rate_limited": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too many requests. Wait a moment and try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提问太频繁，请稍后再试"
+          }
+        }
+      }
+    },
+    "assistant.regenerate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regenerate"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新生成"
+          }
+        }
+      }
+    },
+    "assistant.scope.market": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Market"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "市场"
+          }
+        }
+      }
+    },
+    "assistant.scope.portfolio": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My positions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的持仓"
+          }
+        }
+      }
+    },
+    "assistant.scope_picker.label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scope"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "范围"
+          }
+        }
+      }
+    },
+    "assistant.send": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送"
+          }
+        }
+      }
+    },
+    "assistant.source.flows": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "capital flows"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "资金流向"
+          }
+        }
+      }
+    },
+    "assistant.source.news": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "news"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要闻"
+          }
+        }
+      }
+    },
+    "assistant.source.positions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "your positions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的持仓"
+          }
+        }
+      }
+    },
+    "assistant.source.stock": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "price and valuation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "行情与估值"
+          }
+        }
+      }
+    },
+    "assistant.source.temperature": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "market temperature"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "市场温度"
+          }
+        }
+      }
+    },
+    "assistant.source.themes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "theme quotes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题行情"
+          }
+        }
+      }
+    },
+    "assistant.stop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop generating"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止生成"
+          }
+        }
+      }
+    },
+    "assistant.stopped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已停止生成"
+          }
+        }
+      }
+    },
+    "assistant.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vicu Assistant"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vicu Assistant"
+          }
+        }
+      }
+    },
+    "assistant.truncated": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reached the length limit; the answer may be incomplete."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已达到长度上限，回答可能未完整。"
+          }
+        }
+      }
+    },
+    "assistant.unavailable.load_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vicu Assistant couldn't be loaded."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vicu Assistant 加载失败。"
+          }
+        }
+      }
+    },
+    "assistant.unavailable.sign_in": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in with Alpaca to use Vicu Assistant."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过 Alpaca 登录后即可使用 Vicu Assistant。"
+          }
+        }
+      }
+    },
+    "assistant.unavailable.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vicu Assistant is unavailable"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vicu Assistant 暂不可用"
+          }
+        }
+      }
+    },
     "chart.options.accessibility": {
       "extractionState": "manual",
       "localizations": {
@@ -5513,22 +6057,6 @@
         }
       }
     },
-    "home_ai.ask_placeholder": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ask AI about risk, rebalance, or holdings..."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "问 AI 风险、再平衡或任意持仓…"
-          }
-        }
-      }
-    },
     "home_ai.badge.execution": {
       "localizations": {
         "en": {
@@ -5801,166 +6329,6 @@
         }
       }
     },
-    "home_ai.copilot.analyzing": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Analyzing live portfolio..."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在分析实时组合数据…"
-          }
-        }
-      }
-    },
-    "home_ai.copilot.reply.attribution_format": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Total unrealized P/L across open holdings is %1$@. Top contributor: %2$@. Largest drag: %3$@."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当前持仓累计浮动盈亏为 %1$@。最大正向贡献：%2$@；主要拖累持仓：%3$@。"
-          }
-        }
-      }
-    },
-    "home_ai.copilot.reply.health_format": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your composite Health Score is %1$d/100 — built from Diversification (%2$d), Liquidity (%3$d), and Momentum (%4$d). Improving the lowest sub-score yields the fastest risk-adjusted gain."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你的综合组合健康度为 %1$d/100，由分散度（%2$d）、流动性（%3$d）和动量表现（%4$d）加权得出。优先补齐最低分项可最快改善风险收益比。"
-          }
-        }
-      }
-    },
-    "home_ai.copilot.reply.liquidity_format": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Buying power is %1$@, cash is %2$@, and gross leverage is %3$@ (Liquidity score: %4$d/100). Keep leverage near 1.0x and positive cash buffer to avoid margin squeeze."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当前购买力为 %1$@，现金余额 %2$@，总杠杆 %3$@（流动性评分 %4$d/100）。建议将杠杆维持在 1.0x 附近并保留正向现金缓冲，以防范波动期保证金压力。"
-          }
-        }
-      }
-    },
-    "home_ai.copilot.reply.orders_format": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Of the %2$d most recent orders loaded, %1$d are open. Review their prices against your target weights."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "最近载入的 %2$d 笔订单中有 %1$d 笔挂单。可核对这些订单的价格与目标权重。"
-          }
-        }
-      }
-    },
-    "home_ai.copilot.reply.overview_format": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Net equity is %1$@ with a Health Score of %2$d/100. %3$@ — %4$@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当前组合净资产 %1$@，AI 健康度评分 %2$d/100。%3$@——%4$@"
-          }
-        }
-      }
-    },
-    "home_ai.copilot.reply.position_format": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ currently accounts for %2$@ of your holdings (%3$@ market value) with %4$@ (%5$@) unrealized P/L. Tap below to inspect position details or adjust exposure."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ 目前占持仓总敞口的 %2$@（市值 %3$@），累计浮动盈亏 %4$@（%5$@）。点击下方可直接进入持仓详情复核或调整仓位。"
-          }
-        }
-      }
-    },
-    "home_ai.copilot.title": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vicu AI Copilot"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vicu AI 投研助手"
-          }
-        }
-      }
-    },
-    "home_ai.copilot.welcome_subtitle": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ask about health scores, concentration, margin usage, attribution, or any ticker in your portfolio."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "可随时询问组合健康度、仓位集中度、保证金杠杆、盈亏归因或任意持仓诊断。"
-          }
-        }
-      }
-    },
-    "home_ai.copilot.welcome_title": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your AI Portfolio Manager"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你的 AI 投资组合管家"
-          }
-        }
-      }
-    },
     "home_ai.cta.ask_copilot": {
       "localizations": {
         "en": {
@@ -6057,70 +6425,6 @@
         }
       }
     },
-    "home_ai.health.score_title": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Health Score"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "组合健康度"
-          }
-        }
-      }
-    },
-    "home_ai.metric.leverage": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leverage"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "杠杆倍数"
-          }
-        }
-      }
-    },
-    "home_ai.metric.net_equity": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Net Equity"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "净资产"
-          }
-        }
-      }
-    },
-    "home_ai.metric.open_orders": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open in Recent Orders"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "近期订单中的挂单"
-          }
-        }
-      }
-    },
     "home_ai.metric.unrealized_pl": {
       "localizations": {
         "en": {
@@ -6133,22 +6437,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "浮动盈亏"
-          }
-        }
-      }
-    },
-    "home_ai.metric.weight": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Weight"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "仓位占比"
           }
         }
       }
@@ -6181,214 +6469,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "资产概览"
-          }
-        }
-      }
-    },
-    "home_ai.prompt.attribution": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Which holdings are driving my portfolio gains and losses?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "目前哪些持仓是主要的盈利贡献和拖累？"
-          }
-        }
-      }
-    },
-    "home_ai.prompt.cash": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "How should I think about my cash balance and liquidity?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "如何看待我当前的现金占比与配置节奏？"
-          }
-        }
-      }
-    },
-    "home_ai.prompt.health": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Why is my portfolio health score at this level?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "为什么我的组合健康度是这个分数？请拆解原因。"
-          }
-        }
-      }
-    },
-    "home_ai.prompt.margin": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Analyze my margin usage, cash buffer, and buying power risk."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "分析我当前的保证金杠杆、现金缓冲与购买力风险。"
-          }
-        }
-      }
-    },
-    "home_ai.prompt.orders": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Summarize open orders in my recent order history."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "总结近期订单中的挂单。"
-          }
-        }
-      }
-    },
-    "home_ai.prompt.rebalance_format": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "How should I rebalance %@ to reduce concentration?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "应该如何对 %@ 做再平衡以降低集中度？"
-          }
-        }
-      }
-    },
-    "home_ai.prompt.starter_allocation": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Suggest how to structure an initial balanced portfolio with my cash."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "基于当前现金，建议如何搭建初始均衡投资组合？"
-          }
-        }
-      }
-    },
-    "home_ai.prompt_chip.attribution": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Top movers"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "盈亏归因"
-          }
-        }
-      }
-    },
-    "home_ai.prompt_chip.cash": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deploy cash"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "现金配置"
-          }
-        }
-      }
-    },
-    "home_ai.prompt_chip.health": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Explain score"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "解读健康度"
-          }
-        }
-      }
-    },
-    "home_ai.prompt_chip.margin": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Margin & risk"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保证金与风险"
-          }
-        }
-      }
-    },
-    "home_ai.prompt_chip.orders": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Recent open orders"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "近期挂单"
-          }
-        }
-      }
-    },
-    "home_ai.prompt_chip.rebalance_format": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rebalance %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "调仓 %@"
           }
         }
       }
@@ -6437,54 +6517,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "资产配置"
-          }
-        }
-      }
-    },
-    "home_ai.subscore.diversification": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diversification"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "分散度"
-          }
-        }
-      }
-    },
-    "home_ai.subscore.liquidity": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Liquidity"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "流动性"
-          }
-        }
-      }
-    },
-    "home_ai.subscore.momentum": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Momentum"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "动量"
           }
         }
       }
@@ -7285,74 +7317,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "休市"
-          }
-        }
-      }
-    },
-    "markets.copilot.placeholder": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ask about themes, rotation, or holdings…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "追问主题轮动、成分股对比或持仓敞口…"
-          }
-        }
-      }
-    },
-    "markets.copilot.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Market AI Copilot"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "AI 市场副驾"
-          }
-        }
-      }
-    },
-    "markets.copilot.welcome_subtitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ask about sector rotation, theme breadth, or how today's moves impact your holdings."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "随时追问板块轮动、主题强弱广度，或分析今日行情对你持仓的影响。"
-          }
-        }
-      }
-    },
-    "markets.copilot.welcome_title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Market & Theme Intelligence"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "市场与主题智能解读"
           }
         }
       }
@@ -8217,57 +8181,6 @@
         }
       }
     },
-    "markets.intel.action_open_symbol": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inspect %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "查看 %@"
-          }
-        }
-      }
-    },
-    "markets.intel.action_open_theme": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "查看「%@」"
-          }
-        }
-      }
-    },
-    "markets.intel.action_open_theme_detail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "进入「%@」详情"
-          }
-        }
-      }
-    },
     "markets.intel.breadth_indices_up": {
       "extractionState": "manual",
       "localizations": {
@@ -8421,23 +8334,6 @@
         }
       }
     },
-    "markets.intel.prompt_portfolio_overlap": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Which themes overlap most with my portfolio?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "我的持仓和哪些主题重合度最高？"
-          }
-        }
-      }
-    },
     "markets.intel.prompt_portfolio_themes": {
       "extractionState": "manual",
       "localizations": {
@@ -8451,40 +8347,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "我的持仓受哪些主题影响最大？"
-          }
-        }
-      }
-    },
-    "markets.intel.prompt_theme_breakdown": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Break down breadth and movers in %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "拆解「%@」的成分股强弱与广度"
-          }
-        }
-      }
-    },
-    "markets.intel.prompt_theme_latest": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "What is happening in %@ lately?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「%@」最近在发生什么？"
           }
         }
       }
@@ -8519,261 +8381,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "「%@」今天为什么领涨？"
-          }
-        }
-      }
-    },
-    "markets.intel.reply_best_worst": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Best member: %1$@ (%2$@); worst: %3$@ (%4$@)."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "成分股中 %1$@（%2$@）表现最好，%3$@（%4$@）表现最差。"
-          }
-        }
-      }
-    },
-    "markets.intel.reply_exposure_intro": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your current holdings map most strongly to these %@ themes:"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "你的持仓当前主要暴露在以下 %@ 个主题："
-          }
-        }
-      }
-    },
-    "markets.intel.reply_exposure_line": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "• %1$@ (%2$@ of holdings, theme %3$@): %4$@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "• %1$@（占持仓 %2$@，主题 %3$@）：%4$@"
-          }
-        }
-      }
-    },
-    "markets.intel.reply_exposure_note": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Note: Individual stocks can appear in multiple related themes; consider combined sector concentration."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "注意：同一标的可能同时属于多个相关主题（例如 AI 芯片与美股七巨头），评估风险时建议合并看总权重。"
-          }
-        }
-      }
-    },
-    "markets.intel.reply_index_proxies": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Index proxies: %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "宽基代理：%@"
-          }
-        }
-      }
-    },
-    "markets.intel.reply_lagging_themes": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lagging themes: %@."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "承压方向主要为：%@。"
-          }
-        }
-      }
-    },
-    "markets.intel.reply_leading_themes": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leading themes: %@."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "领涨主线集中在：%@。"
-          }
-        }
-      }
-    },
-    "markets.intel.reply_no_news": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No news-based read is available for this theme yet. What follows is price data only, not a reason for the move."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "暂时没有这个主题的新闻解读，下面只是行情数据，不代表涨跌原因。"
-          }
-        }
-      }
-    },
-    "markets.intel.reply_no_overlap": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No equity holdings currently overlap with published investment themes. Explore leading themes to discover relevant symbols."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "目前未检测到与已发布投资主题重合的股票持仓。你可以浏览下方领涨主题，发掘与关注方向匹配的美股标的。"
-          }
-        }
-      }
-    },
-    "markets.intel.reply_quotes_unavailable": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Theme quote summaries are currently unavailable. Pull to refresh Markets and try again."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当前暂无完整的主题报价数据，请下拉刷新市场页后重试。"
-          }
-        }
-      }
-    },
-    "markets.intel.reply_scope": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scope: %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "逻辑定位：%@"
-          }
-        }
-      }
-    },
-    "markets.intel.reply_source": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Based on: %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "依据：%@"
-          }
-        }
-      }
-    },
-    "markets.intel.reply_theme_change": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ is %2$@ equal-weight (%3$@ up / %4$@ down across %5$@ members)."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「%1$@」当前等权变动 %2$@（%3$@ 涨 / %4$@ 跌，共 %5$@ 只成分股）。"
-          }
-        }
-      }
-    },
-    "markets.intel.reply_theme_members": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ tracks %2$@ Alpaca-tradable US equities."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「%1$@」包含 %2$@ 只经 Alpaca 校验的可交易美股。"
-          }
-        }
-      }
-    },
-    "markets.intel.reply_watch": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Watch: %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关注：%@"
           }
         }
       }
@@ -9114,13 +8721,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ask AI about today's rotation"
+            "value": "Explain today's rotation"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "向 AI 深入解读今日轮动"
+            "value": "深入解读今日轮动"
           }
         }
       }
@@ -10318,40 +9925,6 @@
         }
       }
     },
-    "markets.themes.load_failed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn't load themes"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "投资主题加载失败"
-          }
-        }
-      }
-    },
-    "markets.themes.search_prompt": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Search themes or tickers"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "搜索主题或成分股代码"
-          }
-        }
-      }
-    },
     "markets.themes.heat.as_of_close_format": {
       "extractionState": "manual",
       "localizations": {
@@ -10433,6 +10006,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "热度排名"
+          }
+        }
+      }
+    },
+    "markets.themes.load_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load themes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "投资主题加载失败"
+          }
+        }
+      }
+    },
+    "markets.themes.search_prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search themes or tickers"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索主题或成分股代码"
           }
         }
       }
@@ -16700,6 +16307,23 @@
         }
       }
     },
+    "share_poster.render_failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't render image"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法生成图片"
+          }
+        }
+      }
+    },
     "tab.home": {
       "localizations": {
         "en": {
@@ -16760,6 +16384,108 @@
           "stringUnit": {
             "state": "translated",
             "value": "订单"
+          }
+        }
+      }
+    },
+    "theme_share.advancers_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld up"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 涨"
+          }
+        }
+      }
+    },
+    "theme_share.decliners_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld down"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 跌"
+          }
+        }
+      }
+    },
+    "theme_share.preview_accessibility": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Theme share preview"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题分享预览"
+          }
+        }
+      }
+    },
+    "theme_share.preview_title_format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ theme snapshot"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 主题快照"
+          }
+        }
+      }
+    },
+    "theme_share.session_closed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At close"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收盘"
+          }
+        }
+      }
+    },
+    "theme_share.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share theme"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分享主题"
           }
         }
       }
@@ -20542,125 +20268,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已更新 %@"
-          }
-        }
-      }
-    },
-    "share_poster.render_failed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Couldn't render image"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法生成图片"
-          }
-        }
-      }
-    },
-    "theme_share.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Share theme"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "分享主题"
-          }
-        }
-      }
-    },
-    "theme_share.preview_accessibility": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Theme share preview"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "主题分享预览"
-          }
-        }
-      }
-    },
-    "theme_share.preview_title_format": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ theme snapshot"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 主题快照"
-          }
-        }
-      }
-    },
-    "theme_share.advancers_format": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld up"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 涨"
-          }
-        }
-      }
-    },
-    "theme_share.decliners_format": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld down"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 跌"
-          }
-        }
-      }
-    },
-    "theme_share.session_closed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "At close"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "收盘"
           }
         }
       }

@@ -79,53 +79,6 @@ final class PortfolioIntelligenceTests: XCTestCase {
         XCTAssertEqual(totalWeight, 1.0, accuracy: 0.001)
     }
 
-    func testCopilotRoutesTickerAndRebalanceAndChineseQueries() async {
-        var state = PortfolioState()
-        state.account = makeAccount(
-            equity: "50000",
-            cash: "5000",
-            buyingPower: "10000",
-            longMV: "45000",
-            shortMV: "0"
-        )
-        state.positions = [
-            makePosition(symbol: "AAPL", marketValue: "30000", unrealizedPL: "4500", unrealizedPLPC: "0.176"),
-            makePosition(symbol: "SPY", marketValue: "15000", unrealizedPL: "-600", unrealizedPLPC: "-0.038")
-        ]
-
-        let snapshot = await service.analyze(portfolio: state, environment: .paper, locale: zhLocale)
-
-        let tickerReply = await service.respond(
-            to: "帮我看看 AAPL 持仓怎么样",
-            portfolio: state,
-            snapshot: snapshot,
-            environment: .paper,
-            locale: zhLocale
-        )
-        XCTAssertEqual(tickerReply.role, .assistant)
-        XCTAssertEqual(tickerReply.destination, .position(symbol: "AAPL"))
-        XCTAssertTrue(tickerReply.text.contains("AAPL"))
-
-        let rebalanceReply = await service.respond(
-            to: "如何降低集中度进行再平衡？",
-            portfolio: state,
-            snapshot: snapshot,
-            environment: .paper,
-            locale: zhLocale
-        )
-        XCTAssertEqual(rebalanceReply.destination, .trade(symbol: "AAPL", side: .sell))
-        XCTAssertFalse(rebalanceReply.highlights.isEmpty)
-
-        let marginReply = await service.respond(
-            to: "Analyze my margin and cash buffer",
-            portfolio: state,
-            snapshot: snapshot,
-            environment: .paper,
-            locale: enLocale
-        )
-        XCTAssertEqual(marginReply.destination, .account)
-    }
-
     func testZeroBasedProfitLossShiftedHistoryReconstructsTrueAccountEquity() {
         let account = makeAccount(
             equity: "5220.04",
@@ -520,7 +473,7 @@ final class PortfolioIntelligenceTests: XCTestCase {
         XCTAssertTrue(snapshot.actions.contains { $0.kind == .marginPressure && $0.severity == .critical })
     }
 
-    func testRebalanceChipUsesClosingSideAndPostSaleWeight() async throws {
+    func testTakeProfitActionUsesClosingSide() async {
         let cases: [(String, String, String, PortfolioAIActionDestination)] = [
             ("NVDA", "us_equity", "short", .trade(symbol: "NVDA", side: .buy)),
             ("NVDA261218C00140000", "us_option", "long", .closeOption(symbol: "NVDA261218C00140000", intent: .sellToClose)),
@@ -533,11 +486,6 @@ final class PortfolioIntelligenceTests: XCTestCase {
                 makePosition(symbol: "SPY", marketValue: "4000", unrealizedPL: "0", unrealizedPLPC: "0")
             ]
             let snapshot = await service.analyze(portfolio: state, environment: .paper, locale: enLocale)
-            let chip = try XCTUnwrap(snapshot.suggestedPrompts.first { $0.id == "rebalance-top" })
-            let reply = await service.respond(to: chip.prompt, portfolio: state, snapshot: snapshot, environment: .paper, locale: enLocale)
-            XCTAssertEqual(reply.destination, destination)
-            // Selling 4,666.67 leaves 1,333.33 out of 5,333.33 invested.
-            XCTAssertTrue(reply.text.contains(AppFormatter.compactMoney(4_666.67, currencyCode: "USD")), reply.text)
             XCTAssertEqual(snapshot.actions.first { $0.kind == .takeProfit }?.destination, destination)
         }
     }

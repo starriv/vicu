@@ -6,14 +6,6 @@ protocol PortfolioIntelligenceServicing: Sendable {
         environment: TradeEnvironment,
         locale: Locale
     ) async -> PortfolioIntelligenceSnapshot
-
-    func respond(
-        to query: String,
-        portfolio: PortfolioState,
-        snapshot: PortfolioIntelligenceSnapshot,
-        environment: TradeEnvironment,
-        locale: Locale
-    ) async -> PortfolioCopilotMessage
 }
 
 /// Deterministic local quantitative portfolio intelligence engine.
@@ -179,16 +171,6 @@ struct LocalPortfolioIntelligenceService: PortfolioIntelligenceServicing {
             locale: locale
         )
 
-        let suggestedPrompts = buildSuggestedPrompts(
-            health: health,
-            topHolding: topHolding,
-            topConcentration: topConcentration,
-            leverageRatio: leverageRatio,
-            cashRatio: cashRatio,
-            openOrdersCount: openOrders.count,
-            locale: locale
-        )
-
         return PortfolioIntelligenceSnapshot(
             generatedAt: Date(),
             engineMode: .localQuant,
@@ -197,55 +179,9 @@ struct LocalPortfolioIntelligenceService: PortfolioIntelligenceServicing {
             actions: actions,
             allocation: allocation,
             attribution: attribution,
-            suggestedPrompts: suggestedPrompts,
             positionWeightsBySymbol: weightsBySymbol,
             openOrdersCount: openOrders.count
         )
-    }
-
-    func respond(
-        to query: String,
-        portfolio: PortfolioState,
-        snapshot: PortfolioIntelligenceSnapshot,
-        environment: TradeEnvironment,
-        locale: Locale
-    ) async -> PortfolioCopilotMessage {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let normalized = trimmed.lowercased()
-        let currency = snapshot.allocation.currencyCode
-
-        let mentioned = findMentionedPosition(in: trimmed, positions: portfolio.positions)
-        if containsAny(normalized, keywords: ["rebalance", "concentrat", "trim", "diversif", "weight", "权重", "集中", "再平衡", "调仓", "减仓", "分散"]),
-           let position = mentioned ?? portfolio.positions.first(where: { $0.symbol.uppercased() == snapshot.health.topHoldingSymbol }) {
-            return buildRebalanceResponse(position: position, snapshot: snapshot, currencyCode: currency, locale: locale)
-        }
-
-        if let mentioned {
-            return buildPositionDiagnosisResponse(position: mentioned, snapshot: snapshot, currencyCode: currency, locale: locale)
-        }
-
-        // 3. Margin / liquidity / cash / risk / leverage intent
-        if containsAny(normalized, keywords: ["margin", "cash", "buying power", "leverage", "liquid", "risk", "drawdown", "保证金", "现金", "购买力", "杠杆", "流动", "风险", "回撤"]) {
-            return buildLiquidityRiskResponse(snapshot: snapshot, currencyCode: currency, locale: locale)
-        }
-
-        // 4. Performance / attribution / winners / losers / P&L intent
-        if containsAny(normalized, keywords: ["winner", "loser", "profit", "loss", "pnl", "p/l", "mover", "contrib", "drag", "perform", "盈亏", "盈利", "亏损", "贡献", "拖累", "表现", "领涨"]) {
-            return buildAttributionResponse(snapshot: snapshot, currencyCode: currency, locale: locale)
-        }
-
-        // 5. Orders / pending intent
-        if containsAny(normalized, keywords: ["order", "pending", "open", "fill", "订单", "委托", "挂单"]) {
-            return buildOrdersResponse(portfolio: portfolio, snapshot: snapshot, locale: locale)
-        }
-
-        // 6. Health score / diagnosis intent
-        if containsAny(normalized, keywords: ["health", "score", "grade", "diagnos", "why", "健康", "评分", "分数", "诊断", "为什么"]) {
-            return buildHealthResponse(snapshot: snapshot, locale: locale)
-        }
-
-        // 7. Default comprehensive portfolio overview
-        return buildOverviewResponse(snapshot: snapshot, currencyCode: currency, locale: locale)
     }
 
     // MARK: - Quantitative Calculations
@@ -529,7 +465,7 @@ struct LocalPortfolioIntelligenceService: PortfolioIntelligenceServicing {
                     ),
                     metricLabel: AppFormatter.compactMoney(buyingPower, currencyCode: currencyCode),
                     ctaTitle: L10n.HomeAI.ctaAskCopilot(locale: locale),
-                    destination: .copilot(prompt: L10n.HomeAI.promptStarterAllocation(locale: locale))
+                    destination: .assistant
                 )
             ]
         }
@@ -669,7 +605,7 @@ struct LocalPortfolioIntelligenceService: PortfolioIntelligenceServicing {
                     ),
                     metricLabel: cashPct,
                     ctaTitle: L10n.HomeAI.ctaPlanDeployment(locale: locale),
-                    destination: .copilot(prompt: L10n.HomeAI.promptCashPlan(locale: locale))
+                    destination: .assistant
                 )
             )
         }
@@ -686,7 +622,7 @@ struct LocalPortfolioIntelligenceService: PortfolioIntelligenceServicing {
                     detail: L10n.HomeAI.actionBalancedDetail(count: parsedPositions.count, locale: locale),
                     metricLabel: "\(parsedPositions.count)",
                     ctaTitle: L10n.HomeAI.ctaAskCopilot(locale: locale),
-                    destination: .copilot(prompt: L10n.HomeAI.promptHealthDiagnosis(locale: locale))
+                    destination: .assistant
                 )
             )
         }
@@ -835,123 +771,6 @@ struct LocalPortfolioIntelligenceService: PortfolioIntelligenceServicing {
         return PortfolioAIBriefing(headline: headline, summary: summary, tags: tags)
     }
 
-    private func buildSuggestedPrompts(
-        health: PortfolioHealthAssessment,
-        topHolding: ParsedPosition?,
-        topConcentration: Double,
-        leverageRatio: Double,
-        cashRatio: Double,
-        openOrdersCount: Int,
-        locale: Locale
-    ) -> [PortfolioCopilotPrompt] {
-        var prompts: [PortfolioCopilotPrompt] = [
-            PortfolioCopilotPrompt(
-                id: "health-diagnosis",
-                title: L10n.HomeAI.promptChipHealth(locale: locale),
-                prompt: L10n.HomeAI.promptHealthDiagnosis(locale: locale),
-                systemImage: AppIcon.Intelligence.health
-            )
-        ]
-
-        if let topHolding, topConcentration >= 0.25 {
-            prompts.append(
-                PortfolioCopilotPrompt(
-                    id: "rebalance-top",
-                    title: L10n.HomeAI.promptChipRebalance(symbol: topHolding.symbol, locale: locale),
-                    prompt: L10n.HomeAI.promptRebalanceSymbol(symbol: topHolding.symbol, locale: locale),
-                    systemImage: AppIcon.Intelligence.rebalance
-                )
-            )
-        }
-
-        if leverageRatio > 1.15 {
-            prompts.append(
-                PortfolioCopilotPrompt(
-                    id: "margin-check",
-                    title: L10n.HomeAI.promptChipMargin(locale: locale),
-                    prompt: L10n.HomeAI.promptMarginRisk(locale: locale),
-                    systemImage: AppIcon.Intelligence.shield
-                )
-            )
-        } else if cashRatio >= 0.25 {
-            prompts.append(
-                PortfolioCopilotPrompt(
-                    id: "cash-plan",
-                    title: L10n.HomeAI.promptChipCash(locale: locale),
-                    prompt: L10n.HomeAI.promptCashPlan(locale: locale),
-                    systemImage: AppIcon.Account.cash
-                )
-            )
-        }
-
-        prompts.append(
-            PortfolioCopilotPrompt(
-                id: "attribution",
-                title: L10n.HomeAI.promptChipAttribution(locale: locale),
-                prompt: L10n.HomeAI.promptAttribution(locale: locale),
-                systemImage: AppIcon.Intelligence.attribution
-            )
-        )
-
-        if openOrdersCount > 0 {
-            prompts.append(
-                PortfolioCopilotPrompt(
-                    id: "orders",
-                    title: L10n.HomeAI.promptChipOrders(locale: locale),
-                    prompt: L10n.HomeAI.promptOrders(locale: locale),
-                    systemImage: AppIcon.More.orders
-                )
-            )
-        }
-
-        return Array(prompts.prefix(4))
-    }
-
-    // MARK: - Copilot Response Builders
-
-    private func buildPositionDiagnosisResponse(
-        position: AlpacaPosition,
-        snapshot: PortfolioIntelligenceSnapshot,
-        currencyCode: String,
-        locale: Locale
-    ) -> PortfolioCopilotMessage {
-        let symbol = position.symbol.uppercased()
-        let weight = snapshot.positionWeightsBySymbol[symbol] ?? 0
-        let mv = NumberParser.double(from: position.marketValue) ?? 0
-        let pl = NumberParser.double(from: position.unrealizedPL) ?? 0
-        let plpc = NumberParser.double(from: position.unrealizedPLPC)
-
-        let text = L10n.HomeAI.copilotPositionReply(
-            symbol: symbol,
-            weight: AppFormatter.percent(weight, fractionLength: 1),
-            marketValue: AppFormatter.compactMoney(mv, currencyCode: currencyCode),
-            plAmount: AppFormatter.signedCompactMoney(pl, currencyCode: currencyCode),
-            plPercent: AppFormatter.signedPercent(plpc, fractionLength: 1),
-            locale: locale
-        )
-
-        return PortfolioCopilotMessage(
-            role: .assistant,
-            text: text,
-            highlights: [
-                PortfolioCopilotMetric(
-                    id: "weight",
-                    label: L10n.HomeAI.metricWeight(locale: locale),
-                    value: AppFormatter.percent(weight, fractionLength: 1),
-                    tone: weight >= 0.30 ? .warning : .neutral
-                ),
-                PortfolioCopilotMetric(
-                    id: "pl",
-                    label: L10n.HomeAI.metricUnrealizedPL(locale: locale),
-                    value: AppFormatter.signedCompactMoney(pl, currencyCode: currencyCode),
-                    tone: pl >= 0 ? .positive : .negative
-                )
-            ],
-            ctaTitle: L10n.HomeAI.ctaInspectSymbol(symbol: symbol, locale: locale),
-            destination: .position(symbol: symbol)
-        )
-    }
-
     private func rebalanceDetail(position: AlpacaPosition, weight: Double, currencyCode: String, locale: Locale) -> String {
         guard weight < 1 else {
             return L10n.format("home_ai.rebalance.sole_holding", locale: locale, position.symbol)
@@ -971,244 +790,7 @@ struct LocalPortfolioIntelligenceService: PortfolioIntelligenceServicing {
         )
     }
 
-    private func buildRebalanceResponse(
-        position: AlpacaPosition,
-        snapshot: PortfolioIntelligenceSnapshot,
-        currencyCode: String,
-        locale: Locale
-    ) -> PortfolioCopilotMessage {
-        let topSymbol = position.symbol.uppercased()
-        let topWeight = snapshot.positionWeightsBySymbol[topSymbol] ?? 0
-        let text = rebalanceDetail(position: position, weight: topWeight, currencyCode: currencyCode, locale: locale)
-
-        return PortfolioCopilotMessage(
-            role: .assistant,
-            text: text,
-            highlights: [
-                PortfolioCopilotMetric(
-                    id: "top",
-                    label: topSymbol,
-                    value: AppFormatter.percent(topWeight, fractionLength: 1),
-                    tone: topWeight >= 0.30 ? .warning : .positive
-                ),
-                PortfolioCopilotMetric(
-                    id: "div",
-                    label: L10n.HomeAI.subscoreDiversification(locale: locale),
-                    value: "\(snapshot.health.diversificationScore)/100",
-                    tone: snapshot.health.diversificationScore >= 70 ? .positive : .warning
-                )
-            ],
-            ctaTitle: topWeight > 0.25
-                ? L10n.HomeAI.ctaTrimPosition(symbol: topSymbol, locale: locale)
-                : L10n.HomeAI.ctaInspectSymbol(symbol: topSymbol, locale: locale),
-            destination: topWeight > 0.25
-                ? position.trimDestination
-                : .position(symbol: topSymbol)
-        )
-    }
-
-    private func buildLiquidityRiskResponse(
-        snapshot: PortfolioIntelligenceSnapshot,
-        currencyCode: String,
-        locale: Locale
-    ) -> PortfolioCopilotMessage {
-        let alloc = snapshot.allocation
-        let leverageText = Self.leverageText(alloc.leverageRatio)
-        let text = L10n.HomeAI.copilotLiquidityReply(
-            buyingPower: AppFormatter.compactMoney(alloc.buyingPower, currencyCode: currencyCode),
-            cash: AppFormatter.compactMoney(alloc.cashBalance, currencyCode: currencyCode),
-            leverage: leverageText,
-            liquidityScore: snapshot.health.liquidityScore,
-            locale: locale
-        )
-
-        return PortfolioCopilotMessage(
-            role: .assistant,
-            text: text,
-            highlights: [
-                PortfolioCopilotMetric(
-                    id: "bp",
-                    label: L10n.HomeAI.metricBuyingPower(locale: locale),
-                    value: AppFormatter.compactMoney(alloc.buyingPower, currencyCode: currencyCode),
-                    tone: alloc.buyingPower <= 0 ? .negative : .positive
-                ),
-                PortfolioCopilotMetric(
-                    id: "lev",
-                    label: L10n.HomeAI.metricLeverage(locale: locale),
-                    value: leverageText,
-                    tone: alloc.leverageRatio > 1.35 ? .warning : .neutral
-                )
-            ],
-            ctaTitle: L10n.HomeAI.ctaReviewMargin(locale: locale),
-            destination: .account
-        )
-    }
-
-    private func buildAttributionResponse(
-        snapshot: PortfolioIntelligenceSnapshot,
-        currencyCode: String,
-        locale: Locale
-    ) -> PortfolioCopilotMessage {
-        let leader = snapshot.attribution.topContributors.first
-        let laggard = snapshot.attribution.topDetractors.first
-        let leaderText = leader.map { "\($0.symbol) (\(AppFormatter.signedCompactMoney($0.unrealizedPL, currencyCode: currencyCode)))" } ?? "--"
-        let laggardText = laggard.map { "\($0.symbol) (\(AppFormatter.signedCompactMoney($0.unrealizedPL, currencyCode: currencyCode)))" } ?? "--"
-
-        let text = L10n.HomeAI.copilotAttributionReply(
-            totalPL: AppFormatter.signedCompactMoney(snapshot.attribution.totalUnrealizedPL, currencyCode: currencyCode),
-            leader: leaderText,
-            laggard: laggardText,
-            locale: locale
-        )
-
-        var highlights: [PortfolioCopilotMetric] = []
-        if let leader {
-            highlights.append(
-                PortfolioCopilotMetric(
-                    id: "leader",
-                    label: leader.symbol,
-                    value: AppFormatter.signedCompactMoney(leader.unrealizedPL, currencyCode: currencyCode),
-                    tone: .positive
-                )
-            )
-        }
-        if let laggard {
-            highlights.append(
-                PortfolioCopilotMetric(
-                    id: "laggard",
-                    label: laggard.symbol,
-                    value: AppFormatter.signedCompactMoney(laggard.unrealizedPL, currencyCode: currencyCode),
-                    tone: .negative
-                )
-            )
-        }
-
-        let targetSymbol = laggard?.symbol ?? leader?.symbol
-        return PortfolioCopilotMessage(
-            role: .assistant,
-            text: text,
-            highlights: highlights,
-            ctaTitle: targetSymbol.map { L10n.HomeAI.ctaInspectSymbol(symbol: $0, locale: locale) },
-            destination: targetSymbol.map { .position(symbol: $0) } ?? .positions
-        )
-    }
-
-    private func buildOrdersResponse(
-        portfolio: PortfolioState,
-        snapshot: PortfolioIntelligenceSnapshot,
-        locale: Locale
-    ) -> PortfolioCopilotMessage {
-        let count = snapshot.openOrdersCount
-        let text = L10n.HomeAI.copilotOrdersReply(
-            openCount: count,
-            totalRecent: portfolio.orders.count,
-            locale: locale
-        )
-
-        return PortfolioCopilotMessage(
-            role: .assistant,
-            text: text,
-            highlights: [
-                PortfolioCopilotMetric(
-                    id: "open-orders",
-                    label: L10n.HomeAI.metricOpenOrders(locale: locale),
-                    value: "\(count)",
-                    tone: count > 0 ? .brand : .neutral
-                )
-            ],
-            ctaTitle: L10n.HomeAI.ctaReviewOrders(locale: locale),
-            destination: .orders
-        )
-    }
-
-    private func buildHealthResponse(
-        snapshot: PortfolioIntelligenceSnapshot,
-        locale: Locale
-    ) -> PortfolioCopilotMessage {
-        let h = snapshot.health
-        let text = L10n.HomeAI.copilotHealthReply(
-            score: h.score,
-            diversification: h.diversificationScore,
-            liquidity: h.liquidityScore,
-            momentum: h.momentumScore,
-            locale: locale
-        )
-
-        return PortfolioCopilotMessage(
-            role: .assistant,
-            text: text,
-            highlights: [
-                PortfolioCopilotMetric(
-                    id: "div",
-                    label: L10n.HomeAI.subscoreDiversification(locale: locale),
-                    value: "\(h.diversificationScore)",
-                    tone: tone(forScore: h.diversificationScore)
-                ),
-                PortfolioCopilotMetric(
-                    id: "liq",
-                    label: L10n.HomeAI.subscoreLiquidity(locale: locale),
-                    value: "\(h.liquidityScore)",
-                    tone: tone(forScore: h.liquidityScore)
-                ),
-                PortfolioCopilotMetric(
-                    id: "mom",
-                    label: L10n.HomeAI.subscoreMomentum(locale: locale),
-                    value: "\(h.momentumScore)",
-                    tone: tone(forScore: h.momentumScore)
-                )
-            ],
-            ctaTitle: snapshot.actions.first?.ctaTitle,
-            destination: snapshot.actions.first?.destination
-        )
-    }
-
-    private func buildOverviewResponse(
-        snapshot: PortfolioIntelligenceSnapshot,
-        currencyCode: String,
-        locale: Locale
-    ) -> PortfolioCopilotMessage {
-        let text = L10n.HomeAI.copilotOverviewReply(
-            equity: AppFormatter.compactMoney(snapshot.allocation.netEquity, currencyCode: currencyCode),
-            score: snapshot.health.score,
-            headline: snapshot.briefing.headline,
-            summary: snapshot.briefing.summary,
-            locale: locale
-        )
-
-        return PortfolioCopilotMessage(
-            role: .assistant,
-            text: text,
-            highlights: [
-                PortfolioCopilotMetric(
-                    id: "score",
-                    label: L10n.HomeAI.healthScoreLabel(locale: locale),
-                    value: "\(snapshot.health.score)/100",
-                    tone: tone(forScore: snapshot.health.score)
-                ),
-                PortfolioCopilotMetric(
-                    id: "equity",
-                    label: L10n.HomeAI.metricNetEquity(locale: locale),
-                    value: AppFormatter.compactMoney(snapshot.allocation.netEquity, currencyCode: currencyCode),
-                    tone: .neutral
-                )
-            ],
-            ctaTitle: snapshot.actions.first?.ctaTitle,
-            destination: snapshot.actions.first?.destination
-        )
-    }
-
     // MARK: - Helpers
-
-    private func findMentionedPosition(in query: String, positions: [AlpacaPosition]) -> AlpacaPosition? {
-        let uppercase = query.uppercased()
-        let tickerCharacters = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-")
-        let tokens = Set(uppercase.components(separatedBy: tickerCharacters.inverted).map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".-")) })
-        return positions.first { tokens.contains($0.symbol.uppercased()) }
-    }
-
-    private func containsAny(_ text: String, keywords: [String]) -> Bool {
-        keywords.contains { text.contains($0) }
-    }
 
     private static func leverageText(_ ratio: Double) -> String {
         ratio.isFinite ? String(format: "%.2fx", ratio) : "∞"
@@ -1216,15 +798,6 @@ struct LocalPortfolioIntelligenceService: PortfolioIntelligenceServicing {
 
     private func clampScore(_ value: Double) -> Int {
         min(99, max(12, Int(value.rounded())))
-    }
-
-    private func tone(forScore score: Int) -> PortfolioTagTone {
-        switch score {
-        case 80...100: .positive
-        case 60..<80: .brand
-        case 40..<60: .warning
-        default: .negative
-        }
     }
 }
 

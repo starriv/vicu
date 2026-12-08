@@ -47,11 +47,10 @@ enum AppFormatter {
             return placeholder
         }
 
-        return money(
-            NSDecimalNumber(decimal: value).doubleValue,
-            currencyCode: currencyCode,
-            fractionLength: fractionLength,
-            placeholder: placeholder
+        return value.formatted(
+            .currency(code: currencyCode)
+                .precision(.fractionLength(fractionLength))
+                .locale(moneyLocale)
         )
     }
 

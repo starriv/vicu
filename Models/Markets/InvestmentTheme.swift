@@ -525,44 +525,6 @@ enum ThemeBriefRefreshPolicy {
     }
 }
 
-enum MarketCopilotActionDestination: Equatable, Hashable, Sendable {
-    case theme(slug: String)
-    case asset(symbol: String)
-}
-
-struct MarketCopilotAction: Equatable, Hashable, Identifiable, Sendable {
-    let id = UUID()
-    let title: String
-    let destination: MarketCopilotActionDestination
-}
-
-struct MarketCopilotMessage: Equatable, Identifiable, Sendable {
-    enum Role: String, Sendable {
-        case user
-        case assistant
-    }
-
-    let id: UUID
-    let role: Role
-    let text: String
-    let createdAt: Date
-    let actions: [MarketCopilotAction]
-
-    init(
-        id: UUID = UUID(),
-        role: Role,
-        text: String,
-        createdAt: Date = Date(),
-        actions: [MarketCopilotAction] = []
-    ) {
-        self.id = id
-        self.role = role
-        self.text = text
-        self.createdAt = createdAt
-        self.actions = actions
-    }
-}
-
 // MARK: - Market pulse detail
 
 enum MarketPulseText {

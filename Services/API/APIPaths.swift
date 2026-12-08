@@ -190,5 +190,10 @@ enum APIPaths {
             static let getStockInsight = "vicu.app.v1.MarketIntelligenceService/GetStockInsight"
             static let getMarketTemperature = "vicu.app.v1.MarketIntelligenceService/GetMarketTemperature"
         }
+
+        enum Assistant {
+            static let getAssistantConfig = "vicu.app.v1.AssistantService/GetAssistantConfig"
+            static let streamAnswer = "vicu.app.v1.AssistantService/StreamAnswer"
+        }
     }
 }

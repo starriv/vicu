@@ -447,17 +447,6 @@ struct InvestmentThemesTests {
         #expect(pulse.leadingTheme?.slug == "optical-modules")
         #expect(pulse.laggingTheme?.slug == "crypto")
         #expect(pulse.breadthSummary == "1/2 主题上涨")
-
-        let reply = await service.respond(
-            to: "我的持仓受哪些主题影响？",
-            overview: nil,
-            themes: themes,
-            focusedTheme: nil,
-            exposures: exposures,
-            locale: Locale(identifier: "zh-Hans")
-        )
-        #expect(reply.text.contains("光模块"))
-        #expect(reply.actions.contains(where: { $0.destination == .theme(slug: "optical-modules") }))
     }
 
     @Test
@@ -573,71 +562,6 @@ struct InvestmentThemesTests {
         #expect(ThemeBriefRefreshPolicy.idleDelay(brief: current, now: slotAt.addingTimeInterval(300)) == ThemeBriefRefreshPolicy.pendingInterval)
         #expect(ThemeBriefRefreshPolicy.idleDelay(brief: brief(generatedAt: slotAt, next: nil), now: slotAt) == ThemeBriefRefreshPolicy.unscheduledIdle)
         #expect(ThemeBriefRefreshPolicy.idleDelay(brief: nil, now: slotAt) == 60)
-    }
-
-    @Test
-    func copilotAnswersThemeQuestionsFromNewsBriefAndAdmitsWhenThereIsNone() async {
-        let service = LocalMarketIntelligenceService()
-        let locale = Locale(identifier: "zh-Hans")
-        let theme = InvestmentTheme(
-            id: "t1",
-            slug: "cybersecurity",
-            name: "Cybersecurity",
-            nameZh: "网络安全",
-            quote: ThemeQuoteSummary.testValue(changePercent: 4.2, sessionDateISO: "2026-12-03")
-        )
-        let brief = CloudThemeBrief(
-            slug: "cybersecurity",
-            sessionDateISO: "2026-12-03",
-            driverEn: "",
-            driverZh: "CRWD 财报超预期带动板块走强",
-            breadthEn: "",
-            breadthZh: "CRWD 上调全年指引，同业跟随重估。",
-            riskEn: "",
-            riskZh: "",
-            generatedAt: nil,
-            mode: .move,
-            changePercent: 4.2
-        )
-
-        #expect(service.matchedTheme(in: "网络安全今天为什么涨？", themes: [theme], focusedTheme: nil)?.slug == "cybersecurity")
-
-        let grounded = await service.respond(
-            to: "网络安全今天为什么涨？",
-            overview: nil,
-            themes: [theme],
-            focusedTheme: nil,
-            exposures: [],
-            themeBriefs: ["cybersecurity": brief],
-            locale: locale
-        )
-        #expect(grounded.text.contains("CRWD 上调全年指引"))
-        #expect(!grounded.text.contains("暂时没有"))
-
-        let ungrounded = await service.respond(
-            to: "网络安全今天为什么涨？",
-            overview: nil,
-            themes: [theme],
-            focusedTheme: nil,
-            exposures: [],
-            locale: locale
-        )
-        #expect(ungrounded.text.contains("暂时没有这个主题的新闻解读"))
-
-        let stale = CloudThemeBrief(
-            slug: brief.slug, sessionDateISO: "2026-12-02", driverEn: "", driverZh: brief.driverZh,
-            breadthEn: "", breadthZh: brief.breadthZh, riskEn: "", riskZh: "", generatedAt: nil, mode: .move
-        )
-        let staleReply = await service.respond(
-            to: "网络安全今天为什么涨？",
-            overview: nil,
-            themes: [theme],
-            focusedTheme: nil,
-            exposures: [],
-            themeBriefs: ["cybersecurity": stale],
-            locale: locale
-        )
-        #expect(staleReply.text.contains("暂时没有这个主题的新闻解读"))
     }
 
     @Test

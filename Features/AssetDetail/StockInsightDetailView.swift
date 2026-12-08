@@ -11,6 +11,8 @@ struct StockInsightDetailView: View {
     let symbol: String
     let displayName: String
 
+    @State private var assistantLaunch: AssistantLaunch?
+
     private var insight: StockInsightSnapshot? {
         app.stockInsight(for: symbol)?.snapshot(locale: locale)
     }
@@ -78,6 +80,23 @@ struct StockInsightDetailView: View {
         .navigationTitle(L10n.Markets.insightTitle)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    assistantLaunch = AssistantLaunch(scope: .stock(symbol: normalizedSymbol))
+                } label: {
+                    Image(systemName: AppIcon.Intelligence.copilot)
+                }
+                .accessibilityLabel(L10n.Assistant.title)
+            }
+        }
+        .sheet(item: $assistantLaunch) { launch in
+            // This screen is already the stock the answer is about, so a row that names it only
+            // closes the sheet.
+            VicuAssistantSheet(launch: launch) { _ in
+                assistantLaunch = nil
+            }
+        }
         .task(id: normalizedSymbol) {
             if app.stockInsight(for: symbol) == nil || app.isStockInsightRefreshing(for: symbol) {
                 await app.pollStockInsight(symbol: symbol, forceRefresh: true)

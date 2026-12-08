@@ -288,19 +288,6 @@ extension AppModel {
         )
     }
 
-    func askPortfolioCopilot(
-        _ query: String,
-        snapshot: PortfolioIntelligenceSnapshot
-    ) async -> PortfolioCopilotMessage {
-        await services.intelligence.respond(
-            to: query,
-            portfolio: portfolio,
-            snapshot: snapshot,
-            environment: environment,
-            locale: appLanguage.locale
-        )
-    }
-
     func fetchAccountDetails() async throws -> AlpacaAccount {
         guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))

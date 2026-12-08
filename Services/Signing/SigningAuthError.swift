@@ -38,6 +38,14 @@ struct VicuErrorInfo: Equatable, Sendable {
     static let errorDomain = "vicu.trading"
     static let errorInfoType = "google.rpc.ErrorInfo"
     static let serverTimeMetadataKey = "server_time"
+    /// Domain of `vicu.app.v1.AssistantService` errors.
+    static let assistantDomain = "vicu.assistant"
+
+    /// `vicu-server` scopes its reasons by domain (`vicu.trading`, `vicu.assistant`); details from any
+    /// other issuer are ignored.
+    static func isVicuDomain(_ domain: String) -> Bool {
+        domain == errorDomain || domain == assistantDomain
+    }
 
     let reason: String
     let domain: String
@@ -137,13 +145,13 @@ enum VicuAuthErrorParser {
                     if let value = detail.value,
                        let bytes = decodeBase64Flexible(value),
                        let parsed = decodeRawProtobufErrorInfo(bytes),
-                       parsed.domain == VicuErrorInfo.errorDomain {
+                       VicuErrorInfo.isVicuDomain(parsed.domain) {
                         matchedErrorInfo = parsed
                         break
                     }
                     if let debug = detail.debug,
                        let domain = debug.domain,
-                       domain == VicuErrorInfo.errorDomain,
+                       VicuErrorInfo.isVicuDomain(domain),
                        let rawReason = debug.reason,
                        !rawReason.isEmpty {
                         matchedErrorInfo = VicuErrorInfo(

@@ -401,6 +401,146 @@ struct VicuConnectTransport: Sendable {
         }
     }
 
+    /// Calls a Connect server-streaming RPC (`application/connect+json`) and yields each message's JSON
+    /// payload in order. The stream finishes after the server's end-of-stream frame and throws when that
+    /// frame carries an error or the connection drops first.
+    ///
+    /// A streaming RPC answers `200` even when it fails, with the error in the end-of-stream frame, so
+    /// signing and token recovery is decided from that frame. A request is retried only while nothing has
+    /// been yielded, which keeps a consumer from seeing the start of an answer twice.
+    func serverStream<Request: Encodable & Sendable>(
+        path: String,
+        body: Request,
+        session: URLSession = VicuConnectTransport.streamSession
+    ) -> AsyncThrowingStream<Data, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    let envelope = ConnectStreamCodec.envelope(try JSONEncoder().encode(body))
+                    try await runServerStream(path: path, envelope: envelope, session: session) { payload in
+                        continuation.yield(payload)
+                    }
+                    continuation.finish()
+                } catch is CancellationError {
+                    continuation.finish(throwing: APIClientError.cancelled)
+                } catch let urlError as URLError where urlError.code == .cancelled {
+                    continuation.finish(throwing: APIClientError.cancelled)
+                } catch let urlError as URLError {
+                    continuation.finish(throwing: APIClientError.transport(urlError))
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    /// Streams stay open while an answer is written; the request timeout only bounds silence, which the
+    /// server breaks with keepalive frames.
+    static let streamSession: URLSession = {
+        let configuration = URLSessionConfiguration.default
+        configuration.waitsForConnectivity = false
+        configuration.timeoutIntervalForRequest = 45
+        configuration.timeoutIntervalForResource = 180
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: configuration)
+    }()
+
+    private func runServerStream(
+        path: String,
+        envelope: Data,
+        session: URLSession,
+        onMessage: (Data) -> Void
+    ) async throws {
+        let errorCoordinator = VicuSigningErrorCoordinator(signer: signer)
+        var didAttemptTokenRefresh = false
+        var didAttemptSignatureRecovery = false
+
+        while true {
+            var urlRequest = URLRequest(
+                url: baseURL.appendingPathComponent(path),
+                cachePolicy: .reloadIgnoringLocalCacheData,
+                timeoutInterval: 45
+            )
+            urlRequest.httpMethod = HTTPMethod.post.rawValue
+            urlRequest.httpBody = envelope
+            urlRequest.setValue("application/connect+json", forHTTPHeaderField: "Content-Type")
+            urlRequest.setValue("1", forHTTPHeaderField: "Connect-Protocol-Version")
+            urlRequest.setValue(AppLocale.acceptLanguageHeader(), forHTTPHeaderField: "Accept-Language")
+
+            let token = try await sessionCoordinator.validAccessToken(forceRefresh: false)
+            urlRequest.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            do {
+                urlRequest = try signer.sign(urlRequest)
+            } catch {
+                if Self.isPermanentSigningKeyLoss(error) {
+                    await sessionCoordinator.clearSessionAndDeviceKey(notifyInvalidation: true)
+                    throw VicuServerError.unauthenticatedSession
+                }
+                throw error
+            }
+
+            let (bytes, response) = try await session.bytes(for: urlRequest)
+            guard let httpResponse = response as? HTTPURLResponse else {
+                throw APIClientError.invalidResponse
+            }
+
+            var failure: (statusCode: Int, body: Data)?
+            var yieldedMessage = false
+            var sawEndOfStream = false
+
+            if (200..<300).contains(httpResponse.statusCode) {
+                var decoder = ConnectStreamCodec.Decoder()
+                frames: for try await byte in bytes {
+                    guard let frame = try decoder.push(byte) else { continue }
+                    if frame.isEndOfStream {
+                        sawEndOfStream = true
+                        if let errorBody = ConnectStreamCodec.endOfStreamError(frame.payload) {
+                            failure = (ConnectStreamCodec.httpStatus(forErrorBody: errorBody), errorBody)
+                        }
+                        break frames
+                    }
+                    yieldedMessage = true
+                    onMessage(frame.payload)
+                }
+                if failure == nil {
+                    guard sawEndOfStream else {
+                        throw APIClientError.transport(URLError(.networkConnectionLost))
+                    }
+                    return
+                }
+            } else {
+                // A proxy or the server's pre-handler checks answered with a plain error body.
+                var body = Data()
+                for try await byte in bytes {
+                    body.append(byte)
+                    if body.count > 64 * 1024 { break }
+                }
+                failure = (httpResponse.statusCode, body)
+            }
+
+            guard let failure else { return }
+            if !yieldedMessage {
+                switch errorCoordinator.handleErrorResponse(statusCode: failure.statusCode, body: failure.body) {
+                case .retryWithFreshSignature where !didAttemptSignatureRecovery:
+                    didAttemptSignatureRecovery = true
+                    continue
+                case .reauthenticate:
+                    await sessionCoordinator.clearSessionAndDeviceKey(notifyInvalidation: true)
+                    throw VicuServerError.unauthenticatedSession
+                default:
+                    break
+                }
+                if failure.statusCode == 401, !didAttemptTokenRefresh {
+                    didAttemptTokenRefresh = true
+                    _ = try await sessionCoordinator.refreshSessionSingleFlight()
+                    continue
+                }
+            }
+            throw Self.makeConnectError(statusCode: failure.statusCode, data: failure.body)
+        }
+    }
+
     /// Builds a signed WebSocket `URLRequest` (`GET /ws/v1/market/quotes`) with a fresh Bearer token and `VICU-SIG-V1` headers.
     func signedWebSocketUpgradeRequest() async throws -> URLRequest {
         guard let wsURL = APIPaths.VicuServer.webSocketQuotesURL(from: baseURL) else {
@@ -443,6 +583,105 @@ struct VicuConnectTransport: Sendable {
             reason: nil,
             metadata: [:]
         )
+    }
+}
+
+// MARK: - Connect Streaming Wire Format
+
+/// The enveloped message framing of Connect streaming RPCs: each frame is one flags byte, a four-byte
+/// big-endian payload length, and the payload.
+enum ConnectStreamCodec {
+    private static let endOfStreamFlag: UInt8 = 0b0000_0010
+    private static let compressedFlag: UInt8 = 0b0000_0001
+    /// An answer's frames are a few kilobytes; anything near this size is a corrupt length prefix.
+    private static let maxFrameLength = 4 * 1024 * 1024
+
+    struct Frame: Equatable, Sendable {
+        let flags: UInt8
+        let payload: Data
+
+        var isEndOfStream: Bool { flags & ConnectStreamCodec.endOfStreamFlag != 0 }
+    }
+
+    enum CodecError: Error, Equatable {
+        case frameTooLarge
+        case compressedFrame
+    }
+
+    /// Wraps one request message for a streaming RPC.
+    static func envelope(_ payload: Data) -> Data {
+        var data = Data(capacity: payload.count + 5)
+        data.append(0)
+        let length = UInt32(payload.count)
+        data.append(UInt8(truncatingIfNeeded: length >> 24))
+        data.append(UInt8(truncatingIfNeeded: length >> 16))
+        data.append(UInt8(truncatingIfNeeded: length >> 8))
+        data.append(UInt8(truncatingIfNeeded: length))
+        data.append(payload)
+        return data
+    }
+
+    /// Reassembles frames from a byte stream that may split them anywhere.
+    struct Decoder {
+        private var header: [UInt8] = []
+        private var payload = Data()
+        private var expectedLength = 0
+
+        /// Takes the next byte and returns a frame when that byte completes one.
+        mutating func push(_ byte: UInt8) throws -> Frame? {
+            if header.count < 5 {
+                header.append(byte)
+                guard header.count == 5 else { return nil }
+                if header[0] & ConnectStreamCodec.compressedFlag != 0 {
+                    throw CodecError.compressedFrame
+                }
+                expectedLength = Int(header[1]) << 24 | Int(header[2]) << 16 | Int(header[3]) << 8 | Int(header[4])
+                guard expectedLength <= ConnectStreamCodec.maxFrameLength else {
+                    throw CodecError.frameTooLarge
+                }
+                payload.removeAll(keepingCapacity: true)
+                payload.reserveCapacity(expectedLength)
+                return expectedLength == 0 ? finishFrame() : nil
+            }
+            payload.append(byte)
+            return payload.count == expectedLength ? finishFrame() : nil
+        }
+
+        private mutating func finishFrame() -> Frame {
+            let frame = Frame(flags: header[0], payload: payload)
+            header.removeAll(keepingCapacity: true)
+            payload = Data()
+            expectedLength = 0
+            return frame
+        }
+    }
+
+    /// Returns the error of an end-of-stream frame as a unary-style Connect error body
+    /// (`{"code":…,"message":…,"details":[…]}`), or `nil` when the stream ended cleanly.
+    static func endOfStreamError(_ payload: Data) -> Data? {
+        guard let object = try? JSONSerialization.jsonObject(with: payload) as? [String: Any],
+              let error = object["error"] as? [String: Any],
+              !error.isEmpty
+        else {
+            return nil
+        }
+        return try? JSONSerialization.data(withJSONObject: error)
+    }
+
+    /// The HTTP status a unary call would have carried for the same Connect error code.
+    static func httpStatus(forErrorBody body: Data) -> Int {
+        let code = (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["code"] as? String
+        switch code {
+        case "unauthenticated": return 401
+        case "permission_denied": return 403
+        case "not_found": return 404
+        case "resource_exhausted": return 429
+        case "invalid_argument", "failed_precondition", "out_of_range": return 400
+        case "unimplemented": return 501
+        case "unavailable": return 503
+        case "deadline_exceeded": return 504
+        default: return 500
+        }
     }
 }
 

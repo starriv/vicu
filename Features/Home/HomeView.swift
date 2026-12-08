@@ -4,7 +4,7 @@ struct HomeView: View {
     @Environment(AppModel.self) private var app
     @State private var accountPolling = HomeAccountPolling()
     @State private var intelligenceSnapshot: PortfolioIntelligenceSnapshot?
-    @State private var copilotLaunch: HomeCopilotLaunchRequest?
+    @State private var assistantLaunch: AssistantLaunch?
     @State private var activeNavigation: HomeNavigationRoute?
     @State private var activeTrade: HomeTradeRoute?
 
@@ -44,11 +44,11 @@ struct HomeView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
-                    copilotLaunch = HomeCopilotLaunchRequest(initialPrompt: nil)
+                    assistantLaunch = AssistantLaunch(scope: .portfolio)
                 } label: {
                     Image(systemName: AppIcon.Intelligence.copilot)
                 }
-                .accessibilityLabel(L10n.HomeAI.copilotTitle)
+                .accessibilityLabel(L10n.Assistant.title)
             }
 
             if #available(iOS 26.0, *) {
@@ -95,20 +95,20 @@ struct HomeView: View {
                 AssetDetailView(symbol: symbol)
             }
         }
-        .sheet(item: $copilotLaunch) { launch in
-            HomeAICopilotSheet(
-                snapshot: snapshot,
-                initialPrompt: launch.initialPrompt,
-                onSelectDestination: { destination in
-                    copilotLaunch = nil
-                    Task { @MainActor in
-                        try? await Task.sleep(for: .milliseconds(220))
-                        handleActionDestination(destination)
+        .sheet(item: $assistantLaunch) { launch in
+            VicuAssistantSheet(launch: launch) { destination in
+                assistantLaunch = nil
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(220))
+                    switch destination {
+                    case .asset(let symbol):
+                        activeNavigation = .asset(symbol: symbol)
+                    case .theme:
+                        // Themes live in the Markets tab; an answer about positions links to holdings.
+                        break
                     }
                 }
-            )
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
+            }
         }
         .sheet(item: $activeTrade) { trade in
             NavigationStack {
@@ -161,15 +161,10 @@ struct HomeView: View {
             activeTrade = .stock(symbol, side)
         case .closeOption(let symbol, let intent):
             activeTrade = .option(symbol, intent)
-        case .copilot(let prompt):
-            copilotLaunch = HomeCopilotLaunchRequest(initialPrompt: prompt)
+        case .assistant:
+            assistantLaunch = AssistantLaunch(scope: .portfolio)
         }
     }
-}
-
-private struct HomeCopilotLaunchRequest: Identifiable, Equatable {
-    let id = UUID()
-    let initialPrompt: String?
 }
 
 private enum HomeTradeRoute: Hashable, Identifiable {
