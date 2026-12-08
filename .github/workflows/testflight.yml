@@ -73,6 +73,15 @@ jobs:
           echo "MARKETING_VERSION=$MARKETING_VERSION" >> "$GITHUB_ENV"
           echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
 
+      # The runner has no signing keys, so Xcode creates a development certificate
+      # during Archive. Record what exists first; "Revoke this run's signing
+      # certificates" removes only what was added, so the account never fills up.
+      - name: Record existing signing certificates
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: ruby .github/scripts/signing-certificates.rb snapshot "$RUNNER_TEMP/certificates-before.json"
+
       - name: Archive
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -112,6 +121,17 @@ jobs:
             echo "- Build: \`$MARKETING_VERSION ($BUILD_NUMBER)\`"
             echo "- Commit: \`${GITHUB_SHA::7}\`"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # Runs after a failed or cancelled build too. Does nothing if the snapshot was never taken.
+      - name: Revoke this run's signing certificates
+        if: always()
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          if [ -n "${ASC_KEY_PATH:-}" ] && [ -f "$ASC_KEY_PATH" ]; then
+            ruby .github/scripts/signing-certificates.rb cleanup "$RUNNER_TEMP/certificates-before.json"
+          fi
 
       - name: Remove API key
         if: always()
