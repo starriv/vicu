@@ -15,11 +15,6 @@ concurrency:
   group: testflight-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
-  # To list the build numbers earlier runs recorded (see "Pick build number").
-  actions: read
-
 env:
   SCHEME: vicu
   PROJECT: vicu.xcodeproj
@@ -30,6 +25,13 @@ jobs:
     # Xcode 27 image (macOS 27, arm64). App Store Connect requires the iOS 27 SDK from April 2027.
     runs-on: xcode-27
     timeout-minutes: 60
+    permissions:
+      contents: read
+      # To list the build numbers earlier runs recorded (see "Pick build number").
+      actions: read
+    outputs:
+      marketing_version: ${{ steps.build_info.outputs.marketing_version }}
+      build_number: ${{ steps.build_info.outputs.build_number }}
     steps:
       - uses: actions/checkout@v4
 
@@ -64,6 +66,7 @@ jobs:
       # App Store Connect lists an upload only minutes later, so the numbers
       # recorded by "Record uploaded build number" count as uploaded too.
       - name: Pick build number
+        id: build_info
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -77,6 +80,8 @@ jobs:
           BUILD_NUMBER=$(ruby .github/scripts/next-build-number.rb "$BUNDLE_ID" "$MARKETING_VERSION" "$PROJECT_BUILD")
           echo "MARKETING_VERSION=$MARKETING_VERSION" >> "$GITHUB_ENV"
           echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
+          echo "marketing_version=$MARKETING_VERSION" >> "$GITHUB_OUTPUT"
+          echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
 
       # The runner has no signing keys, so Xcode creates a development certificate
       # during Archive. Record what exists first; "Revoke this run's signing
@@ -152,3 +157,32 @@ jobs:
       - name: Remove API key
         if: always()
         run: rm -f "$RUNNER_TEMP"/AuthKey_*.p8
+
+  # Tells the server a build was uploaded; it writes the changelog entry and
+  # the TestFlight "What to Test" notes. Kept in a separate job so id-token: write
+  # is isolated from Xcode/SwiftPM steps, and continue-on-error never fails the run.
+  report:
+    needs: upload
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - name: Report build for changelog
+        continue-on-error: true
+        env:
+          MARKETING_VERSION: ${{ needs.upload.outputs.marketing_version }}
+          BUILD_NUMBER: ${{ needs.upload.outputs.build_number }}
+        run: |
+          set -euo pipefail
+          TOKEN=$(curl -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=https://api.vicu.trading" | jq -er .value)
+          echo "::add-mask::$TOKEN"
+          BODY=$(jq -cn --arg v "$MARKETING_VERSION" --argjson b "$BUILD_NUMBER" --arg c "$GITHUB_SHA" \
+            '{version: $v, build: $b, commit: $c}')
+          curl -fsS --retry 3 --retry-all-errors --max-time 30 \
+            -X POST "https://api.vicu.trading/vicu.ci.v1.ChangelogCIService/ReportBuild" \
+            -H "Authorization: Bearer $TOKEN" \
+            -H "Content-Type: application/json" \
+            --data "$BODY" > /dev/null
+          echo "- Changelog: reported" >> "$GITHUB_STEP_SUMMARY"
