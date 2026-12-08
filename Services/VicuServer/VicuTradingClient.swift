@@ -34,6 +34,8 @@ struct VicuAccountTargetDTO: Encodable, Sendable, Equatable {
         self.provider = switch provider {
         case .alpaca:
             "BROKER_PROVIDER_ALPACA"
+        case .longbridge:
+            "BROKER_PROVIDER_LONGBRIDGE"
         }
         self.env = switch environment {
         case .paper:

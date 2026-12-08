@@ -279,6 +279,7 @@ struct WatchlistsService: WatchlistsServicing {
         localFallback: () async throws -> Result
     ) async throws -> Result {
         guard case .vicuManaged(let provider, let identityID, _) = context.route,
+              provider != .longbridge,
               let vicuTrading else {
             return try await localFallback()
         }

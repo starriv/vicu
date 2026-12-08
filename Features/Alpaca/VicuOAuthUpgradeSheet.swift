@@ -13,10 +13,11 @@ struct VicuOAuthUpgradeSheet: View {
 
     var body: some View {
         AlpacaAuthorizationDisclosureSheet(
+            provider: prompt.provider,
             prompt: prompt,
             isSubmitting: app.isOAuthAuthorizing,
             errorMessage: errorMessage,
-            retryHint: showDashboardRetryHint ? L10n.VicuOAuth.dashboardRetryHint : nil,
+            retryHint: (showDashboardRetryHint && prompt.provider == .alpaca) ? L10n.VicuOAuth.dashboardRetryHint : nil,
             dismissesOnAction: false,
             onDeny: {
                 app.dismissOAuthUpgradeSheet(authorized: false)
@@ -39,12 +40,7 @@ struct VicuOAuthUpgradeSheet: View {
             successTrigger += 1
             toastCenter.show(L10n.VicuOAuth.authorizedSuccessToast(locale: locale))
         case .failure(let message):
-            if prompt.reason != .accountMismatch, app.oauthUpgradePrompt?.reason == .accountMismatch {
-                // Mismatch banner already explains the issue clearly; avoid duplicate red banner.
-                errorMessage = nil
-            } else {
-                errorMessage = message
-            }
+            errorMessage = message
         case .cancelled:
             withAnimation(.easeOut(duration: 0.15)) {
                 showDashboardRetryHint = true
@@ -59,6 +55,7 @@ struct AlpacaAuthorizationDisclosureSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
 
+    let provider: BrokerProvider
     let prompt: OAuthUpgradePromptRequest?
     let isSubmitting: Bool
     let errorMessage: String?
@@ -68,6 +65,7 @@ struct AlpacaAuthorizationDisclosureSheet: View {
     let onAllow: () -> Void
 
     init(
+        provider: BrokerProvider = .alpaca,
         prompt: OAuthUpgradePromptRequest? = nil,
         isSubmitting: Bool = false,
         errorMessage: String? = nil,
@@ -76,6 +74,7 @@ struct AlpacaAuthorizationDisclosureSheet: View {
         onDeny: @escaping () -> Void,
         onAllow: @escaping () -> Void
     ) {
+        self.provider = provider
         self.prompt = prompt
         self.isSubmitting = isSubmitting
         self.errorMessage = errorMessage
@@ -86,7 +85,7 @@ struct AlpacaAuthorizationDisclosureSheet: View {
     }
 
     private var disclosureDisclaimerText: AttributedString {
-        let raw = L10n.string("vicu_oauth.disclosure.disclaimer", locale: locale)
+        let raw = L10n.Broker.disclosureDisclaimer(provider, locale: locale)
         guard var attributed = try? AttributedString(markdown: raw) else {
             return AttributedString(raw)
         }
@@ -115,7 +114,7 @@ struct AlpacaAuthorizationDisclosureSheet: View {
             allowsLargeDetent: true
         ) {
             VStack(alignment: .leading, spacing: 16) {
-                Text(L10n.VicuOAuth.disclosureGrant)
+                Text(L10n.Broker.disclosureGrant(provider, locale: locale))
                     .font(AppTypography.detail)
                     .foregroundStyle(.secondary)
                     .lineSpacing(AppTypography.secondaryLineSpacing)
@@ -163,29 +162,6 @@ struct AlpacaAuthorizationDisclosureSheet: View {
                     in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
                 )
 
-                if let prompt {
-                    if prompt.reason == .accountMismatch {
-                        AppSheetWarningBanner(
-                            message: L10n.VicuOAuth.sheetMismatchWarning(
-                                expected: prompt.currentAccountLabel ?? prompt.expectedAlpacaAccountID ?? AppFormatter.placeholder,
-                                actual: prompt.mismatchedIdentityLabel ?? AppFormatter.placeholder,
-                                locale: locale
-                            ),
-                            systemImage: "exclamationmark.triangle",
-                            tint: AppTheme.ColorToken.warning
-                        )
-                    } else if let accountLabel = prompt.currentAccountLabel,
-                              !accountLabel.isEmpty,
-                              prompt.expectedAlpacaAccountID != nil {
-                        Text(L10n.VicuOAuth.sheetAccountMatchHint(accountLabel: accountLabel, locale: locale))
-                            .font(AppTypography.caption)
-                            .foregroundStyle(.secondary)
-                            .lineSpacing(AppTypography.secondaryLineSpacing)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 2)
-                    }
-                }
-
                 if let errorMessage {
                     AppSheetWarningBanner(
                         message: errorMessage,
@@ -224,7 +200,7 @@ struct AlpacaAuthorizationDisclosureSheet: View {
                             .foregroundStyle(.primary)
                             .padding(.horizontal, 16)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 50)
+                            .frame(minHeight: 50)
                             .background(Color(.secondarySystemFill), in: Capsule())
                             .contentShape(Capsule())
                     }
@@ -255,7 +231,7 @@ struct AlpacaAuthorizationDisclosureSheet: View {
                         .foregroundStyle(AppTheme.ColorToken.actionPrimaryForeground)
                         .padding(.horizontal, 16)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 50)
+                        .frame(minHeight: 50)
                         .background(AppTheme.ColorToken.actionPrimary, in: Capsule())
                         .contentShape(Capsule())
                     }
@@ -276,7 +252,7 @@ struct AlpacaAuthorizationDisclosureSheet: View {
     }
 }
 
-private struct DisclosureScopeRow: View {
+struct DisclosureScopeRow: View {
     let systemImage: String
     let text: LocalizedStringKey
 
@@ -286,6 +262,7 @@ private struct DisclosureScopeRow: View {
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)
                 .frame(width: 20)
+                .accessibilityHidden(true)
 
             Text(text)
                 .font(AppTypography.detail)
@@ -293,5 +270,6 @@ private struct DisclosureScopeRow: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, 13)
+        .accessibilityElement(children: .combine)
     }
 }

@@ -110,11 +110,50 @@ struct AlpacaOAuthStartChallenge: Sendable, Equatable {
     let state: String
 }
 
+/// An account a user can connect over OAuth: a broker and, where the broker has more than one, the environment.
+enum BrokerOAuthTarget: Sendable, Equatable, Hashable {
+    case alpaca(TradeEnvironment)
+    case longbridge
+
+    var provider: BrokerProvider {
+        switch self {
+        case .alpaca:
+            .alpaca
+        case .longbridge:
+            .longbridge
+        }
+    }
+
+    /// Longbridge OAuth only reaches real accounts.
+    var environment: TradeEnvironment {
+        switch self {
+        case .alpaca(let environment):
+            environment
+        case .longbridge:
+            .live
+        }
+    }
+
+    init(provider: BrokerProvider, environment: TradeEnvironment) {
+        switch provider {
+        case .alpaca:
+            self = .alpaca(environment)
+        case .longbridge:
+            self = .longbridge
+        }
+    }
+}
+
 protocol VicuAuthServicing: Sendable {
     func startAlpacaOAuth(environment: TradeEnvironment) async throws -> AlpacaOAuthStartChallenge
     func loginWithAlpacaOAuth(code: String, state: String, deviceName: String) async throws -> VicuSession
     func startLinkAlpacaOAuth(environment: TradeEnvironment) async throws -> AlpacaOAuthStartChallenge
     func linkAlpacaOAuth(code: String, state: String) async throws -> VicuSession
+    /// Starts sign-in with a broker served by the generic broker OAuth RPCs (every broker except Alpaca).
+    func startBrokerOAuth(provider: BrokerProvider) async throws -> AlpacaOAuthStartChallenge
+    func loginWithBrokerOAuth(provider: BrokerProvider, code: String, state: String, deviceName: String) async throws -> VicuSession
+    func startLinkBrokerOAuth(provider: BrokerProvider) async throws -> AlpacaOAuthStartChallenge
+    func linkBrokerOAuth(provider: BrokerProvider, code: String, state: String) async throws -> VicuSession
     func fetchCurrentUser() async throws -> VicuSession
     func unlinkIdentity(identityID: String) async throws -> VicuSession
     func deleteAccount() async throws
@@ -146,6 +185,24 @@ struct VicuAuthClient: VicuAuthServicing {
     }
 
     private struct LinkAlpacaOAuthRequest: Encodable, Sendable {
+        let code: String
+        let state: String
+    }
+
+    private struct StartBrokerOAuthRequest: Encodable, Sendable {
+        let broker: String
+    }
+
+    private struct LoginWithBrokerOAuthRequest: Encodable, Sendable {
+        let broker: String
+        let code: String
+        let state: String
+        let deviceName: String
+        let devicePublicKey: String
+    }
+
+    private struct LinkBrokerOAuthRequest: Encodable, Sendable {
+        let broker: String
         let code: String
         let state: String
     }
@@ -229,6 +286,81 @@ struct VicuAuthClient: VicuAuthServicing {
         return session
     }
 
+    func startBrokerOAuth(provider: BrokerProvider) async throws -> AlpacaOAuthStartChallenge {
+        let response: StartOAuthResponse = try await connect.post(
+            path: APIPaths.VicuServer.Auth.startBrokerOAuth,
+            body: StartBrokerOAuthRequest(broker: try Self.protoBrokerKind(for: provider)),
+            auth: .publicUnsigned
+        )
+        return try Self.makeChallenge(from: response)
+    }
+
+    func loginWithBrokerOAuth(
+        provider: BrokerProvider,
+        code: String,
+        state: String,
+        deviceName: String
+    ) async throws -> VicuSession {
+        let broker = try Self.protoBrokerKind(for: provider)
+        // Every sign-in MUST generate a brand-new P-256 device key and commit it only after server acceptance.
+        let pendingKey = try keyStore.generatePendingKey()
+        let response: LoginWithAlpacaOAuthResponse = try await connect.post(
+            path: APIPaths.VicuServer.Auth.loginWithBrokerOAuth,
+            body: LoginWithBrokerOAuthRequest(
+                broker: broker,
+                code: code,
+                state: state,
+                deviceName: deviceName,
+                devicePublicKey: pendingKey.publicKeyX963.base64EncodedString()
+            ),
+            auth: .publicUnsigned
+        )
+
+        guard let tokens = response.tokens,
+              !tokens.accessToken.isEmpty,
+              let user = response.user
+        else {
+            throw APIClientError.invalidResponse
+        }
+
+        try pendingKey.commit()
+        let now = connect.signer.clock.serverNow()
+        let session = VicuSession(
+            accessToken: tokens.accessToken,
+            accessExpiresAt: tokens.resolvedAccessExpiresAt(fallbackNow: now),
+            refreshToken: tokens.refreshToken,
+            refreshExpiresAt: tokens.resolvedRefreshExpiresAt(fallbackNow: now),
+            userID: user.id,
+            displayName: user.displayName,
+            identities: user.toLinkedIdentities()
+        )
+        try await sessionCoordinator.saveSession(session)
+        return session
+    }
+
+    func startLinkBrokerOAuth(provider: BrokerProvider) async throws -> AlpacaOAuthStartChallenge {
+        let response: StartOAuthResponse = try await connect.post(
+            path: APIPaths.VicuServer.Auth.startLinkBrokerOAuth,
+            body: StartBrokerOAuthRequest(broker: try Self.protoBrokerKind(for: provider)),
+            auth: .requiredAppSession
+        )
+        return try Self.makeChallenge(from: response)
+    }
+
+    func linkBrokerOAuth(provider: BrokerProvider, code: String, state: String) async throws -> VicuSession {
+        let response: UserEnvelopeResponse = try await connect.post(
+            path: APIPaths.VicuServer.Auth.linkBrokerOAuth,
+            body: LinkBrokerOAuthRequest(broker: try Self.protoBrokerKind(for: provider), code: code, state: state),
+            auth: .requiredAppSession
+        )
+        guard let user = response.user,
+              let updated = try await sessionCoordinator.updateSessionUser(user)
+        else {
+            throw APIClientError.invalidResponse
+        }
+        return updated
+    }
+
     func startLinkAlpacaOAuth(environment: TradeEnvironment) async throws -> AlpacaOAuthStartChallenge {
         let response: StartOAuthResponse = try await connect.post(
             path: APIPaths.VicuServer.Auth.startLinkAlpacaOAuth,
@@ -305,6 +437,16 @@ struct VicuAuthClient: VicuAuthServicing {
             "ALPACA_ENV_PAPER"
         case .live:
             "ALPACA_ENV_LIVE"
+        }
+    }
+
+    /// The generic broker OAuth RPCs serve every broker except Alpaca, which keeps its own RPCs.
+    private static func protoBrokerKind(for provider: BrokerProvider) throws -> String {
+        switch provider {
+        case .longbridge:
+            return "BROKER_KIND_LONGBRIDGE"
+        case .alpaca:
+            throw APIClientError.invalidResponse
         }
     }
 

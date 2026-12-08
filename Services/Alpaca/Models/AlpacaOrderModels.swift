@@ -231,12 +231,17 @@ extension AlpacaOrder {
         )
     }
 
+    var isUSMarketTradable: Bool {
+        !symbol.isNonUSMarketSymbol
+    }
+
     var isReplaced: Bool {
         normalizedStatus == "replaced" || isSupersededByReplacement
     }
 
     var supportsCancellation: Bool {
-        guard !isSupersededByReplacement,
+        guard isUSMarketTradable,
+              !isSupersededByReplacement,
               let status = normalizedStatus else {
             return false
         }
@@ -245,7 +250,8 @@ extension AlpacaOrder {
     }
 
     var supportsPriceReplacement: Bool {
-        guard editablePriceField != nil,
+        guard isUSMarketTradable,
+              editablePriceField != nil,
               !isNotionalOrder,
               !isSupersededByReplacement,
               let status = normalizedStatus else {

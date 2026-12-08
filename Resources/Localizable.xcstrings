@@ -1714,23 +1714,6 @@
         }
       }
     },
-    "alpaca.direct_connect": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Direct Connect"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "直接连接"
-          }
-        }
-      }
-    },
     "alpaca.endpoint": {
       "localizations": {
         "en": {
@@ -1895,19 +1878,19 @@
         }
       }
     },
-    "alpaca.onboarding_subtitle": {
+    "alpaca.onboarding_headline": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI clarity for your portfolio.\nBuilt for modern traders."
+            "value": "Investing,\nwithout the noise."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI 驱动的投资组合管理\n与极简交易体验"
+            "value": "投资，\n化繁为简。"
           }
         }
       }
@@ -1917,13 +1900,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "vicu"
+            "value": "Vicu"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "vicu"
+            "value": "Vicu"
           }
         }
       }
@@ -4830,6 +4813,142 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vicu Assistant 暂不可用"
+          }
+        }
+      }
+    },
+    "broker.choose_broker": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a broker"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择券商"
+          }
+        }
+      }
+    },
+    "broker.connect_brokerage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect a brokerage account"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接券商账户"
+          }
+        }
+      }
+    },
+    "broker.label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Broker"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "券商"
+          }
+        }
+      }
+    },
+    "broker.longbridge.connect_account": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect a Longbridge account"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接长桥账户"
+          }
+        }
+      }
+    },
+    "broker.longbridge.disclosure_disclaimer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Longbridge does not warrant or guarantee that Vicu will work as advertised or expected. Before authorizing, review our [Terms of Use](https://vicu.trading/terms/) and [Privacy Policy](https://vicu.trading/privacy/)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "长桥不对 Vicu 是否按宣传或预期运行作出任何保证或担保。授权前，请先阅读[使用条款](https://vicu.trading/terms/)与[隐私政策](https://vicu.trading/privacy/)。"
+          }
+        }
+      }
+    },
+    "broker.longbridge.disclosure_grant": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By allowing Vicu to access your Longbridge account, you are granting Vicu access to your account information and authorization to place transactions at your direction."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许 Vicu 访问您的长桥账户，即表示您授予 Vicu 读取账户信息的权限，并授权其按您的指令提交交易。"
+          }
+        }
+      }
+    },
+    "broker.name.alpaca": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alpaca"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alpaca"
+          }
+        }
+      }
+    },
+    "broker.name.longbridge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Longbridge"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "长桥"
           }
         }
       }

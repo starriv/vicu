@@ -7,6 +7,88 @@ import XCTest
 final class BrokerAbstractionTests: XCTestCase {
     // MARK: - 1. AccountContextResolver Routing & Anti-Cross-Account Rules
 
+    // MARK: - Longbridge accounts
+
+    func testLongbridgeIdentityBecomesTheActiveLiveAccount() {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let longbridge = VicuLinkedIdentity(
+            id: "id-lb", provider: "longbridge", subject: "H10000001", env: "live", label: "Longbridge ••0001",
+            createdAt: now.addingTimeInterval(-600), lastLoginAt: now, oauthConnected: true
+        )
+        let alpacaLive = VicuLinkedIdentity(
+            id: "id-alp-live", provider: "alpaca", subject: "alpaca-live-1", env: "live", label: "Alpaca live ••9876",
+            createdAt: now.addingTimeInterval(-3600), lastLoginAt: now.addingTimeInterval(-1200), oauthConnected: true
+        )
+        let apple = VicuLinkedIdentity(
+            id: "id-apple", provider: "apple", subject: "apple-1", env: "", label: "",
+            createdAt: now, lastLoginAt: now.addingTimeInterval(60), oauthConnected: false
+        )
+        let session = VicuSession(
+            accessToken: "at", accessExpiresAt: now.addingTimeInterval(600), refreshToken: "rt",
+            refreshExpiresAt: now.addingTimeInterval(86_400), userID: "user-1", displayName: "Trader",
+            identities: [alpacaLive, longbridge, apple]
+        )
+
+        XCTAssertEqual(longbridge.brokerProvider, .longbridge)
+        XCTAssertNil(apple.brokerProvider)
+        XCTAssertEqual(longbridge.accountIDLabel, "••0001")
+        // A sign-in method that is not a brokerage account never becomes an account.
+        XCTAssertEqual(session.brokerIdentities(for: .live).map(\.id), ["id-lb", "id-alp-live"])
+        XCTAssertEqual(session.alpacaIdentities(for: .live).map(\.id), ["id-alp-live"])
+
+        // The preferred identity decides the active account, whichever broker holds it.
+        let chosen = AccountContextResolver.resolve(
+            environment: .live, directCredentials: nil, localAlpacaAccountID: nil,
+            session: session, preferredIdentityID: "id-lb"
+        )
+        XCTAssertEqual(
+            chosen.context?.route,
+            .vicuManaged(provider: .longbridge, identityID: "id-lb", alpacaAccountID: "H10000001")
+        )
+        XCTAssertEqual(chosen.context?.brokerProvider, .longbridge)
+        XCTAssertEqual(chosen.context?.usesVicuMarketData, true)
+
+        let alpacaChosen = AccountContextResolver.resolve(
+            environment: .live, directCredentials: nil, localAlpacaAccountID: nil,
+            session: session, preferredIdentityID: "id-alp-live"
+        )
+        XCTAssertEqual(alpacaChosen.context?.brokerProvider, .alpaca)
+
+        // Longbridge has no paper accounts.
+        let paper = AccountContextResolver.resolve(
+            environment: .paper, directCredentials: nil, localAlpacaAccountID: nil,
+            session: session, preferredIdentityID: "id-lb"
+        )
+        XCTAssertNil(paper.context)
+
+        // Two accounts of different brokers never share cached data.
+        XCTAssertNotEqual(chosen.context?.cacheScopeID, alpacaChosen.context?.cacheScopeID)
+
+        // A local Alpaca key is matched against Alpaca identities only: a connected Longbridge
+        // account is neither its OAuth counterpart nor a mismatch.
+        let key = AlpacaCredentials(keyID: "PKTEST12345678", secretKey: "SKTESTSECRET", environment: .live)
+        let withKey = AccountContextResolver.resolve(
+            environment: .live, directCredentials: key, localAlpacaAccountID: "alpaca-live-1",
+            session: session, preferredIdentityID: "id-lb"
+        )
+        XCTAssertEqual(withKey.context?.route, .direct(key))
+        XCTAssertEqual(withKey.context?.serverOAuthIdentityID, "id-alp-live")
+        XCTAssertNil(withKey.mismatchedServerIdentity)
+    }
+
+    func testBrokerOAuthTargetAndRequestTarget() {
+        XCTAssertEqual(BrokerOAuthTarget.longbridge.environment, .live)
+        XCTAssertEqual(BrokerOAuthTarget.longbridge.provider, .longbridge)
+        // Longbridge has one environment whatever the app is currently showing.
+        XCTAssertEqual(BrokerOAuthTarget(provider: .longbridge, environment: .paper), .longbridge)
+        XCTAssertEqual(BrokerOAuthTarget(provider: .alpaca, environment: .paper), .alpaca(.paper))
+        XCTAssertEqual(BrokerProvider.longbridge.environments, [.live])
+
+        let target = VicuAccountTargetDTO(provider: .longbridge, environment: .live, identityID: "id-lb")
+        XCTAssertEqual(target.provider, "BROKER_PROVIDER_LONGBRIDGE")
+        XCTAssertEqual(target.env, "ACCOUNT_ENV_LIVE")
+    }
+
     func testAccountContextResolverDirectHybridMismatchAndPureOAuth() {
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         let directCreds = AlpacaCredentials(
@@ -465,8 +547,60 @@ final class BrokerAbstractionTests: XCTestCase {
             .authorized(code: "auth-code-99", state: "s1")
         )
 
-        // Verify AppModel anti-cross-account check during direct-to-OAuth upgrade
+        // Verify reconnect-only upgrade sheet & OAuth-only credential loading
         let now = Date()
+        let longbridgeIdentity = VicuLinkedIdentity(
+            id: "id-lb",
+            provider: "longbridge",
+            subject: "LB-MEM-1:LB-ACCT-0001",
+            env: "live",
+            label: "Longbridge ••0001",
+            createdAt: now,
+            lastLoginAt: now,
+            oauthConnected: true
+        )
+        let alpacaIdentity = VicuLinkedIdentity(
+            id: "id-alp",
+            provider: "alpaca",
+            subject: "ALP-UUID-1234",
+            env: "paper",
+            label: "Alpaca paper ••1234",
+            createdAt: now,
+            lastLoginAt: now,
+            oauthConnected: true
+        )
+        let zhHans = Locale(identifier: "zh-Hans")
+        let enUS = Locale(identifier: "en_US")
+        XCTAssertEqual(longbridgeIdentity.localizedDisplayLabel(locale: zhHans), "长桥 ••0001")
+        XCTAssertEqual(longbridgeIdentity.localizedDisplayLabel(locale: enUS), "Longbridge ••0001")
+        XCTAssertEqual(alpacaIdentity.localizedDisplayLabel(locale: zhHans), "Alpaca 模拟账户 ••1234")
+        XCTAssertEqual(alpacaIdentity.localizedDisplayLabel(locale: enUS), "Alpaca Paper ••1234")
+
+        // Verify non-US market read-only guards
+        XCTAssertTrue("00700.HK".isNonUSMarketSymbol)
+        XCTAssertTrue("D05.SG".isNonUSMarketSymbol)
+        XCTAssertFalse("BRK.B".isNonUSMarketSymbol)
+        let hkPosition = try JSONDecoder().decode(
+            AlpacaPosition.self,
+            from: Data(#"{"symbol":"00700.HK","exchange":"HK"}"#.utf8)
+        )
+        XCTAssertFalse(hkPosition.isUSMarketTradable)
+        let usPosition = try JSONDecoder().decode(
+            AlpacaPosition.self,
+            from: Data(#"{"symbol":"AAPL","exchange":"NASDAQ"}"#.utf8)
+        )
+        XCTAssertTrue(usPosition.isUSMarketTradable)
+        let hkOrder = try JSONDecoder().decode(
+            AlpacaOrder.self,
+            from: Data(#"{"id":"ord-hk","symbol":"00700.HK","status":"new","order_type":"limit","time_in_force":"day"}"#.utf8)
+        )
+        XCTAssertFalse(hkOrder.isUSMarketTradable)
+        XCTAssertFalse(hkOrder.supportsCancellation)
+        XCTAssertFalse(hkOrder.supportsPriceReplacement)
+
+        // Verify bootstrap / loadAccountState enforces OAuth-only route even if direct Keychain credentials exist
+        let directCredStore = InMemoryTestCredentialStore()
+        try directCredStore.save(AlpacaCredentials(keyID: "AKLIVE1234", secretKey: "SKLIVE", environment: .live))
         let stubAuth = StubVicuAuthService(
             returnedSession: VicuSession(
                 accessToken: "at",
@@ -475,45 +609,34 @@ final class BrokerAbstractionTests: XCTestCase {
                 refreshExpiresAt: now.addingTimeInterval(86_400),
                 userID: "u-1",
                 displayName: "Trader",
-                identities: [
-                    VicuLinkedIdentity(
-                        id: "id-wrong",
-                        provider: "alpaca",
-                        subject: "WRONG-ALPACA-UUID",
-                        env: "live",
-                        label: "Alpaca live ••9999",
-                        createdAt: now,
-                        lastLoginAt: now,
-                        oauthConnected: true
-                    )
-                ]
+                identities: [longbridgeIdentity]
             )
         )
         let stubOAuth = StubOAuthCoordinator(result: .authorized(code: "c1", state: "state-1"))
         let services = AppServices(
             alpaca: alpaca,
             vicuAuth: stubAuth,
+            vicuTrading: RecordingWatchlistTradingSpy(),
             oauthCoordinator: stubOAuth,
-            credentialStore: InMemoryTestCredentialStore(),
+            credentialStore: directCredStore,
             configurationStore: configStore,
             pageCache: MemoryPageCacheStore()
         )
+        try services.vicuSessionStore.save(stubAuth.returnedSession)
         let app = AppModel(services: services)
         app.environment = .live
-        app.credentials = AlpacaCredentials(keyID: "AKLIVE1234", secretKey: "SKLIVE", environment: .live)
-        app.recordVerifiedDirectAccountID("EXPECTED-ALPACA-UUID", for: .live)
+        await app.bootstrap()
 
-        app.presentOAuthUpgradeSheet(reason: .upgradeFromDirect)
+        XCTAssertNil(app.credentials)
+        XCTAssertEqual(app.activeLinkedIdentity?.id, "id-lb")
+        XCTAssertEqual(app.activeBrokerDisplayName(locale: zhHans), "长桥")
+        XCTAssertEqual(app.activeBrokerAccountLabel(locale: zhHans), "长桥 ••0001")
+        XCTAssertEqual(app.activeAccountContext?.modeKind, .vicuManaged)
+
+        app.presentOAuthUpgradeSheet(reason: .reconnectExpired, provider: .longbridge, targetEnvironment: .live)
         let prompt = try XCTUnwrap(app.oauthUpgradePrompt)
-        let result = await app.authorizeOAuthForUpgradePrompt(prompt)
-
-        if case .failure = result {
-            // Expected failure due to subject != EXPECTED-ALPACA-UUID
-        } else {
-            XCTFail("Expected mismatch failure when OAuth subject differs from local AlpacaAccount.id")
-        }
-        XCTAssertFalse(app.isCurrentAccountOAuthAuthorized)
-        XCTAssertEqual(app.oauthUpgradePrompt?.reason, .accountMismatch)
+        XCTAssertEqual(prompt.reason, .reconnectExpired)
+        XCTAssertEqual(prompt.provider, .longbridge)
     }
 
     // MARK: - 5. Review fixes: no silent account fallback, fail-closed managed orders
@@ -1512,6 +1635,173 @@ final class BrokerAbstractionTests: XCTestCase {
         XCTAssertTrue(optionStore.validation.issues.isEmpty, "optionsTradingLevel == 2 must allow buyToOpen")
     }
 
+    // MARK: - 10. Longbridge OAuth, Reconnect Routing, Link Guard, & Capabilities
+
+    func testVicuAuthClientGenericBrokerOAuthMethodsAndLongbridgeSession() async throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let keyStore = InMemoryDeviceKeyStore()
+        try keyStore.generatePendingKey().commit()
+        let clock = VicuSigningClock(nowProvider: { now })
+        let signer = VicuRequestSigner(keyStore: keyStore, clock: clock)
+        let sessionStore = InMemoryVicuSessionStore(
+            initialSession: VicuSession(
+                accessToken: "valid-token",
+                accessExpiresAt: now.addingTimeInterval(600),
+                refreshToken: "valid-refresh",
+                refreshExpiresAt: now.addingTimeInterval(86_400),
+                userID: "u-lb",
+                displayName: "LB User",
+                identities: []
+            )
+        )
+        let transport = PathRoutedConnectTransport()
+        let coordinator = VicuSessionCoordinator(
+            sessionStore: sessionStore,
+            signer: signer,
+            transport: transport,
+            baseURL: URL(string: "https://api.vicu.trading")!
+        )
+        let connect = VicuConnectTransport(
+            baseURL: URL(string: "https://api.vicu.trading")!,
+            transport: transport,
+            signer: signer,
+            sessionCoordinator: coordinator
+        )
+        let client = VicuAuthClient(connect: connect, keyStore: keyStore, sessionCoordinator: coordinator)
+
+        await transport.setResponse(
+            forPathSuffix: APIPaths.VicuServer.Auth.startBrokerOAuth,
+            statusCode: 200,
+            json: #"{"authorizeUrl":"https://openapi.longbridge.com/oauth2/authorize?state=lb-s1","state":"lb-s1"}"#
+        )
+        let start = try await client.startBrokerOAuth(provider: .longbridge)
+        XCTAssertEqual(start.state, "lb-s1")
+
+        let userJSON = """
+        {"id":"u-lb","displayName":"LB User","identities":[{"id":"id-lb-1","provider":"longbridge","subject":"H10000001","env":"live","label":"Longbridge ••0001","oauthConnected":true}]}
+        """
+        await transport.setResponse(
+            forPathSuffix: APIPaths.VicuServer.Auth.loginWithBrokerOAuth,
+            statusCode: 200,
+            json: #"{"tokens":{"accessToken":"at-2","refreshToken":"rt-2"},"user":\#(userJSON),"created":true}"#
+        )
+        let loggedIn = try await client.loginWithBrokerOAuth(provider: .longbridge, code: "code-1", state: "lb-s1", deviceName: "iPhone")
+        XCTAssertEqual(loggedIn.identities.first?.brokerProvider, .longbridge)
+        XCTAssertEqual(loggedIn.identities.first?.tradeEnvironment, .live)
+
+        await transport.setResponse(
+            forPathSuffix: APIPaths.VicuServer.Auth.startLinkBrokerOAuth,
+            statusCode: 200,
+            json: #"{"authorizeUrl":"https://openapi.longbridge.com/oauth2/authorize?state=lb-s2","state":"lb-s2"}"#
+        )
+        let linkStart = try await client.startLinkBrokerOAuth(provider: .longbridge)
+        XCTAssertEqual(linkStart.state, "lb-s2")
+
+        await transport.setResponse(
+            forPathSuffix: APIPaths.VicuServer.Auth.linkBrokerOAuth,
+            statusCode: 200,
+            json: #"{"user":\#(userJSON)}"#
+        )
+        let linked = try await client.linkBrokerOAuth(provider: .longbridge, code: "code-2", state: "lb-s2")
+        XCTAssertEqual(linked.userID, "u-lb")
+        let loginCount = await transport.requestCount(forPathSuffix: APIPaths.VicuServer.Auth.loginWithBrokerOAuth)
+        let linkCount = await transport.requestCount(forPathSuffix: APIPaths.VicuServer.Auth.linkBrokerOAuth)
+        XCTAssertEqual(loginCount, 1)
+        XCTAssertEqual(linkCount, 1)
+    }
+
+    func testLongbridgeCapabilitiesDisableHistoryAndWatchlistsShortCircuitLocally() async throws {
+        XCTAssertTrue(BrokerCapabilities.directAlpaca.supportsPortfolioHistory)
+        XCTAssertTrue(BrokerCapabilities.vicuManaged.supportsPortfolioHistory)
+        XCTAssertFalse(BrokerCapabilities.vicuManagedLongbridge.supportsPortfolioHistory)
+        XCTAssertFalse(BrokerCapabilities.vicuManagedLongbridge.supportsRemoteWatchlists)
+
+        let tradingSpy = RecordingWatchlistTradingSpy()
+        let configStore = MemoryAppConfigurationStore()
+        let service = WatchlistsService(
+            alpaca: RecordingAlpacaMarketService(snapshotToReturn: nil),
+            markets: DummyWatchlistMarketsService(),
+            vicuTrading: tradingSpy,
+            configurationStore: configStore
+        )
+        let lbContext = ActiveAccountContext(
+            environment: .live,
+            route: .vicuManaged(provider: .longbridge, identityID: "id-lb-1", alpacaAccountID: "H10000001"),
+            serverOAuthIdentityID: "id-lb-1",
+            displayLabel: "Longbridge ••0001"
+        )
+        _ = try await service.createWatchlist(name: "Core", symbols: ["AAPL"], context: lbContext)
+        let lists = try await service.fetchWatchlists(context: lbContext)
+        XCTAssertEqual(lists.count, 1)
+        XCTAssertEqual(lists.first?.name, "Core")
+        let remoteCalls = await tradingSpy.callCount
+        XCTAssertEqual(remoteCalls, 0, "Longbridge watchlists must short-circuit locally without remote RPCs")
+    }
+
+    @MainActor
+    func testLongbridgeReconnectPropagatesProviderAndLinkIntentRefusesOrphanSignIn() async throws {
+        let now = Date()
+        let expiredLongbridge = VicuLinkedIdentity(
+            id: "id-lb-1",
+            provider: "longbridge",
+            subject: "H10000001",
+            env: "live",
+            label: "Longbridge ••0001",
+            createdAt: now,
+            lastLoginAt: now,
+            oauthConnected: false
+        )
+        let initialSession = VicuSession(
+            accessToken: "at",
+            accessExpiresAt: now.addingTimeInterval(600),
+            refreshToken: "rt",
+            refreshExpiresAt: now.addingTimeInterval(86_400),
+            userID: "user-lb",
+            displayName: "LB User",
+            identities: [expiredLongbridge]
+        )
+        let authSpy = RecordingBrokerAuthSpy(returnedSession: initialSession)
+        let services = AppServices(
+            alpaca: RecordingAlpacaMarketService(snapshotToReturn: nil),
+            vicuAuth: authSpy,
+            oauthCoordinator: StubOAuthCoordinator(result: .authorized(code: "lb-code", state: "state-1")),
+            credentialStore: InMemoryTestCredentialStore(),
+            configurationStore: MemoryAppConfigurationStore(),
+            pageCache: MemoryPageCacheStore()
+        )
+        let app = AppModel(services: services)
+        app.environment = .live
+        try services.vicuSessionStore.save(initialSession)
+        app.vicuSession = initialSession
+        app.recomputeActiveAccountContext()
+
+        app.handleServerOAuthReconnectRequired(environment: .live, identityID: "id-lb-1")
+        XCTAssertEqual(app.oauthUpgradePrompt?.provider, .longbridge)
+
+        guard let prompt = app.oauthUpgradePrompt else {
+            return XCTFail("Expected OAuth upgrade prompt")
+        }
+        let reconnectResult = await app.authorizeOAuthForUpgradePrompt(prompt)
+        guard case .success(.live) = reconnectResult else {
+            return XCTFail("Expected Longbridge reconnect success, got \(reconnectResult)")
+        }
+        let startBrokers = await authSpy.startedBrokers
+        XCTAssertEqual(startBrokers, [.longbridge])
+        let alpacaLogins = await authSpy.alpacaLoginCalls
+        XCTAssertEqual(alpacaLogins, 0, "Longbridge reconnect must never call Alpaca OAuth")
+
+        // When unauthenticated with no session on `.link`, linkBrokerOAuthIdentity must refuse to
+        // fall back to standalone login (which would create a second orphan user).
+        app.vicuSession = nil
+        app.recomputeActiveAccountContext()
+        let linkResult = await app.linkBrokerOAuthIdentity(.longbridge)
+        guard case .failure = linkResult else {
+            return XCTFail("Expected unauthenticated link attempt to fail rather than creating an orphan account")
+        }
+        let loginsAfterUnauthLink = await authSpy.startedBrokers.count
+        XCTAssertEqual(loginsAfterUnauthLink, 1)
+    }
+
     private func makeVicuMarketTestClient(now: Date) throws -> (VicuMarketClient, PathRoutedConnectTransport) {
         let (client, transport, _) = try makeVicuMarketTestTransportAndClient(now: now)
         return (client, transport)
@@ -1707,6 +1997,24 @@ private struct StubVicuAuthService: VicuAuthServicing {
         )
     }
     func linkAlpacaOAuth(code: String, state: String) async throws -> VicuSession {
+        returnedSession
+    }
+    func startBrokerOAuth(provider: BrokerProvider) async throws -> AlpacaOAuthStartChallenge {
+        AlpacaOAuthStartChallenge(
+            authorizeURL: URL(string: "https://openapi.longbridge.com/oauth2/authorize?state=state-1")!,
+            state: "state-1"
+        )
+    }
+    func loginWithBrokerOAuth(provider: BrokerProvider, code: String, state: String, deviceName: String) async throws -> VicuSession {
+        returnedSession
+    }
+    func startLinkBrokerOAuth(provider: BrokerProvider) async throws -> AlpacaOAuthStartChallenge {
+        AlpacaOAuthStartChallenge(
+            authorizeURL: URL(string: "https://openapi.longbridge.com/oauth2/authorize?state=state-1")!,
+            state: "state-1"
+        )
+    }
+    func linkBrokerOAuth(provider: BrokerProvider, code: String, state: String) async throws -> VicuSession {
         returnedSession
     }
     func fetchCurrentUser() async throws -> VicuSession { returnedSession }
@@ -1927,6 +2235,123 @@ private actor RecordingUnauthenticatedLinkAuthService: VicuAuthServicing {
     func linkAlpacaOAuth(code: String, state: String) async throws -> VicuSession {
         linkCallCount += 1
         return returnedSession
+    }
+
+    func startBrokerOAuth(provider: BrokerProvider) async throws -> AlpacaOAuthStartChallenge { challenge }
+
+    func loginWithBrokerOAuth(provider: BrokerProvider, code: String, state: String, deviceName: String) async throws -> VicuSession {
+        loginCallCount += 1
+        return returnedSession
+    }
+
+    func startLinkBrokerOAuth(provider: BrokerProvider) async throws -> AlpacaOAuthStartChallenge { challenge }
+
+    func linkBrokerOAuth(provider: BrokerProvider, code: String, state: String) async throws -> VicuSession {
+        linkCallCount += 1
+        return returnedSession
+    }
+
+    func fetchCurrentUser() async throws -> VicuSession { returnedSession }
+    func unlinkIdentity(identityID: String) async throws -> VicuSession { returnedSession }
+    func deleteAccount() async throws {}
+    func logout() async {}
+}
+
+private actor RecordingWatchlistTradingSpy: VicuTradingServicing {
+    private(set) var callCount = 0
+
+    func getAccount(target: VicuAccountTargetDTO) async throws -> AlpacaAccount { callCount += 1; throw APIClientError.emptyResponse }
+    func getPortfolioHistory(target: VicuAccountTargetDTO, range: PortfolioHistoryRange, accountCreatedAt: String?) async throws -> [PortfolioHistoryPoint] { callCount += 1; return [] }
+    func listPositions(target: VicuAccountTargetDTO) async throws -> [AlpacaPosition] { callCount += 1; return [] }
+    func closePosition(target: VicuAccountTargetDTO, symbolOrAssetID: String) async throws -> AlpacaOrder { callCount += 1; throw APIClientError.emptyResponse }
+    func listOrders(target: VicuAccountTargetDTO, status: String, limit: Int, symbols: [String]?, after: Date?, nested: Bool) async throws -> [AlpacaOrder] { callCount += 1; return [] }
+    func getOrder(target: VicuAccountTargetDTO, orderID: String, nested: Bool) async throws -> AlpacaOrder { callCount += 1; throw APIClientError.emptyResponse }
+    func placeOrder(target: VicuAccountTargetDTO, draft: OrderDraft, clientOrderID: String?) async throws -> AlpacaOrder { callCount += 1; throw APIClientError.emptyResponse }
+    func replaceOrder(target: VicuAccountTargetDTO, orderID: String, request: AlpacaReplaceOrderRequest) async throws -> AlpacaOrder { callCount += 1; throw APIClientError.emptyResponse }
+    func cancelOrder(target: VicuAccountTargetDTO, orderID: String) async throws { callCount += 1 }
+    func getAsset(target: VicuAccountTargetDTO, symbolOrAssetID: String) async throws -> AlpacaAsset { callCount += 1; throw APIClientError.emptyResponse }
+    func getMarketSchedule(target: VicuAccountTargetDTO, startDate: String?, endDate: String?) async throws -> BrokerMarketSchedule { callCount += 1; throw APIClientError.emptyResponse }
+    func listWatchlists(target: VicuAccountTargetDTO, includeAssets: Bool) async throws -> [AlpacaWatchlist] { callCount += 1; return [] }
+    func getWatchlist(target: VicuAccountTargetDTO, watchlistID: String) async throws -> AlpacaWatchlist { callCount += 1; throw APIClientError.emptyResponse }
+    func createWatchlist(target: VicuAccountTargetDTO, name: String, symbols: [String]) async throws -> AlpacaWatchlist { callCount += 1; throw APIClientError.emptyResponse }
+    func updateWatchlist(target: VicuAccountTargetDTO, watchlistID: String, name: String, symbols: [String]) async throws -> AlpacaWatchlist { callCount += 1; throw APIClientError.emptyResponse }
+    func deleteWatchlist(target: VicuAccountTargetDTO, watchlistID: String) async throws { callCount += 1 }
+    func addWatchlistSymbol(target: VicuAccountTargetDTO, watchlistID: String, symbol: String) async throws -> AlpacaWatchlist { callCount += 1; throw APIClientError.emptyResponse }
+    func removeWatchlistSymbol(target: VicuAccountTargetDTO, watchlistID: String, symbol: String) async throws -> AlpacaWatchlist { callCount += 1; throw APIClientError.emptyResponse }
+}
+
+private actor DummyWatchlistMarketsService: MarketsServicing {
+    func fetchMarketSymbols(symbols: [String], context: ActiveAccountContext) async throws -> [MarketActiveSymbol] { [] }
+    func fetchMarketOverview(context: ActiveAccountContext) async throws -> MarketOverview { throw APIClientError.emptyResponse }
+    func fetchMarketIndexQuotes(feed: AlpacaMarketDataFeed, context: ActiveAccountContext) async throws -> [MarketIndexQuote] { [] }
+    func fetchAssets(assetClass: String?, context: ActiveAccountContext) async throws -> [AlpacaAsset] { [] }
+    func fetchAsset(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaAsset { throw APIClientError.emptyResponse }
+    func fetchAssetDetail(symbol: String, range: AssetChartRange, feed: AlpacaMarketDataFeed, context: ActiveAccountContext) async throws -> AssetDetailSnapshot { throw APIClientError.emptyResponse }
+    func fetchStockSnapshot(symbol: String, feed: AlpacaMarketDataFeed, context: ActiveAccountContext) async throws -> AlpacaStockSnapshot? { nil }
+    func fetchCurrentStockSnapshot(symbol: String, feed: AlpacaMarketDataFeed, context: ActiveAccountContext) async throws -> AlpacaResolvedStockSnapshot { throw APIClientError.emptyResponse }
+    func fetchLatestStockBar(symbol: String, feed: AlpacaMarketDataFeed, context: ActiveAccountContext) async throws -> AlpacaMarketBar? { nil }
+    func fetchHistoricalStockQuotes(symbol: String, feed: AlpacaMarketDataFeed, start: Date, end: Date, limit: Int, pageToken: String?, sort: AlpacaSortDirection, context: ActiveAccountContext) async throws -> AlpacaStockQuotesPage { AlpacaStockQuotesPage(quotes: [], nextPageToken: nil) }
+    func fetchOptionChain(symbol: String, feed: AlpacaOptionFeed, type: AlpacaOptionContractType?, expirationDate: String?, limit: Int, pageToken: String?, context: ActiveAccountContext) async throws -> AlpacaOptionChainPage { AlpacaOptionChainPage(snapshots: [], nextPageToken: nil) }
+    func fetchOptionSnapshots(symbols: [String], feed: AlpacaOptionFeed, limit: Int, pageToken: String?, context: ActiveAccountContext) async throws -> AlpacaOptionSnapshotsPage { AlpacaOptionSnapshotsPage(snapshots: [], nextPageToken: nil) }
+    func fetchOptionBars(symbol: String, range: AssetChartRange, feed: AlpacaOptionFeed, limit: Int, pageToken: String?, sort: AlpacaSortDirection, context: ActiveAccountContext) async throws -> AlpacaOptionBarsPage { AlpacaOptionBarsPage(bars: [], nextPageToken: nil) }
+    func fetchOptionTrades(symbol: String, range: AssetChartRange, feed: AlpacaOptionFeed, limit: Int, pageToken: String?, sort: AlpacaSortDirection, context: ActiveAccountContext) async throws -> AlpacaOptionTradesPage { AlpacaOptionTradesPage(trades: [], nextPageToken: nil) }
+    func fetchLatestOptionTrades(symbols: [String], feed: AlpacaOptionFeed, context: ActiveAccountContext) async throws -> [String: AlpacaOptionTrade] { [:] }
+    func fetchOptionContracts(symbol: String, expirationDateGTE: String?, expirationDateLTE: String?, limit: Int, pageToken: String?, context: ActiveAccountContext) async throws -> AlpacaOptionContractsPage { AlpacaOptionContractsPage(contracts: [], nextPageToken: nil) }
+    func fetchNews(symbols: [String], start: Date?, end: Date?, limit: Int, pageToken: String?, context: ActiveAccountContext) async throws -> AlpacaNewsPage { AlpacaNewsPage(articles: [], nextPageToken: nil) }
+    func fetchMostActiveMarketSymbols(top: Int, sort: MarketMostActiveSort, context: ActiveAccountContext) async throws -> [MarketActiveSymbol] { [] }
+}
+
+private actor RecordingBrokerAuthSpy: VicuAuthServicing {
+    let returnedSession: VicuSession
+    private(set) var startedBrokers: [BrokerProvider] = []
+    private(set) var alpacaLoginCalls = 0
+
+    init(returnedSession: VicuSession) {
+        self.returnedSession = returnedSession
+    }
+
+    private var challenge: AlpacaOAuthStartChallenge {
+        AlpacaOAuthStartChallenge(
+            authorizeURL: URL(string: "https://openapi.longbridge.com/oauth2/authorize?state=state-1")!,
+            state: "state-1"
+        )
+    }
+
+    func startAlpacaOAuth(environment: TradeEnvironment) async throws -> AlpacaOAuthStartChallenge {
+        alpacaLoginCalls += 1
+        return challenge
+    }
+
+    func loginWithAlpacaOAuth(code: String, state: String, deviceName: String) async throws -> VicuSession {
+        alpacaLoginCalls += 1
+        return returnedSession
+    }
+
+    func startLinkAlpacaOAuth(environment: TradeEnvironment) async throws -> AlpacaOAuthStartChallenge {
+        alpacaLoginCalls += 1
+        return challenge
+    }
+
+    func linkAlpacaOAuth(code: String, state: String) async throws -> VicuSession {
+        alpacaLoginCalls += 1
+        return returnedSession
+    }
+
+    func startBrokerOAuth(provider: BrokerProvider) async throws -> AlpacaOAuthStartChallenge {
+        startedBrokers.append(provider)
+        return challenge
+    }
+
+    func loginWithBrokerOAuth(provider: BrokerProvider, code: String, state: String, deviceName: String) async throws -> VicuSession {
+        returnedSession
+    }
+
+    func startLinkBrokerOAuth(provider: BrokerProvider) async throws -> AlpacaOAuthStartChallenge {
+        throw VicuServerError.unauthenticatedSession
+    }
+
+    func linkBrokerOAuth(provider: BrokerProvider, code: String, state: String) async throws -> VicuSession {
+        returnedSession
     }
 
     func fetchCurrentUser() async throws -> VicuSession { returnedSession }

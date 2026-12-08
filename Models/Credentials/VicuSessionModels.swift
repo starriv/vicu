@@ -1,8 +1,21 @@
 import CryptoKit
 import Foundation
 
-enum BrokerProvider: String, Codable, Sendable, Equatable {
+enum BrokerProvider: String, Codable, Sendable, Equatable, CaseIterable, Identifiable {
     case alpaca
+    case longbridge
+
+    var id: String { rawValue }
+
+    /// Environments an account of this broker can be in. Longbridge OAuth only reaches real accounts.
+    var environments: [TradeEnvironment] {
+        switch self {
+        case .alpaca:
+            [.live, .paper]
+        case .longbridge:
+            [.live]
+        }
+    }
 }
 
 /// Execution route for the active `TradeEnvironment` (`Paper` / `Live`).
@@ -29,8 +42,13 @@ struct VicuLinkedIdentity: Codable, Sendable, Equatable, Identifiable {
         TradeEnvironment(rawValue: env.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
     }
 
+    /// The broker this identity belongs to, or `nil` for a non-brokerage sign-in method.
+    var brokerProvider: BrokerProvider? {
+        BrokerProvider(rawValue: provider.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+    }
+
     var isAlpaca: Bool {
-        provider.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == BrokerProvider.alpaca.rawValue
+        brokerProvider == .alpaca
     }
 
     var shortAccountSuffix: String {
@@ -42,12 +60,26 @@ struct VicuLinkedIdentity: Codable, Sendable, Equatable, Identifiable {
         return "••••\(suffix)"
     }
 
+    /// Broker-localized display label (e.g., `"长桥 ••0001"` in Chinese / `"Longbridge ••0001"` in English,
+    /// or `"Alpaca 实盘 ••9876"`).
+    func localizedDisplayLabel(locale: Locale) -> String {
+        guard let broker = brokerProvider else {
+            return shortAccountSuffix
+        }
+        let brokerName = L10n.Broker.name(broker, locale: locale)
+        let idPart = accountIDLabel
+        if broker == .alpaca, let env = tradeEnvironment {
+            return "\(brokerName) \(env.titleText(locale: locale)) \(idPart)"
+        }
+        return "\(brokerName) \(idPart)"
+    }
+
     /// Account identifier without provider/environment prefix (e.g. `"Alpaca paper ••421T"` -> `"••421T"`).
     var accountIDLabel: String {
         let trimmedLabel = label.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmedLabel.isEmpty {
             let stripped = trimmedLabel.replacingOccurrences(
-                of: #"^alpaca\s+(?:paper|live)\s+"#,
+                of: #"^(?:alpaca|longbridge)(?:\s+(?:paper|live))?\s+"#,
                 with: "",
                 options: [.regularExpression, .caseInsensitive]
             ).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -84,6 +116,28 @@ struct VicuSession: Codable, Sendable, Equatable {
 
     func connectedAlpacaIdentities(for environment: TradeEnvironment) -> [VicuLinkedIdentity] {
         alpacaIdentities(for: environment).filter(\.oauthConnected)
+    }
+
+    /// Brokerage identities of every broker in `environment`, most recently used first.
+    func brokerIdentities(for environment: TradeEnvironment) -> [VicuLinkedIdentity] {
+        identities
+            .filter { $0.brokerProvider != nil && $0.tradeEnvironment == environment }
+            .sorted { lhs, rhs in
+                if lhs.lastLoginAt != rhs.lastLoginAt {
+                    return lhs.lastLoginAt > rhs.lastLoginAt
+                }
+                return lhs.createdAt > rhs.createdAt
+            }
+    }
+
+    /// Brokerage identities in `environment` whose OAuth grant the server still holds.
+    func connectedBrokerIdentities(for environment: TradeEnvironment) -> [VicuLinkedIdentity] {
+        brokerIdentities(for: environment).filter(\.oauthConnected)
+    }
+
+    /// Brokerage identities of one broker in `environment`, most recently used first.
+    func brokerIdentities(of provider: BrokerProvider, for environment: TradeEnvironment) -> [VicuLinkedIdentity] {
+        brokerIdentities(for: environment).filter { $0.brokerProvider == provider }
     }
 }
 
@@ -158,6 +212,16 @@ struct ActiveAccountContext: Sendable, Equatable {
             return true
         }
         return false
+    }
+
+    /// The broker holding the active account. A local API key is always an Alpaca key.
+    var brokerProvider: BrokerProvider {
+        switch route {
+        case .direct:
+            .alpaca
+        case .vicuManaged(let provider, _, _):
+            provider
+        }
     }
 
     var usesVicuMarketData: Bool {
@@ -248,6 +312,10 @@ enum AccountContextResolver {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let envIdentities = session?.alpacaIdentities(for: environment) ?? []
         let connectedIdentities = envIdentities.filter(\.oauthConnected)
+        // A local API key is always an Alpaca key, so Rule 1 matches it against Alpaca identities
+        // only. Without a key, an identity of any broker can be the active account.
+        let brokerIdentities = session?.brokerIdentities(for: environment) ?? []
+        let connectedBrokerIdentities = brokerIdentities.filter(\.oauthConnected)
 
         // Rule 1: Local API Key exists -> Direct or Hybrid mode.
         if let directCredentials, directCredentials.environment == environment {
@@ -290,15 +358,16 @@ enum AccountContextResolver {
         // Rule 2: No local API Key, but `VicuSession` has an active OAuth identity in this environment -> Pure OAuth mode.
         // When implicit fallback is disabled, only an explicitly preferred identity may become active.
         let preferredConnected = preferredIdentityID.flatMap { preferredID in
-            connectedIdentities.first(where: { $0.id == preferredID })
+            connectedBrokerIdentities.first(where: { $0.id == preferredID })
         }
-        let fallbackIdentity = allowsImplicitIdentityFallback ? connectedIdentities.first : nil
-        if let selectedIdentity = preferredConnected ?? fallbackIdentity {
+        let fallbackIdentity = allowsImplicitIdentityFallback ? connectedBrokerIdentities.first : nil
+        if let selectedIdentity = preferredConnected ?? fallbackIdentity,
+           let provider = selectedIdentity.brokerProvider {
 
             let context = ActiveAccountContext(
                 environment: environment,
                 route: .vicuManaged(
-                    provider: .alpaca,
+                    provider: provider,
                     identityID: selectedIdentity.id,
                     alpacaAccountID: selectedIdentity.subject
                 ),
@@ -313,7 +382,7 @@ enum AccountContextResolver {
         }
 
         // Rule 3: Neither direct credentials nor an active OAuth grant in this environment.
-        let expired = envIdentities.first { !$0.oauthConnected }
+        let expired = brokerIdentities.first { !$0.oauthConnected }
         return AccountContextResolution(
             context: nil,
             mismatchedServerIdentity: nil,
@@ -322,13 +391,9 @@ enum AccountContextResolver {
     }
 }
 
-/// Reason why the app is prompting the user to complete or refresh Alpaca OAuth authorization.
+/// Reason why the app is prompting the user to refresh OAuth authorization.
 enum OAuthUpgradeReason: String, Sendable, Equatable, Identifiable {
-    case upgradeFromDirect
-    case pieTrading
-    case aiTrading
     case reconnectExpired
-    case accountMismatch
 
     var id: String { rawValue }
 }
@@ -336,25 +401,22 @@ enum OAuthUpgradeReason: String, Sendable, Equatable, Identifiable {
 /// Observable presentation payload for `VicuOAuthUpgradeSheet`.
 struct OAuthUpgradePromptRequest: Identifiable, Equatable, Sendable {
     let id: UUID
+    let provider: BrokerProvider
     let environment: TradeEnvironment
     let reason: OAuthUpgradeReason
-    let expectedAlpacaAccountID: String?
     let currentAccountLabel: String?
-    let mismatchedIdentityLabel: String?
 
     init(
         id: UUID = UUID(),
+        provider: BrokerProvider = .alpaca,
         environment: TradeEnvironment,
-        reason: OAuthUpgradeReason,
-        expectedAlpacaAccountID: String? = nil,
-        currentAccountLabel: String? = nil,
-        mismatchedIdentityLabel: String? = nil
+        reason: OAuthUpgradeReason = .reconnectExpired,
+        currentAccountLabel: String? = nil
     ) {
         self.id = id
+        self.provider = provider
         self.environment = environment
         self.reason = reason
-        self.expectedAlpacaAccountID = expectedAlpacaAccountID
         self.currentAccountLabel = currentAccountLabel
-        self.mismatchedIdentityLabel = mismatchedIdentityLabel
     }
 }

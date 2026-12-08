@@ -9,12 +9,14 @@ struct BrokerMarketSchedule: Sendable {
 /// Capabilities exposed by the active `BrokerGateway` route.
 struct BrokerCapabilities: Sendable, Equatable {
     let supportsAccountActivities: Bool
+    let supportsPortfolioHistory: Bool
     let supportsRemoteWatchlists: Bool
     let supportsMarketNews: Bool
     let supportsBracketOrders: Bool
 
     static let directAlpaca = BrokerCapabilities(
         supportsAccountActivities: true,
+        supportsPortfolioHistory: true,
         supportsRemoteWatchlists: true,
         supportsMarketNews: true,
         supportsBracketOrders: true
@@ -22,7 +24,17 @@ struct BrokerCapabilities: Sendable, Equatable {
 
     static let vicuManaged = BrokerCapabilities(
         supportsAccountActivities: false,
+        supportsPortfolioHistory: true,
         supportsRemoteWatchlists: true,
+        supportsMarketNews: false,
+        supportsBracketOrders: false
+    )
+
+    /// A Longbridge account: the server keeps no watchlists or equity curve history for it yet.
+    static let vicuManagedLongbridge = BrokerCapabilities(
+        supportsAccountActivities: false,
+        supportsPortfolioHistory: false,
+        supportsRemoteWatchlists: false,
         supportsMarketNews: false,
         supportsBracketOrders: false
     )
@@ -224,7 +236,7 @@ struct VicuTradingBrokerAdapter: BrokerGateway {
     }
 
     func capabilities(for context: ActiveAccountContext) -> BrokerCapabilities {
-        .vicuManaged
+        context.brokerProvider == .longbridge ? .vicuManagedLongbridge : .vicuManaged
     }
 
     func fetchAccount(context: ActiveAccountContext) async throws -> AlpacaAccount {

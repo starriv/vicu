@@ -23,7 +23,9 @@ struct MoreView: View {
                     AccountView()
                 } label: {
                     MoreAccountProfileRow(
-                        accountNumber: app.portfolio.account?.accountNumber
+                        accountNumber: app.portfolio.account?.accountNumber,
+                        brokerName: app.activeBrokerDisplayName(locale: locale),
+                        fallbackLabel: app.activeBrokerAccountLabel(locale: locale)
                     )
                 }
                 .accessibilityHint(L10n.More.accountHint)
@@ -34,14 +36,9 @@ struct MoreView: View {
                     AlpacaView()
                 } label: {
                     AppSettingsRow(
-                        title: L10n.More.alpacaRowTitle,
-                        detail: app.activeAccountContext.map { context in
-                            switch context.modeKind {
-                            case .directOnly: L10n.VicuOAuth.modeDirectOnly(locale: locale)
-                            case .hybrid: L10n.VicuOAuth.modeHybrid(locale: locale)
-                            case .vicuManaged: L10n.VicuOAuth.modeManaged(locale: locale)
-                            }
-                        },
+                        title: app.activeBrokerDisplayName(locale: locale).map { LocalizedStringKey($0) } ?? L10n.Broker.brokerLabel,
+                        detail: app.activeBrokerAccountLabel(locale: locale)
+                            ?? (app.activeAccountContext != nil ? L10n.VicuOAuth.modeManaged(locale: locale) : nil),
                         systemImage: AppIcon.More.alpaca,
                         badgeColor: .teal
                     )
@@ -84,6 +81,8 @@ struct MoreView: View {
 
 private struct MoreAccountProfileRow: View {
     let accountNumber: String?
+    let brokerName: String?
+    let fallbackLabel: String?
 
     private var cleanAccountNumber: String? {
         guard let accountNumber else { return nil }
@@ -96,18 +95,27 @@ private struct MoreAccountProfileRow: View {
             AppAccountAvatar(size: 54, iconSize: 52)
                 .modifier(MoreAvatarGlassRingModifier())
 
-            if let cleanAccountNumber {
-                Text(cleanAccountNumber)
-                    .font(.headline.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-            } else {
-                Text(L10n.More.accountDefaultTitle)
-                    .font(.headline.weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
+            VStack(alignment: .leading, spacing: 3) {
+                if let primaryTitle = cleanAccountNumber ?? fallbackLabel {
+                    Text(primaryTitle)
+                        .font(.headline.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                } else {
+                    Text(L10n.More.accountDefaultTitle)
+                        .font(.headline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
+
+                if let brokerName {
+                    Text(brokerName)
+                        .font(AppTypography.detail)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
 
             Spacer(minLength: 0)

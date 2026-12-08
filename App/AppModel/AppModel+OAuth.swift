@@ -8,27 +8,17 @@ extension AppModel {
             for: AppConfigurationKeys.Auth.preferredIdentityID(for: environment)
         ).trimmingCharacters(in: .whitespacesAndNewlines)
 
-        // Anti-cross-account: only trust an Alpaca account id verified for the *current* direct key
-        // (`recordVerifiedDirectAccountID`). Never fall back to `portfolio.account`, which can still hold
-        // the previous account right after the user switches API keys.
-        let localAccountID = credentials?.environment == environment
-            ? verifiedDirectAccountIDs[environment]
-            : nil
-
         let resolution = AccountContextResolver.resolve(
             environment: environment,
             directCredentials: credentials,
-            localAlpacaAccountID: localAccountID,
+            localAlpacaAccountID: nil,
             session: vicuSession,
             preferredIdentityID: rawPreferred.isEmpty ? nil : rawPreferred,
-            allowsImplicitIdentityFallback: !services.configurationStore.value(
-                for: AppConfigurationKeys.Auth.requiresExplicitIdentitySelection(for: environment)
-            ),
+            allowsImplicitIdentityFallback: true,
             marketDataSourcePreference: marketDataSourcePreference
         )
 
         activeAccountContext = resolution.context
-        mismatchedOAuthIdentity = resolution.mismatchedServerIdentity
         expiredOAuthIdentity = resolution.expiredServerIdentity
         hasCredentials = resolution.context != nil
 
@@ -55,21 +45,35 @@ extension AppModel {
         }
     }
 
-    func recordVerifiedDirectAccountID(_ accountID: String, for targetEnvironment: TradeEnvironment) {
-        let trimmed = accountID.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        if verifiedDirectAccountIDs[targetEnvironment] != trimmed {
-            verifiedDirectAccountIDs[targetEnvironment] = trimmed
-            if targetEnvironment == environment {
-                recomputeActiveAccountContext()
-            }
-        } else if targetEnvironment == environment,
-                  activeAccountContext?.serverOAuthIdentityID == nil,
-                  vicuSession != nil {
-            recomputeActiveAccountContext()
+    /// Active linked identity matching the currently active server-managed route.
+    var activeLinkedIdentity: VicuLinkedIdentity? {
+        guard let activeID = activeAccountContext?.serverOAuthIdentityID else {
+            return nil
         }
+        return vicuSession?.identities.first(where: { $0.id == activeID })
     }
 
+    /// Localized broker display name for the active connection (e.g. `"长桥"` / `"Longbridge"` or `"Alpaca"`).
+    func activeBrokerDisplayName(locale: Locale) -> String? {
+        guard let context = activeAccountContext else {
+            return nil
+        }
+        return L10n.Broker.name(context.brokerProvider, locale: locale)
+    }
+
+    /// Localized broker-specific username / account label for the active connection.
+    func activeBrokerAccountLabel(locale: Locale) -> String? {
+        if let activeLinkedIdentity {
+            return activeLinkedIdentity.localizedDisplayLabel(locale: locale)
+        }
+        if let accountNumber = portfolio.account?.accountNumber?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !accountNumber.isEmpty {
+            return accountNumber
+        }
+        return nil
+    }
+
+    /// Returns the preferred connected identity for `targetEnvironment`, falling back to the first connected one.
     func preferredConnectedIdentity(
         in identities: [VicuLinkedIdentity],
         for targetEnvironment: TradeEnvironment
@@ -84,7 +88,6 @@ extension AppModel {
         return identities.first
     }
 
-    /// Records an explicit identity choice and lifts the post-key-removal fallback lock for that environment.
     func setPreferredIdentity(_ identityID: String, for targetEnvironment: TradeEnvironment) {
         services.configurationStore.setValue(
             identityID,
@@ -97,37 +100,49 @@ extension AppModel {
 
     // MARK: - Primary OAuth Sign-In & Link Flows
 
-    func connectedAccountDisplayID(for targetEnvironment: TradeEnvironment) -> String? {
+    func connectedAccountDisplayID(
+        for targetEnvironment: TradeEnvironment,
+        provider: BrokerProvider? = nil
+    ) -> String? {
         if targetEnvironment == environment,
+           provider == nil || provider == activeAccountContext?.brokerProvider,
            let accountNumber = portfolio.account?.accountNumber?.trimmingCharacters(in: .whitespacesAndNewlines),
            !accountNumber.isEmpty {
             return accountNumber
         }
 
-        if let identities = vicuSession?.connectedAlpacaIdentities(for: targetEnvironment),
-           let identity = preferredConnectedIdentity(in: identities, for: targetEnvironment) {
-            return identity.accountIDLabel
-        }
-
-        if let storedCredentials = try? services.credentialStore.load(environment: targetEnvironment) {
-            return storedCredentials.maskedKeyID
-        }
-
-        if targetEnvironment == environment, let credentials {
-            return credentials.maskedKeyID
+        if let identities = vicuSession?.connectedBrokerIdentities(for: targetEnvironment) {
+            let candidates = provider.map { expected in
+                identities.filter { $0.brokerProvider == expected }
+            } ?? identities
+            if let identity = preferredConnectedIdentity(in: candidates, for: targetEnvironment) {
+                return identity.localizedDisplayLabel(locale: appLanguage.locale)
+            }
         }
 
         return nil
     }
 
-    func connectedAccountToastMessage(for targetEnvironment: TradeEnvironment, locale: Locale) -> String {
-        let targetLabel = connectedAccountDisplayID(for: targetEnvironment)
+    func connectedAccountToastMessage(
+        for targetEnvironment: TradeEnvironment,
+        provider: BrokerProvider? = nil,
+        locale: Locale
+    ) -> String {
+        let fallbackLabel = provider.map { L10n.Broker.name($0, locale: locale) }
             ?? targetEnvironment.titleText(locale: locale)
+        let targetLabel = connectedAccountDisplayID(for: targetEnvironment, provider: provider)
+            ?? fallbackLabel
         return L10n.Credentials.connected(to: targetLabel, locale: locale)
     }
 
     @discardableResult
     func signInWithAlpacaOAuth(environment targetEnvironment: TradeEnvironment) async -> CredentialConnectResult {
+        await signInWithBrokerOAuth(.alpaca(targetEnvironment))
+    }
+
+    /// Signs in with a broker over OAuth and makes the authorized account the active one.
+    func signInWithBrokerOAuth(_ target: BrokerOAuthTarget) async -> CredentialConnectResult {
+        let targetEnvironment = target.environment
         guard !isOAuthAuthorizing else { return .cancelled }
         isOAuthAuthorizing = true
         defer { isOAuthAuthorizing = false }
@@ -135,10 +150,13 @@ extension AppModel {
         clearCredentialMessage()
 
         do {
-            let previousIDs = Set(vicuSession?.alpacaIdentities(for: targetEnvironment).map(\.id) ?? [])
-            let updatedSession = try await executeAlpacaOAuthHandshake(environment: targetEnvironment)
+            let previousIDs = Set(
+                vicuSession?.brokerIdentities(of: target.provider, for: targetEnvironment).map(\.id) ?? []
+            )
+            let updatedSession = try await executeOAuthHandshake(target: target, intent: .link)
 
-            let connectedInEnv = updatedSession.connectedAlpacaIdentities(for: targetEnvironment)
+            let connectedInEnv = updatedSession.brokerIdentities(of: target.provider, for: targetEnvironment)
+                .filter(\.oauthConnected)
             if let newlyLinked = connectedInEnv.first(where: { !previousIDs.contains($0.id) }) ?? connectedInEnv.first {
                 setPreferredIdentity(newlyLinked.id, for: targetEnvironment)
             }
@@ -186,16 +204,26 @@ extension AppModel {
     /// Only when the linked environment is the current one and it had no usable account does the app load it.
     @discardableResult
     func linkAlpacaOAuthIdentity(environment targetEnvironment: TradeEnvironment) async -> CredentialConnectResult {
+        await linkBrokerOAuthIdentity(.alpaca(targetEnvironment))
+    }
+
+    /// Links a brokerage account from Settings without changing the active environment or tab.
+    @discardableResult
+    func linkBrokerOAuthIdentity(_ target: BrokerOAuthTarget) async -> CredentialConnectResult {
+        let targetEnvironment = target.environment
         guard !isOAuthAuthorizing else { return .cancelled }
         isOAuthAuthorizing = true
         defer { isOAuthAuthorizing = false }
 
         do {
-            let previousIDs = Set(vicuSession?.alpacaIdentities(for: targetEnvironment).map(\.id) ?? [])
-            let updatedSession = try await executeAlpacaOAuthHandshake(environment: targetEnvironment)
+            let previousIDs = Set(
+                vicuSession?.brokerIdentities(of: target.provider, for: targetEnvironment).map(\.id) ?? []
+            )
+            let updatedSession = try await executeOAuthHandshake(target: target, intent: .link)
             vicuSession = updatedSession
 
-            let connectedInEnv = updatedSession.connectedAlpacaIdentities(for: targetEnvironment)
+            let connectedInEnv = updatedSession.brokerIdentities(of: target.provider, for: targetEnvironment)
+                .filter(\.oauthConnected)
             let hadActiveContext = activeAccountContext != nil
             // Keep the current managed account selected; only pick the new identity when none is active.
             if targetEnvironment != environment || !hadActiveContext,
@@ -221,8 +249,7 @@ extension AppModel {
         }
     }
 
-    /// Executes OAuth authorization from `VicuOAuthUpgradeSheet` (direct-to-hybrid upgrade, Pie/AI gating, or expired reconnect)
-    /// and strictly enforces anti-cross-account `subject == expectedAlpacaAccountID` matching.
+    /// Re-authorizes an expired brokerage OAuth connection from `VicuOAuthUpgradeSheet`.
     @discardableResult
     func authorizeOAuthForUpgradePrompt(_ prompt: OAuthUpgradePromptRequest) async -> CredentialConnectResult {
         guard !isOAuthAuthorizing else { return .cancelled }
@@ -230,32 +257,14 @@ extension AppModel {
         defer { isOAuthAuthorizing = false }
 
         do {
-            let previousIDs = Set(vicuSession?.alpacaIdentities(for: prompt.environment).map(\.id) ?? [])
-            let updatedSession = try await executeAlpacaOAuthHandshake(environment: prompt.environment)
+            let previousIDs = Set(vicuSession?.brokerIdentities(of: prompt.provider, for: prompt.environment).map(\.id) ?? [])
+            let target = BrokerOAuthTarget(provider: prompt.provider, environment: prompt.environment)
+            let updatedSession = try await executeOAuthHandshake(target: target, intent: .signIn)
             vicuSession = updatedSession
 
-            let connectedInEnv = updatedSession.connectedAlpacaIdentities(for: prompt.environment)
-            if let expectedID = prompt.expectedAlpacaAccountID?.trimmingCharacters(in: .whitespacesAndNewlines),
-               !expectedID.isEmpty {
-                guard let matched = connectedInEnv.first(where: {
-                    $0.subject.caseInsensitiveCompare(expectedID) == .orderedSame
-                }) else {
-                    let newlyAuthorized = connectedInEnv.first(where: { !previousIDs.contains($0.id) }) ?? connectedInEnv.first
-                    recomputeActiveAccountContext()
-                    let mismatchPrompt = OAuthUpgradePromptRequest(
-                        id: prompt.id,
-                        environment: prompt.environment,
-                        reason: .accountMismatch,
-                        expectedAlpacaAccountID: expectedID,
-                        currentAccountLabel: prompt.currentAccountLabel,
-                        mismatchedIdentityLabel: newlyAuthorized?.shortAccountSuffix
-                    )
-                    oauthUpgradePrompt = mismatchPrompt
-                    return .failure(L10n.VicuOAuth.accountMismatchError(locale: appLanguage.locale))
-                }
-
-                setPreferredIdentity(matched.id, for: prompt.environment)
-            } else if let latest = connectedInEnv.first(where: { !previousIDs.contains($0.id) }) ?? connectedInEnv.first {
+            let connectedInEnv = updatedSession.brokerIdentities(of: prompt.provider, for: prompt.environment)
+                .filter(\.oauthConnected)
+            if let latest = connectedInEnv.first(where: { !previousIDs.contains($0.id) }) ?? connectedInEnv.first {
                 setPreferredIdentity(latest.id, for: prompt.environment)
             }
 
@@ -280,39 +289,35 @@ extension AppModel {
         }
     }
 
-    // MARK: - On-Demand Server Feature Guard (`ensureServerOAuthAuthorized`)
+    // MARK: - Reconnect Prompt Presentation
 
-    func presentOAuthUpgradeSheet(reason: OAuthUpgradeReason, targetEnvironment: TradeEnvironment? = nil) {
+    func presentOAuthUpgradeSheet(
+        reason: OAuthUpgradeReason,
+        provider: BrokerProvider? = nil,
+        targetEnvironment: TradeEnvironment? = nil
+    ) {
         let resolvedEnv = targetEnvironment ?? environment
-        let expectedID: String? = verifiedDirectAccountIDs[resolvedEnv]
+        let resolvedProvider = provider
+            ?? (resolvedEnv == environment ? (expiredOAuthIdentity?.brokerProvider ?? activeAccountContext?.brokerProvider) : nil)
+            ?? .alpaca
 
-        let currentLabel: String? = if resolvedEnv == environment {
-            portfolio.account?.accountNumber ?? credentials?.maskedKeyID ?? activeAccountContext?.displayLabel
+        let currentLabel: String? = if resolvedEnv == environment,
+                                         resolvedProvider == (activeAccountContext?.brokerProvider ?? .alpaca) {
+            portfolio.account?.accountNumber ?? activeAccountContext?.displayLabel
         } else {
-            storedMaskedKeyID(for: resolvedEnv)
+            nil
         }
 
-        let effectiveReason: OAuthUpgradeReason = if reason == .upgradeFromDirect, mismatchedOAuthIdentity != nil {
-            .accountMismatch
-        } else if expiredOAuthIdentity != nil, reason != .accountMismatch {
-            .reconnectExpired
-        } else {
-            reason
-        }
-
-        // A new prompt replaces any sheet still on screen: resume its awaiter as "not authorized"
-        // so `ensureServerOAuthAuthorized` callers never hang on an orphaned continuation.
         if let replacedID = oauthUpgradePrompt?.id,
            let continuation = oauthUpgradeContinuations.removeValue(forKey: replacedID) {
             continuation.resume(returning: false)
         }
 
         oauthUpgradePrompt = OAuthUpgradePromptRequest(
+            provider: resolvedProvider,
             environment: resolvedEnv,
-            reason: effectiveReason,
-            expectedAlpacaAccountID: expectedID,
-            currentAccountLabel: currentLabel,
-            mismatchedIdentityLabel: mismatchedOAuthIdentity?.shortAccountSuffix
+            reason: reason,
+            currentAccountLabel: currentLabel
         )
     }
 
@@ -321,21 +326,6 @@ extension AppModel {
         oauthUpgradePrompt = nil
         if let dismissedID, let continuation = oauthUpgradeContinuations.removeValue(forKey: dismissedID) {
             continuation.resume(returning: authorized)
-        }
-    }
-
-    /// Ensures the active account has a verified server-side OAuth grant before invoking server-managed features
-    /// (Pie rebalance, Cloud AI trading). Presents `VicuOAuthUpgradeSheet` if unauthorized and awaits user completion.
-    func ensureServerOAuthAuthorized(reason: OAuthUpgradeReason) async -> Bool {
-        if isCurrentAccountOAuthAuthorized {
-            return true
-        }
-        presentOAuthUpgradeSheet(reason: reason)
-        guard let promptID = oauthUpgradePrompt?.id else {
-            return false
-        }
-        return await withCheckedContinuation { continuation in
-            oauthUpgradeContinuations[promptID] = continuation
         }
     }
 
@@ -376,13 +366,6 @@ extension AppModel {
                 await refresh()
             }
         }
-    }
-
-    /// Transitions a Hybrid user (`direct` + verified server OAuth) into Pure OAuth Managed mode
-    /// by deleting the local Keychain API Key & Secret while retaining `VicuSession`.
-    func switchHybridToPureOAuthManaged() async {
-        guard hasDirectCredentials, isCurrentAccountOAuthAuthorized else { return }
-        await clearCredentials()
     }
 
     func unlinkOAuthIdentity(_ identity: VicuLinkedIdentity) async throws {
@@ -462,11 +445,18 @@ extension AppModel {
     }
 
     func handleServerOAuthReconnectRequired(environment targetEnvironment: TradeEnvironment, identityID: String?) {
+        let matchedProvider = identityID.flatMap { id in
+            vicuSession?.identities.first(where: { $0.id == id })?.brokerProvider
+        } ?? activeAccountContext?.brokerProvider
         vicuSession = try? services.vicuSessionStore.load()
         recomputeActiveAccountContext()
         guard targetEnvironment == environment else { return }
         if oauthUpgradePrompt == nil {
-            presentOAuthUpgradeSheet(reason: .reconnectExpired, targetEnvironment: targetEnvironment)
+            presentOAuthUpgradeSheet(
+                reason: .reconnectExpired,
+                provider: matchedProvider ?? .alpaca,
+                targetEnvironment: targetEnvironment
+            )
         }
     }
 
@@ -476,44 +466,84 @@ extension AppModel {
         case userCancelled
     }
 
-    private func executeAlpacaOAuthHandshake(environment targetEnvironment: TradeEnvironment) async throws -> VicuSession {
-        if let existingSession = vicuSession {
-            // A 401 *before* the browser opens means the session is already gone. After the user has
-            // approved, a 401 is reported as an error instead of a second consent screen.
-            let linkChallenge: AlpacaOAuthStartChallenge?
-            do {
-                linkChallenge = try await services.vicuAuth.startLinkAlpacaOAuth(environment: targetEnvironment)
-            } catch VicuServerError.unauthenticatedSession {
-                vicuSession = nil
-                services.vicuMarketStream.reset()
-                resetInvestmentThemesState()
-                recomputeActiveAccountContext()
-                linkChallenge = nil
-            }
-            if let linkChallenge {
-                return try await authorizeAndLinkAlpacaOAuth(challenge: linkChallenge)
-            }
-
-            // Signing in fresh with an environment this user never linked would create a second
-            // Vicu user and split Paper and Live. Sign back in with an environment the lost session
-            // already held (which returns the same user), then link the new one to it.
-            let alpacaEnvironments = existingSession.identities
-                .filter(\.isAlpaca)
-                .compactMap(\.tradeEnvironment)
-            if !alpacaEnvironments.contains(targetEnvironment),
-               let restoreEnvironment = alpacaEnvironments.first {
-                let restoredSession = try await loginWithAlpacaOAuth(environment: restoreEnvironment)
-                vicuSession = restoredSession
-                recomputeActiveAccountContext()
-                let linkChallenge = try await services.vicuAuth.startLinkAlpacaOAuth(environment: targetEnvironment)
-                return try await authorizeAndLinkAlpacaOAuth(challenge: linkChallenge)
-            }
-        }
-
-        return try await loginWithAlpacaOAuth(environment: targetEnvironment)
+    private enum OAuthHandshakeIntent {
+        case signIn
+        case link
     }
 
-    private func authorizeAndLinkAlpacaOAuth(challenge: AlpacaOAuthStartChallenge) async throws -> VicuSession {
+    private func executeOAuthHandshake(
+        target: BrokerOAuthTarget,
+        intent: OAuthHandshakeIntent = .signIn
+    ) async throws -> VicuSession {
+        guard let existingSession = vicuSession else {
+            if intent == .link {
+                throw VicuServerError.unauthenticatedSession
+            }
+            return try await loginWithOAuth(target: target)
+        }
+
+        // A 401 *before* the browser opens means the session is already gone. After the user has
+        // approved, a 401 is reported as an error instead of a second consent screen.
+        let linkChallenge: AlpacaOAuthStartChallenge?
+        do {
+            linkChallenge = try await startLinkOAuth(target: target)
+        } catch VicuServerError.unauthenticatedSession {
+            vicuSession = nil
+            services.vicuMarketStream.reset()
+            resetInvestmentThemesState()
+            recomputeActiveAccountContext()
+            linkChallenge = nil
+        }
+        if let linkChallenge {
+            return try await authorizeAndLinkOAuth(target: target, challenge: linkChallenge)
+        }
+
+        // Signing in fresh with an account this user never linked would create a second Vicu
+        // user and split their accounts. Sign back in with an account the lost session already
+        // held (which returns the same user), then link the new one to it. For `.link` flows,
+        // refuse to fall through to a standalone sign-in that could create an unrelated account.
+        let knownTargets = existingSession.identities.compactMap { identity -> BrokerOAuthTarget? in
+            guard let provider = identity.brokerProvider, let environment = identity.tradeEnvironment else {
+                return nil
+            }
+            return BrokerOAuthTarget(provider: provider, environment: environment)
+        }
+        if !knownTargets.contains(target), let restoreTarget = knownTargets.first {
+            let restoredSession = try await loginWithOAuth(target: restoreTarget)
+            vicuSession = restoredSession
+            recomputeActiveAccountContext()
+            let linkChallenge = try await startLinkOAuth(target: target)
+            return try await authorizeAndLinkOAuth(target: target, challenge: linkChallenge)
+        }
+        if intent == .link && !knownTargets.contains(target) {
+            throw VicuServerError.unauthenticatedSession
+        }
+
+        return try await loginWithOAuth(target: target)
+    }
+
+    private func startOAuth(target: BrokerOAuthTarget) async throws -> AlpacaOAuthStartChallenge {
+        switch target {
+        case .alpaca(let environment):
+            try await services.vicuAuth.startAlpacaOAuth(environment: environment)
+        case .longbridge:
+            try await services.vicuAuth.startBrokerOAuth(provider: target.provider)
+        }
+    }
+
+    private func startLinkOAuth(target: BrokerOAuthTarget) async throws -> AlpacaOAuthStartChallenge {
+        switch target {
+        case .alpaca(let environment):
+            try await services.vicuAuth.startLinkAlpacaOAuth(environment: environment)
+        case .longbridge:
+            try await services.vicuAuth.startLinkBrokerOAuth(provider: target.provider)
+        }
+    }
+
+    private func authorizeAndLinkOAuth(
+        target: BrokerOAuthTarget,
+        challenge: AlpacaOAuthStartChallenge
+    ) async throws -> VicuSession {
         let result = try await services.oauthCoordinator.authenticate(
             authorizeURL: challenge.authorizeURL,
             expectedState: challenge.state
@@ -523,7 +553,16 @@ extension AppModel {
             throw OAuthFlowCancellationError.userCancelled
         case .authorized(let code, let state):
             do {
-                return try await services.vicuAuth.linkAlpacaOAuth(code: code, state: state)
+                switch target {
+                case .alpaca:
+                    return try await services.vicuAuth.linkAlpacaOAuth(code: code, state: state)
+                case .longbridge:
+                    return try await services.vicuAuth.linkBrokerOAuth(
+                        provider: target.provider,
+                        code: code,
+                        state: state
+                    )
+                }
             } catch VicuServerError.unauthenticatedSession {
                 vicuSession = nil
                 services.vicuMarketStream.reset()
@@ -534,8 +573,8 @@ extension AppModel {
         }
     }
 
-    private func loginWithAlpacaOAuth(environment: TradeEnvironment) async throws -> VicuSession {
-        let loginChallenge = try await services.vicuAuth.startAlpacaOAuth(environment: environment)
+    private func loginWithOAuth(target: BrokerOAuthTarget) async throws -> VicuSession {
+        let loginChallenge = try await startOAuth(target: target)
         let result = try await services.oauthCoordinator.authenticate(
             authorizeURL: loginChallenge.authorizeURL,
             expectedState: loginChallenge.state
@@ -544,11 +583,21 @@ extension AppModel {
         case .cancelled:
             throw OAuthFlowCancellationError.userCancelled
         case .authorized(let code, let state):
-            return try await services.vicuAuth.loginWithAlpacaOAuth(
-                code: code,
-                state: state,
-                deviceName: UIDevice.current.name
-            )
+            switch target {
+            case .alpaca:
+                return try await services.vicuAuth.loginWithAlpacaOAuth(
+                    code: code,
+                    state: state,
+                    deviceName: UIDevice.current.name
+                )
+            case .longbridge:
+                return try await services.vicuAuth.loginWithBrokerOAuth(
+                    provider: target.provider,
+                    code: code,
+                    state: state,
+                    deviceName: UIDevice.current.name
+                )
+            }
         }
     }
 }

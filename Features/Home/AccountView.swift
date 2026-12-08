@@ -43,6 +43,8 @@ struct AccountView: View {
             Section {
                 AccountHeroHeader(
                     account: account,
+                    brokerName: app.activeBrokerDisplayName(locale: locale),
+                    fallbackAccountLabel: app.activeBrokerAccountLabel(locale: locale),
                     isPaperTrading: app.environment == .paper
                 )
                 .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 4, trailing: 0))
@@ -111,12 +113,14 @@ struct AccountView: View {
 
 private struct AccountHeroHeader: View {
     let account: AlpacaAccount
+    let brokerName: String?
+    let fallbackAccountLabel: String?
     let isPaperTrading: Bool
 
     @State private var isPaperTipPresented = false
 
     private var accountTitle: String {
-        AccountDetailFormatter.clean(account.accountNumber) ?? AppFormatter.placeholder
+        AccountDetailFormatter.clean(account.accountNumber) ?? fallbackAccountLabel ?? AppFormatter.placeholder
     }
 
     var body: some View {
@@ -130,6 +134,13 @@ private struct AccountHeroHeader: View {
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                     .textSelection(.enabled)
+
+                if let brokerName {
+                    Text(brokerName)
+                        .font(AppTypography.detail)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
 
                 if isPaperTrading {
                     AccountPaperTradingPill(isPresented: $isPaperTipPresented)

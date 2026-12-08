@@ -19,7 +19,6 @@ final class AppModel: AssetDetailServicing {
     var connectionDiagnostics: ConnectionDiagnostics?
     var vicuSession: VicuSession?
     var activeAccountContext: ActiveAccountContext?
-    var mismatchedOAuthIdentity: VicuLinkedIdentity?
     var expiredOAuthIdentity: VicuLinkedIdentity?
     var oauthUpgradePrompt: OAuthUpgradePromptRequest?
     var isOAuthAuthorizing = false
@@ -153,7 +152,6 @@ final class AppModel: AssetDetailServicing {
             recomputeActiveAccountContext()
         }
     }
-    @ObservationIgnored var verifiedDirectAccountIDs: [TradeEnvironment: String] = [:]
     @ObservationIgnored var oauthUpgradeContinuations: [UUID: CheckedContinuation<Bool, Never>] = [:]
     @ObservationIgnored var verifiedCredentialFingerprint: String?
     @ObservationIgnored var favoritesWatchlist: AlpacaWatchlist?
@@ -234,10 +232,6 @@ final class AppModel: AssetDetailServicing {
 
     var canUseAlpacaAPI: Bool {
         hasCredentials && credentialsStatus.isConnected
-    }
-
-    var hasDirectCredentials: Bool {
-        credentials != nil
     }
 
     var isCurrentAccountOAuthAuthorized: Bool {

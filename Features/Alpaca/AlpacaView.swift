@@ -10,6 +10,8 @@ struct AlpacaCredentialOnboardingView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.locale) private var locale
 
+    @State private var isConnectSheetPresented = false
+
     private var onboardingLegalConsentText: AttributedString {
         let raw = L10n.string("alpaca.onboarding_legal_consent", locale: locale)
         guard var attributed = try? AttributedString(markdown: raw) else {
@@ -21,111 +23,70 @@ struct AlpacaCredentialOnboardingView: View {
         return attributed
     }
 
-    private var environmentBinding: Binding<TradeEnvironment> {
-        Binding(
-            get: { app.environment },
-            set: { newEnv in
-                guard newEnv != app.environment, !app.isOAuthAuthorizing, !app.credentialsStatus.isTesting else {
-                    return
-                }
-                Task {
-                    await app.updateEnvironment(newEnv)
-                }
-            }
-        )
-    }
-
     var body: some View {
         GeometryReader { proxy in
+            let fullHeight = proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
+            let unit = OnboardingHeroMark.unit(width: proxy.size.width, fullHeight: fullHeight)
+
             ScrollView {
-                VStack(spacing: 0) {
-                    Spacer(minLength: 44)
+                VStack(alignment: .leading, spacing: 0) {
+                    Spacer(minLength: max(44, OnboardingHeroMark.visualBottom * unit - proxy.safeAreaInsets.top + 28))
 
-                    VStack(spacing: 18) {
-                        OnboardingBrandIcon()
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text(L10n.Alpaca.onboardingTitle)
+                            .font(.system(size: 22, weight: .bold))
+                            .tracking(-0.4)
+                            .foregroundStyle(.primary)
 
-                        VStack(spacing: 8) {
-                            Text(L10n.Alpaca.onboardingTitle)
-                                .font(.system(size: 36, weight: .bold))
-                                .tracking(-0.6)
-                                .foregroundStyle(.primary)
-
-                            Text(L10n.Alpaca.onboardingSubtitle)
-                                .font(.body)
-                                .foregroundStyle(.secondary)
-                                .lineSpacing(3)
-                                .multilineTextAlignment(.center)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+                        Text(L10n.Alpaca.onboardingHeadline)
+                            .font(.system(size: 40, weight: .bold))
+                            .tracking(-0.8)
+                            .foregroundStyle(.primary)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.7)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement(children: .combine)
 
-                    Spacer(minLength: 56)
-
-                    VStack(spacing: 12) {
-                        NavigationLink {
-                            AlpacaOAuthLoginView()
-                        } label: {
-                            Text(L10n.Alpaca.loginWithAlpaca)
-                                .font(.headline.weight(.semibold))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.82)
-                                .foregroundStyle(AppTheme.ColorToken.actionPrimaryForeground)
-                                .padding(.horizontal, 16)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 54)
-                                .background(AppTheme.ColorToken.actionPrimary, in: Capsule())
-                                .contentShape(Capsule())
-                        }
-                        .buttonStyle(AppSheetPressButtonStyle())
-                        .accessibilityIdentifier("onboarding.oauthAuthorizeButton")
-
-                        NavigationLink {
-                            AlpacaDirectConnectView()
-                        } label: {
-                            Text(L10n.Alpaca.directConnect)
-                                .font(.headline.weight(.semibold))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.82)
-                                .foregroundStyle(.primary)
-                                .padding(.horizontal, 16)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 54)
-                                .background(Color(.secondarySystemFill), in: Capsule())
-                                .contentShape(Capsule())
-                        }
-                        .buttonStyle(AppSheetPressButtonStyle())
-                        .accessibilityIdentifier("onboarding.directToggle")
+                    Button {
+                        isConnectSheetPresented = true
+                    } label: {
+                        Text(L10n.Broker.connectBrokerage)
+                            .font(.headline.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.82)
+                            .foregroundStyle(AppTheme.ColorToken.actionPrimaryForeground)
+                            .padding(.horizontal, 16)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 54)
+                            .background(AppTheme.ColorToken.actionPrimary, in: Capsule())
+                            .contentShape(Capsule())
                     }
+                    .buttonStyle(AppSheetPressButtonStyle())
+                    .accessibilityIdentifier("onboarding.connectBrokerageButton")
+                    .padding(.top, 28)
 
-                    VStack(spacing: 14) {
-                        Picker(L10n.Alpaca.environment, selection: environmentBinding) {
-                            ForEach([TradeEnvironment.live, TradeEnvironment.paper]) { env in
-                                Text(env.title).tag(env)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                        .controlSize(.small)
-                        .frame(maxWidth: 196)
-                        .accessibilityIdentifier("onboarding.environmentPicker")
-
-                        Text(onboardingLegalConsentText)
-                            .font(AppTypography.caption)
-                            .foregroundStyle(.tertiary)
-                            .tint(.secondary)
-                            .multilineTextAlignment(.center)
-                            .lineSpacing(2)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 8)
-                            .accessibilityIdentifier("onboarding.legalConsent")
-                    }
-                    .padding(.top, 22)
-                    .padding(.bottom, 12)
+                    Text(onboardingLegalConsentText)
+                        .font(AppTypography.caption)
+                        .foregroundStyle(.secondary)
+                        .tint(.secondary)
+                        .multilineTextAlignment(.center)
+                        .lineSpacing(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity)
+                        .padding(.horizontal, 8)
+                        .padding(.top, 16)
+                        .padding(.bottom, 12)
+                        .accessibilityIdentifier("onboarding.legalConsent")
                 }
                 .frame(maxWidth: 420)
                 .frame(maxWidth: .infinity, minHeight: max(0, proxy.size.height))
                 .padding(.horizontal, 24)
+                .background(alignment: .topLeading) {
+                    OnboardingHeroMark(unit: unit)
+                        .offset(y: -proxy.safeAreaInsets.top)
+                }
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.hidden)
@@ -133,161 +94,389 @@ struct AlpacaCredentialOnboardingView: View {
         .background(Color(.systemBackground).ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .tint(.primary)
-        .sensoryFeedback(.selection, trigger: app.environment)
         .inAppWebSheet()
+        .sheet(isPresented: $isConnectSheetPresented) {
+            BrokerConnectSheet()
+        }
     }
 }
 
-private struct OnboardingBrandIcon: View {
-    @Environment(\.colorScheme) private var colorScheme
+/// The brand V drawn oversized behind the onboarding copy and cropped by the trailing edge.
+/// Coordinates are in a 390pt-wide design space measured from the top of the screen (status bar
+/// included); `unit` scales that space to the device. The red bar drops, then the green bar
+/// rises, once on appear.
+private struct OnboardingHeroMark: View {
+    /// Lowest painted point of the mark in design space (bar end plus half the stroke).
+    static let visualBottom: CGFloat = 489
+
+    private static let designWidth: CGFloat = 390
+    private static let topLeft = CGPoint(x: 86, y: 120)
+    private static let bottom = CGPoint(x: 250, y: 420)
+    private static let topRight = CGPoint(x: 414, y: 120)
+    private static let lineWidth: CGFloat = 137.5
+
+    /// Full size on regular phones; shrinks on short screens so the copy and button still fit.
+    static func unit(width: CGFloat, fullHeight: CGFloat) -> CGFloat {
+        max(0.6, min(width / designWidth, (fullHeight - 330) / 500))
+    }
+
+    let unit: CGFloat
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dipProgress: CGFloat = 0
+    @State private var rallyProgress: CGFloat = 0
 
     var body: some View {
+        let size = CGSize(width: Self.designWidth * unit, height: Self.visualBottom * unit)
+        let style = StrokeStyle(lineWidth: Self.lineWidth * unit, lineCap: .round)
+
         ZStack {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(
+            bar(from: Self.topLeft, to: Self.bottom)
+                .trim(from: 0, to: dipProgress)
+                .stroke(
                     LinearGradient(
-                        colors: colorScheme == .dark
-                            ? [Color(red: 0.14, green: 0.15, blue: 0.18), Color(red: 0.08, green: 0.09, blue: 0.11)]
-                            : [Color(red: 0.98, green: 0.985, blue: 0.995), Color(red: 0.93, green: 0.945, blue: 0.97)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
+                        colors: [
+                            Color(red: 1.0, green: 0.271, blue: 0.227),
+                            Color(red: 0.882, green: 0.114, blue: 0.282)
+                        ],
+                        startPoint: unitPoint(Self.topLeft),
+                        endPoint: unitPoint(Self.bottom)
+                    ),
+                    style: style
                 )
 
-            VicuBrandMark()
-                .frame(width: 50, height: 50)
+            rallyBar
         }
-        .frame(width: 80, height: 80)
-        .overlay {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(
-                    colorScheme == .dark ? Color.white.opacity(0.12) : Color.black.opacity(0.06),
-                    lineWidth: 0.5
-                )
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onAppear {
+            guard dipProgress == 0 else { return }
+            if reduceMotion {
+                dipProgress = 1
+                rallyProgress = 1
+            } else {
+                withAnimation(.timingCurve(0.4, 0, 0.2, 1, duration: 0.55).delay(0.1)) {
+                    dipProgress = 1
+                }
+                withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.7).delay(0.6)) {
+                    rallyProgress = 1
+                }
+            }
         }
-        .shadow(
-            color: Color.black.opacity(colorScheme == .dark ? 0.28 : 0.06),
-            radius: 16,
-            y: 6
+    }
+
+    private func bar(from start: CGPoint, to end: CGPoint) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: start.x * unit, y: start.y * unit))
+        path.addLine(to: CGPoint(x: end.x * unit, y: end.y * unit))
+        return path
+    }
+
+    /// The rising bar. On iOS 26 it is Liquid Glass tinted emerald, so the red bar refracts
+    /// through the overlap the way the layered app icon does; earlier systems get the gradient.
+    @ViewBuilder
+    private var rallyBar: some View {
+        let shape = OnboardingMarkBar(
+            start: scaled(Self.bottom),
+            end: scaled(Self.topRight),
+            lineWidth: Self.lineWidth * unit,
+            progress: rallyProgress
         )
+        if #available(iOS 26.0, *) {
+            Color.clear
+                .glassEffect(
+                    .regular.tint(Color(red: 0.063, green: 0.725, blue: 0.506).opacity(0.78)),
+                    in: shape
+                )
+        } else {
+            shape.fill(
+                LinearGradient(
+                    colors: [
+                        Color(red: 0.020, green: 0.588, blue: 0.412).opacity(0.92),
+                        Color(red: 0.063, green: 0.725, blue: 0.506).opacity(0.90),
+                        Color(red: 0.204, green: 0.827, blue: 0.600).opacity(0.92)
+                    ],
+                    startPoint: unitPoint(Self.bottom),
+                    endPoint: unitPoint(Self.topRight)
+                )
+            )
+        }
+    }
+
+    private func scaled(_ point: CGPoint) -> CGPoint {
+        CGPoint(x: point.x * unit, y: point.y * unit)
+    }
+
+    private func unitPoint(_ point: CGPoint) -> UnitPoint {
+        UnitPoint(x: point.x / Self.designWidth, y: point.y / Self.visualBottom)
+    }
+}
+
+/// A round-capped bar from `start` toward `end` as a filled outline, so it can be the shape of a
+/// glass effect; `progress` grows it from the start point.
+private struct OnboardingMarkBar: Shape {
+    let start: CGPoint
+    let end: CGPoint
+    let lineWidth: CGFloat
+    var progress: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        guard progress > 0 else { return Path() }
+        var line = Path()
+        line.move(to: start)
+        line.addLine(to: CGPoint(
+            x: start.x + (end.x - start.x) * progress,
+            y: start.y + (end.y - start.y) * progress
+        ))
+        return line.strokedPath(StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+    }
+}
+
+/// A broker's own mark, from the files the broker publishes, unaltered.
+///
+/// Alpaca's guidelines set a minimum height of 30 and allow the symbol alone in charcoal on a
+/// light background and in cloud on a dark one (yellow only on Alpaca's own charcoal), so the
+/// asset switches between those two and is never tinted. Longbridge publishes a square icon for
+/// "avatar-style placements" in a light and a dark variant.
+struct BrokerMark: View {
+    static let size: CGFloat = 32
+
+    let provider: BrokerProvider
+
+    var body: some View {
+        Group {
+            switch provider {
+            case .alpaca:
+                Image("BrokerAlpaca")
+                    .resizable()
+                    .scaledToFit()
+            case .longbridge:
+                Image("BrokerLongbridge")
+                    .resizable()
+                    .scaledToFit()
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+        }
+        .frame(width: Self.size, height: Self.size)
         .accessibilityHidden(true)
     }
 }
 
-private struct AlpacaOAuthLoginView: View {
+/// Connects a brokerage account from the onboarding screen in two steps inside one sheet:
+/// choose the broker, then review what Vicu is allowed to do and authorize with that broker.
+/// A broker added later is a new row in the first step.
+private struct BrokerConnectSheet: View {
     @Environment(AppModel.self) private var app
     @Environment(AppToastCenter.self) private var toastCenter
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
 
-    @State private var oauthSuccessTrigger = 0
-    @State private var isAuthorizationDisclosurePresented = false
-    @State private var showDashboardRetryHint = false
+    /// `nil` while the user is still choosing a broker.
+    @State private var provider: BrokerProvider?
+    @State private var selectedEnvironment: TradeEnvironment?
+    @State private var errorMessage: String?
+    @State private var showsRetryHint = false
+    @State private var successTrigger = 0
+
+    private var activeEnvironment: TradeEnvironment {
+        selectedEnvironment ?? app.environment
+    }
 
     private var environmentBinding: Binding<TradeEnvironment> {
         Binding(
-            get: { app.environment },
+            get: { activeEnvironment },
             set: { newEnv in
-                guard newEnv != app.environment, !app.isOAuthAuthorizing else { return }
-                showDashboardRetryHint = false
-                Task {
-                    await app.updateEnvironment(newEnv)
-                }
+                guard newEnv != activeEnvironment, !app.isOAuthAuthorizing else { return }
+                errorMessage = nil
+                showsRetryHint = false
+                selectedEnvironment = newEnv
+            }
+        )
+    }
+
+    private var providerBinding: Binding<BrokerProvider> {
+        Binding(
+            get: { provider ?? .alpaca },
+            set: { newProvider in
+                guard newProvider != provider else { return }
+                errorMessage = nil
+                showsRetryHint = false
+                provider = newProvider
             }
         )
     }
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 20) {
-                VStack(spacing: 0) {
-                    HStack {
-                        Text(L10n.Alpaca.accountType)
+        AppActionSheetContainer(
+            title: provider == nil
+                ? L10n.string("broker.choose_broker", locale: locale)
+                : L10n.VicuOAuth.disclosureTitle(locale: locale),
+            isSubmitting: app.isOAuthAuthorizing,
+            minHeight: 220,
+            maxHeight: 640,
+            fallbackHeight: provider == nil ? 240 : 460,
+            allowsLargeDetent: true
+        ) {
+            Group {
+                if let provider {
+                    authorizeStep(provider)
+                        .transition(.opacity)
+                } else {
+                    chooseStep
+                        .transition(.opacity)
+                }
+            }
+            .padding(.top, 4)
+            .padding(.bottom, 16)
+        }
+        .sensoryFeedback(.selection, trigger: provider)
+        .sensoryFeedback(.selection, trigger: activeEnvironment)
+        .sensoryFeedback(.success, trigger: successTrigger)
+    }
+
+    // MARK: - Step 1: broker
+
+    private var chooseStep: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(BrokerProvider.allCases.enumerated()), id: \.element) { index, broker in
+                if index > 0 {
+                    AppSheetDivider()
+                        .padding(.leading, 18 + BrokerMark.size + 12)
+                        .padding(.trailing, 18)
+                }
+                Button {
+                    withAnimation(.easeOut(duration: 0.15)) {
+                        provider = broker
+                    }
+                } label: {
+                    HStack(spacing: 12) {
+                        BrokerMark(provider: broker)
+
+                        Text(L10n.Broker.name(broker, locale: locale))
                             .font(AppTypography.rowTitle)
                             .foregroundStyle(.primary)
 
                         Spacer(minLength: 12)
 
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                            .accessibilityHidden(true)
+                    }
+                    .padding(.horizontal, 18)
+                    .frame(minHeight: 60)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("onboarding.broker.\(broker.rawValue)")
+            }
+        }
+        .background(
+            AppTheme.ColorToken.groupedSurface,
+            in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
+        )
+    }
+
+    // MARK: - Step 2: authorize
+
+    private func authorizeStep(_ provider: BrokerProvider) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(spacing: 0) {
+                pickerRow(title: L10n.Broker.brokerLabel) {
+                    Picker(L10n.Broker.brokerLabel, selection: providerBinding) {
+                        ForEach(BrokerProvider.allCases) { broker in
+                            Text(L10n.Broker.name(broker, locale: locale)).tag(broker)
+                        }
+                    }
+                }
+
+                if provider.environments.count > 1 {
+                    AppSheetDivider()
+                        .padding(.horizontal, 18)
+
+                    pickerRow(title: L10n.Alpaca.accountType) {
                         Picker(L10n.Alpaca.accountType, selection: environmentBinding) {
-                            ForEach([TradeEnvironment.live, TradeEnvironment.paper]) { env in
+                            ForEach(provider.environments) { env in
                                 Text(env.title).tag(env)
                             }
                         }
-                        .pickerStyle(.menu)
-                        .labelsHidden()
-                        .tint(.secondary)
-                        .disabled(app.isOAuthAuthorizing)
                     }
-                    .padding(.horizontal, 18)
-                    .frame(minHeight: 50)
-
-                    AppSheetDivider()
-                        .padding(.horizontal, 18)
-
-                    HStack {
-                        Text(L10n.Alpaca.connectionMethod)
-                            .font(AppTypography.rowTitle)
-                            .foregroundStyle(.primary)
-
-                        Spacer(minLength: 12)
-
-                        Text("Alpaca OAuth")
-                            .font(AppTypography.rowMeta)
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.horizontal, 18)
-                    .frame(minHeight: 50)
-
-                    AppSheetDivider()
-                        .padding(.horizontal, 18)
-
-                    HStack {
-                        Text(L10n.Alpaca.endpoint)
-                            .font(AppTypography.rowTitle)
-                            .foregroundStyle(.primary)
-
-                        Spacer(minLength: 12)
-
-                        Text(app.environment.baseURL.host() ?? "")
-                            .font(.footnote.monospaced())
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.horizontal, 18)
-                    .frame(minHeight: 50)
                 }
-                .background(
-                    AppTheme.ColorToken.groupedSurface,
-                    in: RoundedRectangle(cornerRadius: 20, style: .continuous)
-                )
+            }
+            .background(
+                AppTheme.ColorToken.groupedSurface,
+                in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
+            )
 
-                if showDashboardRetryHint {
-                    HStack(alignment: .top, spacing: 10) {
-                        Image(systemName: "info.circle")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(.secondary)
-                            .accessibilityHidden(true)
+            Text(L10n.Broker.disclosureGrant(provider, locale: locale))
+                .font(AppTypography.detail)
+                .foregroundStyle(.secondary)
+                .lineSpacing(AppTypography.secondaryLineSpacing)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 2)
 
-                        Text(L10n.VicuOAuth.dashboardRetryHint)
-                            .font(AppTypography.detail)
-                            .foregroundStyle(.secondary)
-                            .lineSpacing(AppTypography.secondaryLineSpacing)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(
-                        AppTheme.ColorToken.groupedSurface,
-                        in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
-                    )
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("oauth.login.dashboardRetryHint")
+            VStack(alignment: .leading, spacing: 0) {
+                DisclosureScopeRow(systemImage: "doc.text", text: L10n.VicuOAuth.disclosureScopeRead)
+                AppSheetDivider()
+                DisclosureScopeRow(systemImage: "arrow.left.arrow.right", text: L10n.VicuOAuth.disclosureScopeTrade)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                AppTheme.ColorToken.groupedSurface,
+                in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
+            )
+
+            if let errorMessage {
+                AppSheetWarningBanner(message: errorMessage, tint: AppTheme.ColorToken.negative)
+            } else if showsRetryHint, provider == .alpaca {
+                Text(L10n.VicuOAuth.dashboardRetryHint)
+                    .font(AppTypography.caption)
+                    .foregroundStyle(.secondary)
+                    .lineSpacing(AppTypography.secondaryLineSpacing)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 2)
+            }
+
+            Text(disclaimer(for: provider))
+                .font(AppTypography.caption)
+                .foregroundStyle(.tertiary)
+                .tint(.secondary)
+                .lineSpacing(AppTypography.secondaryLineSpacing)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 2)
+
+            HStack(spacing: 12) {
+                Button {
+                    dismiss()
+                } label: {
+                    Text(L10n.VicuOAuth.disclosureDeny)
+                        .font(.headline.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 16)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 50)
+                        .background(Color(.secondarySystemFill), in: Capsule())
+                        .contentShape(Capsule())
                 }
+                .buttonStyle(AppSheetPressButtonStyle())
+                .disabled(app.isOAuthAuthorizing)
+                .accessibilityIdentifier("oauth.disclosure.deny")
 
                 Button {
-                    isAuthorizationDisclosurePresented = true
+                    authorize(provider)
                 } label: {
                     ZStack {
-                        Text(L10n.Alpaca.oauthContinue)
+                        Text(L10n.VicuOAuth.disclosureAllow)
                             .font(.headline.weight(.semibold))
                             .lineLimit(1)
                             .minimumScaleFactor(0.82)
@@ -297,304 +486,71 @@ private struct AlpacaOAuthLoginView: View {
                             ProgressView()
                                 .controlSize(.regular)
                                 .tint(AppTheme.ColorToken.actionPrimaryForeground)
-                                .frame(maxWidth: .infinity, alignment: .center)
                         }
                     }
                     .foregroundStyle(AppTheme.ColorToken.actionPrimaryForeground)
                     .padding(.horizontal, 16)
                     .frame(maxWidth: .infinity)
-                    .frame(height: 54)
+                    .frame(minHeight: 50)
                     .background(AppTheme.ColorToken.actionPrimary, in: Capsule())
                     .contentShape(Capsule())
                 }
                 .buttonStyle(AppSheetPressButtonStyle())
                 .disabled(app.isOAuthAuthorizing)
-                .accessibilityLabel(app.isOAuthAuthorizing ? L10n.VicuOAuth.authorizingAction : L10n.Alpaca.oauthContinue)
-
-                if !showDashboardRetryHint {
-                    Text(L10n.VicuOAuth.dashboardRedirectHint)
-                        .font(AppTypography.caption)
-                        .foregroundStyle(.tertiary)
-                        .lineSpacing(AppTypography.secondaryLineSpacing)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 8)
-                }
+                .accessibilityLabel(
+                    app.isOAuthAuthorizing ? Text(L10n.VicuOAuth.authorizingAction) : Text(L10n.VicuOAuth.disclosureAllow)
+                )
+                .accessibilityIdentifier("oauth.disclosure.allow")
             }
-            .animation(.easeOut(duration: 0.15), value: showDashboardRetryHint)
-            .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
-            .padding(.top, 20)
-            .padding(.bottom, 32)
-        }
-        .background(AppTheme.ColorToken.pageBackground.ignoresSafeArea())
-        .navigationTitle(L10n.Alpaca.loginWithAlpaca)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.visible, for: .navigationBar)
-        .sensoryFeedback(.selection, trigger: app.environment)
-        .sensoryFeedback(.success, trigger: oauthSuccessTrigger)
-        .sheet(isPresented: $isAuthorizationDisclosurePresented) {
-            AlpacaAuthorizationDisclosureSheet(
-                onDeny: {},
-                onAllow: {
-                    authorize()
-                }
-            )
+            .padding(.top, 4)
         }
     }
 
-    private func authorize() {
-        showDashboardRetryHint = false
+    private func pickerRow(title: LocalizedStringKey, @ViewBuilder picker: () -> some View) -> some View {
+        HStack {
+            Text(title)
+                .font(AppTypography.rowTitle)
+                .foregroundStyle(.primary)
+
+            Spacer(minLength: 12)
+
+            picker()
+                .pickerStyle(.menu)
+                .labelsHidden()
+                .tint(.secondary)
+                .disabled(app.isOAuthAuthorizing)
+        }
+        .padding(.horizontal, 18)
+        .frame(minHeight: 50)
+    }
+
+    private func disclaimer(for provider: BrokerProvider) -> AttributedString {
+        let raw = L10n.Broker.disclosureDisclaimer(provider, locale: locale)
+        guard var attributed = try? AttributedString(markdown: raw) else {
+            return AttributedString(raw)
+        }
+        for run in attributed.runs where run.link != nil {
+            attributed[run.range].underlineStyle = .single
+        }
+        return attributed
+    }
+
+    private func authorize(_ provider: BrokerProvider) {
+        errorMessage = nil
+        showsRetryHint = false
         Task {
-            switch await app.signInWithAlpacaOAuth(environment: app.environment) {
+            let targetEnv = provider.environments.contains(activeEnvironment) ? activeEnvironment : .live
+            let target = BrokerOAuthTarget(provider: provider, environment: targetEnv)
+            switch await app.signInWithBrokerOAuth(target) {
             case .success(let environment):
-                oauthSuccessTrigger += 1
-                toastCenter.show(
-                    app.connectedAccountToastMessage(for: environment, locale: locale)
-                )
+                successTrigger += 1
+                toastCenter.show(app.connectedAccountToastMessage(for: environment, provider: provider, locale: locale))
+                dismiss()
             case .failure(let message):
-                toastCenter.showErrorMessage(message)
+                // The reason stays next to the button the user would press again.
+                errorMessage = message
             case .cancelled:
-                withAnimation(.easeOut(duration: 0.15)) {
-                    showDashboardRetryHint = true
-                }
-            }
-        }
-    }
-}
-
-private struct AlpacaDirectConnectView: View {
-    @Environment(AppModel.self) private var app
-    @Environment(AppToastCenter.self) private var toastCenter
-    @Environment(\.locale) private var locale
-
-    @State private var keyID = ""
-    @State private var secretKey = ""
-    @State private var isSecretVisible = false
-    @State private var isConnecting = false
-    @State private var connectSuccessTrigger = 0
-    @FocusState private var focusedField: CredentialField?
-
-    private var isBusy: Bool {
-        isConnecting || app.credentialsStatus.isTesting || app.isOAuthAuthorizing
-    }
-
-    private var canConnect: Bool {
-        !keyID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-        !secretKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-        !isBusy
-    }
-
-    private var environmentBinding: Binding<TradeEnvironment> {
-        Binding(
-            get: { app.environment },
-            set: { newEnv in
-                guard newEnv != app.environment, !isBusy else { return }
-                focusedField = nil
-                keyID = ""
-                secretKey = ""
-                isSecretVisible = false
-                Task {
-                    await app.updateEnvironment(newEnv)
-                }
-            }
-        )
-    }
-
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 20) {
-                VStack(spacing: 0) {
-                    HStack {
-                        Text(L10n.Alpaca.accountType)
-                            .font(AppTypography.rowTitle)
-                            .foregroundStyle(.primary)
-
-                        Spacer(minLength: 12)
-
-                        Picker(L10n.Alpaca.accountType, selection: environmentBinding) {
-                            ForEach([TradeEnvironment.live, TradeEnvironment.paper]) { env in
-                                Text(env.title).tag(env)
-                            }
-                        }
-                        .pickerStyle(.menu)
-                        .labelsHidden()
-                        .tint(.secondary)
-                        .disabled(isBusy)
-                    }
-                    .padding(.horizontal, 18)
-                    .frame(minHeight: 50)
-
-                    AppSheetDivider()
-                        .padding(.horizontal, 18)
-
-                    HStack {
-                        Text(L10n.Alpaca.endpoint)
-                            .font(AppTypography.rowTitle)
-                            .foregroundStyle(.primary)
-
-                        Spacer(minLength: 12)
-
-                        Text(app.environment.baseURL.host() ?? "")
-                            .font(.footnote.monospaced())
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.horizontal, 18)
-                    .frame(minHeight: 50)
-                }
-                .background(
-                    AppTheme.ColorToken.groupedSurface,
-                    in: RoundedRectangle(cornerRadius: 20, style: .continuous)
-                )
-
-                VStack(spacing: 0) {
-                    TextField(L10n.Alpaca.apiKeyID, text: $keyID)
-                        .font(AppTypography.rowTitle)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .textContentType(.username)
-                        .focused($focusedField, equals: .keyID)
-                        .submitLabel(.next)
-                        .onSubmit {
-                            focusedField = .secretKey
-                        }
-                        .disabled(isBusy)
-                        .padding(.horizontal, 18)
-                        .frame(minHeight: 52)
-
-                    AppSheetDivider()
-                        .padding(.horizontal, 18)
-
-                    HStack(spacing: 10) {
-                        Group {
-                            if isSecretVisible {
-                                TextField(L10n.Alpaca.apiSecretKey, text: $secretKey)
-                            } else {
-                                SecureField(L10n.Alpaca.apiSecretKey, text: $secretKey)
-                            }
-                        }
-                        .font(AppTypography.rowTitle)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .textContentType(.password)
-                        .focused($focusedField, equals: .secretKey)
-                        .submitLabel(.go)
-                        .onSubmit {
-                            connect()
-                        }
-                        .disabled(isBusy)
-
-                        if !secretKey.isEmpty {
-                            Button {
-                                isSecretVisible.toggle()
-                            } label: {
-                                Image(systemName: isSecretVisible ? "eye.slash" : "eye")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                                    .frame(width: 44, height: 44)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(isBusy)
-                            .accessibilityLabel(L10n.Alpaca.toggleSecretVisibility)
-                        }
-                    }
-                    .padding(.leading, 18)
-                    .padding(.trailing, secretKey.isEmpty ? 18 : 6)
-                    .frame(minHeight: 52)
-                }
-                .background(
-                    AppTheme.ColorToken.groupedSurface,
-                    in: RoundedRectangle(cornerRadius: 20, style: .continuous)
-                )
-                .overlay {
-                    if focusedField != nil {
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .strokeBorder(AppTheme.ColorToken.brand, lineWidth: 1.5)
-                    }
-                }
-
-                VStack(spacing: 12) {
-                    Button {
-                        connect()
-                    } label: {
-                        ZStack {
-                            Text(L10n.Alpaca.connectSubmit)
-                                .font(.headline.weight(.semibold))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.82)
-                                .opacity(isBusy ? 0 : 1)
-
-                            if isBusy {
-                                ProgressView()
-                                    .controlSize(.regular)
-                                    .tint(AppTheme.ColorToken.actionPrimaryForeground)
-                                    .frame(maxWidth: .infinity, alignment: .center)
-                            }
-                        }
-                        .foregroundStyle(
-                            canConnect || isBusy
-                                ? AppTheme.ColorToken.actionPrimaryForeground
-                                : Color(.tertiaryLabel)
-                        )
-                        .padding(.horizontal, 16)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 54)
-                        .background(
-                            canConnect || isBusy
-                                ? AppTheme.ColorToken.actionPrimary
-                                : Color(.tertiarySystemFill),
-                            in: Capsule()
-                        )
-                        .contentShape(Capsule())
-                    }
-                    .buttonStyle(AppSheetPressButtonStyle())
-                    .disabled(!canConnect)
-
-                    Text(L10n.Alpaca.onboardingKeychainNote)
-                        .font(AppTypography.caption)
-                        .foregroundStyle(.tertiary)
-                }
-            }
-            .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
-            .padding(.top, 20)
-            .padding(.bottom, 32)
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .background(AppTheme.ColorToken.pageBackground.ignoresSafeArea())
-        .navigationTitle(L10n.Alpaca.directConnect)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.visible, for: .navigationBar)
-        .sensoryFeedback(.selection, trigger: app.environment)
-        .sensoryFeedback(.success, trigger: connectSuccessTrigger)
-        .task {
-            try? await Task.sleep(for: .milliseconds(350))
-            if !Task.isCancelled, keyID.isEmpty {
-                focusedField = .keyID
-            }
-        }
-    }
-
-    private func connect() {
-        guard canConnect else { return }
-
-        focusedField = nil
-        isConnecting = true
-        Task {
-            defer { isConnecting = false }
-
-            switch await app.connectAndSaveCredentials(keyID: keyID, secretKey: secretKey) {
-            case .success(let environment):
-                connectSuccessTrigger += 1
-                keyID = ""
-                secretKey = ""
-                isSecretVisible = false
-                toastCenter.show(
-                    app.connectedAccountToastMessage(for: environment, locale: locale)
-                )
-            case .failure(let message):
-                toastCenter.showErrorMessage(message)
-            case .cancelled:
-                break
+                showsRetryHint = true
             }
         }
     }
@@ -630,19 +586,16 @@ private struct AlpacaCredentialConfigurationView: View {
         case deleteAccount
     }
 
-    @State private var keyID = ""
-    @State private var secretKey = ""
-    @State private var isCurrentCredentialInputVerified = false
-    @State private var isRemoveCredentialsConfirmationPresented = false
     @State private var pendingConnectEnvironment: TradeEnvironment?
     @State private var isAuthorizationDisclosurePresented = false
     @State private var pendingLinkDisclosureEnvironment: TradeEnvironment?
+    /// A broker other than Alpaca whose account the user asked to connect.
+    @State private var pendingBrokerLink: BrokerProvider?
     @State private var activeAlert: ActiveAlert?
     @State private var activeSessionAction: SessionAction?
     @State private var identitySwitchFeedbackTrigger = 0
     @State private var oauthSuccessFeedbackTrigger = 0
     @State private var environmentSummaries: [TradeEnvironment: String] = [:]
-    @FocusState private var focusedField: CredentialField?
 
     private var routeModeText: String {
         guard let context = app.activeAccountContext else {
@@ -666,13 +619,6 @@ private struct AlpacaCredentialConfigurationView: View {
                 AppTheme.ColorToken.positive
             )
         }
-        if app.mismatchedOAuthIdentity != nil {
-            return (
-                L10n.VicuOAuth.statusAccountMismatch(locale: locale),
-                AppTheme.ColorToken.warning,
-                AppTheme.ColorToken.warning
-            )
-        }
         if app.expiredOAuthIdentity != nil {
             return (
                 L10n.VicuOAuth.statusExpired(locale: locale),
@@ -687,10 +633,10 @@ private struct AlpacaCredentialConfigurationView: View {
         )
     }
 
-    private var allAlpacaIdentities: [VicuLinkedIdentity] {
+    private var allBrokerIdentities: [VicuLinkedIdentity] {
         guard let session = app.vicuSession else { return [] }
         return session.identities
-            .filter(\.isAlpaca)
+            .filter { $0.brokerProvider != nil }
             .sorted { lhs, rhs in
                 if lhs.env != rhs.env {
                     return lhs.env == TradeEnvironment.live.rawValue
@@ -700,31 +646,17 @@ private struct AlpacaCredentialConfigurationView: View {
     }
 
     private func isIdentitySelected(_ identity: VicuLinkedIdentity) -> Bool {
+        guard let env = identity.tradeEnvironment, env == app.environment else {
+            return false
+        }
         if let activeID = app.activeAccountContext?.serverOAuthIdentityID {
             return activeID == identity.id
         }
-        guard let env = identity.tradeEnvironment else { return false }
         let preferred = app.preferredConnectedIdentity(
-            in: app.vicuSession?.connectedAlpacaIdentities(for: env) ?? [],
+            in: app.vicuSession?.connectedBrokerIdentities(for: env) ?? [],
             for: env
         )
         return preferred?.id == identity.id
-    }
-
-    private var hasCredentialInput: Bool {
-        !keyID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-        !secretKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
-    private var canTestConnection: Bool {
-        hasCredentialInput && !app.credentialsStatus.isTesting && !app.isOAuthAuthorizing
-    }
-
-    private var canSaveCredentials: Bool {
-        hasCredentialInput &&
-        isCurrentCredentialInputVerified &&
-        !app.credentialsStatus.isTesting &&
-        !app.isOAuthAuthorizing
     }
 
     private var isAnyAuthBusy: Bool {
@@ -745,7 +677,10 @@ private struct AlpacaCredentialConfigurationView: View {
     }
 
     var body: some View {
-        BasicLayout(L10n.Alpaca.title, titleDisplayMode: .inline, style: .form) {
+        let navigationTitle = app.activeBrokerDisplayName(locale: locale).map { LocalizedStringKey($0) }
+            ?? L10n.Broker.brokerLabel
+
+        BasicLayout(navigationTitle, titleDisplayMode: .inline, style: .form) {
             settingsContent()
         }
         .scrollDismissesKeyboard(.interactively)
@@ -794,6 +729,17 @@ private struct AlpacaCredentialConfigurationView: View {
                 onAllow: {
                     Task {
                         await linkAccount(environment: target)
+                    }
+                }
+            )
+        }
+        .sheet(item: $pendingBrokerLink) { provider in
+            AlpacaAuthorizationDisclosureSheet(
+                provider: provider,
+                onDeny: {},
+                onAllow: {
+                    Task {
+                        await linkAccount(BrokerOAuthTarget(provider: provider, environment: app.environment))
                     }
                 }
             )
@@ -901,15 +847,6 @@ private struct AlpacaCredentialConfigurationView: View {
 
         if app.vicuSession != nil {
             linkedIdentitiesSection
-        }
-
-        if app.hasDirectCredentials {
-            savedCredentialsSection
-        } else if app.activeAccountContext?.isVicuManaged != true {
-            credentialInputSection
-        }
-
-        if app.vicuSession != nil {
             vicuAccountSection
         }
     }
@@ -940,15 +877,15 @@ private struct AlpacaCredentialConfigurationView: View {
 
                 if !app.isCurrentAccountOAuthAuthorized {
                     Button {
-                        let reason: OAuthUpgradeReason = if app.expiredOAuthIdentity != nil {
-                            .reconnectExpired
-                        } else if app.mismatchedOAuthIdentity != nil {
-                            .accountMismatch
-                        } else {
-                            .upgradeFromDirect
-                        }
-                        if app.hasDirectCredentials || app.expiredOAuthIdentity != nil || app.mismatchedOAuthIdentity != nil {
-                            app.presentOAuthUpgradeSheet(reason: reason)
+                        if let expired = app.expiredOAuthIdentity {
+                            let targetProvider = expired.brokerProvider
+                                ?? app.activeAccountContext?.brokerProvider
+                                ?? .alpaca
+                            app.presentOAuthUpgradeSheet(
+                                reason: .reconnectExpired,
+                                provider: targetProvider,
+                                targetEnvironment: expired.tradeEnvironment
+                            )
                         } else {
                             pendingLinkDisclosureEnvironment = app.environment
                         }
@@ -962,11 +899,13 @@ private struct AlpacaCredentialConfigurationView: View {
                                     .foregroundStyle(AppTheme.ColorToken.brandText)
                             }
 
-                            Text(
-                                app.expiredOAuthIdentity != nil
-                                    ? L10n.VicuOAuth.reconnectAction
-                                    : L10n.VicuOAuth.authorizeUpgradeAction
-                            )
+                            Group {
+                                if app.expiredOAuthIdentity != nil {
+                                    Text(L10n.VicuOAuth.reconnectAction)
+                                } else {
+                                    Text(L10n.Broker.connectBrokerage)
+                                }
+                            }
                             .font(AppTypography.rowTitle.weight(.medium))
                             .foregroundStyle(AppTheme.ColorToken.brandText)
                         }
@@ -975,7 +914,7 @@ private struct AlpacaCredentialConfigurationView: View {
                     .disabled(isAnyAuthBusy)
                 }
 
-                if !app.hasDirectCredentials && app.activeAccountContext?.isVicuManaged == true {
+                if app.activeAccountContext?.isVicuManaged == true {
                     Button {
                         testSavedConnection()
                     } label: {
@@ -994,11 +933,7 @@ private struct AlpacaCredentialConfigurationView: View {
                 }
             } else {
                 Button {
-                    if app.hasDirectCredentials {
-                        app.presentOAuthUpgradeSheet(reason: .upgradeFromDirect)
-                    } else {
-                        isAuthorizationDisclosurePresented = true
-                    }
+                    isAuthorizationDisclosurePresented = true
                 } label: {
                     HStack(spacing: 8) {
                         AppSettingsRow(
@@ -1027,15 +962,11 @@ private struct AlpacaCredentialConfigurationView: View {
             }
         } header: {
             Text(L10n.Alpaca.connection)
-        } footer: {
-            if !app.isCurrentAccountOAuthAuthorized {
-                Text(L10n.VicuOAuth.authorizeUpgradeFooter)
-            }
         }
     }
 
     private var linkedIdentitiesSection: some View {
-        let identities = allAlpacaIdentities
+        let identities = allBrokerIdentities
         let canUnlink = (app.vicuSession?.identities.count ?? 0) > 1
 
         return Section {
@@ -1047,12 +978,20 @@ private struct AlpacaCredentialConfigurationView: View {
                     canUnlink: canUnlink,
                     onSelect: {
                         guard identity.oauthConnected, let env = identity.tradeEnvironment else {
-                            if let env = identity.tradeEnvironment {
-                                app.presentOAuthUpgradeSheet(reason: .reconnectExpired, targetEnvironment: env)
-                            }
+                            // An expired grant is renewed by authorizing again with its broker.
+                            app.presentOAuthUpgradeSheet(
+                                reason: .reconnectExpired,
+                                provider: identity.brokerProvider ?? .alpaca,
+                                targetEnvironment: identity.tradeEnvironment
+                            )
                             return
                         }
                         identitySwitchFeedbackTrigger += 1
+                        if env != app.environment {
+                            app.setPreferredIdentity(identity.id, for: env)
+                            activeAlert = .switchEnvironment(env)
+                            return
+                        }
                         Task {
                             await app.selectPreferredOAuthIdentity(identity.id, for: env)
                         }
@@ -1062,6 +1001,21 @@ private struct AlpacaCredentialConfigurationView: View {
                     }
                 )
             }
+
+            Button {
+                pendingBrokerLink = .longbridge
+            } label: {
+                HStack {
+                    Label(L10n.Broker.connectLongbridgeAccount, systemImage: "plus")
+                    Spacer(minLength: 8)
+                    if app.isOAuthAuthorizing {
+                        ProgressView()
+                            .controlSize(.small)
+                    }
+                }
+            }
+            .disabled(isAnyAuthBusy)
+            .accessibilityIdentifier("alpaca.connectLongbridge")
         } header: {
             Text(L10n.VicuOAuth.linkedIdentitiesSection)
         } footer: {
@@ -1133,7 +1087,6 @@ private struct AlpacaCredentialConfigurationView: View {
     // MARK: - Actions
 
     private func connectViaAlpacaOAuth() {
-        focusedField = nil
         Task {
             switch await app.signInWithAlpacaOAuth(environment: app.environment) {
             case .success(let environment):
@@ -1142,42 +1095,6 @@ private struct AlpacaCredentialConfigurationView: View {
                 toastCenter.showErrorMessage(message)
             case .cancelled:
                 break
-            }
-        }
-    }
-
-    private func saveCredentials() {
-        guard canSaveCredentials else {
-            return
-        }
-
-        focusedField = nil
-        Task {
-            let didSave = await app.saveCredentials(keyID: keyID, secretKey: secretKey)
-            if didSave {
-                keyID = ""
-                secretKey = ""
-                isCurrentCredentialInputVerified = false
-                toastCenter.show(connectedToastMessage(environment: app.environment))
-            } else if let message = app.credentialMessage {
-                toastCenter.showErrorMessage(message)
-            }
-        }
-    }
-
-    private func testConnection() {
-        guard canTestConnection else {
-            return
-        }
-
-        focusedField = nil
-        Task {
-            isCurrentCredentialInputVerified = await app.testConnection(
-                keyID: keyID,
-                secretKey: secretKey
-            )
-            if !isCurrentCredentialInputVerified, let message = app.credentialMessage {
-                toastCenter.showErrorMessage(message)
             }
         }
     }
@@ -1191,28 +1108,7 @@ private struct AlpacaCredentialConfigurationView: View {
         }
     }
 
-    private func removeCredentials() {
-        Task {
-            await app.clearCredentials()
-            keyID = ""
-            secretKey = ""
-            isCurrentCredentialInputVerified = false
-            if let message = app.credentialMessage {
-                toastCenter.showErrorMessage(message)
-            }
-        }
-    }
-
-    private func invalidateCurrentCredentialInput() {
-        isCurrentCredentialInputVerified = false
-        app.invalidateCredentialInput()
-    }
-
     private func handleEnvironmentChange(_ newValue: TradeEnvironment) {
-        focusedField = nil
-        keyID = ""
-        secretKey = ""
-        isCurrentCredentialInputVerified = false
         Task {
             await app.updateEnvironment(newValue)
         }
@@ -1223,7 +1119,11 @@ private struct AlpacaCredentialConfigurationView: View {
     }
 
     private func linkAccount(environment targetEnv: TradeEnvironment) async {
-        let result = await app.linkAlpacaOAuthIdentity(environment: targetEnv)
+        await linkAccount(.alpaca(targetEnv))
+    }
+
+    private func linkAccount(_ target: BrokerOAuthTarget) async {
+        let result = await app.linkBrokerOAuthIdentity(target)
         switch result {
         case .success:
             oauthSuccessFeedbackTrigger += 1
@@ -1260,116 +1160,6 @@ private struct AlpacaCredentialConfigurationView: View {
             return
         } catch {
             toastCenter.showError(error, locale: locale)
-        }
-    }
-
-    // MARK: - Settings Credential Sections
-
-    private var savedCredentialsSection: some View {
-        Section {
-            SavedCredentialRow(
-                environmentTitle: app.environment.titleText(locale: locale),
-                maskedKeyID: app.directMaskedCredentialKeyID
-            )
-
-            Button {
-                testSavedConnection()
-            } label: {
-                if app.credentialsStatus.isTesting {
-                    HStack {
-                        ProgressView()
-                            .controlSize(.small)
-                        Text(L10n.Alpaca.testingConnection)
-                    }
-                } else {
-                    Label(L10n.Alpaca.testSavedConnection, systemImage: AppIcon.Alpaca.testConnection)
-                }
-            }
-            .disabled(app.credentialsStatus.isTesting)
-            .accessibilityHint(L10n.Alpaca.testConnectionHint)
-
-            Button(role: .destructive) {
-                isRemoveCredentialsConfirmationPresented = true
-            } label: {
-                Label(L10n.Alpaca.removeCredentials, systemImage: AppIcon.Alpaca.removeCredentials)
-            }
-            .disabled(app.credentialsStatus.isTesting)
-            .accessibilityHint(L10n.Alpaca.removeCredentialsHint)
-            .alert(
-                L10n.Alpaca.removeCredentialsConfirmTitle,
-                isPresented: $isRemoveCredentialsConfirmationPresented
-            ) {
-                Button(L10n.Alpaca.removeCredentials, role: .destructive) {
-                    removeCredentials()
-                }
-                Button(L10n.Common.cancel, role: .cancel) {}
-            } message: {
-                Text(L10n.Alpaca.removeCredentialsConfirmMessage)
-            }
-        } header: {
-            Text(L10n.Alpaca.savedCredentials)
-        } footer: {
-            Text(L10n.Alpaca.savedCredentialsFooter)
-        }
-    }
-
-    private var credentialInputSection: some View {
-        Section {
-            TextField(L10n.Alpaca.apiKeyID, text: $keyID)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .textContentType(.username)
-                .focused($focusedField, equals: .keyID)
-                .submitLabel(.next)
-                .onSubmit {
-                    focusedField = .secretKey
-                }
-                .disabled(app.credentialsStatus.isTesting)
-                .onChange(of: keyID) { _, _ in
-                    invalidateCurrentCredentialInput()
-                }
-
-            SecureField(L10n.Alpaca.apiSecretKey, text: $secretKey)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .textContentType(.password)
-                .focused($focusedField, equals: .secretKey)
-                .submitLabel(.done)
-                .onSubmit {
-                    testConnection()
-                }
-                .disabled(app.credentialsStatus.isTesting)
-                .onChange(of: secretKey) { _, _ in
-                    invalidateCurrentCredentialInput()
-                }
-
-            Button {
-                testConnection()
-            } label: {
-                if app.credentialsStatus.isTesting {
-                    HStack {
-                        ProgressView()
-                            .controlSize(.small)
-                        Text(L10n.Alpaca.testingConnection)
-                    }
-                } else {
-                    Label(L10n.Alpaca.testConnection, systemImage: AppIcon.Alpaca.testConnection)
-                }
-            }
-            .disabled(!canTestConnection)
-            .accessibilityHint(L10n.Alpaca.testConnectionHint)
-
-            Button {
-                saveCredentials()
-            } label: {
-                Label(L10n.Alpaca.saveToKeychain, systemImage: AppIcon.Alpaca.credential)
-            }
-            .disabled(!canSaveCredentials)
-            .accessibilityHint(L10n.Alpaca.saveToKeychainHint)
-        } header: {
-            Text(L10n.Alpaca.apiKey)
-        } footer: {
-            Text(isCurrentCredentialInputVerified ? L10n.Alpaca.apiKeyVerifiedFooter : L10n.Alpaca.apiKeyFooter)
         }
     }
 }
@@ -1439,13 +1229,6 @@ private struct AccountEnvironmentRow: View {
     }
 }
 
-private enum ConnectSheetMethod: String, CaseIterable, Identifiable {
-    case oauth
-    case apiKey
-
-    var id: String { rawValue }
-}
-
 private struct AlpacaConnectEnvironmentSheet: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
@@ -1454,187 +1237,68 @@ private struct AlpacaConnectEnvironmentSheet: View {
     let targetEnvironment: TradeEnvironment
     let onConnected: () -> Void
 
-    @State private var method: ConnectSheetMethod = .oauth
-    @State private var keyID = ""
-    @State private var secretKey = ""
-    @State private var isSecretVisible = false
-    @State private var isSubmitting = false
     @State private var errorMessage: String?
     @State private var isAuthorizationDisclosurePresented = false
     @State private var showDashboardRetryHint = false
-    @FocusState private var focusedField: CredentialField?
-
-    private var canConnectAPIKey: Bool {
-        !keyID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-        !secretKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-        !isSubmitting &&
-        !app.isOAuthAuthorizing
-    }
 
     private var isSheetBusy: Bool {
-        isSubmitting || app.isOAuthAuthorizing
+        app.isOAuthAuthorizing
     }
 
     var body: some View {
         AppActionSheetContainer(
             title: targetEnvironment == .paper ? L10n.Alpaca.connectPaperAction : L10n.Alpaca.connectAction,
             isSubmitting: isSheetBusy,
-            minHeight: 350,
-            maxHeight: 540,
-            fallbackHeight: 400,
+            minHeight: 310,
+            maxHeight: 480,
+            fallbackHeight: 360,
             allowsLargeDetent: true
         ) {
             VStack(spacing: 16) {
-                Picker(L10n.VicuOAuth.connectSheetModePickerLabel, selection: $method) {
-                    Text(L10n.VicuOAuth.connectSheetModeOAuth).tag(ConnectSheetMethod.oauth)
-                    Text(L10n.VicuOAuth.connectSheetModeAPIKey).tag(ConnectSheetMethod.apiKey)
-                }
-                .pickerStyle(.segmented)
-                .disabled(isSheetBusy)
-
-                if method == .oauth {
-                    AppSheetInfoCard(items: [
-                        AppSheetInfoItem(
-                            title: L10n.Alpaca.environment,
-                            value: targetEnvironment.titleText(locale: locale),
-                            tint: targetEnvironment == .live ? AppTheme.ColorToken.brandText : .secondary,
-                            showsStatusDot: true
-                        ),
-                        AppSheetInfoItem(
-                            title: L10n.VicuOAuth.connectSheetAuthMethodLabel,
-                            value: "Alpaca OAuth 2.0"
-                        ),
-                        AppSheetInfoItem(
-                            title: L10n.VicuOAuth.connectSheetSecurityLabel,
-                            value: L10n.VicuOAuth.connectSheetSecurityValue(locale: locale)
-                        )
-                    ])
-                } else {
-                    VStack(alignment: .leading, spacing: 12) {
-                        HStack(spacing: 12) {
-                            Image(systemName: AppIcon.Settings.apiKey)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                                .frame(width: 24)
-
-                            TextField(L10n.Alpaca.apiKeyID, text: $keyID)
-                                .font(AppTypography.rowTitle)
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
-                                .textContentType(.username)
-                                .focused($focusedField, equals: .keyID)
-                                .submitLabel(.next)
-                                .onSubmit { focusedField = .secretKey }
-                                .disabled(isSheetBusy)
-                        }
-
-                        AppSheetDivider()
-
-                        HStack(spacing: 12) {
-                            Image(systemName: AppIcon.Alpaca.credential)
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                                .frame(width: 24)
-
-                            Group {
-                                if isSecretVisible {
-                                    TextField(L10n.Alpaca.apiSecretKey, text: $secretKey)
-                                } else {
-                                    SecureField(L10n.Alpaca.apiSecretKey, text: $secretKey)
-                                }
-                            }
-                            .font(AppTypography.rowTitle)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .textContentType(.password)
-                            .focused($focusedField, equals: .secretKey)
-                            .submitLabel(.go)
-                            .onSubmit {
-                                Task { await submitAPIKey() }
-                            }
-                            .disabled(isSheetBusy)
-
-                            Button {
-                                isSecretVisible.toggle()
-                            } label: {
-                                Image(systemName: isSecretVisible ? "eye.slash" : "eye")
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(L10n.Alpaca.toggleSecretVisibility)
-                        }
-                    }
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 14)
-                    .background(
-                        AppTheme.ColorToken.groupedSurface,
-                        in: RoundedRectangle(cornerRadius: 20, style: .continuous)
+                AppSheetInfoCard(items: [
+                    AppSheetInfoItem(
+                        title: L10n.Alpaca.environment,
+                        value: targetEnvironment.titleText(locale: locale),
+                        tint: targetEnvironment == .live ? AppTheme.ColorToken.brandText : .secondary,
+                        showsStatusDot: true
+                    ),
+                    AppSheetInfoItem(
+                        title: L10n.VicuOAuth.connectSheetAuthMethodLabel,
+                        value: "Alpaca OAuth 2.0"
+                    ),
+                    AppSheetInfoItem(
+                        title: L10n.VicuOAuth.connectSheetSecurityLabel,
+                        value: L10n.VicuOAuth.connectSheetSecurityValue(locale: locale)
                     )
-                    .overlay {
-                        if focusedField != nil {
-                            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                                .strokeBorder(AppTheme.ColorToken.brand, lineWidth: 1.5)
-                        }
-                    }
-                }
+                ])
 
                 if let errorMessage {
                     AppSheetWarningBanner(message: errorMessage, tint: AppTheme.ColorToken.negative)
                 }
 
-                if method == .oauth {
-                    if showDashboardRetryHint && errorMessage == nil {
-                        Text(L10n.VicuOAuth.dashboardRetryHint)
-                            .font(AppTypography.caption)
-                            .foregroundStyle(.secondary)
-                            .lineSpacing(AppTypography.secondaryLineSpacing)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 2)
-                    }
-
-                    AppSheetActionButton(
-                        title: L10n.VicuOAuth.connectSheetContinueOAuthAction,
-                        submittingTitle: L10n.string("vicu_oauth.onboarding.authorizing", locale: locale),
-                        tint: AppTheme.ColorToken.actionPrimary,
-                        isEnabled: !isSheetBusy,
-                        isSubmitting: app.isOAuthAuthorizing
-                    ) {
-                        focusedField = nil
-                        isAuthorizationDisclosurePresented = true
-                    }
-                    .padding(.top, 2)
-                } else {
-                    AppSheetActionButton(
-                        title: L10n.VicuOAuth.connectSheetVerifyConnectAction,
-                        submittingTitle: L10n.string("alpaca.testing_connection", locale: locale),
-                        tint: AppTheme.ColorToken.actionPrimary,
-                        isEnabled: canConnectAPIKey,
-                        isSubmitting: isSubmitting
-                    ) {
-                        await submitAPIKey()
-                    }
-                    .padding(.top, 2)
-
-                    Text(L10n.Alpaca.onboardingKeychainNote)
+                if showDashboardRetryHint && errorMessage == nil {
+                    Text(L10n.VicuOAuth.dashboardRetryHint)
                         .font(AppTypography.caption)
-                        .foregroundStyle(.tertiary)
-                        .multilineTextAlignment(.center)
+                        .foregroundStyle(.secondary)
+                        .lineSpacing(AppTypography.secondaryLineSpacing)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 2)
                 }
+
+                AppSheetActionButton(
+                    title: L10n.VicuOAuth.connectSheetContinueOAuthAction,
+                    submittingTitle: L10n.string("vicu_oauth.onboarding.authorizing", locale: locale),
+                    tint: AppTheme.ColorToken.actionPrimary,
+                    isEnabled: !isSheetBusy,
+                    isSubmitting: app.isOAuthAuthorizing
+                ) {
+                    isAuthorizationDisclosurePresented = true
+                }
+                .padding(.top, 2)
             }
-            .animation(.easeInOut(duration: 0.16), value: method)
             .animation(.easeOut(duration: 0.15), value: showDashboardRetryHint)
         }
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button(L10n.Trade.optionDone(locale: locale)) {
-                    focusedField = nil
-                }
-            }
-        }
-        .sensoryFeedback(.selection, trigger: method)
         .sheet(isPresented: $isAuthorizationDisclosurePresented) {
             AlpacaAuthorizationDisclosureSheet(
                 onDeny: {},
@@ -1645,20 +1309,10 @@ private struct AlpacaConnectEnvironmentSheet: View {
                 }
             )
         }
-        .onChange(of: method) { _, nextMethod in
-            errorMessage = nil
-            showDashboardRetryHint = false
-            if nextMethod == .apiKey {
-                focusedField = .keyID
-            } else {
-                focusedField = nil
-            }
-        }
     }
 
     private func submitOAuth() async {
         guard !isSheetBusy else { return }
-        focusedField = nil
         errorMessage = nil
         showDashboardRetryHint = false
         let result = await app.signInWithAlpacaOAuth(environment: targetEnvironment)
@@ -1673,70 +1327,6 @@ private struct AlpacaConnectEnvironmentSheet: View {
                 showDashboardRetryHint = true
             }
         }
-    }
-
-    private func submitAPIKey() async {
-        guard canConnectAPIKey else { return }
-        focusedField = nil
-        errorMessage = nil
-        isSubmitting = true
-        let result = await app.connectAndSwitchEnvironment(
-            targetEnvironment,
-            keyID: keyID,
-            secretKey: secretKey
-        )
-        isSubmitting = false
-
-        switch result {
-        case .success:
-            onConnected()
-            dismiss()
-        case .failure(let message):
-            errorMessage = message
-        case .cancelled:
-            break
-        }
-    }
-}
-
-private enum CredentialField: Hashable {
-    case keyID
-    case secretKey
-}
-
-private struct SavedCredentialRow: View {
-    let environmentTitle: String
-    let maskedKeyID: String?
-
-    var body: some View {
-        Label {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(L10n.Alpaca.savedInKeychain)
-                    .font(AppTypography.rowTitle)
-                    .foregroundStyle(.primary)
-
-                HStack(spacing: 6) {
-                    Text(environmentTitle)
-                    if let maskedKeyID {
-                        Text(maskedKeyID)
-                            .monospaced()
-                    }
-                }
-                .font(AppTypography.detail)
-                .foregroundStyle(.secondary)
-
-                Text(L10n.Alpaca.secretSavedDescription)
-                    .font(AppTypography.detail)
-                    .foregroundStyle(.secondary)
-            }
-        } icon: {
-            Image(systemName: AppIcon.Alpaca.credential)
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(AppTheme.ColorToken.icon)
-                .frame(width: 30)
-        }
-        .padding(.vertical, 3)
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -1894,7 +1484,7 @@ private struct VicuLinkedIdentityRow: View {
                 )
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(identity.shortAccountSuffix)
+                    Text(identity.localizedDisplayLabel(locale: locale))
                         .font(AppTypography.rowTitle.monospacedDigit())
                         .foregroundStyle(.primary)
                         .lineLimit(1)

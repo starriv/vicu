@@ -840,13 +840,43 @@ enum L10n {
         }
     }
 
+    enum Broker {
+        /// The broker's name as users of the current language know it.
+        static func name(_ provider: BrokerProvider, locale: Locale = .current) -> String {
+            switch provider {
+            case .alpaca:
+                L10n.string("broker.name.alpaca", locale: locale)
+            case .longbridge:
+                L10n.string("broker.name.longbridge", locale: locale)
+            }
+        }
+        static var connectLongbridgeAccount: LocalizedStringKey { "broker.longbridge.connect_account" }
+        static var connectBrokerage: LocalizedStringKey { "broker.connect_brokerage" }
+        static var brokerLabel: LocalizedStringKey { "broker.label" }
+        static func disclosureGrant(_ provider: BrokerProvider, locale: Locale = .current) -> String {
+            switch provider {
+            case .alpaca:
+                L10n.string("vicu_oauth.disclosure.grant", locale: locale)
+            case .longbridge:
+                L10n.string("broker.longbridge.disclosure_grant", locale: locale)
+            }
+        }
+        static func disclosureDisclaimer(_ provider: BrokerProvider, locale: Locale = .current) -> String {
+            switch provider {
+            case .alpaca:
+                L10n.string("vicu_oauth.disclosure.disclaimer", locale: locale)
+            case .longbridge:
+                L10n.string("broker.longbridge.disclosure_disclaimer", locale: locale)
+            }
+        }
+    }
+
     enum Alpaca {
         static var title: LocalizedStringKey { "alpaca.title" }
         static var bootstrapLoading: LocalizedStringKey { "alpaca.bootstrap_loading" }
         static var onboardingTitle: LocalizedStringKey { "alpaca.onboarding_title" }
-        static var onboardingSubtitle: LocalizedStringKey { "alpaca.onboarding_subtitle" }
+        static var onboardingHeadline: LocalizedStringKey { "alpaca.onboarding_headline" }
         static var loginWithAlpaca: LocalizedStringKey { "alpaca.login_with_alpaca" }
-        static var directConnect: LocalizedStringKey { "alpaca.direct_connect" }
         static var oauthContinue: LocalizedStringKey { "alpaca.oauth_continue" }
         static var connectSubmit: LocalizedStringKey { "alpaca.connect_submit" }
         static var accountType: LocalizedStringKey { "alpaca.account_type" }

@@ -104,7 +104,7 @@ actor VicuSessionCoordinator {
         var changed = false
         for index in current.identities.indices {
             let item = current.identities[index]
-            guard item.isAlpaca, item.tradeEnvironment == environment else { continue }
+            guard item.brokerProvider != nil, item.tradeEnvironment == environment else { continue }
             if let identityID, !identityID.isEmpty, item.id != identityID {
                 continue
             }

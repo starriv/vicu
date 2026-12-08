@@ -84,8 +84,10 @@ struct PositionDetailView: View {
                 PositionDetailSection(section: section)
             }
 
-            PositionCloseActionButton {
-                presentCloseConfirmation(for: position)
+            if position.isUSMarketTradable {
+                PositionCloseActionButton {
+                    presentCloseConfirmation(for: position)
+                }
             }
         } else {
             ContentUnavailableView(

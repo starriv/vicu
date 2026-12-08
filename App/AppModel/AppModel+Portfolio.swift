@@ -52,7 +52,11 @@ extension AppModel {
                 }
             }
 
+            let supportsHistory = services.broker.capabilities(for: activeContext).supportsPortfolioHistory
             group.addTask {
+                guard supportsHistory else {
+                    return .history(range: historyRange, [])
+                }
                 do {
                     return .history(
                         range: historyRange,
@@ -62,6 +66,8 @@ extension AppModel {
                             context: activeContext
                         )
                     )
+                } catch let serverError as VicuServerError where serverError.isUnimplemented {
+                    return .history(range: historyRange, [])
                 } catch {
                     return .failure(.init(
                         segment: .history,
@@ -80,9 +86,6 @@ extension AppModel {
                 switch result {
                 case .account(let account):
                     portfolio.applyAccount(account)
-                    if activeContext.directCredentials != nil {
-                        recordVerifiedDirectAccountID(account.id, for: activeContext.environment)
-                    }
                     credentialsStatus = .connected(activeContext.environment)
                     if let directCreds = activeContext.directCredentials {
                         startAccountEventListeners(credentials: directCreds)
@@ -156,9 +159,6 @@ extension AppModel {
             }
 
             portfolio.applyAccount(account)
-            if activeContext.directCredentials != nil {
-                recordVerifiedDirectAccountID(account.id, for: activeContext.environment)
-            }
             portfolio.applyPositions(positions)
             credentialsStatus = .connected(activeContext.environment)
             lastError = nil
@@ -219,6 +219,14 @@ extension AppModel {
             return
         }
 
+        if !services.broker.capabilities(for: activeContext).supportsPortfolioHistory {
+            portfolio.applyHistory([], for: requestedRange)
+            if portfolio.historyRange == requestedRange {
+                portfolio.isLoadingHistory = false
+            }
+            return
+        }
+
         portfolioHistoryTask?.cancel()
 
         let hasCachedSeriesForRange = portfolio.historyByRange[requestedRange] != nil
@@ -250,6 +258,16 @@ extension AppModel {
                 self.lastError = nil
             } catch where error.isRequestCancellation {
                 return
+            } catch let serverError as VicuServerError where serverError.isUnimplemented {
+                guard !Task.isCancelled,
+                      self.isCurrentAccountContext(activeContext) else {
+                    return
+                }
+                self.portfolio.applyHistory([], for: requestedRange)
+                if self.portfolio.historyRange == requestedRange {
+                    self.portfolio.isLoadingHistory = false
+                }
+                self.lastError = nil
             } catch {
                 guard !Task.isCancelled,
                       self.isCurrentAccountContext(activeContext) else {
@@ -295,9 +313,6 @@ extension AppModel {
 
         let account = try await services.home.fetchAccount(context: activeContext)
         portfolio.applyAccount(account)
-        if activeContext.directCredentials != nil {
-            recordVerifiedDirectAccountID(account.id, for: activeContext.environment)
-        }
         return account
     }
 

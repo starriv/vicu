@@ -365,7 +365,7 @@ final class AssetDetailStore {
     }
 
     var canShowTradeActions: Bool {
-        asset != nil && isTradable
+        !symbol.isNonUSMarketSymbol && asset != nil && isTradable
     }
 
     var hasShareableChartData: Bool {

@@ -25,6 +25,19 @@ struct AlpacaPosition: Codable, Hashable, Identifiable, Sendable {
         PositionAssetCategory(position: self)
     }
 
+    /// Only US equities and US options can be closed or traded through Vicu; non-US
+    /// holdings (`.HK`, `.SG`, `.SH`, `.SZ`) are displayed read-only.
+    var isUSMarketTradable: Bool {
+        guard !symbol.isNonUSMarketSymbol else {
+            return false
+        }
+        if let rawExchange = exchange?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased(),
+           ["HK", "SG", "SH", "SZ"].contains(rawExchange) {
+            return false
+        }
+        return true
+    }
+
     enum CodingKeys: String, CodingKey {
         case assetID = "asset_id"
         case symbol
@@ -151,4 +164,13 @@ enum PositionAssetCategory: String, CaseIterable, Identifiable, Sendable {
         "VGT", "VNQ", "VOO", "VTI", "VTV", "VUG", "VXUS", "XBI", "XLE", "XLF",
         "XLK", "XLU", "XLY"
     ]
+}
+
+extension String {
+    /// Reports whether a ticker carries a non-US market region suffix (`.HK`, `.SG`, `.SH`, `.SZ`).
+    /// Share-class US symbols like `"BRK.B"` return `false`.
+    var isNonUSMarketSymbol: Bool {
+        let normalized = trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        return [".HK", ".SG", ".SH", ".SZ"].contains { normalized.hasSuffix($0) }
+    }
 }
