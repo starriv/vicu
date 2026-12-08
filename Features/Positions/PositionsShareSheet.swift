@@ -191,146 +191,29 @@ struct PositionsShareHeaderButton: View {
 }
 
 struct PositionsShareSheet: View {
-    @Environment(AppToastCenter.self) private var toastCenter
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     let payload: PositionsSharePayload
-    @State private var renderedImage: AssetRenderedShareImage?
-    @State private var isSavingImage = false
-    @State private var didSaveImage = false
-    @State private var saveAlert: AssetShareSaveAlert?
 
     var body: some View {
-        NavigationStack {
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
-                    preview
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
-                .padding(.top, 12)
-                .padding(.bottom, 16)
+        SharePosterSheet(
+            title: L10n.PositionsShare.title,
+            previewAccessibility: L10n.PositionsShare.previewAccessibility,
+            sharePreviewTitle: L10n.PositionsShare.sharePreviewTitle(count: payload.positions.count, locale: locale),
+            aspectRatio: 3.0 / 4.0,
+            renderTriggerID: "\(payload.id)-\(locale.identifier)-\(colorScheme)",
+            render: {
+                Self.makeRenderedImage(payload: payload, locale: locale, colorScheme: colorScheme)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .background(Color.clear)
-            .scrollContentBackground(.hidden)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                shareActions
-                    .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
-                    .padding(.top, 8)
-                    .padding(.bottom, 4)
-            }
-            .task(id: "\(payload.id)-\(locale.identifier)-\(colorScheme)") {
-                await Task.yield()
-                guard !Task.isCancelled else {
-                    return
-                }
-
-                renderShareImage()
-            }
-            .alert(item: $saveAlert) { alert in
-                if alert.showsSettingsButton {
-                    Alert(
-                        title: Text(alert.title),
-                        message: Text(alert.message),
-                        primaryButton: .default(Text(L10n.AssetPositionShare.openSettings(locale: locale))) {
-                            openAppSettings()
-                        },
-                        secondaryButton: .cancel()
-                    )
-                } else {
-                    Alert(
-                        title: Text(alert.title),
-                        message: Text(alert.message),
-                        dismissButton: .default(Text(L10n.AssetPositionShare.ok(locale: locale)))
-                    )
-                }
-            }
-            .navigationTitle(L10n.PositionsShare.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    AppSheetCloseButton()
-                }
-            }
-            .toolbarBackground(.hidden, for: .navigationBar)
-            .presentationBackground(.thinMaterial)
-        }
-    }
-
-    @ViewBuilder
-    private var preview: some View {
-        if let renderedImage {
-            Image(uiImage: renderedImage.image)
-                .resizable()
-                .scaledToFit()
-                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 28, style: .continuous)
-                        .strokeBorder(Color(.separator).opacity(0.16))
-                }
-                .frame(maxWidth: 370)
-                .accessibilityLabel(L10n.PositionsShare.previewAccessibility)
-        } else {
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .fill(Color(.secondarySystemGroupedBackground))
-                .aspectRatio(3.0 / 4.0, contentMode: .fit)
-                .overlay {
-                    ProgressView()
-                }
-                .frame(maxWidth: 370)
-        }
-    }
-
-    @ViewBuilder
-    private var shareActions: some View {
-        Group {
-            if let renderedImage {
-                HStack(spacing: 12) {
-                    Button {
-                        saveImage(renderedImage)
-                    } label: {
-                        AssetShareButtonLabel(
-                            title: saveButtonTitle,
-                            systemImage: didSaveImage ? "checkmark" : "square.and.arrow.down",
-                            isEnabled: !isSavingImage,
-                            prominence: .secondary
-                        )
-                    }
-                    .buttonStyle(AppSheetPressButtonStyle())
-                    .disabled(isSavingImage)
-
-                    ShareLink(
-                        item: AssetShareImage(pngData: renderedImage.pngData),
-                        preview: SharePreview(
-                            L10n.PositionsShare.sharePreviewTitle(count: payload.positions.count, locale: locale),
-                            image: Image(uiImage: renderedImage.image)
-                        )
-                    ) {
-                        AssetShareButtonLabel(
-                            title: L10n.AssetPositionShare.share(locale: locale),
-                            systemImage: "square.and.arrow.up",
-                            isEnabled: true,
-                            prominence: .primary
-                        )
-                    }
-                    .buttonStyle(AppSheetPressButtonStyle())
-                }
-            } else {
-                AssetShareButtonLabel(
-                    title: L10n.AssetPositionShare.preparingImage(locale: locale),
-                    systemImage: "photo",
-                    isEnabled: false
-                )
-            }
-        }
-        .frame(maxWidth: 370)
+        )
     }
 
     @MainActor
-    private func renderShareImage() {
-        renderedImage = nil
+    static func makeRenderedImage(
+        payload: PositionsSharePayload,
+        locale: Locale,
+        colorScheme: ColorScheme
+    ) -> AssetRenderedShareImage? {
         let content = PositionsShareCard(payload: payload, locale: locale)
             .frame(width: 600, height: 800)
             .environment(\.colorScheme, colorScheme)
@@ -339,57 +222,7 @@ struct PositionsShareSheet: View {
         let renderer = ImageRenderer(content: content)
         renderer.proposedSize = ProposedViewSize(width: 600, height: 800)
         renderer.scale = 2.0
-        renderedImage = renderer.uiImage.flatMap(AssetRenderedShareImage.init(image:))
-    }
-
-    private func saveImage(_ renderedImage: AssetRenderedShareImage) {
-        Task {
-            await saveImageToPhotoLibrary(renderedImage)
-        }
-    }
-
-    @MainActor
-    private func saveImageToPhotoLibrary(_ renderedImage: AssetRenderedShareImage) async {
-        guard !isSavingImage else {
-            return
-        }
-
-        isSavingImage = true
-        didSaveImage = false
-        defer { isSavingImage = false }
-
-        let authorizationStatus = await AssetSharePhotoLibraryWriter.requestAddAuthorization()
-        guard authorizationStatus == .authorized || authorizationStatus == .limited else {
-            saveAlert = .photoAuthorization(status: authorizationStatus, locale: locale)
-            return
-        }
-
-        do {
-            try await AssetSharePhotoLibraryWriter.writePNGData(renderedImage.pngData)
-            didSaveImage = true
-        } catch {
-            toastCenter.showErrorMessage(L10n.AssetPositionShare.saveFailed(locale: locale))
-        }
-    }
-
-    private var saveButtonTitle: String {
-        if isSavingImage {
-            return L10n.AssetPositionShare.saving(locale: locale)
-        }
-
-        if didSaveImage {
-            return L10n.AssetPositionShare.saved(locale: locale)
-        }
-
-        return L10n.AssetPositionShare.save(locale: locale)
-    }
-
-    private func openAppSettings() {
-        guard let settingsURL = URL(string: UIApplication.openSettingsURLString) else {
-            return
-        }
-
-        UIApplication.shared.open(settingsURL)
+        return renderer.uiImage.flatMap(AssetRenderedShareImage.init(image:))
     }
 }
 

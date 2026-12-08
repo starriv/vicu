@@ -370,3 +370,318 @@ struct ShareCardFooter: View {
         }
     }
 }
+
+struct ShareCardMetricColumn: View {
+    let title: String
+    let value: String
+    var valueTint: Color? = nil
+    let style: ShareCardStyle
+    var verticalPadding: CGFloat = 13
+    var horizontalPadding: CGFloat = 14
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title)
+                .font(.system(size: 11, weight: .bold, design: .rounded))
+                .foregroundStyle(style.metricTitleText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
+
+            Text(value)
+                .font(.system(size: 17, weight: .black, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(valueTint ?? style.primaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.56)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, verticalPadding)
+        .padding(.horizontal, horizontalPadding)
+    }
+}
+
+struct SharePosterSheet<Header: View>: View {
+    @Environment(AppToastCenter.self) private var toastCenter
+    @Environment(\.locale) private var locale
+
+    let title: LocalizedStringKey
+    let previewAccessibility: LocalizedStringKey
+    let sharePreviewTitle: String
+    let aspectRatio: CGFloat
+    let contentMaxWidth: CGFloat
+    let topPadding: CGFloat
+    let renderTriggerID: String
+    let render: @MainActor () -> AssetRenderedShareImage?
+    @ViewBuilder let header: (_ isSavingImage: Bool) -> Header
+
+    @State private var renderedImage: AssetRenderedShareImage?
+    @State private var hasRenderFailed = false
+    @State private var renderAttempt = 0
+    @State private var isSavingImage = false
+    @State private var didSaveImage = false
+    @State private var saveAlert: AssetShareSaveAlert?
+
+    init(
+        title: LocalizedStringKey,
+        previewAccessibility: LocalizedStringKey,
+        sharePreviewTitle: String,
+        aspectRatio: CGFloat,
+        contentMaxWidth: CGFloat = 370,
+        topPadding: CGFloat = 12,
+        renderTriggerID: String,
+        render: @escaping @MainActor () -> AssetRenderedShareImage?,
+        @ViewBuilder header: @escaping (_ isSavingImage: Bool) -> Header
+    ) {
+        self.title = title
+        self.previewAccessibility = previewAccessibility
+        self.sharePreviewTitle = sharePreviewTitle
+        self.aspectRatio = aspectRatio
+        self.contentMaxWidth = contentMaxWidth
+        self.topPadding = topPadding
+        self.renderTriggerID = renderTriggerID
+        self.render = render
+        self.header = header
+    }
+
+    init(
+        title: LocalizedStringKey,
+        previewAccessibility: LocalizedStringKey,
+        sharePreviewTitle: String,
+        aspectRatio: CGFloat,
+        contentMaxWidth: CGFloat = 370,
+        topPadding: CGFloat = 12,
+        renderTriggerID: String,
+        render: @escaping @MainActor () -> AssetRenderedShareImage?
+    ) where Header == EmptyView {
+        self.init(
+            title: title,
+            previewAccessibility: previewAccessibility,
+            sharePreviewTitle: sharePreviewTitle,
+            aspectRatio: aspectRatio,
+            contentMaxWidth: contentMaxWidth,
+            topPadding: topPadding,
+            renderTriggerID: renderTriggerID,
+            render: render,
+            header: { _ in EmptyView() }
+        )
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 16) {
+                    header(isSavingImage)
+                    preview
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
+                .padding(.top, topPadding)
+                .padding(.bottom, 16)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .background(Color.clear)
+            .scrollContentBackground(.hidden)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                shareActions
+                    .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
+                    .padding(.top, 8)
+                    .padding(.bottom, 4)
+            }
+            .task(id: "\(renderTriggerID)-\(renderAttempt)") {
+                await Task.yield()
+                guard !Task.isCancelled else {
+                    return
+                }
+
+                renderShareImage()
+            }
+            .alert(item: $saveAlert) { alert in
+                if alert.showsSettingsButton {
+                    Alert(
+                        title: Text(alert.title),
+                        message: Text(alert.message),
+                        primaryButton: .default(Text(L10n.AssetPositionShare.openSettings(locale: locale))) {
+                            openAppSettings()
+                        },
+                        secondaryButton: .cancel()
+                    )
+                } else {
+                    Alert(
+                        title: Text(alert.title),
+                        message: Text(alert.message),
+                        dismissButton: .default(Text(L10n.AssetPositionShare.ok(locale: locale)))
+                    )
+                }
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    AppSheetCloseButton()
+                }
+            }
+            .toolbarBackground(.hidden, for: .navigationBar)
+            .presentationBackground(.thinMaterial)
+            .sensoryFeedback(.success, trigger: didSaveImage) { _, saved in saved }
+        }
+    }
+
+    @ViewBuilder
+    private var preview: some View {
+        if let renderedImage {
+            Image(uiImage: renderedImage.image)
+                .resizable()
+                .scaledToFit()
+                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 28, style: .continuous)
+                        .strokeBorder(Color(.separator).opacity(0.16))
+                }
+                .frame(maxWidth: contentMaxWidth)
+                .accessibilityLabel(previewAccessibility)
+        } else if hasRenderFailed {
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .fill(Color(.secondarySystemGroupedBackground))
+                .aspectRatio(aspectRatio, contentMode: .fit)
+                .overlay {
+                    ContentUnavailableView {
+                        Label(L10n.AssetPositionShare.renderFailed, systemImage: "photo.badge.exclamationmark")
+                    } actions: {
+                        Button(L10n.Common.retry) {
+                            renderAttempt += 1
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
+                .frame(maxWidth: contentMaxWidth)
+        } else {
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .fill(Color(.secondarySystemGroupedBackground))
+                .aspectRatio(aspectRatio, contentMode: .fit)
+                .overlay {
+                    ProgressView()
+                }
+                .frame(maxWidth: contentMaxWidth)
+        }
+    }
+
+    @ViewBuilder
+    private var shareActions: some View {
+        Group {
+            if let renderedImage {
+                HStack(spacing: 12) {
+                    Button {
+                        saveImage(renderedImage)
+                    } label: {
+                        AssetShareButtonLabel(
+                            title: saveButtonTitle,
+                            systemImage: didSaveImage ? "checkmark" : "square.and.arrow.down",
+                            isEnabled: !isSavingImage,
+                            prominence: .secondary
+                        )
+                    }
+                    .buttonStyle(AppSheetPressButtonStyle())
+                    .disabled(isSavingImage)
+
+                    ShareLink(
+                        item: AssetShareImage(pngData: renderedImage.pngData),
+                        preview: SharePreview(
+                            sharePreviewTitle,
+                            image: Image(uiImage: renderedImage.image)
+                        )
+                    ) {
+                        AssetShareButtonLabel(
+                            title: L10n.AssetPositionShare.share(locale: locale),
+                            systemImage: "square.and.arrow.up",
+                            isEnabled: true,
+                            prominence: .primary
+                        )
+                    }
+                    .buttonStyle(AppSheetPressButtonStyle())
+                }
+            } else if hasRenderFailed {
+                Button {
+                    renderAttempt += 1
+                } label: {
+                    AssetShareButtonLabel(
+                        title: L10n.string("common.retry", locale: locale),
+                        systemImage: "arrow.clockwise",
+                        isEnabled: true,
+                        prominence: .primary
+                    )
+                }
+                .buttonStyle(AppSheetPressButtonStyle())
+            } else {
+                AssetShareButtonLabel(
+                    title: L10n.AssetPositionShare.preparingImage(locale: locale),
+                    systemImage: "photo",
+                    isEnabled: false
+                )
+            }
+        }
+        .frame(maxWidth: contentMaxWidth)
+    }
+
+    @MainActor
+    private func renderShareImage() {
+        didSaveImage = false
+        hasRenderFailed = false
+        renderedImage = nil
+        if let image = render() {
+            renderedImage = image
+        } else {
+            hasRenderFailed = true
+        }
+    }
+
+    private func saveImage(_ renderedImage: AssetRenderedShareImage) {
+        Task {
+            await saveImageToPhotoLibrary(renderedImage)
+        }
+    }
+
+    @MainActor
+    private func saveImageToPhotoLibrary(_ renderedImage: AssetRenderedShareImage) async {
+        guard !isSavingImage else {
+            return
+        }
+
+        let savingTrigger = renderTriggerID
+        isSavingImage = true
+        didSaveImage = false
+        defer { isSavingImage = false }
+
+        let authorizationStatus = await AssetSharePhotoLibraryWriter.requestAddAuthorization()
+        guard authorizationStatus == .authorized || authorizationStatus == .limited else {
+            saveAlert = .photoAuthorization(status: authorizationStatus, locale: locale)
+            return
+        }
+
+        do {
+            try await AssetSharePhotoLibraryWriter.writePNGData(renderedImage.pngData)
+            didSaveImage = renderTriggerID == savingTrigger
+        } catch {
+            toastCenter.showErrorMessage(L10n.AssetPositionShare.saveFailed(locale: locale))
+        }
+    }
+
+    private var saveButtonTitle: String {
+        if isSavingImage {
+            return L10n.AssetPositionShare.saving(locale: locale)
+        }
+
+        if didSaveImage {
+            return L10n.AssetPositionShare.saved(locale: locale)
+        }
+
+        return L10n.AssetPositionShare.save(locale: locale)
+    }
+
+    private func openAppSettings() {
+        guard let settingsURL = URL(string: UIApplication.openSettingsURLString) else {
+            return
+        }
+
+        UIApplication.shared.open(settingsURL)
+    }
+}

@@ -11,6 +11,7 @@ struct ThemeDetailView: View {
     @State private var errorMessage: String?
     @State private var memberSort: ThemeMemberSort = .editorial
     @State private var isCopilotPresented = false
+    @State private var sharePayload: ThemeSharePayload?
     @State private var isBriefDetailPresented = false
     @State private var selectedSymbolDestination: String?
     /// True while the server's news-grounded brief has not arrived yet.
@@ -100,6 +101,16 @@ struct ThemeDetailView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
+                    sharePayload = makeSharePayload()
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                }
+                .disabled(detail == nil || activeQuote == nil)
+                .accessibilityLabel(L10n.Common.share)
+            }
+
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
                     isCopilotPresented = true
                 } label: {
                     Image(systemName: AppIcon.Intelligence.copilot)
@@ -112,6 +123,11 @@ struct ThemeDetailView: View {
         }
         .navigationDestination(isPresented: $isBriefDetailPresented) {
             ThemeBriefDetailView(slug: initialTheme.slug, themeName: activeTheme.localizedName(locale: locale))
+        }
+        .sheet(item: $sharePayload) { payload in
+            ThemeShareSheet(payload: payload)
+                .presentationDetents([.height(720)])
+                .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $isCopilotPresented) {
             let exposures = app.services.marketIntelligence.computePortfolioExposures(
@@ -540,6 +556,18 @@ struct ThemeDetailView: View {
         )
         .redacted(reason: .placeholder)
         .allowsHitTesting(false)
+    }
+
+    /// A fixed snapshot for the share card, taken when the user asks to share.
+    private func makeSharePayload() -> ThemeSharePayload? {
+        guard let detail, let activeQuote else { return nil }
+        return ThemeSharePayload(
+            theme: activeTheme,
+            quote: activeQuote,
+            members: detail.members,
+            cloudBrief: app.cloudThemeBriefsBySlug[detail.theme.slug],
+            locale: locale
+        )
     }
 
     private var sessionMetaLine: String {

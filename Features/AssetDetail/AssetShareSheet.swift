@@ -122,166 +122,49 @@ struct AssetShareChartModel {
 
 struct AssetShareSheet: View {
     @Environment(AppModel.self) private var app
-    @Environment(AppToastCenter.self) private var toastCenter
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     let payload: AssetSharePayload
     var store: AssetDetailStore? = nil
-    @State private var renderedImage: AssetRenderedShareImage?
-    @State private var isSavingImage = false
-    @State private var didSaveImage = false
-    @State private var saveAlert: AssetShareSaveAlert?
 
     /// Rebuilt snapshot used only after the trade-marker preference changes while the sheet is open.
     /// The poster must stay a fixed snapshot: live quote ticks must never re-render it.
     @State private var markerPreferenceSnapshot: AssetSharePayload?
-
-    private var activePayload: AssetSharePayload {
-        markerPreferenceSnapshot ?? payload
-    }
 
     private var renderTriggerID: String {
         "\(payload.id)-\(app.showsChartTradeMarkers)-\(locale.identifier)-\(colorScheme)"
     }
 
     @MainActor
-    private func refreshSnapshotForMarkerPreferenceIfNeeded() {
-        guard let store, activePayload.showsTradeMarkers != app.showsChartTradeMarkers else {
-            return
+    private func resolvedPayloadForRender() -> AssetSharePayload {
+        let current = markerPreferenceSnapshot ?? payload
+        guard let store, current.showsTradeMarkers != app.showsChartTradeMarkers else {
+            return current
         }
-        markerPreferenceSnapshot = AssetSharePayload(
+
+        let refreshed = AssetSharePayload(
             store: store,
             showsTradeMarkers: app.showsChartTradeMarkers
         )
+        markerPreferenceSnapshot = refreshed
+        return refreshed
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
-                    preview
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
-                .padding(.top, 12)
-                .padding(.bottom, 16)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .background(Color.clear)
-            .scrollContentBackground(.hidden)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                shareActions
-                    .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
-                    .padding(.top, 8)
-                    .padding(.bottom, 4)
-            }
-            .task(id: renderTriggerID) {
-                await Task.yield()
-                guard !Task.isCancelled else {
-                    return
-                }
-
-                refreshSnapshotForMarkerPreferenceIfNeeded()
-                renderShareImage()
-            }
-            .alert(item: $saveAlert) { alert in
-                if alert.showsSettingsButton {
-                    Alert(
-                        title: Text(alert.title),
-                        message: Text(alert.message),
-                        primaryButton: .default(Text(L10n.AssetPositionShare.openSettings(locale: locale))) {
-                            openAppSettings()
-                        },
-                        secondaryButton: .cancel()
-                    )
-                } else {
-                    Alert(
-                        title: Text(alert.title),
-                        message: Text(alert.message),
-                        dismissButton: .default(Text(L10n.AssetPositionShare.ok(locale: locale)))
-                    )
-                }
-            }
-            .navigationTitle(L10n.AssetShare.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    AppSheetCloseButton()
-                }
-            }
-            .toolbarBackground(.hidden, for: .navigationBar)
-            .presentationBackground(.thinMaterial)
-        }
-    }
-
-    @ViewBuilder
-    private var preview: some View {
-        if let renderedImage {
-            Image(uiImage: renderedImage.image)
-                .resizable()
-                .scaledToFit()
-                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 28, style: .continuous)
-                        .strokeBorder(Color(.separator).opacity(0.16))
-                }
-                .frame(maxWidth: 370)
-                .accessibilityLabel(L10n.AssetShare.previewAccessibility)
-        } else {
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .fill(Color(.secondarySystemGroupedBackground))
-                .aspectRatio(4.0 / 5.0, contentMode: .fit)
-                .overlay {
-                    ProgressView()
-                }
-                .frame(maxWidth: 370)
-        }
-    }
-
-    @ViewBuilder
-    private var shareActions: some View {
-        Group {
-            if let renderedImage {
-                HStack(spacing: 12) {
-                    Button {
-                        saveImage(renderedImage)
-                    } label: {
-                        AssetShareButtonLabel(
-                            title: saveButtonTitle,
-                            systemImage: didSaveImage ? "checkmark" : "square.and.arrow.down",
-                            isEnabled: !isSavingImage,
-                            prominence: .secondary
-                        )
-                    }
-                    .buttonStyle(AppSheetPressButtonStyle())
-                    .disabled(isSavingImage)
-
-                    ShareLink(
-                        item: AssetShareImage(pngData: renderedImage.pngData),
-                        preview: SharePreview(
-                            L10n.AssetShare.sharePreviewTitle(symbol: payload.symbol, locale: locale),
-                            image: Image(uiImage: renderedImage.image)
-                        )
-                    ) {
-                        AssetShareButtonLabel(
-                            title: L10n.AssetPositionShare.share(locale: locale),
-                            systemImage: "square.and.arrow.up",
-                            isEnabled: true,
-                            prominence: .primary
-                        )
-                    }
-                    .buttonStyle(AppSheetPressButtonStyle())
-                }
-            } else {
-                AssetShareButtonLabel(
-                    title: L10n.AssetPositionShare.preparingImage(locale: locale),
-                    systemImage: "photo",
-                    isEnabled: false
+        SharePosterSheet(
+            title: L10n.AssetShare.title,
+            previewAccessibility: L10n.AssetShare.previewAccessibility,
+            sharePreviewTitle: L10n.AssetShare.sharePreviewTitle(symbol: payload.symbol, locale: locale),
+            aspectRatio: 4.0 / 5.0,
+            renderTriggerID: renderTriggerID,
+            render: {
+                Self.makeRenderedImage(
+                    payload: resolvedPayloadForRender(),
+                    locale: locale,
+                    colorScheme: colorScheme
                 )
             }
-        }
-        .frame(maxWidth: 370)
+        )
     }
 
     @MainActor
@@ -299,66 +182,6 @@ struct AssetShareSheet: View {
         renderer.proposedSize = ProposedViewSize(width: 540, height: 675)
         renderer.scale = 2.0
         return renderer.uiImage.flatMap(AssetRenderedShareImage.init(image:))
-    }
-
-    @MainActor
-    private func renderShareImage() {
-        renderedImage = nil
-        renderedImage = Self.makeRenderedImage(
-            payload: activePayload,
-            locale: locale,
-            colorScheme: colorScheme
-        )
-    }
-
-    private func saveImage(_ renderedImage: AssetRenderedShareImage) {
-        Task {
-            await saveImageToPhotoLibrary(renderedImage)
-        }
-    }
-
-    @MainActor
-    private func saveImageToPhotoLibrary(_ renderedImage: AssetRenderedShareImage) async {
-        guard !isSavingImage else {
-            return
-        }
-
-        isSavingImage = true
-        didSaveImage = false
-        defer { isSavingImage = false }
-
-        let authorizationStatus = await AssetSharePhotoLibraryWriter.requestAddAuthorization()
-        guard authorizationStatus == .authorized || authorizationStatus == .limited else {
-            saveAlert = .photoAuthorization(status: authorizationStatus, locale: locale)
-            return
-        }
-
-        do {
-            try await AssetSharePhotoLibraryWriter.writePNGData(renderedImage.pngData)
-            didSaveImage = true
-        } catch {
-            toastCenter.showErrorMessage(L10n.AssetPositionShare.saveFailed(locale: locale))
-        }
-    }
-
-    private var saveButtonTitle: String {
-        if isSavingImage {
-            return L10n.AssetPositionShare.saving(locale: locale)
-        }
-
-        if didSaveImage {
-            return L10n.AssetPositionShare.saved(locale: locale)
-        }
-
-        return L10n.AssetPositionShare.save(locale: locale)
-    }
-
-    private func openAppSettings() {
-        guard let settingsURL = URL(string: UIApplication.openSettingsURLString) else {
-            return
-        }
-
-        UIApplication.shared.open(settingsURL)
     }
 }
 
@@ -493,34 +316,42 @@ private struct AssetShareCard: View {
 
     private var metricsStrip: some View {
         HStack(spacing: 0) {
-            AssetShareMetricColumn(
+            ShareCardMetricColumn(
                 title: L10n.AssetShare.open(locale: locale),
                 value: AppFormatter.money(payload.open),
-                style: style
+                style: style,
+                verticalPadding: 14,
+                horizontalPadding: 12
             )
 
             metricDivider
 
-            AssetShareMetricColumn(
+            ShareCardMetricColumn(
                 title: L10n.AssetShare.high(locale: locale),
                 value: AppFormatter.money(payload.high),
-                style: style
+                style: style,
+                verticalPadding: 14,
+                horizontalPadding: 12
             )
 
             metricDivider
 
-            AssetShareMetricColumn(
+            ShareCardMetricColumn(
                 title: L10n.AssetShare.low(locale: locale),
                 value: AppFormatter.money(payload.low),
-                style: style
+                style: style,
+                verticalPadding: 14,
+                horizontalPadding: 12
             )
 
             metricDivider
 
-            AssetShareMetricColumn(
+            ShareCardMetricColumn(
                 title: L10n.AssetShare.volume(locale: locale),
                 value: AssetShareNumber.compact(payload.volume),
-                style: style
+                style: style,
+                verticalPadding: 14,
+                horizontalPadding: 12
             )
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -610,32 +441,6 @@ private struct AssetShareSparklineChart: View {
             tradeMarkerScale: Self.shareMarkerScale,
             markerCutoutColor: cutoutColor
         )
-    }
-}
-
-private struct AssetShareMetricColumn: View {
-    let title: String
-    let value: String
-    let style: ShareCardStyle
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title)
-                .font(.system(size: 11, weight: .bold, design: .rounded))
-                .foregroundStyle(style.metricTitleText)
-                .lineLimit(1)
-                .minimumScaleFactor(0.72)
-
-            Text(value)
-                .font(.system(size: 17, weight: .black, design: .rounded))
-                .monospacedDigit()
-                .foregroundStyle(style.primaryText)
-                .lineLimit(1)
-                .minimumScaleFactor(0.56)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 14)
-        .padding(.horizontal, 12)
     }
 }
 

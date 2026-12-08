@@ -684,6 +684,21 @@ enum L10n {
         }
     }
 
+    enum ThemeShare {
+        static var title: LocalizedStringKey { "theme_share.title" }
+        static var previewAccessibility: LocalizedStringKey { "theme_share.preview_accessibility" }
+        static func sharePreviewTitle(name: String, locale: Locale) -> String {
+            L10n.format("theme_share.preview_title_format", locale: locale, name)
+        }
+        static func heatmapTitle(locale: Locale) -> String { L10n.string("theme_share.heatmap_title", locale: locale) }
+        static func advancers(count: Int, locale: Locale) -> String {
+            L10n.format("theme_share.advancers_format", locale: locale, count)
+        }
+        static func decliners(count: Int, locale: Locale) -> String {
+            L10n.format("theme_share.decliners_format", locale: locale, count)
+        }
+    }
+
     enum PositionDetail {
         static var title: LocalizedStringKey { "position_detail.title" }
         static var loading: LocalizedStringKey { "position_detail.loading" }
@@ -874,6 +889,7 @@ enum L10n {
         static func photoAccessNeededTitle(locale: Locale) -> String { L10n.string("asset_position_share.photo_access_needed.title", locale: locale) }
         static func photoAccessNeededMessage(locale: Locale) -> String { L10n.string("asset_position_share.photo_access_needed.message", locale: locale) }
         static func prepareFailed(locale: Locale) -> String { L10n.string("asset_position_share.prepare_failed", locale: locale) }
+        static var renderFailed: LocalizedStringKey { "share_poster.render_failed" }
         static func saveFailed(locale: Locale) -> String { L10n.string("asset_position_share.save_failed", locale: locale) }
         static func entryPrice(locale: Locale) -> String { L10n.string("asset_position_share.entry_price", locale: locale) }
         static func latestPrice(locale: Locale) -> String { L10n.string("asset_position_share.latest_price", locale: locale) }

@@ -47,16 +47,10 @@ enum AssetPositionShareScope: String, CaseIterable, Identifiable {
 }
 
 struct AssetPositionShareSheet: View {
-    @Environment(AppToastCenter.self) private var toastCenter
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     let payload: AssetPositionSharePayload
     @State private var selectedScope: AssetPositionShareScope
-    @State private var renderedImage: AssetRenderedShareImage?
-    @State private var isSavingImage = false
-    @State private var didSaveImage = false
-    @State private var saveAlert: AssetShareSaveAlert?
 
     private static let contentMaxWidth: CGFloat = 356
 
@@ -66,66 +60,28 @@ struct AssetPositionShareSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView(showsIndicators: false) {
-                VStack(spacing: 16) {
-                    scopePicker
-                    preview
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
-                .padding(.top, 8)
-                .padding(.bottom, 16)
-                .background(Color.clear)
+        SharePosterSheet(
+            title: L10n.AssetPositionShare.title,
+            previewAccessibility: L10n.AssetPositionShare.previewAccessibility,
+            sharePreviewTitle: L10n.AssetPositionShare.sharePreviewTitle(symbol: payload.symbol, locale: locale),
+            aspectRatio: 4.0 / 5.0,
+            contentMaxWidth: Self.contentMaxWidth,
+            topPadding: 8,
+            renderTriggerID: "\(payload.id)-\(selectedScope.rawValue)-\(locale.identifier)-\(colorScheme)",
+            render: {
+                Self.makeRenderedImage(
+                    payload: payload,
+                    scope: selectedScope,
+                    locale: locale,
+                    colorScheme: colorScheme
+                )
+            },
+            header: { isSavingImage in
+                scopePicker
+                    // Switching scope mid-save would swap the preview while the old card is still being written.
+                    .disabled(isSavingImage)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .background(Color.clear)
-            .scrollContentBackground(.hidden)
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                shareActions
-                    .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
-                    .padding(.top, 8)
-                    .padding(.bottom, 4)
-            }
-            .task(id: "\(payload.id)-\(selectedScope.rawValue)-\(locale.identifier)-\(colorScheme)") {
-                await Task.yield()
-                guard !Task.isCancelled else {
-                    return
-                }
-
-                renderShareImage()
-            }
-            .onChange(of: selectedScope) { _, _ in
-                didSaveImage = false
-            }
-            .alert(item: $saveAlert) { alert in
-                if alert.showsSettingsButton {
-                    Alert(
-                        title: Text(alert.title),
-                        message: Text(alert.message),
-                        primaryButton: .default(Text(L10n.AssetPositionShare.openSettings(locale: locale))) {
-                            openAppSettings()
-                        },
-                        secondaryButton: .cancel()
-                    )
-                } else {
-                    Alert(
-                        title: Text(alert.title),
-                        message: Text(alert.message),
-                        dismissButton: .default(Text(L10n.AssetPositionShare.ok(locale: locale)))
-                    )
-                }
-            }
-            .navigationTitle(L10n.AssetPositionShare.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    AppSheetCloseButton()
-                }
-            }
-            .toolbarBackground(.hidden, for: .navigationBar)
-            .presentationBackground(.thinMaterial)
-        }
+        )
     }
 
     private var scopePicker: some View {
@@ -137,83 +93,17 @@ struct AssetPositionShareSheet: View {
         }
         .labelsHidden()
         .pickerStyle(.segmented)
-        // Switching scope mid-save would swap the preview while the old card is still being written.
-        .disabled(isSavingImage)
-        .frame(maxWidth: Self.contentMaxWidth)
-    }
-
-    @ViewBuilder
-    private var preview: some View {
-        if let renderedImage {
-            Image(uiImage: renderedImage.image)
-                .resizable()
-                .scaledToFit()
-                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 28, style: .continuous)
-                        .strokeBorder(Color(.separator).opacity(0.16))
-                }
-                .frame(maxWidth: Self.contentMaxWidth)
-                .accessibilityLabel(L10n.AssetPositionShare.previewAccessibility)
-        } else {
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .fill(Color(.secondarySystemGroupedBackground))
-                .aspectRatio(4.0 / 5.0, contentMode: .fit)
-                .overlay {
-                    ProgressView()
-                }
-                .frame(maxWidth: Self.contentMaxWidth)
-        }
-    }
-
-    @ViewBuilder
-    private var shareActions: some View {
-        Group {
-            if let renderedImage {
-                HStack(spacing: 12) {
-                    Button {
-                        saveImage(renderedImage)
-                    } label: {
-                        AssetShareButtonLabel(
-                            title: saveButtonTitle,
-                            systemImage: didSaveImage ? "checkmark" : "square.and.arrow.down",
-                            isEnabled: !isSavingImage,
-                            prominence: .secondary
-                        )
-                    }
-                    .buttonStyle(AppSheetPressButtonStyle())
-                    .disabled(isSavingImage)
-
-                    ShareLink(
-                        item: AssetShareImage(pngData: renderedImage.pngData),
-                        preview: SharePreview(
-                            L10n.AssetPositionShare.sharePreviewTitle(symbol: payload.symbol, locale: locale),
-                            image: Image(uiImage: renderedImage.image)
-                        )
-                    ) {
-                        AssetShareButtonLabel(
-                            title: L10n.AssetPositionShare.share(locale: locale),
-                            systemImage: "square.and.arrow.up",
-                            isEnabled: true,
-                            prominence: .primary
-                        )
-                    }
-                    .buttonStyle(AppSheetPressButtonStyle())
-                }
-            } else {
-                AssetShareButtonLabel(
-                    title: L10n.AssetPositionShare.preparingImage(locale: locale),
-                    systemImage: "photo",
-                    isEnabled: false
-                )
-            }
-        }
         .frame(maxWidth: Self.contentMaxWidth)
     }
 
     @MainActor
-    private func renderShareImage() {
-        let content = AssetPositionShareCard(payload: payload, scope: selectedScope, locale: locale)
+    static func makeRenderedImage(
+        payload: AssetPositionSharePayload,
+        scope: AssetPositionShareScope,
+        locale: Locale,
+        colorScheme: ColorScheme
+    ) -> AssetRenderedShareImage? {
+        let content = AssetPositionShareCard(payload: payload, scope: scope, locale: locale)
             .frame(width: 540, height: 675)
             .environment(\.colorScheme, colorScheme)
             .environment(\.locale, locale)
@@ -221,58 +111,7 @@ struct AssetPositionShareSheet: View {
         let renderer = ImageRenderer(content: content)
         renderer.proposedSize = ProposedViewSize(width: 540, height: 675)
         renderer.scale = 2.0
-        renderedImage = renderer.uiImage.flatMap(AssetRenderedShareImage.init(image:))
-    }
-
-    private func saveImage(_ renderedImage: AssetRenderedShareImage) {
-        Task {
-            await saveImageToPhotoLibrary(renderedImage)
-        }
-    }
-
-    @MainActor
-    private func saveImageToPhotoLibrary(_ renderedImage: AssetRenderedShareImage) async {
-        guard !isSavingImage else {
-            return
-        }
-
-        let savingScope = selectedScope
-        isSavingImage = true
-        didSaveImage = false
-        defer { isSavingImage = false }
-
-        let authorizationStatus = await AssetSharePhotoLibraryWriter.requestAddAuthorization()
-        guard authorizationStatus == .authorized || authorizationStatus == .limited else {
-            saveAlert = .photoAuthorization(status: authorizationStatus, locale: locale)
-            return
-        }
-
-        do {
-            try await AssetSharePhotoLibraryWriter.writePNGData(renderedImage.pngData)
-            didSaveImage = selectedScope == savingScope
-        } catch {
-            toastCenter.showErrorMessage(L10n.AssetPositionShare.saveFailed(locale: locale))
-        }
-    }
-
-    private var saveButtonTitle: String {
-        if isSavingImage {
-            return L10n.AssetPositionShare.saving(locale: locale)
-        }
-
-        if didSaveImage {
-            return L10n.AssetPositionShare.saved(locale: locale)
-        }
-
-        return L10n.AssetPositionShare.save(locale: locale)
-    }
-
-    private func openAppSettings() {
-        guard let settingsURL = URL(string: UIApplication.openSettingsURLString) else {
-            return
-        }
-
-        UIApplication.shared.open(settingsURL)
+        return renderer.uiImage.flatMap(AssetRenderedShareImage.init(image:))
     }
 }
 
