@@ -20716,23 +20716,6 @@
         }
       }
     },
-    "theme_share.heatmap_title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Constituent heatmap"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "成分股热力图"
-          }
-        }
-      }
-    },
     "theme_share.advancers_format": {
       "extractionState": "manual",
       "localizations": {
@@ -20763,6 +20746,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 跌"
+          }
+        }
+      }
+    },
+    "theme_share.session_closed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At close"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收盘"
           }
         }
       }

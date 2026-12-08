@@ -8,6 +8,71 @@ enum ThemeShareMoveDirection: Equatable {
     case negative
 }
 
+/// Which part of the trading day a share card's prices are from, judged by the
+/// time of the latest price, not by when the card was made.
+enum ThemeShareSession: Equatable {
+    case preMarket
+    case regular
+    /// The latest price is from the regular session and that session has ended.
+    case closed
+    case afterHours
+    case overnight
+
+    /// `intervals` are the exchange calendar's session windows (they know holidays and early closes).
+    /// Without a window that holds the price time, the standard New York hours stand in on weekdays;
+    /// a missing price time or a weekend one gives nil, so the card shows no label rather than a guess.
+    static func resolve(
+        priceAsOf: Date?,
+        capturedAt: Date,
+        intervals: [MarketSessionInterval]
+    ) -> ThemeShareSession? {
+        guard let priceAsOf else {
+            return nil
+        }
+
+        let kind: MarketSessionKind
+        var regularEnd: Date?
+        if let interval = MarketSessionSchedule.activeInterval(at: priceAsOf, in: intervals) {
+            kind = interval.session
+            regularEnd = interval.session == .regular ? interval.end : nil
+        } else {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = TimeZone(identifier: "America/New_York") ?? .gmt
+            let parts = calendar.dateComponents([.weekday, .hour, .minute], from: priceAsOf)
+            guard let weekday = parts.weekday, weekday != 1, weekday != 7,
+                  let hour = parts.hour, let minute = parts.minute else {
+                return nil
+            }
+
+            switch hour * 60 + minute {
+            case 240..<570:
+                kind = .preMarket
+            case 570..<960:
+                kind = .regular
+                regularEnd = calendar.date(bySettingHour: 16, minute: 0, second: 0, of: priceAsOf)
+            case 960..<1200:
+                kind = .afterHours
+            default:
+                kind = .overnight
+            }
+        }
+
+        switch kind {
+        case .preMarket:
+            return .preMarket
+        case .regular:
+            if let regularEnd, capturedAt >= regularEnd {
+                return .closed
+            }
+            return .regular
+        case .afterHours:
+            return .afterHours
+        case .overnight:
+            return .overnight
+        }
+    }
+}
+
 /// One cell of the share card's heatmap: a member with its session change, or
 /// the trailing cell that stands for the members left out.
 struct ThemeShareTile: Identifiable, Equatable {
@@ -41,6 +106,7 @@ struct ThemeSharePayload: Identifiable {
     private let cloudBrief: CloudThemeBrief?
     let brief: Brief?
     let tiles: [ThemeShareTile]
+    let session: ThemeShareSession?
 
     init(
         theme: InvestmentTheme,
@@ -48,9 +114,15 @@ struct ThemeSharePayload: Identifiable {
         members: [ThemeMember],
         cloudBrief: CloudThemeBrief?,
         locale: Locale,
+        sessionIntervals: [MarketSessionInterval] = [],
         capturedAt: Date = .now
     ) {
         self.capturedAt = capturedAt
+        session = ThemeShareSession.resolve(
+            priceAsOf: quote?.priceAsOf,
+            capturedAt: capturedAt,
+            intervals: sessionIntervals
+        )
         self.theme = theme.withQuote(nil)
         themeName = theme.localizedName(locale: locale)
         self.quote = quote
@@ -156,6 +228,11 @@ struct ThemeSharePayload: Identifiable {
 
         let visible = Array(quoted.prefix(cap - 1))
         return visible + [ThemeShareTile(label: "+\(quoted.count - visible.count)", changePercent: nil)]
+    }
+
+    /// Smallest absolute move among the member cells, in percent units.
+    static func smallestMove(in tiles: [ThemeShareTile]) -> Double {
+        tiles.compactMap(\.changePercent).map(abs).min() ?? 0
     }
 
     /// Largest absolute move among the member cells, in percent units.
@@ -283,14 +360,33 @@ private struct ThemeShareCard: View {
                     .minimumScaleFactor(0.65)
                     .fixedSize(horizontal: false, vertical: true)
 
-                Text(ThemeSharePayload.formattedPercent(payload.quote?.changePercent))
-                    .font(.system(size: 68, weight: .black, design: .rounded))
-                    .monospacedDigit()
-                    .tracking(-1.5)
-                    .foregroundStyle(changeTint)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.55)
-                    .padding(.top, 10)
+                HStack(alignment: .center, spacing: 14) {
+                    Text(ThemeSharePayload.formattedPercent(payload.quote?.changePercent))
+                        .font(.system(size: 68, weight: .black, design: .rounded))
+                        .monospacedDigit()
+                        .tracking(-1.5)
+                        .foregroundStyle(changeTint)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.55)
+
+                    if let session = payload.session {
+                        Text(L10n.ThemeShare.session(session, locale: locale))
+                            .font(.system(size: 16, weight: .bold, design: .rounded))
+                            .foregroundStyle(style.secondaryText)
+                            .lineLimit(1)
+                            .padding(.horizontal, 13)
+                            .frame(height: 32)
+                            .background(style.pillBackground, in: Capsule())
+                            .overlay {
+                                Capsule()
+                                    .strokeBorder(style.metricBorder, lineWidth: 1)
+                            }
+                            .fixedSize()
+                    }
+
+                    Spacer(minLength: 0)
+                }
+                .padding(.top, 10)
 
                 if let quote = payload.quote {
                     breadth(quote)
@@ -310,16 +406,10 @@ private struct ThemeShareCard: View {
                 if payload.tiles.isEmpty {
                     Spacer(minLength: 14)
                 } else {
-                    Text(L10n.ThemeShare.heatmapTitle(locale: locale))
-                        .font(.system(size: 17, weight: .black, design: .rounded))
-                        .foregroundStyle(style.primaryText)
-                        .lineLimit(1)
-                        .padding(.top, 18)
-
                     ThemeShareHeatmap(tiles: payload.tiles, colorScheme: colorScheme)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                        .padding(.top, 10)
+                        .padding(.top, 16)
                         .padding(.bottom, 16)
                 }
 
@@ -358,15 +448,6 @@ private struct ThemeShareCard: View {
 
     private func heatStrip(_ heat: ThemeHeat) -> some View {
         HStack(spacing: 0) {
-            ShareCardMetricColumn(
-                title: L10n.string("markets.themes.heat.rank_label", locale: locale),
-                value: L10n.format("markets.themes.heat.rank_format", locale: locale, heat.rank),
-                valueTint: style.primaryText,
-                style: style
-            )
-
-            metricDivider
-
             ShareCardMetricColumn(
                 title: L10n.string("markets.themes.heat.change_5d", locale: locale),
                 value: ThemeSharePayload.formattedPercent(heat.change5DPercent),
@@ -504,15 +585,38 @@ private struct ThemeShareHeatmap: View {
                 weights: ThemeSharePayload.weights(for: tiles),
                 in: size
             )
+            let smallestMove = ThemeSharePayload.smallestMove(in: tiles)
             let largestMove = ThemeSharePayload.largestMove(in: tiles)
             let palette = ThemeShareHeatPalette(colorScheme: colorScheme)
+            let cells = zip(tiles, rects).filter { $0.1.width > 0 && $0.1.height > 0 }
 
-            for (tile, rect) in zip(tiles, rects) where rect.width > 0 && rect.height > 0 {
+            for (tile, rect) in cells {
                 // A hairline of overlap hides antialiasing seams between neighbours.
                 context.fill(
                     Path(rect.insetBy(dx: -0.25, dy: -0.25)),
-                    with: .color(palette.fill(changePercent: tile.changePercent, largestMove: largestMove))
+                    with: .color(palette.fill(
+                        changePercent: tile.changePercent,
+                        smallestMove: smallestMove,
+                        largestMove: largestMove
+                    ))
                 )
+            }
+
+            // Faint separators on the inner edges only, so same-shade neighbours stay distinct.
+            var separators = Path()
+            for (_, rect) in cells {
+                if rect.maxX < size.width - 0.5 {
+                    separators.move(to: CGPoint(x: rect.maxX, y: rect.minY))
+                    separators.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+                }
+                if rect.maxY < size.height - 0.5 {
+                    separators.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+                    separators.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+                }
+            }
+            context.stroke(separators, with: .color(palette.separator), lineWidth: 1)
+
+            for (tile, rect) in cells {
                 drawLabel(for: tile, in: rect, context: &context)
             }
         }
@@ -655,8 +759,9 @@ private struct ThemeShareHeatmap: View {
     }
 }
 
-/// Heatmap fills: one hue per direction, deepening with the size of the move.
-/// Every shade meets WCAG AA (>= 4.5:1) against the white label.
+/// Heatmap fills: one hue per direction in five stepped shades, from the card's
+/// smallest move to its largest, so a theme whose members all moved the same way
+/// still reads as distinct cells. Every shade meets WCAG AA (>= 4.5:1) against the white label.
 struct ThemeShareHeatPalette {
     struct RGB: Equatable {
         let red: Double
@@ -687,30 +792,72 @@ struct ThemeShareHeatPalette {
 
     static let label = Color.white
 
-    private static let strongUp = RGB(red: 15, green: 132, blue: 57)
-    private static let strongDown = RGB(red: 217, green: 48, blue: 37)
+    /// Shades per direction, faintest first.
+    static let stepCount = 5
 
-    private let faintUp: RGB
-    private let faintDown: RGB
+    let separator: Color
+    private let upSteps: [RGB]
+    private let downSteps: [RGB]
     private let flat: RGB
     private let overflow: RGB
 
     init(colorScheme: ColorScheme) {
         switch colorScheme {
         case .dark:
-            faintUp = RGB(red: 47, green: 90, blue: 67)
-            faintDown = RGB(red: 110, green: 58, blue: 55)
+            // On the dark card a stronger move is brighter.
+            upSteps = [
+                RGB(red: 44, green: 74, blue: 60),
+                RGB(red: 38, green: 92, blue: 62),
+                RGB(red: 30, green: 108, blue: 62),
+                RGB(red: 20, green: 122, blue: 58),
+                RGB(red: 15, green: 132, blue: 57)
+            ]
+            downSteps = [
+                RGB(red: 92, green: 54, blue: 52),
+                RGB(red: 124, green: 52, blue: 48),
+                RGB(red: 156, green: 50, blue: 44),
+                RGB(red: 188, green: 48, blue: 40),
+                RGB(red: 217, green: 48, blue: 37)
+            ]
             flat = RGB(red: 70, green: 73, blue: 79)
             overflow = RGB(red: 70, green: 73, blue: 79)
+            separator = Color.black.opacity(0.32)
         default:
-            faintUp = RGB(red: 64, green: 126, blue: 90)
-            faintDown = RGB(red: 168, green: 86, blue: 80)
+            // On the light card a stronger move is deeper.
+            upSteps = [
+                RGB(red: 86, green: 124, blue: 104),
+                RGB(red: 52, green: 128, blue: 84),
+                RGB(red: 20, green: 124, blue: 60),
+                RGB(red: 10, green: 106, blue: 48),
+                RGB(red: 4, green: 86, blue: 38)
+            ]
+            downSteps = [
+                RGB(red: 158, green: 104, blue: 98),
+                RGB(red: 176, green: 84, blue: 76),
+                RGB(red: 200, green: 56, blue: 46),
+                RGB(red: 176, green: 38, blue: 30),
+                RGB(red: 146, green: 26, blue: 22)
+            ]
             flat = RGB(red: 108, green: 113, blue: 121)
             overflow = RGB(red: 108, green: 113, blue: 121)
+            separator = Color.white.opacity(0.30)
         }
     }
 
-    func rgb(changePercent: Double?, largestMove: Double) -> RGB {
+    /// Which shade a move gets: its place between the card's smallest and largest
+    /// absolute moves, cut into `stepCount` equal bands. A card whose members all
+    /// moved by the same amount sits in the middle band.
+    static func step(changePercent: Double, smallestMove: Double, largestMove: Double) -> Int {
+        let span = largestMove - smallestMove
+        guard span > 0, span.isFinite else {
+            return stepCount / 2
+        }
+
+        let position = min(max((abs(changePercent) - smallestMove) / span, 0), 1)
+        return min(Int(position * Double(stepCount)), stepCount - 1)
+    }
+
+    func rgb(changePercent: Double?, smallestMove: Double, largestMove: Double) -> RGB {
         guard let changePercent else {
             return overflow
         }
@@ -720,13 +867,11 @@ struct ThemeShareHeatPalette {
             return flat
         }
 
-        let intensity = largestMove > 0 ? min(abs(changePercent) / largestMove, 1) : 0
-        return normalized > 0
-            ? faintUp.mixed(with: Self.strongUp, amount: intensity)
-            : faintDown.mixed(with: Self.strongDown, amount: intensity)
+        let step = Self.step(changePercent: changePercent, smallestMove: smallestMove, largestMove: largestMove)
+        return normalized > 0 ? upSteps[step] : downSteps[step]
     }
 
-    func fill(changePercent: Double?, largestMove: Double) -> Color {
-        rgb(changePercent: changePercent, largestMove: largestMove).color
+    func fill(changePercent: Double?, smallestMove: Double, largestMove: Double) -> Color {
+        rgb(changePercent: changePercent, smallestMove: smallestMove, largestMove: largestMove).color
     }
 }

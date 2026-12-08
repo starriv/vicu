@@ -566,7 +566,10 @@ struct ThemeDetailView: View {
             quote: activeQuote,
             members: detail.members,
             cloudBrief: app.cloudThemeBriefsBySlug[detail.theme.slug],
-            locale: locale
+            locale: locale,
+            sessionIntervals: app.cachedMarketOverview.map {
+                MarketSessionSchedule.intervals(from: $0.calendar, overnightDays: $0.overnightCalendar)
+            } ?? []
         )
     }
 

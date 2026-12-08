@@ -690,9 +690,18 @@ enum L10n {
         static func sharePreviewTitle(name: String, locale: Locale) -> String {
             L10n.format("theme_share.preview_title_format", locale: locale, name)
         }
-        static func heatmapTitle(locale: Locale) -> String { L10n.string("theme_share.heatmap_title", locale: locale) }
         static func advancers(count: Int, locale: Locale) -> String {
             L10n.format("theme_share.advancers_format", locale: locale, count)
+        }
+        static func session(_ session: ThemeShareSession, locale: Locale) -> String {
+            let key = switch session {
+            case .preMarket: "markets.pre_market"
+            case .regular: "chart.timeline.regular"
+            case .closed: "theme_share.session_closed"
+            case .afterHours: "markets.after_hours"
+            case .overnight: "markets.overnight"
+            }
+            return L10n.string(key, locale: locale)
         }
         static func decliners(count: Int, locale: Locale) -> String {
             L10n.format("theme_share.decliners_format", locale: locale, count)
