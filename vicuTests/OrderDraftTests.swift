@@ -539,8 +539,8 @@ final class TradeStoreEstimationTests: XCTestCase {
         quantityAvailable: String? = nil,
         marketValue: String = "1500.00",
         currentPrice: String? = "150.00"
-    ) -> AlpacaPosition {
-        AlpacaPosition(
+    ) -> Holding {
+        Holding(
             assetID: "asset-1",
             symbol: symbol,
             exchange: "NASDAQ",
@@ -1085,7 +1085,7 @@ final class TradeStoreEstimationTests: XCTestCase {
             intradayAdjustments: nil,
             pendingRegTAFFees: nil
         )
-        let shortOpt = AlpacaPosition(
+        let shortOpt = Holding(
             assetID: "opt-1",
             symbol: "NVDA261218C00140000",
             exchange: "OPRA",

@@ -9,6 +9,7 @@ struct VicuApp: App {
         WindowGroup {
             RootView()
                 .environment(appModel)
+                .environment(appModel.brokerRuntime)
                 .environment(toastCenter)
                 .task {
                     AppImagePipeline.makeShared()
@@ -38,7 +39,7 @@ private struct RootView: View {
                 CredentialBootstrapView()
             case .requiresCredentials:
                 NavigationStack {
-                    AlpacaCredentialOnboardingView()
+                    BrokerOnboardingView()
                 }
             case .unlocked:
                 appTabs(selection: $app.selectedTab)
@@ -198,7 +199,7 @@ private struct CredentialBootstrapView: View {
             ProgressView()
                 .controlSize(.regular)
 
-            Text(L10n.Alpaca.bootstrapLoading)
+            Text(L10n.BrokerSettings.bootstrapLoading)
                 .font(AppTypography.detail)
                 .foregroundStyle(.secondary)
         }

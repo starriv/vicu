@@ -2,7 +2,8 @@ import Foundation
 
 protocol PortfolioServicing: Sendable {
     func fetchAccount(context: ActiveAccountContext) async throws -> AlpacaAccount
-    func fetchPositions(context: ActiveAccountContext) async throws -> [AlpacaPosition]
+    func fetchPortfolio(context: ActiveAccountContext) async throws -> BrokeragePortfolio
+    func fetchPositions(context: ActiveAccountContext) async throws -> [Holding]
     func closeOpenPosition(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaOrder
     func fetchPortfolioHistory(
         range: PortfolioHistoryRange,
@@ -22,7 +23,11 @@ struct PortfolioService: PortfolioServicing {
         try await broker.fetchAccount(context: context)
     }
 
-    func fetchPositions(context: ActiveAccountContext) async throws -> [AlpacaPosition] {
+    func fetchPortfolio(context: ActiveAccountContext) async throws -> BrokeragePortfolio {
+        try await broker.fetchPortfolio(context: context)
+    }
+
+    func fetchPositions(context: ActiveAccountContext) async throws -> [Holding] {
         try await broker.fetchPositions(context: context)
     }
 

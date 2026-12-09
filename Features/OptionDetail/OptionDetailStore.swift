@@ -92,7 +92,7 @@ final class OptionDetailStore {
         self.app = app
         isStarted = true
         bindSnapshotPipeline(app: app)
-        if app.currentBrokerCapabilities.supportsOptionCharts {
+        if app.isBrokerFeatureEnabled(.optionCharts) {
             bindChartPipeline(app: app)
         }
         reloadAll(forceReload: false)
@@ -119,7 +119,7 @@ final class OptionDetailStore {
 
     func reloadAll(forceReload: Bool = true) {
         snapshotRefreshRequests.onNext(forceReload)
-        if app?.currentBrokerCapabilities.supportsOptionCharts == true {
+        if app?.isBrokerFeatureEnabled(.optionCharts) == true {
             reloadChart(forceReload: forceReload)
         }
         if showsTradeMarkers {

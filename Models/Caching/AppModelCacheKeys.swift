@@ -782,7 +782,7 @@ struct HomePortfolioHistoryCacheSegment: Codable, Sendable {
 
 struct HomePortfolioCacheSnapshot: Codable, Sendable {
     var account: HomePortfolioCacheSegment<AlpacaAccount>? = nil
-    var positions: HomePortfolioCacheSegment<[AlpacaPosition]>? = nil
+    var positions: HomePortfolioCacheSegment<[Holding]>? = nil
     var orders: HomePortfolioCacheSegment<[AlpacaOrder]>? = nil
     var history: HomePortfolioHistoryCacheSegment? = nil
 
@@ -807,7 +807,7 @@ struct MarketFavoritesCacheSnapshot: Codable, Sendable {
 }
 
 struct AssetPositionCacheSnapshot: Codable, Sendable {
-    let position: AlpacaPosition?
+    let position: Holding?
 }
 
 enum AssetDetailCacheFeedPolicy {

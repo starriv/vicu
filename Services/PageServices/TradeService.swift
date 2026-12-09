@@ -2,7 +2,7 @@ import Foundation
 
 protocol TradeServicing: Sendable {
     func fetchAccount(context: ActiveAccountContext) async throws -> AlpacaAccount
-    func fetchOpenPosition(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaPosition?
+    func fetchOpenPosition(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> Holding?
     func submitOrder(
         _ draft: OrderDraft,
         clientOrderID: String?,
@@ -21,7 +21,7 @@ struct TradeService: TradeServicing {
         try await broker.fetchAccount(context: context)
     }
 
-    func fetchOpenPosition(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaPosition? {
+    func fetchOpenPosition(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> Holding? {
         try await broker.fetchOpenPosition(symbolOrAssetID: symbolOrAssetID, context: context)
     }
 

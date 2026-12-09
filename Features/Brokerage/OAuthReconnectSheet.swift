@@ -12,12 +12,12 @@ struct OAuthReconnectSheet: View {
     @State private var showDashboardRetryHint = false
 
     var body: some View {
-        AlpacaAuthorizationDisclosureSheet(
+        BrokerAuthorizationDisclosureSheet(
             provider: prompt.provider,
             prompt: prompt,
             isSubmitting: app.isOAuthAuthorizing,
             errorMessage: errorMessage,
-            retryHint: (showDashboardRetryHint && prompt.provider == .alpaca) ? L10n.VicuOAuth.dashboardRetryHint : nil,
+            retryHint: (showDashboardRetryHint && app.services.brokers.isEnabled(.oauthDashboardRetryHint, for: prompt.provider)) ? L10n.VicuOAuth.dashboardRetryHint : nil,
             dismissesOnAction: false,
             onDeny: {
                 app.dismissOAuthReconnectSheet()
@@ -49,9 +49,9 @@ struct OAuthReconnectSheet: View {
     }
 }
 
-/// Unified pre-connection Alpaca OAuth authorization disclosure sheet (Alpaca OAuth DDQ v.3).
+/// The disclosure shown before authorizing with any broker over OAuth (it also meets Alpaca OAuth DDQ v.3).
 /// Used for both first sign-in and reconnecting an expired grant.
-struct AlpacaAuthorizationDisclosureSheet: View {
+struct BrokerAuthorizationDisclosureSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
 
@@ -124,7 +124,7 @@ struct AlpacaAuthorizationDisclosureSheet: View {
                 VStack(alignment: .leading, spacing: 0) {
                     if let targetAccountSummary {
                         HStack(alignment: .center, spacing: 12) {
-                            Text(L10n.Alpaca.environment)
+                            Text(L10n.BrokerSettings.environment)
                                 .font(AppTypography.detail)
                                 .foregroundStyle(.secondary)
 

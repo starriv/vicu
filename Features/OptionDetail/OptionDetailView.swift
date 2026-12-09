@@ -96,7 +96,7 @@ private struct OptionDetailContent: View {
             OptionDetailHeader(model: store.snapshotModel)
 
             OptionPriceHeroSection(store: store, chartSelection: $chartSelection)
-            if app.currentBrokerCapabilities.supportsOptionCharts {
+            if app.isBrokerFeatureEnabled(.optionCharts) {
                 OptionChartSection(
                     store: store,
                     chartSelection: $chartSelection,

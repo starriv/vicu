@@ -6,7 +6,7 @@ struct AssetPositionSharePayload: Identifiable {
     let symbol: String
     let displayName: String
     let exchange: String
-    let position: AlpacaPosition
+    let position: Holding
 }
 
 enum AssetPositionShareScope: String, CaseIterable, Identifiable {
@@ -24,7 +24,7 @@ enum AssetPositionShareScope: String, CaseIterable, Identifiable {
         }
     }
 
-    func performance(for position: AlpacaPosition) -> AssetPositionSharePerformance {
+    func performance(for position: Holding) -> AssetPositionSharePerformance {
         switch self {
         case .intraday:
             AssetPositionSharePerformance.intraday(position: position)
@@ -33,7 +33,7 @@ enum AssetPositionShareScope: String, CaseIterable, Identifiable {
         }
     }
 
-    static func defaultScope(for position: AlpacaPosition) -> AssetPositionShareScope {
+    static func defaultScope(for position: Holding) -> AssetPositionShareScope {
         let intraday = AssetPositionSharePerformance.intraday(position: position)
         let hasIntradayMovement = abs(intraday.amount ?? 0) > 0.0001 || abs(intraday.percent ?? 0) > 0.000001
         if hasIntradayMovement {
@@ -203,7 +203,7 @@ private struct AssetPositionShareCard: View {
                 .foregroundStyle(style.metricTitleText)
                 .lineLimit(1)
 
-            Text(AppFormatter.signedMoney(performance.amount))
+            Text(AppFormatter.signedMoney(performance.amount, currencyCode: payload.position.currencyCode))
                 .font(.system(size: 84, weight: .black, design: .rounded))
                 .monospacedDigit()
                 .tracking(-1.5)
@@ -238,7 +238,7 @@ private struct AssetPositionShareCard: View {
         HStack(spacing: 0) {
             AssetPositionSharePriceColumn(
                 title: L10n.AssetPositionShare.entryPrice(locale: locale),
-                value: AppFormatter.money(payload.position.averageEntryPrice),
+                value: AppFormatter.money(payload.position.averageEntryPrice, currencyCode: payload.position.currencyCode),
                 style: style
             )
 
@@ -249,7 +249,7 @@ private struct AssetPositionShareCard: View {
 
             AssetPositionSharePriceColumn(
                 title: L10n.AssetPositionShare.latestPrice(locale: locale),
-                value: AppFormatter.money(payload.position.currentPrice),
+                value: AppFormatter.money(payload.position.currentPrice, currencyCode: payload.position.currencyCode),
                 style: style
             )
         }
@@ -270,47 +270,47 @@ struct AssetPositionSharePerformance {
         (amount ?? percent ?? 0) >= 0
     }
 
-    static func intraday(position: AlpacaPosition) -> AssetPositionSharePerformance {
+    static func intraday(position: Holding) -> AssetPositionSharePerformance {
         let amount = NumberParser.double(from: position.unrealizedIntradayPL)
-            ?? calculatedIntradayAmount(position: position)
+            ?? calculatedIntradayAmount(position: position).map { NSDecimalNumber(decimal: $0).doubleValue }
         let percent = NumberParser.double(from: position.unrealizedIntradayPLPC)
-            ?? calculatedIntradayPercent(position: position)
+            ?? calculatedIntradayPercent(position: position).map { NSDecimalNumber(decimal: $0).doubleValue }
 
         return AssetPositionSharePerformance(amount: amount, percent: percent)
     }
 
-    static func unrealized(position: AlpacaPosition) -> AssetPositionSharePerformance {
+    static func unrealized(position: Holding) -> AssetPositionSharePerformance {
         let amount = NumberParser.double(from: position.unrealizedPL)
-            ?? calculatedUnrealizedAmount(position: position)
+            ?? calculatedUnrealizedAmount(position: position).map { NSDecimalNumber(decimal: $0).doubleValue }
         let percent = NumberParser.double(from: position.unrealizedPLPC)
-            ?? calculatedUnrealizedPercent(position: position)
+            ?? calculatedUnrealizedPercent(position: position).map { NSDecimalNumber(decimal: $0).doubleValue }
 
         return AssetPositionSharePerformance(amount: amount, percent: percent)
     }
 
-    private static func calculatedUnrealizedAmount(position: AlpacaPosition) -> Double? {
-        let marketValue = NumberParser.double(from: position.marketValue)
-        let costBasis = NumberParser.double(from: position.costBasis)
+    private static func calculatedUnrealizedAmount(position: Holding) -> Decimal? {
+        let marketValue = NumberParser.decimal(from: position.marketValue)
+        let costBasis = NumberParser.decimal(from: position.costBasis)
         guard let marketValue, let costBasis else {
             return nil
         }
         return marketValue - costBasis
     }
 
-    private static func calculatedUnrealizedPercent(position: AlpacaPosition) -> Double? {
-        guard let costBasis = NumberParser.double(from: position.costBasis),
+    private static func calculatedUnrealizedPercent(position: Holding) -> Decimal? {
+        guard let costBasis = NumberParser.decimal(from: position.costBasis),
               costBasis != 0,
               let amount = calculatedUnrealizedAmount(position: position) else {
             return nil
         }
-        return amount / costBasis
+        return amount / abs(costBasis)
     }
 
-    private static func calculatedIntradayAmount(position: AlpacaPosition) -> Double? {
+    private static func calculatedIntradayAmount(position: Holding) -> Decimal? {
         guard position.assetCategory != .option,
-              let currentPrice = NumberParser.double(from: position.currentPrice),
-              let lastDayPrice = NumberParser.double(from: position.lastDayPrice),
-              let quantity = NumberParser.double(from: position.quantity) else {
+              let currentPrice = NumberParser.decimal(from: position.currentPrice),
+              let lastDayPrice = NumberParser.decimal(from: position.lastDayPrice),
+              let quantity = NumberParser.decimal(from: position.quantity) else {
             return nil
         }
 
@@ -318,14 +318,14 @@ struct AssetPositionSharePerformance {
         return (currentPrice - lastDayPrice) * abs(quantity) * direction
     }
 
-    private static func calculatedIntradayPercent(position: AlpacaPosition) -> Double? {
-        if let changeToday = NumberParser.double(from: position.changeToday) {
+    private static func calculatedIntradayPercent(position: Holding) -> Decimal? {
+        if let changeToday = NumberParser.decimal(from: position.changeToday) {
             return changeToday * positionDirection(position)
         }
 
         guard position.assetCategory != .option,
-              let currentPrice = NumberParser.double(from: position.currentPrice),
-              let lastDayPrice = NumberParser.double(from: position.lastDayPrice),
+              let currentPrice = NumberParser.decimal(from: position.currentPrice),
+              let lastDayPrice = NumberParser.decimal(from: position.lastDayPrice),
               lastDayPrice != 0 else {
             return nil
         }
@@ -334,12 +334,12 @@ struct AssetPositionSharePerformance {
         return ((currentPrice - lastDayPrice) / lastDayPrice) * direction
     }
 
-    private static func positionDirection(_ position: AlpacaPosition) -> Double {
+    private static func positionDirection(_ position: Holding) -> Decimal {
         if position.side?.lowercased() == "short" {
             return -1
         }
 
-        if let quantity = NumberParser.double(from: position.quantity), quantity < 0 {
+        if let quantity = NumberParser.decimal(from: position.quantity), quantity < 0 {
             return -1
         }
 

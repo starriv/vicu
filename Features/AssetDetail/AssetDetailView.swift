@@ -83,7 +83,7 @@ struct AssetDetailView: View {
             AssetDetailTradeBarContainer(
                 store: store,
                 scrollChrome: scrollChrome,
-                supportsNews: app.currentBrokerCapabilities.supportsMarketNews,
+                supportsNews: app.isBrokerFeatureEnabled(.marketNews),
                 showOrders: {
                     app.openOrdersList(symbol: store.symbol, reason: .assetDetail)
                 },

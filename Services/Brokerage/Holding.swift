@@ -1,6 +1,10 @@
 import Foundation
 
-struct AlpacaPosition: Codable, Hashable, Identifiable, Sendable {
+/// One position in the active account, the same for every broker.
+///
+/// It comes from `BrokerageService.GetPortfolio`, valued by the server. The coding keys keep the
+/// shape older page caches were written in.
+struct Holding: Codable, Hashable, Identifiable, Sendable {
     let assetID: String?
     let symbol: String
     let exchange: String?
@@ -19,8 +23,11 @@ struct AlpacaPosition: Codable, Hashable, Identifiable, Sendable {
     let currentPrice: String?
     let lastDayPrice: String?
     let changeToday: String?
+    /// The currency of every amount above; `nil` in caches written before it was kept, which were USD.
+    var currency: String? = nil
 
     var id: String { assetID ?? symbol }
+    var currencyCode: String { currency ?? "USD" }
     var assetCategory: PositionAssetCategory {
         PositionAssetCategory(position: self)
     }
@@ -57,6 +64,15 @@ struct AlpacaPosition: Codable, Hashable, Identifiable, Sendable {
         case currentPrice = "current_price"
         case lastDayPrice = "lastday_price"
         case changeToday = "change_today"
+        case currency
+    }
+}
+
+extension Array where Element == Holding {
+    /// The holdings whose amounts are in `currencyCode`. Totals add up only these: with no exchange
+    /// rate on hand, a holding in another currency cannot be counted without a made-up conversion.
+    func inCurrency(_ currencyCode: String) -> [Holding] {
+        filter { $0.currencyCode.caseInsensitiveCompare(currencyCode) == .orderedSame }
     }
 }
 
@@ -137,7 +153,7 @@ enum PositionAssetCategory: String, CaseIterable, Identifiable, Sendable {
         self = .stock
     }
 
-    fileprivate init(position: AlpacaPosition) {
+    fileprivate init(position: Holding) {
         self.init(symbol: position.symbol, assetClass: position.assetClass)
     }
 

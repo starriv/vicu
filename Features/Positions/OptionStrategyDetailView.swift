@@ -227,7 +227,7 @@ private struct OptionStrategySummaryCard: View {
 private struct OptionStrategyLegsSection: View {
     let group: OptionStrategyGroup
     /// The share position behind the strategy's shares, when the account still holds it.
-    let stockPosition: AlpacaPosition?
+    let stockPosition: Holding?
     let locale: Locale
 
     private var sideMinWidth: CGFloat {

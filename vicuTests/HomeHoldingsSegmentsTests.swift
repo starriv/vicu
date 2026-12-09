@@ -3,8 +3,8 @@ import XCTest
 @testable import vicu
 
 final class HomeHoldingsSegmentsTests: XCTestCase {
-    private func position(_ symbol: String, marketValue: String, unrealizedPL: String? = "0") -> AlpacaPosition {
-        AlpacaPosition(
+    private func position(_ symbol: String, marketValue: String, unrealizedPL: String? = "0") -> Holding {
+        Holding(
             assetID: nil,
             symbol: symbol,
             exchange: "NASDAQ",
@@ -26,8 +26,8 @@ final class HomeHoldingsSegmentsTests: XCTestCase {
         )
     }
 
-    private func option(_ symbol: String, quantity: String, marketValue: String, unrealizedPL: String) -> AlpacaPosition {
-        AlpacaPosition(
+    private func option(_ symbol: String, quantity: String, marketValue: String, unrealizedPL: String) -> Holding {
+        Holding(
             assetID: nil,
             symbol: symbol,
             exchange: nil,
@@ -78,7 +78,7 @@ final class HomeHoldingsSegmentsTests: XCTestCase {
 
     func testSharesAndOptionsOnOneUnderlyingShareASegment() throws {
         var shares = position("AAPL", marketValue: "20000", unrealizedPL: "300")
-        shares = AlpacaPosition(
+        shares = Holding(
             assetID: nil, symbol: "AAPL", exchange: "NASDAQ", assetClass: "us_equity", assetMarginable: true,
             quantity: "100", quantityAvailable: "100", averageEntryPrice: nil, side: "long",
             marketValue: shares.marketValue, costBasis: nil, unrealizedPL: shares.unrealizedPL, unrealizedPLPC: nil,
@@ -288,7 +288,7 @@ final class HomeHoldingsSegmentsTests: XCTestCase {
             "AAPL"
         )
 
-        let nonOCCOption = AlpacaPosition(
+        let nonOCCOption = Holding(
             assetID: nil,
             symbol: "CUSTOM_OPTION_SYMBOL",
             exchange: nil,
@@ -364,7 +364,7 @@ final class HomeHoldingsSegmentsTests: XCTestCase {
     }
 
     func testPartiallyUnpricedSpreadIsNotShownWithPartialValueOrPL() {
-        let unpricedShort = AlpacaPosition(
+        let unpricedShort = Holding(
             assetID: nil, symbol: "MSFT261211C00475000", exchange: nil, assetClass: "us_option",
             assetMarginable: nil, quantity: "-10", quantityAvailable: "-10", averageEntryPrice: "1",
             side: "short", marketValue: nil, costBasis: nil, unrealizedPL: nil, unrealizedPLPC: nil,
@@ -384,7 +384,7 @@ final class HomeHoldingsSegmentsTests: XCTestCase {
     }
 
     func testSharesKeepAHoldingOnTheRingWhenAnOptionLegIsUnpriced() {
-        let unpricedCall = AlpacaPosition(
+        let unpricedCall = Holding(
             assetID: nil, symbol: "AAPL270115C00210000", exchange: nil, assetClass: "us_option",
             assetMarginable: nil, quantity: "-1", quantityAvailable: "-1", averageEntryPrice: "2",
             side: "short", marketValue: nil, costBasis: nil, unrealizedPL: nil, unrealizedPLPC: nil,
@@ -407,7 +407,7 @@ final class HomeHoldingsSegmentsTests: XCTestCase {
     }
 
     func testUnsignedShortOptionIsTreatedAsLiability() {
-        let unsignedShort = AlpacaPosition(
+        let unsignedShort = Holding(
             assetID: nil, symbol: "AAPL270115C00210000", exchange: nil, assetClass: "us_option",
             assetMarginable: nil, quantity: "-1", quantityAvailable: "-1", averageEntryPrice: "1",
             side: nil, marketValue: "400", costBasis: nil, unrealizedPL: "50", unrealizedPLPC: nil,

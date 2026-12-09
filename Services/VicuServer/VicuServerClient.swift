@@ -109,6 +109,7 @@ actor VicuSessionCoordinator {
         guard var current = try? sessionStore.load() else {
             return nil
         }
+        var matchedAny = false
         var changed = false
         for index in current.identities.indices {
             let item = current.identities[index]
@@ -116,10 +117,14 @@ actor VicuSessionCoordinator {
             if let identityID, !identityID.isEmpty, item.id != identityID {
                 continue
             }
+            matchedAny = true
             if current.identities[index].oauthConnected {
                 current.identities[index].oauthConnected = false
                 changed = true
             }
+        }
+        if let identityID, !identityID.isEmpty, !matchedAny {
+            return current
         }
         if changed {
             try? sessionStore.save(current)

@@ -50,10 +50,13 @@ enum APIPaths {
             static let getMe = "vicu.auth.v1.AuthService/GetMe"
         }
 
+        enum Brokerage {
+            static let getPortfolio = "vicu.app.v1.BrokerageService/GetPortfolio"
+        }
+
         enum Trading {
             static let getAccount = "vicu.app.v1.TradingService/GetAccount"
             static let getPortfolioHistory = "vicu.app.v1.TradingService/GetPortfolioHistory"
-            static let listPositions = "vicu.app.v1.TradingService/ListPositions"
             static let closePosition = "vicu.app.v1.TradingService/ClosePosition"
             static let listOrders = "vicu.app.v1.TradingService/ListOrders"
             static let getOrder = "vicu.app.v1.TradingService/GetOrder"

@@ -424,50 +424,19 @@ enum L10n {
 
     enum AccountDetail {
         static var title: LocalizedStringKey { "account_detail.title" }
-        static var loading: LocalizedStringKey { "account_detail.loading" }
-        static var paperBadge: LocalizedStringKey { "account_detail.paper_badge" }
-        static var paperBannerMessage: LocalizedStringKey { "account_detail.paper_banner.message" }
-        static var overview: LocalizedStringKey { "account_detail.overview" }
-        static var accountID: LocalizedStringKey { "account_detail.account_id" }
         static var accountNumber: LocalizedStringKey { "account_detail.account_number" }
-        static var status: LocalizedStringKey { "account_detail.status" }
-        static var cryptoStatus: LocalizedStringKey { "account_detail.crypto_status" }
-        static var currency: LocalizedStringKey { "account_detail.currency" }
-        static var createdAt: LocalizedStringKey { "account_detail.created_at" }
-        static var balanceAsOf: LocalizedStringKey { "account_detail.balance_as_of" }
-        static var buyingPowerSection: LocalizedStringKey { "account_detail.buying_power_section" }
-        static var regtBuyingPower: LocalizedStringKey { "account_detail.regt_buying_power" }
-        static var daytradingBuyingPower: LocalizedStringKey { "account_detail.daytrading_buying_power" }
-        static var effectiveBuyingPower: LocalizedStringKey { "account_detail.effective_buying_power" }
-        static var nonMarginableBuyingPower: LocalizedStringKey { "account_detail.non_marginable_buying_power" }
-        static var optionsBuyingPower: LocalizedStringKey { "account_detail.options_buying_power" }
-        static var bodDtbp: LocalizedStringKey { "account_detail.bod_dtbp" }
-        static var balances: LocalizedStringKey { "account_detail.balances" }
         static var portfolioValue: LocalizedStringKey { "account_detail.portfolio_value" }
-        static var equity: LocalizedStringKey { "account_detail.equity" }
-        static var lastEquity: LocalizedStringKey { "account_detail.last_equity" }
-        static var positionMarketValue: LocalizedStringKey { "account_detail.position_market_value" }
         static var margin: LocalizedStringKey { "account_detail.margin" }
-        static var multiplier: LocalizedStringKey { "account_detail.multiplier" }
+        static var funds: LocalizedStringKey { "account_detail.funds" }
+        static var dayProfitLoss: LocalizedStringKey { "account_detail.day_profit_loss" }
+        static var unrealizedProfitLoss: LocalizedStringKey { "account_detail.unrealized_profit_loss" }
+        static var cannotTrade: LocalizedStringKey { "account_detail.cannot_trade" }
+        static var loadFailedTitle: LocalizedStringKey { "account_detail.load_failed_title" }
+        static func netAssetsTitle(currency: String, locale: Locale) -> String {
+            L10n.format("account_detail.net_assets_format", locale: locale, currency)
+        }
         static var initialMargin: LocalizedStringKey { "account_detail.initial_margin" }
         static var maintenanceMargin: LocalizedStringKey { "account_detail.maintenance_margin" }
-        static var lastMaintenanceMargin: LocalizedStringKey { "account_detail.last_maintenance_margin" }
-        static var sma: LocalizedStringKey { "account_detail.sma" }
-        static var trading: LocalizedStringKey { "account_detail.trading" }
-        static var patternDayTrader: LocalizedStringKey { "account_detail.pattern_day_trader" }
-        static var tradingBlocked: LocalizedStringKey { "account_detail.trading_blocked" }
-        static var transfersBlocked: LocalizedStringKey { "account_detail.transfers_blocked" }
-        static var accountBlocked: LocalizedStringKey { "account_detail.account_blocked" }
-        static var tradeSuspendedByUser: LocalizedStringKey { "account_detail.trade_suspended_by_user" }
-        static var shortingEnabled: LocalizedStringKey { "account_detail.shorting_enabled" }
-        static var optionsApprovedLevel: LocalizedStringKey { "account_detail.options_approved_level" }
-        static var optionsTradingLevel: LocalizedStringKey { "account_detail.options_trading_level" }
-        static var cryptoTier: LocalizedStringKey { "account_detail.crypto_tier" }
-        static var daytradeCount: LocalizedStringKey { "account_detail.daytrade_count" }
-        static var feesAdjustments: LocalizedStringKey { "account_detail.fees_adjustments" }
-        static var accruedFees: LocalizedStringKey { "account_detail.accrued_fees" }
-        static var pendingRegTAFFees: LocalizedStringKey { "account_detail.pending_reg_taf_fees" }
-        static var intradayAdjustments: LocalizedStringKey { "account_detail.intraday_adjustments" }
     }
 
     enum AccountActivity {
@@ -687,10 +656,7 @@ enum L10n {
         static var costBasis: LocalizedStringKey { "position_detail.cost_basis" }
         static var costBasisShort: LocalizedStringKey { "position_detail.cost_basis_short" }
         static var symbol: LocalizedStringKey { "position_detail.symbol" }
-        static var assetID: LocalizedStringKey { "position_detail.asset_id" }
-        static var exchange: LocalizedStringKey { "position_detail.exchange" }
         static var assetClass: LocalizedStringKey { "position_detail.asset_class" }
-        static var assetMarginable: LocalizedStringKey { "position_detail.asset_marginable" }
 
         static func notFoundDescription(locale: Locale = .current) -> String {
             L10n.string("position_detail.not_found_description", locale: locale)
@@ -726,14 +692,6 @@ enum L10n {
 
         static func short(locale: Locale = .current) -> String {
             L10n.string("position_detail.short", locale: locale)
-        }
-
-        static func yes(locale: Locale = .current) -> String {
-            L10n.string("position_detail.yes", locale: locale)
-        }
-
-        static func no(locale: Locale = .current) -> String {
-            L10n.string("position_detail.no", locale: locale)
         }
 
         static func quantityUnitShare(locale: Locale = .current) -> String {
@@ -930,17 +888,13 @@ enum L10n {
         }
     }
 
-    enum Alpaca {
+    enum BrokerSettings {
         static var bootstrapLoading: LocalizedStringKey { "alpaca.bootstrap_loading" }
         static var onboardingTitle: LocalizedStringKey { "alpaca.onboarding_title" }
         static var onboardingHeadline: LocalizedStringKey { "alpaca.onboarding_headline" }
         static var accountType: LocalizedStringKey { "alpaca.account_type" }
         static var connection: LocalizedStringKey { "alpaca.connection" }
         static var environment: LocalizedStringKey { "alpaca.environment" }
-        static var testSavedConnection: LocalizedStringKey { "alpaca.test_saved_connection" }
-        static var testingConnection: LocalizedStringKey { "alpaca.testing_connection" }
-        static var testConnectionHint: LocalizedStringKey { "alpaca.test_connection_hint" }
-        static var networkDiagnostics: LocalizedStringKey { "alpaca.network_diagnostics" }
         static var latency: LocalizedStringKey { "alpaca.latency" }
         static var endpoint: LocalizedStringKey { "alpaca.endpoint" }
         static var httpStatus: LocalizedStringKey { "alpaca.http_status" }
@@ -948,17 +902,20 @@ enum L10n {
         static var result: LocalizedStringKey { "alpaca.result" }
         static var success: LocalizedStringKey { "alpaca.success" }
         static var failed: LocalizedStringKey { "alpaca.failed" }
-        static var accountsSection: LocalizedStringKey { "alpaca.accounts_section" }
+        static var accountTypeRow: LocalizedStringKey { "alpaca.account_type_row" }
+        static var authorizedAt: LocalizedStringKey { "alpaca.authorized_at" }
+        static var connectionChecking: LocalizedStringKey { "alpaca.connection_checking" }
+        static var connectionUnchecked: LocalizedStringKey { "alpaca.connection_unchecked" }
+        static var connectionFailed: LocalizedStringKey { "alpaca.connection_failed" }
+        static var recheckConnection: LocalizedStringKey { "alpaca.recheck_connection" }
+        static var connectionDetails: LocalizedStringKey { "alpaca.connection_details" }
+        static func connectionOKText(locale: Locale) -> String { L10n.string("alpaca.connection_ok", locale: locale) }
+        static func accountIDFormat(_ accountID: String, locale: Locale) -> String {
+            L10n.format("alpaca.account_id_format", locale: locale, accountID)
+        }
         static func onboardingExpiredBanner(_ accountLabel: String, locale: Locale) -> String {
             L10n.format("alpaca.onboarding_expired_banner_format", locale: locale, accountLabel)
         }
-        static func switchConfirmTitle(_ environmentTitle: String, locale: Locale) -> String {
-            L10n.format("alpaca.switch_confirm.title", locale: locale, environmentTitle)
-        }
-        static func switchConfirmMessage(_ environmentTitle: String, locale: Locale) -> String {
-            L10n.format("alpaca.switch_confirm.message", locale: locale, environmentTitle)
-        }
-        static func switchConfirmAction(locale: Locale) -> String { L10n.string("alpaca.switch_confirm.action", locale: locale) }
     }
 
     enum More {
@@ -2173,27 +2130,15 @@ enum L10n {
         static var disclosureDeny: LocalizedStringKey { "vicu_oauth.disclosure.deny" }
         static var disclosureAllow: LocalizedStringKey { "vicu_oauth.disclosure.allow" }
 
-        // Mode & Route Badges
-        static func statusAuthorized(locale: Locale = .current) -> String {
-            L10n.string("vicu_oauth.status.authorized", locale: locale)
-        }
-        static func statusUnauthorized(locale: Locale = .current) -> String {
-            L10n.string("vicu_oauth.status.unauthorized", locale: locale)
-        }
-        static func statusExpired(locale: Locale = .current) -> String {
-            L10n.string("vicu_oauth.status.expired", locale: locale)
-        }
-
         // Reconnect Sheet
         static func authorizedSuccessToast(locale: Locale = .current) -> String {
             L10n.string("vicu_oauth.toast.authorized_success", locale: locale)
         }
 
         // Settings & Brokerage Integration
-        static var oauthGrantLabel: LocalizedStringKey { "vicu_oauth.settings.oauth_grant" }
         static var reconnectAction: LocalizedStringKey { "vicu_oauth.settings.reconnect_action" }
-        static var sessionSection: LocalizedStringKey { "vicu_oauth.settings.session_section" }
         static var sessionFooter: LocalizedStringKey { "vicu_oauth.settings.session_footer" }
+        static var switchAccountFooter: LocalizedStringKey { "vicu_oauth.settings.switch_account_footer" }
         static var logoutAction: LocalizedStringKey { "vicu_oauth.settings.logout_action" }
         static var logoutConfirmTitle: LocalizedStringKey { "vicu_oauth.settings.logout_confirm_title" }
         static var logoutConfirmMessage: LocalizedStringKey { "vicu_oauth.settings.logout_confirm_message" }

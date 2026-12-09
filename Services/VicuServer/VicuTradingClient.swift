@@ -55,7 +55,6 @@ protocol VicuTradingServicing: Sendable {
         range: PortfolioHistoryRange,
         accountCreatedAt: String?
     ) async throws -> [PortfolioHistoryPoint]
-    func listPositions(target: VicuAccountTargetDTO) async throws -> [AlpacaPosition]
     func closePosition(target: VicuAccountTargetDTO, symbolOrAssetID: String) async throws -> AlpacaOrder
     func listOrders(
         target: VicuAccountTargetDTO,
@@ -105,7 +104,7 @@ protocol VicuTradingServicing: Sendable {
     ) async throws -> AlpacaWatchlist
 }
 
-/// Client for all 11 RPCs of `vicu.app.v1.TradingService`.
+/// Client for `vicu.app.v1.TradingService`. Positions come from `BrokerageService` instead.
 struct VicuTradingClient: VicuTradingServicing {
     let connect: VicuConnectTransport
     let sessionCoordinator: VicuSessionCoordinator
@@ -142,15 +141,6 @@ struct VicuTradingClient: VicuTradingServicing {
             target: target
         )
         return response.toPortfolioHistoryPoints()
-    }
-
-    func listPositions(target: VicuAccountTargetDTO) async throws -> [AlpacaPosition] {
-        let response: ListPositionsResponseDTO = try await sendTradingRPC(
-            path: APIPaths.VicuServer.Trading.listPositions,
-            body: TargetOnlyRequestDTO(target: target),
-            target: target
-        )
-        return response.positions.map { $0.toAlpacaPosition() }
     }
 
     func closePosition(target: VicuAccountTargetDTO, symbolOrAssetID: String) async throws -> AlpacaOrder {
@@ -411,35 +401,13 @@ struct VicuTradingClient: VicuTradingServicing {
         body: Request,
         target: VicuAccountTargetDTO
     ) async throws -> Response {
-        let environment: TradeEnvironment = target.env == "ACCOUNT_ENV_PAPER" ? .paper : .live
-        do {
-            return try await connect.post(path: path, body: body, auth: .requiredAppSession)
-        } catch let serverError as VicuServerError {
-            if let reason = serverError.tradingReason {
-                switch reason {
-                case .brokerOAuthRequired, .brokerOAuthExpired:
-                    _ = await sessionCoordinator.markIdentityOAuthDisconnected(
-                        environment: environment,
-                        identityID: target.identityId
-                    )
-                    throw BrokerError.oauthReconnectRequired(
-                        environment: environment,
-                        identityID: target.identityId,
-                        reason: reason
-                    )
-                case .brokerRejected:
-                    // Normal broker business rejection (buying power, PDT, market closed):
-                    // NEVER mutate OAuth connection state.
-                    throw BrokerError.brokerRejected(message: serverError.localizedDescription)
-                case .brokerOutcomeUnknown:
-                    throw BrokerError.outcomeUnknown
-                }
-            }
-            if case .connectError(let statusCode, _, let message, _, _) = serverError, statusCode == 400 {
-                throw BrokerError.brokerRejected(message: message)
-            }
-            throw serverError
-        }
+        try await connect.postBrokerRPC(
+            path: path,
+            body: body,
+            environment: target.env == "ACCOUNT_ENV_PAPER" ? .paper : .live,
+            identityID: target.identityId,
+            sessionCoordinator: sessionCoordinator
+        )
     }
 
     static func makePortfolioHistoryRequest(
@@ -908,106 +876,6 @@ struct GetPortfolioHistoryResponseDTO: Decodable, Sendable {
             )
         }
         return byTimestamp.values.sorted { $0.date < $1.date }
-    }
-}
-
-struct ListPositionsResponseDTO: Decodable, Sendable {
-    let positions: [VicuPositionDTO]
-
-    enum CodingKeys: String, CodingKey {
-        case positions
-    }
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        positions = try c.decodeIfPresent([VicuPositionDTO].self, forKey: .positions) ?? []
-    }
-}
-
-struct VicuPositionDTO: Decodable, Sendable {
-    let assetId: String?
-    let symbol: String
-    let exchange: String?
-    let assetClass: String?
-    let assetMarginable: Bool?
-    let side: String?
-    let qty: String?
-    let qtyAvailable: String?
-    let avgEntryPrice: String?
-    let currentPrice: String?
-    let lastdayPrice: String?
-    let marketValue: String?
-    let costBasis: String?
-    let unrealizedPl: String?
-    let unrealizedPlpc: String?
-    let unrealizedIntradayPl: String?
-    let unrealizedIntradayPlpc: String?
-    let changeToday: String?
-
-    enum CodingKeys: String, CodingKey {
-        case assetId
-        case symbol
-        case exchange
-        case assetClass
-        case assetMarginable
-        case side
-        case qty
-        case qtyAvailable
-        case avgEntryPrice
-        case currentPrice
-        case lastdayPrice
-        case marketValue
-        case costBasis
-        case unrealizedPl
-        case unrealizedPlpc
-        case unrealizedIntradayPl
-        case unrealizedIntradayPlpc
-        case changeToday
-    }
-
-    init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        assetId = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .assetId))
-        symbol = try c.decodeIfPresent(String.self, forKey: .symbol) ?? ""
-        exchange = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .exchange))
-        assetClass = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .assetClass))
-        assetMarginable = try c.decodeIfPresent(Bool.self, forKey: .assetMarginable)
-        side = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .side))
-        qty = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .qty))
-        qtyAvailable = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .qtyAvailable))
-        avgEntryPrice = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .avgEntryPrice))
-        currentPrice = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .currentPrice))
-        lastdayPrice = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .lastdayPrice))
-        marketValue = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .marketValue))
-        costBasis = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .costBasis))
-        unrealizedPl = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .unrealizedPl))
-        unrealizedPlpc = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .unrealizedPlpc))
-        unrealizedIntradayPl = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .unrealizedIntradayPl))
-        unrealizedIntradayPlpc = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .unrealizedIntradayPlpc))
-        changeToday = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .changeToday))
-    }
-
-    func toAlpacaPosition() -> AlpacaPosition {
-        AlpacaPosition(
-            assetID: assetId,
-            symbol: symbol,
-            exchange: exchange,
-            assetClass: assetClass,
-            assetMarginable: assetMarginable,
-            quantity: qty,
-            quantityAvailable: qtyAvailable,
-            averageEntryPrice: avgEntryPrice,
-            side: side,
-            marketValue: marketValue,
-            costBasis: costBasis,
-            unrealizedPL: unrealizedPl,
-            unrealizedPLPC: unrealizedPlpc,
-            unrealizedIntradayPL: unrealizedIntradayPl,
-            unrealizedIntradayPLPC: unrealizedIntradayPlpc,
-            currentPrice: currentPrice,
-            lastDayPrice: lastdayPrice,
-            changeToday: changeToday
-        )
     }
 }
 

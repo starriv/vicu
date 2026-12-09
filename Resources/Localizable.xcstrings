@@ -86,13 +86,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Account activities from Alpaca will appear here."
+            "value": "Account activities from Alpaca Securities will appear here."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alpaca 返回的账户活动会显示在这里。"
+            "value": "Alpaca Securities 返回的账户活动会显示在这里。"
           }
         }
       }
@@ -118,29 +118,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opens Alpaca account activities."
+            "value": "Opens Alpaca Securities account activities."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开 Alpaca 账户活动记录。"
-          }
-        }
-      }
-    },
-    "account_activity.entry_subtitle": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trades, cash, dividends & more"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "查看交易、资金、股息和公司行动记录。"
+            "value": "打开 Alpaca Securities 账户活动记录。"
           }
         }
       }
@@ -311,38 +295,6 @@
         }
       }
     },
-    "account_detail.account_blocked": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Account Blocked"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "账户冻结"
-          }
-        }
-      }
-    },
-    "account_detail.account_id": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Account ID"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "账户 ID"
-          }
-        }
-      }
-    },
     "account_detail.account_number": {
       "localizations": {
         "en": {
@@ -359,230 +311,6 @@
         }
       }
     },
-    "account_detail.accrued_fees": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Accrued Fees"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已计费用"
-          }
-        }
-      }
-    },
-    "account_detail.balance_as_of": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Balance As Of"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "余额日期"
-          }
-        }
-      }
-    },
-    "account_detail.balances": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Balances"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "资产余额"
-          }
-        }
-      }
-    },
-    "account_detail.bod_dtbp": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "BOD Day Trading BP"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "日初日内交易购买力"
-          }
-        }
-      }
-    },
-    "account_detail.buying_power_section": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Buying Power"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "购买力"
-          }
-        }
-      }
-    },
-    "account_detail.created_at": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Created"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "创建时间"
-          }
-        }
-      }
-    },
-    "account_detail.crypto_status": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Crypto Status"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "加密货币状态"
-          }
-        }
-      }
-    },
-    "account_detail.crypto_tier": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Crypto Tier"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "加密货币等级"
-          }
-        }
-      }
-    },
-    "account_detail.currency": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Currency"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "币种"
-          }
-        }
-      }
-    },
-    "account_detail.daytrade_count": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Day Trades"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "日内交易次数"
-          }
-        }
-      }
-    },
-    "account_detail.daytrading_buying_power": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Day Trading Buying Power"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "日内交易购买力"
-          }
-        }
-      }
-    },
-    "account_detail.effective_buying_power": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Effective Buying Power"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "有效购买力"
-          }
-        }
-      }
-    },
-    "account_detail.equity": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Equity"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "权益"
-          }
-        }
-      }
-    },
-    "account_detail.fees_adjustments": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fees & Adjustments"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "费用与调整"
-          }
-        }
-      }
-    },
     "account_detail.initial_margin": {
       "localizations": {
         "en": {
@@ -595,70 +323,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "初始保证金"
-          }
-        }
-      }
-    },
-    "account_detail.intraday_adjustments": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Intraday Adjustments"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "日内调整"
-          }
-        }
-      }
-    },
-    "account_detail.last_equity": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Last Equity"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "上一权益"
-          }
-        }
-      }
-    },
-    "account_detail.last_maintenance_margin": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Last Maintenance Margin"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "上一维持保证金"
-          }
-        }
-      }
-    },
-    "account_detail.loading": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Loading account"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在加载账户"
           }
         }
       }
@@ -695,183 +359,6 @@
         }
       }
     },
-    "account_detail.multiplier": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Multiplier"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "杠杆倍数"
-          }
-        }
-      }
-    },
-    "account_detail.no": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "否"
-          }
-        }
-      }
-    },
-    "account_detail.non_marginable_buying_power": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non-marginable Buying Power"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "不可融资购买力"
-          }
-        }
-      }
-    },
-    "account_detail.options_approved_level": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Options Approved Level"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "期权批准等级"
-          }
-        }
-      }
-    },
-    "account_detail.options_buying_power": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Options Buying Power"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "期权购买力"
-          }
-        }
-      }
-    },
-    "account_detail.options_trading_level": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Options Trading Level"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "期权交易等级"
-          }
-        }
-      }
-    },
-    "account_detail.overview": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Overview"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "概览"
-          }
-        }
-      }
-    },
-    "account_detail.paper_badge": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Paper"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "模拟账户"
-          }
-        }
-      }
-    },
-    "account_detail.paper_banner.message": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Using Alpaca's paper environment. Orders, balances, and activity won't affect live funds."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当前为 Alpaca 模拟环境，订单、余额和活动不会影响真实资金。"
-          }
-        }
-      }
-    },
-    "account_detail.pattern_day_trader": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pattern Day Trader"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "模式日内交易者"
-          }
-        }
-      }
-    },
-    "account_detail.pending_reg_taf_fees": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pending REG/TAF Fees"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "待处理 REG/TAF 费用"
-          }
-        }
-      }
-    },
     "account_detail.portfolio_value": {
       "localizations": {
         "en": {
@@ -888,86 +375,6 @@
         }
       }
     },
-    "account_detail.position_market_value": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Position Market Value"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "持仓市值"
-          }
-        }
-      }
-    },
-    "account_detail.regt_buying_power": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reg T Buying Power"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reg T 购买力"
-          }
-        }
-      }
-    },
-    "account_detail.shorting_enabled": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shorting Enabled"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "允许做空"
-          }
-        }
-      }
-    },
-    "account_detail.sma": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "SMA"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "SMA"
-          }
-        }
-      }
-    },
-    "account_detail.status": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Status"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "状态"
-          }
-        }
-      }
-    },
     "account_detail.title": {
       "localizations": {
         "en": {
@@ -980,87 +387,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "账户"
-          }
-        }
-      }
-    },
-    "account_detail.trade_suspended_by_user": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "User Suspended Trading"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "用户暂停交易"
-          }
-        }
-      }
-    },
-    "account_detail.trading": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trading"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "交易权限"
-          }
-        }
-      }
-    },
-    "account_detail.trading_blocked": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trading Blocked"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "交易受限"
-          }
-        }
-      }
-    },
-    "account_detail.transfers_blocked": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Transfers Blocked"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "转账受限"
-          }
-        }
-      }
-    },
-    "account_detail.yes": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Yes"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "是"
           }
         }
       }
@@ -1439,22 +765,6 @@
         }
       }
     },
-    "alpaca.accounts_section": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Accounts"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "账户"
-          }
-        }
-      }
-    },
     "alpaca.bootstrap_loading": {
       "localizations": {
         "en": {
@@ -1514,7 +824,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "端点"
+            "value": "接口"
           }
         }
       }
@@ -1579,22 +889,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "延迟"
-          }
-        }
-      }
-    },
-    "alpaca.network_diagnostics": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Network Diagnostics"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "网络诊断"
           }
         }
       }
@@ -1694,102 +988,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "成功"
-          }
-        }
-      }
-    },
-    "alpaca.switch_confirm.action": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Switch"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "切换"
-          }
-        }
-      }
-    },
-    "alpaca.switch_confirm.message": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You'll leave the current account and load positions and orders for %@."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "将退出当前账户，并加载%@的持仓与订单。"
-          }
-        }
-      }
-    },
-    "alpaca.switch_confirm.title": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Switch to %@?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "切换至%@？"
-          }
-        }
-      }
-    },
-    "alpaca.test_connection_hint": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reads your account from the broker to check the connection."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "读取一次券商账户信息以检查连接。"
-          }
-        }
-      }
-    },
-    "alpaca.test_saved_connection": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Test Saved Connection"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "测试已保存连接"
-          }
-        }
-      }
-    },
-    "alpaca.testing_connection": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Testing Connection"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在测试连接"
           }
         }
       }
@@ -3909,13 +3107,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connect your Alpaca account with OAuth to use your positions"
+            "value": "Connect your Alpaca Securities account with OAuth to use your positions"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "通过 Alpaca 授权连接账户后才能读取持仓"
+            "value": "通过 Alpaca Securities 授权连接账户后才能读取持仓"
           }
         }
       }
@@ -4215,13 +3413,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in with Alpaca to use Vicu Assistant."
+            "value": "Sign in with Alpaca Securities to use Vicu Assistant."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "通过 Alpaca 登录后即可使用 Vicu Assistant。"
+            "value": "通过 Alpaca Securities 登录后即可使用 Vicu Assistant。"
           }
         }
       }
@@ -4300,13 +3498,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Longbridge does not warrant or guarantee that Vicu will work as advertised or expected. Before authorizing, review our [Terms of Use](https://vicu.trading/terms/) and [Privacy Policy](https://vicu.trading/privacy/)."
+            "value": "Long Bridge does not warrant or guarantee that Vicu will work as advertised or expected. Before authorizing, review our [Terms of Use](https://vicu.trading/terms/) and [Privacy Policy](https://vicu.trading/privacy/)."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "长桥不对 Vicu 是否按宣传或预期运行作出任何保证或担保。授权前，请先阅读[使用条款](https://vicu.trading/terms/)与[隐私政策](https://vicu.trading/privacy/)。"
+            "value": "长桥证券不对 Vicu 是否按宣传或预期运行作出任何保证或担保。授权前，请先阅读[使用条款](https://vicu.trading/terms/)与[隐私政策](https://vicu.trading/privacy/)。"
           }
         }
       }
@@ -4317,13 +3515,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "By allowing Vicu to access your Longbridge account, you are granting Vicu access to your account information and authorization to place transactions at your direction."
+            "value": "By allowing Vicu to access your Long Bridge account, you are granting Vicu access to your account information and authorization to place transactions at your direction."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "允许 Vicu 访问您的长桥账户，即表示您授予 Vicu 读取账户信息的权限，并授权其按您的指令提交交易。"
+            "value": "允许 Vicu 访问您的长桥证券账户，即表示您授予 Vicu 读取账户信息的权限，并授权其按您的指令提交交易。"
           }
         }
       }
@@ -4334,13 +3532,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alpaca"
+            "value": "Alpaca Securities"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alpaca"
+            "value": "Alpaca Securities"
           }
         }
       }
@@ -4351,13 +3549,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Longbridge"
+            "value": "Long Bridge"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "长桥"
+            "value": "长桥证券"
           }
         }
       }
@@ -7355,13 +6553,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Index status uses Alpaca-tradable ETF proxies: SPY, QQQ, and DIA."
+            "value": "Index status uses ETF proxies tradable on Alpaca Securities: SPY, QQQ, and DIA."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "指数状态使用 Alpaca 可交易的 ETF 代理：SPY、QQQ 和 DIA。"
+            "value": "指数状态使用 Alpaca Securities 可交易的 ETF 代理：SPY、QQQ 和 DIA。"
           }
         }
       }
@@ -9353,13 +8551,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "All members are verified as tradable on Alpaca."
+            "value": "All members are verified as tradable on Alpaca Securities."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "所有成分股均经 Alpaca 可交易性校验。"
+            "value": "所有成分股均经 Alpaca Securities 可交易性校验。"
           }
         }
       }
@@ -13132,13 +12330,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recent Alpaca orders will appear here."
+            "value": "Recent Alpaca Securities orders will appear here."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "最近的 Alpaca 订单会显示在这里。"
+            "value": "最近的 Alpaca Securities 订单会显示在这里。"
           }
         }
       }
@@ -14078,13 +13276,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connect Alpaca to keep your account value and history in sync."
+            "value": "Connect Alpaca Securities to keep your account value and history in sync."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "连接 Alpaca 后会同步账户净值和历史走势。"
+            "value": "连接 Alpaca Securities 后会同步账户净值和历史走势。"
           }
         }
       }
@@ -14374,38 +13572,6 @@
         }
       }
     },
-    "position_detail.asset_id": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Asset ID"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "资产 ID"
-          }
-        }
-      }
-    },
-    "position_detail.asset_marginable": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Marginable"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "可融资"
-          }
-        }
-      }
-    },
     "position_detail.available": {
       "localizations": {
         "en": {
@@ -14636,22 +13802,6 @@
         }
       }
     },
-    "position_detail.exchange": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Exchange"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "交易所"
-          }
-        }
-      }
-    },
     "position_detail.holdings": {
       "localizations": {
         "en": {
@@ -14777,23 +13927,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "市值"
-          }
-        }
-      }
-    },
-    "position_detail.no": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "否"
           }
         }
       }
@@ -15138,23 +14271,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "查看资产"
-          }
-        }
-      }
-    },
-    "position_detail.yes": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Yes"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "是"
           }
         }
       }
@@ -18357,13 +17473,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alpaca does not warrant or guarantee that Vicu will work as advertised or expected. Before authorizing, review our [Terms of Use](https://vicu.trading/terms/) and [Privacy Policy](https://vicu.trading/privacy/)."
+            "value": "Alpaca Securities does not warrant or guarantee that Vicu will work as advertised or expected. Before authorizing, review our [Terms of Use](https://vicu.trading/terms/) and [Privacy Policy](https://vicu.trading/privacy/)."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alpaca 不对 Vicu 是否按宣传或预期运行作出任何保证或担保。授权前，请先阅读[使用条款](https://vicu.trading/terms/)与[隐私政策](https://vicu.trading/privacy/)。"
+            "value": "Alpaca Securities 不对 Vicu 是否按宣传或预期运行作出任何保证或担保。授权前，请先阅读[使用条款](https://vicu.trading/terms/)与[隐私政策](https://vicu.trading/privacy/)。"
           }
         }
       }
@@ -18374,13 +17490,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "By allowing Vicu to access your Alpaca account, you are granting Vicu access to your account information and authorization to place transactions at your direction."
+            "value": "By allowing Vicu to access your Alpaca Securities account, you are granting Vicu access to your account information and authorization to place transactions at your direction."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "允许 Vicu 访问您的 Alpaca 账户，即表示您授予 Vicu 读取账户信息的权限，并授权其按您的指令提交交易。"
+            "value": "允许 Vicu 访问您的 Alpaca Securities 账户，即表示您授予 Vicu 读取账户信息的权限，并授权其按您的指令提交交易。"
           }
         }
       }
@@ -18595,13 +17711,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Signed in to Alpaca but landed on the dashboard? Tap below again to go straight to the authorization screen."
+            "value": "Signed in to Alpaca Securities but landed on the dashboard? Tap below again to go straight to the authorization screen."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已完成 Alpaca 登录但停留在主页？再次点击下方按钮即可直接进入授权确认页。"
+            "value": "已完成 Alpaca Securities 登录但停留在主页？再次点击下方按钮即可直接进入授权确认页。"
           }
         }
       }
@@ -18675,18 +17791,17 @@
       }
     },
     "vicu_oauth.settings.logout_action": {
-      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign Out on This Device"
+            "value": "Sign Out"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "退出当前设备"
+            "value": "退出登录"
           }
         }
       }
@@ -18725,23 +17840,6 @@
         }
       }
     },
-    "vicu_oauth.settings.oauth_grant": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OAuth Status"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "云端 OAuth 状态"
-          }
-        }
-      }
-    },
     "vicu_oauth.settings.reconnect_action": {
       "extractionState": "manual",
       "localizations": {
@@ -18760,86 +17858,17 @@
       }
     },
     "vicu_oauth.settings.session_footer": {
-      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These actions apply to your Vicu account only and do not affect your brokerage assets."
+            "value": "Deletes only your Vicu account. Your brokerage assets aren't affected."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "上述操作仅作用于 Vicu 账户，不影响您的券商资产。"
-          }
-        }
-      }
-    },
-    "vicu_oauth.settings.session_section": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vicu Account"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vicu 账户"
-          }
-        }
-      }
-    },
-    "vicu_oauth.status.authorized": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Authorized"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已授权"
-          }
-        }
-      }
-    },
-    "vicu_oauth.status.expired": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Expired"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "授权已过期"
-          }
-        }
-      }
-    },
-    "vicu_oauth.status.unauthorized": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not Authorized"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未授权"
+            "value": "只删除 Vicu 账户，不影响你在券商的资产。"
           }
         }
       }
@@ -18965,13 +17994,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search current or Alpaca assets"
+            "value": "Search current or Alpaca Securities assets"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "搜索当前或 Alpaca 资产"
+            "value": "搜索当前或 Alpaca Securities 资产"
           }
         }
       }
@@ -19816,6 +18845,726 @@
           "stringUnit": {
             "state": "translated",
             "value": "该策略中的合约已平仓或已重新分组。"
+          }
+        }
+      }
+    },
+    "alpaca.account_type_row": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account Type"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "账户类型"
+          }
+        }
+      }
+    },
+    "alpaca.authorized_at": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Authorized"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "授权于"
+          }
+        }
+      }
+    },
+    "alpaca.connection_checking": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查中…"
+          }
+        }
+      }
+    },
+    "alpaca.connection_unchecked": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not Checked"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未检查"
+          }
+        }
+      }
+    },
+    "alpaca.connection_failed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check Failed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检查失败"
+          }
+        }
+      }
+    },
+    "alpaca.connection_ok": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正常"
+          }
+        }
+      }
+    },
+    "alpaca.recheck_connection": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check Again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新检查"
+          }
+        }
+      }
+    },
+    "alpaca.connection_details": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection Details"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接详情"
+          }
+        }
+      }
+    },
+    "alpaca.account_id_format": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "账户 %@"
+          }
+        }
+      }
+    },
+    "vicu_oauth.settings.switch_account_footer": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To switch brokers or accounts, sign out first."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换券商或账户需先退出登录。"
+          }
+        }
+      }
+    },
+    "account_detail.funds": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Funds"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "资金"
+          }
+        }
+      }
+    },
+    "account_detail.day_profit_loss": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today's P&L"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今日盈亏"
+          }
+        }
+      }
+    },
+    "account_detail.unrealized_profit_loss": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unrealized P&L"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未实现盈亏"
+          }
+        }
+      }
+    },
+    "account_detail.cannot_trade": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This account can't place orders right now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此账户目前不能下单"
+          }
+        }
+      }
+    },
+    "account_detail.load_failed_title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load the account"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法加载账户"
+          }
+        }
+      }
+    },
+    "account_detail.net_assets_format": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Net assets · %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "总资产 · %@"
+          }
+        }
+      }
+    },
+    "alpaca_account.status": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account status"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "账户状态"
+          }
+        }
+      }
+    },
+    "alpaca_account.status_active": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Active"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正常"
+          }
+        }
+      }
+    },
+    "alpaca_account.daytrade_count": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Day trades (5 days)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日内交易次数（5 日）"
+          }
+        }
+      }
+    },
+    "alpaca_account.pattern_day_trader": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDT flag"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDT 标记"
+          }
+        }
+      }
+    },
+    "alpaca_account.options_level": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Options trading level"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "期权交易等级"
+          }
+        }
+      }
+    },
+    "alpaca_account.regt_buying_power": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reg T buying power"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reg T 购买力"
+          }
+        }
+      }
+    },
+    "alpaca_account.daytrading_buying_power": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Day trading buying power"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日内交易购买力"
+          }
+        }
+      }
+    },
+    "alpaca_account.crypto": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crypto trading"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加密货币交易"
+          }
+        }
+      }
+    },
+    "alpaca_account.crypto_active": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enabled"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已开通"
+          }
+        }
+      }
+    },
+    "alpaca_account.account_id": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account ID"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "账户 ID"
+          }
+        }
+      }
+    },
+    "alpaca_account.created_at": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opened"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开户时间"
+          }
+        }
+      }
+    },
+    "alpaca_account.yes": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "是"
+          }
+        }
+      }
+    },
+    "alpaca_account.no": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "否"
+          }
+        }
+      }
+    },
+    "alpaca_account.load_failed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load Alpaca Securities account data"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alpaca Securities 账户数据暂时无法加载"
+          }
+        }
+      }
+    },
+    "longbridge.risk_level": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Risk level"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "风险等级"
+          }
+        }
+      }
+    },
+    "longbridge.risk.safe": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Safe"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安全"
+          }
+        }
+      }
+    },
+    "longbridge.risk.medium": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Medium"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中等"
+          }
+        }
+      }
+    },
+    "longbridge.risk.warning": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warning"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预警"
+          }
+        }
+      }
+    },
+    "longbridge.risk.danger": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Danger"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "危险"
+          }
+        }
+      }
+    },
+    "longbridge.margin_call": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Margin call"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "追保金额"
+          }
+        }
+      }
+    },
+    "longbridge.financing_limit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Financing limit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "融资额度"
+          }
+        }
+      }
+    },
+    "longbridge.financing_used_format": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Used %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已用 %@"
+          }
+        }
+      }
+    },
+    "longbridge.financing_remaining_format": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remaining %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剩余 %@"
+          }
+        }
+      }
+    },
+    "longbridge.cash_currency_format": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ cash"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ 现金"
+          }
+        }
+      }
+    },
+    "longbridge.cash.available": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Available"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可用"
+          }
+        }
+      }
+    },
+    "longbridge.cash.frozen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frozen"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "冻结"
+          }
+        }
+      }
+    },
+    "longbridge.cash.settling": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settling"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待交收"
+          }
+        }
+      }
+    },
+    "longbridge.cash.withdrawable": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Withdrawable"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可取"
+          }
+        }
+      }
+    },
+    "longbridge.load_failed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load Long Bridge account data"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "长桥证券账户数据暂时无法加载"
           }
         }
       }

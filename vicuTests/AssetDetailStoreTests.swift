@@ -265,8 +265,8 @@ final class AssetDetailStoreTests: XCTestCase {
         )
     }
 
-    private func makePosition(symbol: String, qty: String) -> AlpacaPosition {
-        AlpacaPosition(
+    private func makePosition(symbol: String, qty: String) -> Holding {
+        Holding(
             assetID: "asset-1",
             symbol: symbol,
             exchange: "NASDAQ",
@@ -974,7 +974,7 @@ final class AssetDetailStoreTests: XCTestCase {
 private final class MockAssetDetailService: AssetDetailServicing {
     var detailSnapshots: [AssetChartRange: AssetDetailSnapshot] = [:]
     var delayedRanges: [AssetChartRange: UInt64] = [:]
-    var positionResult: Result<AlpacaPosition?, Error> = .success(nil)
+    var positionResult: Result<Holding?, Error> = .success(nil)
     var symbolOrders: [AlpacaOrder] = []
     var detailFetchCount = 0
     var symbolOrdersFetchCount = 0
@@ -1010,7 +1010,7 @@ private final class MockAssetDetailService: AssetDetailServicing {
         nil
     }
 
-    func fetchOpenPosition(symbol: String) async throws -> AlpacaPosition? {
+    func fetchOpenPosition(symbol: String) async throws -> Holding? {
         try positionResult.get()
     }
 

@@ -23,15 +23,18 @@ struct WatchlistsService: WatchlistsServicing {
     private let markets: any MarketsServicing
     private let vicuTrading: (any VicuTradingServicing)?
     private let configurationStore: any AppConfigurationStoring
+    private let brokers: BrokerCatalog
 
     init(
         markets: any MarketsServicing,
         vicuTrading: (any VicuTradingServicing)? = nil,
-        configurationStore: any AppConfigurationStoring
+        configurationStore: any AppConfigurationStoring,
+        brokers: BrokerCatalog = .app
     ) {
         self.markets = markets
         self.vicuTrading = vicuTrading
         self.configurationStore = configurationStore
+        self.brokers = brokers
     }
 
     func fetchWatchlists(context: ActiveAccountContext) async throws -> [AlpacaWatchlist] {
@@ -240,7 +243,7 @@ struct WatchlistsService: WatchlistsServicing {
         remote: (any VicuTradingServicing, VicuAccountTargetDTO) async throws -> Result,
         localFallback: () async throws -> Result
     ) async throws -> Result {
-        guard context.brokerProvider != .longbridge, let vicuTrading else {
+        guard brokers.isEnabled(.remoteWatchlists, for: context.brokerProvider), let vicuTrading else {
             return try await localFallback()
         }
 

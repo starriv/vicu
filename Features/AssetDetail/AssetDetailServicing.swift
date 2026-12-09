@@ -15,7 +15,7 @@ protocol AssetDetailServicing: AnyObject {
 
     func fetchLatestStockBar(symbol: String, feed: AlpacaMarketDataFeed) async throws -> AlpacaMarketBar?
 
-    func fetchOpenPosition(symbol: String) async throws -> AlpacaPosition?
+    func fetchOpenPosition(symbol: String) async throws -> Holding?
 
     func fetchSymbolOrders(symbol: String, after: Date?, forceRefresh: Bool) async throws -> [AlpacaOrder]
 

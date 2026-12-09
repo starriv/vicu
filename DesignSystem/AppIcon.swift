@@ -78,19 +78,6 @@ enum AppIcon {
         static let settings = "gearshape.fill"
     }
 
-    enum Alpaca {
-        static let credential = "key.fill"
-        static let credentialMissing = "key.slash"
-        static let testConnection = "checkmark.shield"
-        static let connected = "checkmark.seal.fill"
-        static let failed = "xmark.octagon.fill"
-        static let testing = "hourglass"
-        static let missing = "exclamationmark.triangle.fill"
-        static let oauth = "person.badge.key.fill"
-        static let shield = "lock.shield.fill"
-        static let reconnect = "arrow.triangle.2.circlepath.circle.fill"
-        static let cloud = "icloud.fill"
-    }
 
     enum Settings {
         static let appearance = "circle.lefthalf.filled"

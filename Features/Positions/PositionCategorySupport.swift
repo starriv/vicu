@@ -3,11 +3,11 @@ import SwiftUI
 struct PositionCategorySnapshot {
     let selectedCategory: PositionAssetCategory?
     let visibleCategories: [PositionAssetCategory]
-    let visiblePositions: [AlpacaPosition]
+    let visiblePositions: [Holding]
     let counts: [PositionAssetCategory: Int]
     let isEmpty: Bool
 
-    init(positions: [AlpacaPosition], selectedCategory: PositionAssetCategory?) {
+    init(positions: [Holding], selectedCategory: PositionAssetCategory?) {
         let categoryCounts = Self.categoryCounts(for: positions)
         let categories = PositionAssetCategory.allCases.filter { categoryCounts[$0, default: 0] > 0 }
         let resolvedCategory = selectedCategory.flatMap { category in
@@ -23,7 +23,7 @@ struct PositionCategorySnapshot {
         isEmpty = positions.isEmpty
     }
 
-    static func categoryCounts(for positions: [AlpacaPosition]) -> [PositionAssetCategory: Int] {
+    static func categoryCounts(for positions: [Holding]) -> [PositionAssetCategory: Int] {
         positions.reduce(into: [:]) { counts, position in
             counts[position.assetCategory, default: 0] += 1
         }

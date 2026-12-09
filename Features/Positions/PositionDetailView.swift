@@ -4,14 +4,14 @@ struct PositionDetailView: View {
     @Environment(AppModel.self) private var app
     @Environment(AppToastCenter.self) private var toastCenter
     @Environment(\.dismiss) private var dismiss
-    @State private var position: AlpacaPosition?
+    @State private var position: Holding?
     @State private var isLoading = false
     @State private var positionSharePayload: AssetPositionSharePayload?
     @State private var closeConfirmation: PositionCloseConfirmationSnapshot?
 
     private let symbol: String
 
-    init(position: AlpacaPosition) {
+    init(position: Holding) {
         self.symbol = PositionDisplay.normalizedSymbol(position.symbol)
         _position = State(initialValue: position)
     }
@@ -103,7 +103,7 @@ struct PositionDetailView: View {
         PositionDisplay.normalizedSymbol(position?.symbol ?? symbol)
     }
 
-    private func sharePayload(for position: AlpacaPosition) -> AssetPositionSharePayload {
+    private func sharePayload(for position: Holding) -> AssetPositionSharePayload {
         let symbol = PositionDisplay.normalizedSymbol(position.symbol)
         let exchange = PositionDisplay.text(position.exchange)
         let displayName = AppFormatter.displayText(
@@ -119,7 +119,7 @@ struct PositionDetailView: View {
         )
     }
 
-    private func presentCloseConfirmation(for position: AlpacaPosition) {
+    private func presentCloseConfirmation(for position: Holding) {
         guard app.hasCredentials else {
             toastCenter.showErrorMessage(L10n.Credentials.accountRequired(locale: app.appLanguage.locale))
             return
@@ -158,7 +158,7 @@ struct PositionDetailView: View {
 
 private struct PositionCloseConfirmationSnapshot: Identifiable {
     let id = UUID()
-    let position: AlpacaPosition
+    let position: Holding
 
     var symbol: String {
         PositionDisplay.normalizedSymbol(position.symbol)
@@ -273,14 +273,14 @@ private struct PositionCloseConfirmationSheet: View {
         if let currentPrice = NumberParser.decimal(from: snapshot.position.currentPrice) {
             items.append(AppSheetInfoItem(
                 title: L10n.PositionDetail.currentPrice,
-                value: AppFormatter.money(currentPrice)
+                value: AppFormatter.money(currentPrice, currencyCode: snapshot.position.currencyCode)
             ))
         }
 
         if let unrealizedPL = NumberParser.double(from: snapshot.position.unrealizedPL) {
             items.append(AppSheetInfoItem(
                 title: L10n.PositionDetail.unrealizedPL,
-                value: AppFormatter.signedMoney(unrealizedPL),
+                value: AppFormatter.signedMoney(unrealizedPL, currencyCode: snapshot.position.currencyCode),
                 tint: PositionDisplay.tint(for: unrealizedPL)
             ))
         }
@@ -352,7 +352,7 @@ private struct PositionCloseHeroHeader: View {
 
     private var heroPrimaryText: String {
         if hasMarketValue {
-            return AppFormatter.money(snapshot.position.marketValue)
+            return AppFormatter.money(snapshot.position.marketValue, currencyCode: snapshot.position.currencyCode)
         }
         return snapshot.symbol
     }
@@ -365,12 +365,12 @@ private struct PositionCloseHeroHeader: View {
 struct PositionOverviewPanel: View {
     @Environment(\.locale) private var locale
 
-    let position: AlpacaPosition
+    let position: Holding
     let title: LocalizedStringKey
     let onShare: (() -> Void)?
 
     init(
-        position: AlpacaPosition,
+        position: Holding,
         title: LocalizedStringKey = L10n.PositionDetail.yourPosition,
         onShare: (() -> Void)? = nil
     ) {
@@ -444,6 +444,7 @@ struct PositionOverviewPanel: View {
 
                         AppPriceText(
                             position.marketValue,
+                            currencyCode: position.currencyCode,
                             font: .title3.monospacedDigit().weight(.semibold),
                             minimumScaleFactor: 0.76,
                             notation: .compact
@@ -456,6 +457,7 @@ struct PositionOverviewPanel: View {
                     PositionChangeTile(
                         title: L10n.PositionDetail.today,
                         value: intradayPL,
+                        currencyCode: position.currencyCode,
                         percent: AppFormatter.signedPercent(intradayPLPercent),
                         tint: intradayTint
                     )
@@ -463,6 +465,7 @@ struct PositionOverviewPanel: View {
                     PositionChangeTile(
                         title: L10n.PositionDetail.unrealizedPL,
                         value: totalPL,
+                        currencyCode: position.currencyCode,
                         percent: AppFormatter.signedPercent(totalPLPercent),
                         tint: totalTint
                     )
@@ -474,11 +477,11 @@ struct PositionOverviewPanel: View {
                 HStack(spacing: 10) {
                     PositionMiniMetric(
                         title: L10n.PositionDetail.averageEntryPriceShort,
-                        value: AppFormatter.compactMoney(position.averageEntryPrice)
+                        value: AppFormatter.compactMoney(position.averageEntryPrice, currencyCode: position.currencyCode)
                     )
                     PositionMiniMetric(
                         title: L10n.PositionDetail.costBasisShort,
-                        value: AppFormatter.compactMoney(position.costBasis)
+                        value: AppFormatter.compactMoney(position.costBasis, currencyCode: position.currencyCode)
                     )
                     PositionMiniMetric(
                         title: L10n.PositionDetail.availableShort,
@@ -599,6 +602,7 @@ private struct PositionDetailRow: View {
 private struct PositionChangeTile: View {
     let title: LocalizedStringKey
     let value: Double?
+    let currencyCode: String
     let percent: String
     let tint: Color
 
@@ -610,6 +614,7 @@ private struct PositionChangeTile: View {
 
             AppPriceText(
                 value,
+                currencyCode: currencyCode,
                 font: .headline.monospacedDigit().weight(.semibold),
                 minimumScaleFactor: 0.72,
                 isSigned: true,
@@ -656,7 +661,7 @@ private struct PositionDetailSectionModel: Identifiable {
     let title: LocalizedStringKey
     let rows: [PositionDetailRowModel]
 
-    static func sections(for position: AlpacaPosition, locale: Locale) -> [PositionDetailSectionModel] {
+    static func sections(for position: Holding, locale: Locale) -> [PositionDetailSectionModel] {
         [
             PositionDetailSectionModel(id: "holdings", title: L10n.PositionDetail.holdings, rows: [
                 PositionDetailRowModel(
@@ -691,7 +696,7 @@ private struct PositionDetailSectionModel: Identifiable {
                 PositionDetailRowModel(
                     id: "marketValue",
                     title: L10n.PositionDetail.marketValue,
-                    value: AppFormatter.compactMoney(position.marketValue),
+                    value: AppFormatter.compactMoney(position.marketValue, currencyCode: position.currencyCode),
                     systemImage: "briefcase"
                 )
             ]),
@@ -699,7 +704,7 @@ private struct PositionDetailSectionModel: Identifiable {
                 PositionDetailRowModel(
                     id: "unrealizedPL",
                     title: L10n.PositionDetail.unrealizedPL,
-                    value: PositionDisplay.signedCompactMoney(position.unrealizedPL),
+                    value: PositionDisplay.signedCompactMoney(position.unrealizedPL, currencyCode: position.currencyCode),
                     systemImage: "chart.line.uptrend.xyaxis",
                     valueTint: PositionDisplay.tint(for: position.unrealizedPL)
                 ),
@@ -713,7 +718,7 @@ private struct PositionDetailSectionModel: Identifiable {
                 PositionDetailRowModel(
                     id: "unrealizedIntradayPL",
                     title: L10n.PositionDetail.intradayPL,
-                    value: PositionDisplay.signedCompactMoney(position.unrealizedIntradayPL),
+                    value: PositionDisplay.signedCompactMoney(position.unrealizedIntradayPL, currencyCode: position.currencyCode),
                     systemImage: "sun.max",
                     valueTint: PositionDisplay.tint(for: position.unrealizedIntradayPL)
                 ),
@@ -736,25 +741,25 @@ private struct PositionDetailSectionModel: Identifiable {
                 PositionDetailRowModel(
                     id: "averageEntryPrice",
                     title: L10n.PositionDetail.averageEntryPrice,
-                    value: AppFormatter.compactMoney(position.averageEntryPrice),
+                    value: AppFormatter.compactMoney(position.averageEntryPrice, currencyCode: position.currencyCode),
                     systemImage: "flag"
                 ),
                 PositionDetailRowModel(
                     id: "currentPrice",
                     title: L10n.PositionDetail.currentPrice,
-                    value: AppFormatter.compactMoney(position.currentPrice),
+                    value: AppFormatter.compactMoney(position.currentPrice, currencyCode: position.currencyCode),
                     systemImage: "dollarsign.circle"
                 ),
                 PositionDetailRowModel(
                     id: "lastDayPrice",
                     title: L10n.PositionDetail.lastDayPrice,
-                    value: AppFormatter.compactMoney(position.lastDayPrice),
+                    value: AppFormatter.compactMoney(position.lastDayPrice, currencyCode: position.currencyCode),
                     systemImage: "clock"
                 ),
                 PositionDetailRowModel(
                     id: "costBasis",
                     title: L10n.PositionDetail.costBasis,
-                    value: AppFormatter.compactMoney(position.costBasis),
+                    value: AppFormatter.compactMoney(position.costBasis, currencyCode: position.currencyCode),
                     systemImage: "sum"
                 )
             ]),
@@ -767,29 +772,10 @@ private struct PositionDetailSectionModel: Identifiable {
                     copyValue: position.symbol
                 ),
                 PositionDetailRowModel(
-                    id: "assetID",
-                    title: L10n.PositionDetail.assetID,
-                    value: PositionDisplay.text(position.assetID),
-                    systemImage: "number.square",
-                    copyValue: position.assetID
-                ),
-                PositionDetailRowModel(
-                    id: "exchange",
-                    title: L10n.PositionDetail.exchange,
-                    value: PositionDisplay.apiValue(position.exchange),
-                    systemImage: "building.columns"
-                ),
-                PositionDetailRowModel(
                     id: "assetClass",
                     title: L10n.PositionDetail.assetClass,
                     value: PositionDisplay.apiValue(position.assetClass),
                     systemImage: position.assetCategory.systemImage
-                ),
-                PositionDetailRowModel(
-                    id: "assetMarginable",
-                    title: L10n.PositionDetail.assetMarginable,
-                    value: PositionDisplay.boolean(position.assetMarginable, locale: locale),
-                    systemImage: "checkmark.shield"
                 )
             ])
         ]
@@ -852,16 +838,6 @@ enum PositionDisplay {
             .uppercased()
     }
 
-    static func boolean(_ value: Bool?, locale: Locale) -> String {
-        guard let value else {
-            return AppFormatter.placeholder
-        }
-
-        return value
-            ? L10n.PositionDetail.yes(locale: locale)
-            : L10n.PositionDetail.no(locale: locale)
-    }
-
     static func sideText(_ side: String?, locale: Locale) -> String {
         switch side?.lowercased() {
         case "long":
@@ -902,12 +878,12 @@ enum PositionDisplay {
         return "\(quantity) \(unit)"
     }
 
-    static func signedMoney(_ value: String?) -> String {
-        AppFormatter.signedMoney(NumberParser.double(from: value))
+    static func signedMoney(_ value: String?, currencyCode: String = "USD") -> String {
+        AppFormatter.signedMoney(NumberParser.double(from: value), currencyCode: currencyCode)
     }
 
-    static func signedCompactMoney(_ value: String?) -> String {
-        AppFormatter.signedCompactMoney(NumberParser.double(from: value))
+    static func signedCompactMoney(_ value: String?, currencyCode: String = "USD") -> String {
+        AppFormatter.signedCompactMoney(NumberParser.double(from: value), currencyCode: currencyCode)
     }
 
     static func signedPercent(_ value: String?) -> String {
@@ -919,6 +895,14 @@ enum PositionDisplay {
     }
 
     static func tint(for value: Double?) -> Color {
+        guard let value else {
+            return .secondary
+        }
+
+        return value >= 0 ? AppTheme.ColorToken.positive : AppTheme.ColorToken.negative
+    }
+
+    static func tint(for value: Decimal?) -> Color {
         guard let value else {
             return .secondary
         }
@@ -1028,8 +1012,8 @@ private extension Error {
     }
 }
 
-private extension AlpacaPosition {
-    static let positionDetailPreview = AlpacaPosition(
+private extension Holding {
+    static let positionDetailPreview = Holding(
         assetID: "904837e3-3b76-47ec-b432-046db621571b",
         symbol: "AAPL",
         exchange: "NASDAQ",

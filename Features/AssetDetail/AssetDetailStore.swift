@@ -35,7 +35,7 @@ final class AssetDetailStore {
         didSet { parsedDailyBarDate = AlpacaDateParser.date(dailyBar?.timestamp) }
     }
     var previousDailyBar: AlpacaMarketBar?
-    var position: AlpacaPosition?
+    var position: Holding?
     var chartRenderModels: AssetChartRenderModels = .empty
     private(set) var chartTradeMarkers: AssetChartTradeMarkerSet = .empty
     var currentTradeExecutions: [AssetTradeExecution] { tradeExecutions }

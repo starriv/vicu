@@ -11,12 +11,13 @@ extension AppModel {
 
         let portfolioService = services.portfolio
         let ordersService = services.orders
-        let capabilities = services.broker.capabilities(for: activeContext)
-        let historyRange = capabilities.supportedHistoryRange(portfolio.historyRange)
+        let intraday = services.brokers.isEnabled(.intradayPortfolioHistory, for: activeContext.brokerProvider)
+        let historyRange = portfolio.historyRange.supported(intraday: intraday)
         if historyRange != portfolio.historyRange {
             portfolio.selectHistoryRange(historyRange)
         }
         let accountCreatedAt = portfolio.account?.createdAt
+        let portfolioRequestStartedAt = Date()
         let displayLocale = appLanguage.locale
         var didReceiveValue = false
         var firstFailure: PortfolioRefreshFailure?
@@ -41,7 +42,7 @@ extension AppModel {
 
             group.addTask {
                 do {
-                    return .positions(try await portfolioService.fetchPositions(context: activeContext))
+                    return .portfolio(try await portfolioService.fetchPortfolio(context: activeContext))
                 } catch {
                     return .failure(.init(segment: .positions, error: error))
                 }
@@ -55,11 +56,7 @@ extension AppModel {
                 }
             }
 
-            let supportsHistory = capabilities.supportsPortfolioHistory
             group.addTask {
-                guard supportsHistory else {
-                    return .history(range: historyRange, [])
-                }
                 do {
                     return .history(
                         range: historyRange,
@@ -92,8 +89,13 @@ extension AppModel {
                     credentialsStatus = .connected(activeContext.environment)
                     lastError = nil
                     didReceiveValue = true
-                case .positions(let positions):
-                    portfolio.applyPositions(positions)
+                case .portfolio(let corePortfolio):
+                    portfolio.applyPositions(corePortfolio.holdings)
+                    accountStore.apply(
+                        corePortfolio.account,
+                        identityID: activeContext.identityID,
+                        requestedAt: portfolioRequestStartedAt
+                    )
                     didReceiveValue = true
                 case .orders(let orders):
                     portfolio.applyOrders(orders)
@@ -150,16 +152,23 @@ extension AppModel {
         portfolio.isRefreshing = true
         defer { portfolio.isRefreshing = false }
 
+        let portfolioRequestStartedAt = Date()
+
         do {
             async let accountRequest = services.portfolio.fetchAccount(context: activeContext)
-            async let positionsRequest = services.portfolio.fetchPositions(context: activeContext)
-            let (account, positions) = try await (accountRequest, positionsRequest)
+            async let portfolioRequest = services.portfolio.fetchPortfolio(context: activeContext)
+            let (account, corePortfolio) = try await (accountRequest, portfolioRequest)
             guard isCurrentAccountContext(activeContext) else {
                 return
             }
 
             portfolio.applyAccount(account)
-            portfolio.applyPositions(positions)
+            portfolio.applyPositions(corePortfolio.holdings)
+            accountStore.apply(
+                corePortfolio.account,
+                identityID: activeContext.identityID,
+                requestedAt: portfolioRequestStartedAt
+            )
             credentialsStatus = .connected(activeContext.environment)
             lastError = nil
         } catch where error.isRequestCancellation {
@@ -184,7 +193,9 @@ extension AppModel {
         guard let activeContext = activeAccountContext else {
             return PortfolioHistoryRange.allCases
         }
-        return services.broker.capabilities(for: activeContext).portfolioHistoryRanges
+        return PortfolioHistoryRange.supported(
+            intraday: services.brokers.isEnabled(.intradayPortfolioHistory, for: activeContext.brokerProvider)
+        )
     }
 
     /// Whether the active account serves daily-only history points (no intraday 1D/1H bars).
@@ -192,7 +203,7 @@ extension AppModel {
         guard let activeContext = activeAccountContext else {
             return false
         }
-        return !services.broker.capabilities(for: activeContext).supportsIntradayHistory
+        return !services.brokers.isEnabled(.intradayPortfolioHistory, for: activeContext.brokerProvider)
     }
 
     func selectPortfolioHistoryRange(_ range: PortfolioHistoryRange) async {
@@ -227,8 +238,8 @@ extension AppModel {
             return
         }
 
-        let capabilities = services.broker.capabilities(for: activeContext)
-        let requestedRange = capabilities.supportedHistoryRange(targetRange ?? portfolio.historyRange)
+        let intraday = services.brokers.isEnabled(.intradayPortfolioHistory, for: activeContext.brokerProvider)
+        let requestedRange = (targetRange ?? portfolio.historyRange).supported(intraday: intraday)
         if (targetRange == nil || targetRange == portfolio.historyRange),
            requestedRange != portfolio.historyRange {
             portfolio.selectHistoryRange(requestedRange)
@@ -237,14 +248,6 @@ extension AppModel {
         if !forceRefresh, portfolio.isHistoryFresh(for: requestedRange) {
             if portfolio.historyRange == requestedRange {
                 portfolio.selectHistoryRange(requestedRange)
-                portfolio.isLoadingHistory = false
-            }
-            return
-        }
-
-        if !capabilities.supportsPortfolioHistory {
-            portfolio.applyHistory([], for: requestedRange)
-            if portfolio.historyRange == requestedRange {
                 portfolio.isLoadingHistory = false
             }
             return
@@ -459,7 +462,7 @@ extension AppModel {
     }
 
     @discardableResult
-    func closePosition(_ position: AlpacaPosition) async throws -> AlpacaOrder {
+    func closePosition(_ position: Holding) async throws -> AlpacaOrder {
         let symbolOrAssetID = closePositionIdentifier(for: position)
         guard !symbolOrAssetID.isEmpty else {
             throw APIClientError.underlying(L10n.PositionDetail.closeUnavailable(locale: appLanguage.locale))
@@ -617,7 +620,7 @@ extension AppModel {
         mergePortfolioOrder(order)
     }
 
-    private func closePositionIdentifier(for position: AlpacaPosition) -> String {
+    private func closePositionIdentifier(for position: Holding) -> String {
         let normalizedSymbol = position.symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         if !normalizedSymbol.isEmpty {
             return normalizedSymbol
@@ -681,7 +684,7 @@ private struct PortfolioRefreshFailure: Sendable {
 
 private enum PortfolioRefreshResult: Sendable {
     case account(AlpacaAccount)
-    case positions([AlpacaPosition])
+    case portfolio(BrokeragePortfolio)
     case orders([AlpacaOrder])
     case history(range: PortfolioHistoryRange, [PortfolioHistoryPoint])
     case failure(PortfolioRefreshFailure)

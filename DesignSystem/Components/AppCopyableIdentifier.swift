@@ -11,6 +11,9 @@ struct AppCopyableIdentifier: View {
     var accessibilityLabel: LocalizedStringKey?
     var leadingCount: Int = 8
     var trailingCount: Int = 6
+    var font: Font = AppTypography.rowMeta.monospaced()
+    var foregroundColor: Color = .secondary
+    var minHeight: CGFloat? = nil
 
     @State private var isRecentlyCopied = false
     @State private var copyFeedbackTrigger = 0
@@ -20,8 +23,8 @@ struct AppCopyableIdentifier: View {
         Button(action: copy) {
             HStack(spacing: 6) {
                 Text(abbreviatedValue)
-                    .font(AppTypography.rowMeta.monospaced())
-                    .foregroundStyle(.secondary)
+                    .font(font)
+                    .foregroundStyle(foregroundColor)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .minimumScaleFactor(0.85)
@@ -34,6 +37,7 @@ struct AppCopyableIdentifier: View {
                     .accessibilityHidden(true)
             }
             .padding(.vertical, 2)
+            .frame(minHeight: minHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

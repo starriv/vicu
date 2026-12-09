@@ -424,7 +424,7 @@ struct InvestmentThemesTests {
           }
         ]
         """
-        let positions = try JSONDecoder().decode([AlpacaPosition].self, from: Data(positionJSON.utf8))
+        let positions = try JSONDecoder().decode([Holding].self, from: Data(positionJSON.utf8))
 
         let service = LocalMarketIntelligenceService()
         let exposures = service.computePortfolioExposures(
@@ -447,6 +447,39 @@ struct InvestmentThemesTests {
         #expect(pulse.leadingTheme?.slug == "optical-modules")
         #expect(pulse.laggingTheme?.slug == "crypto")
         #expect(pulse.breadthSummary == "1/2 主题上涨")
+
+        // Mixed-currency positions must not pollute USD theme denominator with HKD market value.
+        let mixedHoldings = positions + [
+            Holding(
+                assetID: nil,
+                symbol: "700.HK",
+                exchange: "HK",
+                assetClass: "us_equity",
+                assetMarginable: nil,
+                quantity: "100",
+                quantityAvailable: "100",
+                averageEntryPrice: "300",
+                side: "long",
+                marketValue: "30000.00",
+                costBasis: "30000.00",
+                unrealizedPL: "0",
+                unrealizedPLPC: "0",
+                unrealizedIntradayPL: "0",
+                unrealizedIntradayPLPC: "0",
+                currentPrice: "300",
+                lastDayPrice: "300",
+                changeToday: "0",
+                currency: "HKD"
+            )
+        ]
+        let usdOnlyExposures = service.computePortfolioExposures(
+            positions: mixedHoldings,
+            themes: themes,
+            detailsBySlug: [:],
+            currencyCode: "USD"
+        )
+        #expect(usdOnlyExposures.count == 1)
+        #expect(abs(usdOnlyExposures[0].portfolioWeightFraction - 1.0) < 0.0001)
     }
 
     @Test

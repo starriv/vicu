@@ -111,14 +111,6 @@ enum AppConfigurationKeys {
     }
 
     enum Auth {
-        static func preferredIdentityID(for environment: TradeEnvironment) -> AppConfigurationKey<String> {
-            AppConfigurationKey(
-                namespace: "auth",
-                name: "preferred_identity_id.\(environment.rawValue)",
-                defaultValue: ""
-            )
-        }
-
         static let didCleanupRetiredAPIKeys = AppConfigurationKey<Bool>(
             namespace: "auth",
             name: "did_cleanup_retired_api_keys",

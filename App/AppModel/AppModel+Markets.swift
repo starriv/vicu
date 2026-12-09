@@ -1150,7 +1150,7 @@ extension AppModel {
         return page
     }
 
-    func fetchOpenPosition(symbol: String) async throws -> AlpacaPosition? {
+    func fetchOpenPosition(symbol: String) async throws -> Holding? {
         guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
@@ -1164,6 +1164,27 @@ extension AppModel {
             symbolOrAssetID: normalizedSymbol,
             context: activeContext
         )
+    }
+
+    /// The open positions among `symbols`, keyed by normalized symbol, from one portfolio request.
+    func fetchOpenPositions(symbols: [String]) async throws -> [String: Holding] {
+        guard let activeContext = activeAccountContext else {
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
+        }
+
+        let wanted = Set(symbols.map(normalizedMarketSymbol).filter { !$0.isEmpty })
+        guard !wanted.isEmpty else {
+            return [:]
+        }
+
+        var matches: [String: Holding] = [:]
+        for position in try await services.portfolio.fetchPositions(context: activeContext) {
+            let symbol = normalizedMarketSymbol(position.symbol)
+            if wanted.contains(symbol), matches[symbol] == nil {
+                matches[symbol] = position
+            }
+        }
+        return matches
     }
 
     func fetchTradeCoreContext(symbol: String, feed: AlpacaMarketDataFeed = .iex) async throws -> TradeContext {

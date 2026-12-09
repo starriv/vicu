@@ -4,17 +4,13 @@ import UIKit
 extension AppModel {
     func recomputeActiveAccountContext() {
         let previousContext = activeAccountContext
-        let rawPreferred = services.configurationStore.value(
-            for: AppConfigurationKeys.Auth.preferredIdentityID(for: environment)
-        ).trimmingCharacters(in: .whitespacesAndNewlines)
-
         let resolution = AccountContextResolver.resolve(
             environment: environment,
-            session: vicuSession,
-            preferredIdentityID: rawPreferred.isEmpty ? nil : rawPreferred
+            session: vicuSession
         )
 
         activeAccountContext = resolution.context
+        brokerRuntime.activate(resolution.context)
         expiredOAuthIdentity = resolution.expiredIdentity
         hasCredentials = resolution.context != nil
 
@@ -29,6 +25,7 @@ extension AppModel {
             portfolioHistoryTask = nil
             portfolio.clear()
             watchlistsStore.reset()
+            accountStore.reset()
             if previousContext != nil {
                 resetMarketSearchCaches()
                 resetMarketOverviewCache()
@@ -37,9 +34,9 @@ extension AppModel {
         }
 
         if let context = resolution.context {
-            let capabilities = services.broker.capabilities(for: context)
-            portfolio.isDailyHistory = !capabilities.supportsIntradayHistory
-            let supportedRange = capabilities.supportedHistoryRange(portfolio.historyRange)
+            let intraday = services.brokers.isEnabled(.intradayPortfolioHistory, for: context.brokerProvider)
+            portfolio.isDailyHistory = !intraday
+            let supportedRange = portfolio.historyRange.supported(intraday: intraday)
             if supportedRange != portfolio.historyRange {
                 portfolio.selectHistoryRange(supportedRange)
             }
@@ -64,7 +61,7 @@ extension AppModel {
         return vicuSession?.identities.first(where: { $0.id == activeID })
     }
 
-    /// Localized broker display name for the active connection (e.g. `"长桥"` / `"Longbridge"` or `"Alpaca"`).
+    /// Localized broker display name for the active connection (e.g. `"长桥证券"` / `"Long Bridge"` or `"Alpaca"`).
     func activeBrokerDisplayName(locale: Locale) -> String? {
         guard let context = activeAccountContext else {
             return nil
@@ -84,28 +81,6 @@ extension AppModel {
         return nil
     }
 
-    /// Returns the preferred connected identity for `targetEnvironment`, falling back to the first connected one.
-    func preferredConnectedIdentity(
-        in identities: [VicuLinkedIdentity],
-        for targetEnvironment: TradeEnvironment
-    ) -> VicuLinkedIdentity? {
-        let preferredID = services.configurationStore.value(
-            for: AppConfigurationKeys.Auth.preferredIdentityID(for: targetEnvironment)
-        ).trimmingCharacters(in: .whitespacesAndNewlines)
-        if !preferredID.isEmpty,
-           let matched = identities.first(where: { $0.id == preferredID }) {
-            return matched
-        }
-        return identities.first
-    }
-
-    func setPreferredIdentity(_ identityID: String, for targetEnvironment: TradeEnvironment) {
-        services.configurationStore.setValue(
-            identityID,
-            for: AppConfigurationKeys.Auth.preferredIdentityID(for: targetEnvironment)
-        )
-    }
-
     // MARK: - OAuth Sign-In
 
     func connectedAccountDisplayID(
@@ -123,7 +98,7 @@ extension AppModel {
             let candidates = provider.map { expected in
                 identities.filter { $0.brokerProvider == expected }
             } ?? identities
-            if let identity = preferredConnectedIdentity(in: candidates, for: targetEnvironment) {
+            if let identity = candidates.first {
                 return identity.localizedDisplayLabel(locale: appLanguage.locale)
             }
         }
@@ -198,13 +173,18 @@ extension AppModel {
         targetEnvironment: TradeEnvironment? = nil
     ) {
         let resolvedEnv = targetEnvironment ?? environment
-        let resolvedProvider = provider
+        guard let resolvedProvider = provider
             ?? (resolvedEnv == environment ? (expiredOAuthIdentity?.brokerProvider ?? activeAccountContext?.brokerProvider) : nil)
-            ?? .alpaca
+            ?? vicuSession?.brokerIdentities(for: resolvedEnv).first?.brokerProvider else {
+            return
+        }
 
+        let currentProvider = activeAccountContext?.brokerProvider ?? expiredOAuthIdentity?.brokerProvider
         let currentLabel: String? = if resolvedEnv == environment,
-                                         resolvedProvider == (activeAccountContext?.brokerProvider ?? .alpaca) {
-            portfolio.account?.accountNumber ?? activeAccountContext?.displayLabel
+                                         resolvedProvider == currentProvider {
+            portfolio.account?.accountNumber
+                ?? activeAccountContext?.displayLabel
+                ?? expiredOAuthIdentity?.accountIDLabel
         } else {
             nil
         }
@@ -236,27 +216,6 @@ extension AppModel {
         }
     }
 
-    func selectPreferredOAuthIdentity(_ identityID: String, for targetEnvironment: TradeEnvironment) async {
-        let trimmed = identityID.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-
-        let currentPreferred = services.configurationStore.value(
-            for: AppConfigurationKeys.Auth.preferredIdentityID(for: targetEnvironment)
-        )
-        guard currentPreferred != trimmed else { return }
-
-        setPreferredIdentity(trimmed, for: targetEnvironment)
-
-        if targetEnvironment == environment {
-            let generation = nextCredentialOperationGeneration()
-            await resetActiveSessionState()
-            recomputeActiveAccountContext()
-            if let context = activeAccountContext {
-                await verifyManagedAccountContext(context, generation: generation)
-            }
-        }
-    }
-
     func logoutVicuSession() async {
         await services.vicuAuth.logout()
         await clearLocalSessionState(credentialMessage: nil)
@@ -282,23 +241,6 @@ extension AppModel {
         previousSession: VicuSession?
     ) async {
         let targetEnvironment = target.environment
-        let previousIDs = Set(
-            previousSession?.brokerIdentities(of: target.provider, for: targetEnvironment).map(\.id) ?? []
-        )
-
-        if previousSession?.userID != updatedSession.userID {
-            for env in TradeEnvironment.allCases {
-                services.configurationStore.removeValue(for: AppConfigurationKeys.Auth.preferredIdentityID(for: env))
-            }
-        }
-
-        let connectedInEnv = updatedSession
-            .brokerIdentities(of: target.provider, for: targetEnvironment)
-            .filter(\.oauthConnected)
-        if let selectedIdentity = connectedInEnv.first(where: { !previousIDs.contains($0.id) }) ?? connectedInEnv.first {
-            setPreferredIdentity(selectedIdentity.id, for: targetEnvironment)
-        }
-
         let generation = nextCredentialOperationGeneration()
         await resetActiveSessionState()
         resetInvestmentThemesState()
@@ -336,9 +278,6 @@ extension AppModel {
         dismissOAuthReconnectSheet()
         _ = nextCredentialOperationGeneration()
         vicuSession = nil
-        for env in TradeEnvironment.allCases {
-            services.configurationStore.removeValue(for: AppConfigurationKeys.Auth.preferredIdentityID(for: env))
-        }
         services.vicuMarketStream.reset()
         resetInvestmentThemesState()
         recomputeActiveAccountContext()
@@ -350,15 +289,29 @@ extension AppModel {
     }
 
     func handleServerOAuthReconnectRequired(environment targetEnvironment: TradeEnvironment, identityID: String?) {
-        let matchedProvider = identityID.flatMap { id in
-            vicuSession?.identities.first(where: { $0.id == id })?.brokerProvider
-        } ?? activeAccountContext?.brokerProvider
+        let trimmedIdentityID = identityID?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let matchedInMemory = trimmedIdentityID.flatMap { id in
+            vicuSession?.identities.first(where: { $0.id == id })
+        }
         vicuSession = try? services.vicuSessionStore.load()
         recomputeActiveAccountContext()
+
+        let matchedStored = trimmedIdentityID.flatMap { id in
+            vicuSession?.identities.first(where: { $0.id == id })
+        }
+        if let trimmedIdentityID, !trimmedIdentityID.isEmpty,
+           matchedStored == nil && matchedInMemory == nil {
+            return
+        }
         guard targetEnvironment == environment else { return }
+        guard let resolvedProvider = (matchedStored ?? matchedInMemory)?.brokerProvider
+            ?? expiredOAuthIdentity?.brokerProvider
+            ?? activeAccountContext?.brokerProvider else {
+            return
+        }
         if oauthReconnectPrompt == nil {
             presentOAuthReconnectSheet(
-                provider: matchedProvider ?? .alpaca,
+                provider: resolvedProvider,
                 targetEnvironment: targetEnvironment
             )
         }

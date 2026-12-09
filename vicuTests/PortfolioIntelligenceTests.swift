@@ -583,8 +583,8 @@ final class PortfolioIntelligenceTests: XCTestCase {
         unrealizedPLPC: String,
         assetClass: String = "us_equity",
         side: String = "long"
-    ) -> AlpacaPosition {
-        AlpacaPosition(
+    ) -> Holding {
+        Holding(
             assetID: "asset-\(symbol)",
             symbol: symbol,
             exchange: "NASDAQ",

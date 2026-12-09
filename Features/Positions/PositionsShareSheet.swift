@@ -4,10 +4,10 @@ import UIKit
 
 struct PositionsSharePayload: Identifiable {
     let id = UUID()
-    let positions: [AlpacaPosition]
+    let positions: [Holding]
     let account: AlpacaAccount?
 
-    init(positions: [AlpacaPosition], account: AlpacaAccount?) {
+    init(positions: [Holding], account: AlpacaAccount?) {
         self.positions = positions
         self.account = account
     }
@@ -16,21 +16,26 @@ struct PositionsSharePayload: Identifiable {
         account?.currency ?? "USD"
     }
 
-    var totalUnrealizedPL: Double? {
-        Self.sum(positions.map(\.unrealizedPL))
+    /// The holdings the totals and the allocation can add up: those in the account's currency.
+    private var countedPositions: [Holding] {
+        positions.inCurrency(currencyCode)
+    }
+
+    var totalUnrealizedPL: Decimal? {
+        Self.sum(countedPositions.map(\.unrealizedPL))
     }
 
     var totalUnrealizedPLPercent: Double? {
         guard let totalUnrealizedPL,
-              let totalCostBasis = Self.sumAbsolute(positions.map(\.costBasis)),
+              let totalCostBasis = Self.sumAbsolute(countedPositions.map(\.costBasis)),
               totalCostBasis != 0 else {
             return nil
         }
 
-        return totalUnrealizedPL / totalCostBasis
+        return NSDecimalNumber(decimal: totalUnrealizedPL / totalCostBasis).doubleValue
     }
 
-    func visibleRows(limit: Int) -> [AlpacaPosition] {
+    func visibleRows(limit: Int) -> [Holding] {
         Array(
             positions
                 .sorted { lhs, rhs in
@@ -47,7 +52,7 @@ struct PositionsSharePayload: Identifiable {
     }
 
     fileprivate func allocationSlices(limit: Int, locale: Locale) -> [PositionsShareAllocationSlice] {
-        let valuedPositions = positions
+        let valuedPositions = countedPositions
             .compactMap { position -> PositionsShareAllocationEntry? in
                 guard let marketValue = NumberParser.double(from: position.marketValue) else {
                     return nil
@@ -79,12 +84,26 @@ struct PositionsSharePayload: Identifiable {
     }
 
     private func fallbackAllocationSlices(limit: Int, locale: Locale) -> [PositionsShareAllocationSlice] {
-        let volumeEntries = visibleRows(limit: positions.count).map { position in
-            PositionsShareAllocationEntry(
-                symbol: PositionDisplay.normalizedSymbol(position.symbol),
-                value: 1
-            )
+        guard !countedPositions.isEmpty else {
+            return []
         }
+
+        let volumeEntries = countedPositions
+            .sorted { lhs, rhs in
+                let lhsVolume = Self.absolutePositionVolume(lhs)
+                let rhsVolume = Self.absolutePositionVolume(rhs)
+                if lhsVolume == rhsVolume {
+                    return PositionDisplay.normalizedSymbol(lhs.symbol) < PositionDisplay.normalizedSymbol(rhs.symbol)
+                }
+
+                return lhsVolume > rhsVolume
+            }
+            .map { position in
+                PositionsShareAllocationEntry(
+                    symbol: PositionDisplay.normalizedSymbol(position.symbol),
+                    value: 1
+                )
+            }
 
         return allocationSlices(from: volumeEntries, limit: limit, locale: locale)
     }
@@ -131,25 +150,37 @@ struct PositionsSharePayload: Identifiable {
         ]
     }
 
-    private static func sum(_ values: [String?]) -> Double? {
-        let parsedValues = values.compactMap(NumberParser.double)
-        guard !parsedValues.isEmpty else {
+    private static func sum(_ values: [String?]) -> Decimal? {
+        guard !values.isEmpty else {
             return nil
         }
 
-        return parsedValues.reduce(0, +)
+        var total: Decimal = 0
+        for raw in values {
+            guard let decimal = NumberParser.decimal(from: raw) else {
+                return nil
+            }
+            total += decimal
+        }
+        return total
     }
 
-    private static func sumAbsolute(_ values: [String?]) -> Double? {
-        let parsedValues = values.compactMap(NumberParser.double).map(abs)
-        guard !parsedValues.isEmpty else {
+    private static func sumAbsolute(_ values: [String?]) -> Decimal? {
+        guard !values.isEmpty else {
             return nil
         }
 
-        return parsedValues.reduce(0, +)
+        var total: Decimal = 0
+        for raw in values {
+            guard let decimal = NumberParser.decimal(from: raw) else {
+                return nil
+            }
+            total += abs(decimal)
+        }
+        return total
     }
 
-    private static func absolutePositionVolume(_ position: AlpacaPosition) -> Double {
+    private static func absolutePositionVolume(_ position: Holding) -> Double {
         abs(NumberParser.double(from: position.quantity) ?? 0)
     }
 
@@ -238,7 +269,7 @@ private struct PositionsShareCard: View {
         ShareCardStyle(colorScheme: colorScheme)
     }
 
-    private var rows: [AlpacaPosition] {
+    private var rows: [Holding] {
         payload.visibleRows(limit: rowLimit)
     }
 
@@ -251,7 +282,10 @@ private struct PositionsShareCard: View {
     }
 
     private var isUnrealizedPositive: Bool {
-        (payload.totalUnrealizedPL ?? payload.totalUnrealizedPLPercent ?? 0) >= 0
+        if let pl = payload.totalUnrealizedPL {
+            return pl >= 0
+        }
+        return (payload.totalUnrealizedPLPercent ?? 0) >= 0
     }
 
     private var totalUnrealizedPercentText: String? {
@@ -409,7 +443,6 @@ private struct PositionsShareCard: View {
             ForEach(rows) { position in
                 PositionsShareTableRow(
                     position: position,
-                    currencyCode: payload.currencyCode,
                     style: style
                 )
 
@@ -532,8 +565,7 @@ private struct PositionsShareTableHeader: View {
 }
 
 private struct PositionsShareTableRow: View {
-    let position: AlpacaPosition
-    let currencyCode: String
+    let position: Holding
     let style: ShareCardStyle
 
     private var symbol: String {
@@ -558,13 +590,13 @@ private struct PositionsShareTableRow: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.64)
 
-            Text(AppFormatter.money(position.averageEntryPrice, currencyCode: currencyCode))
+            Text(AppFormatter.money(position.averageEntryPrice, currencyCode: position.currencyCode))
                 .frame(width: 106, alignment: .trailing)
 
-            Text(AppFormatter.money(position.currentPrice, currencyCode: currencyCode))
+            Text(AppFormatter.money(position.currentPrice, currencyCode: position.currencyCode))
                 .frame(width: 106, alignment: .trailing)
 
-            Text(AppFormatter.signedCompactMoney(unrealizedValue, currencyCode: currencyCode))
+            Text(AppFormatter.signedCompactMoney(unrealizedValue, currencyCode: position.currencyCode))
                 .foregroundStyle(unrealizedTint)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }

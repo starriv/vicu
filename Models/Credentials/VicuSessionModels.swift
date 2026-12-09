@@ -39,10 +39,6 @@ struct VicuLinkedIdentity: Codable, Sendable, Equatable, Identifiable {
         BrokerProvider(rawValue: provider.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
     }
 
-    var isAlpaca: Bool {
-        brokerProvider == .alpaca
-    }
-
     var shortAccountSuffix: String {
         let trimmedLabel = label.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmedLabel.isEmpty {
@@ -52,15 +48,16 @@ struct VicuLinkedIdentity: Codable, Sendable, Equatable, Identifiable {
         return "••••\(suffix)"
     }
 
-    /// Broker-localized display label (e.g., `"长桥 ••0001"` in Chinese / `"Longbridge ••0001"` in English,
-    /// or `"Alpaca 实盘 ••9876"`).
+    /// Broker-localized display label (e.g., `"长桥证券 ••0001"` in Chinese / `"Long Bridge ••0001"` in English,
+    /// or `"Alpaca Securities 实盘 ••9876"`).
     func localizedDisplayLabel(locale: Locale) -> String {
         guard let broker = brokerProvider else {
             return shortAccountSuffix
         }
         let brokerName = L10n.Broker.name(broker, locale: locale)
         let idPart = accountIDLabel
-        if broker == .alpaca, let env = tradeEnvironment {
+        // Name the environment only for brokers that have more than one.
+        if broker.environments.count > 1, let env = tradeEnvironment {
             return "\(brokerName) \(env.titleText(locale: locale)) \(idPart)"
         }
         return "\(brokerName) \(idPart)"
@@ -156,28 +153,27 @@ struct AccountContextResolution: Sendable, Equatable {
     let expiredIdentity: VicuLinkedIdentity?
 }
 
-/// Picks the active account among the signed-in user's brokerage identities.
+/// Picks the active account: the signed-in user's brokerage account in `environment`. A Vicu user
+/// is the one brokerage account they signed in with, so there is nothing to choose between; if the
+/// server still lists older identities, the most recently signed-in one wins.
 enum AccountContextResolver {
     static func resolve(
         environment: TradeEnvironment,
-        session: VicuSession?,
-        preferredIdentityID: String?
+        session: VicuSession?
     ) -> AccountContextResolution {
         let identities = session?.brokerIdentities(for: environment) ?? []
-        let connected = identities.filter(\.oauthConnected)
-
-        // The preferred identity wins; otherwise the most recently used one.
-        let preferred = preferredIdentityID.flatMap { preferredID in
-            connected.first(where: { $0.id == preferredID })
+        guard let latest = identities.first, let provider = latest.brokerProvider else {
+            return AccountContextResolution(context: nil, expiredIdentity: nil)
         }
-        if let selected = preferred ?? connected.first, let provider = selected.brokerProvider {
+
+        if latest.oauthConnected {
             return AccountContextResolution(
                 context: ActiveAccountContext(
                     environment: environment,
                     brokerProvider: provider,
-                    identityID: selected.id,
-                    brokerAccountID: selected.subject,
-                    displayLabel: selected.shortAccountSuffix
+                    identityID: latest.id,
+                    brokerAccountID: latest.subject,
+                    displayLabel: latest.accountIDLabel
                 ),
                 expiredIdentity: nil
             )
@@ -185,7 +181,7 @@ enum AccountContextResolver {
 
         return AccountContextResolution(
             context: nil,
-            expiredIdentity: identities.first { !$0.oauthConnected }
+            expiredIdentity: latest
         )
     }
 }

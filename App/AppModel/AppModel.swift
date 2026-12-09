@@ -108,11 +108,14 @@ final class AppModel: AssetDetailServicing {
     var favoriteMarketSymbolsError: String?
     var portfolio = PortfolioState()
     let watchlistsStore = WatchlistsStore()
+    let accountStore = AccountStore()
     var lastError: String?
     var credentialMessage: String?
 
     @ObservationIgnored static let favoritesWatchlistName = "favorites"
     @ObservationIgnored let services: AppServices
+    /// The active account's broker module; activated by `recomputeActiveAccountContext()`.
+    @ObservationIgnored let brokerRuntime: BrokerRuntime
     @ObservationIgnored var favoritesWatchlist: AlpacaWatchlist?
     @ObservationIgnored let marketCacheQueue = DispatchQueue(label: "vicu.market-page-cache", qos: .utility)
     @ObservationIgnored var favoriteCacheRevision = 0
@@ -154,6 +157,7 @@ final class AppModel: AssetDetailServicing {
 
     init(services: AppServices = .live) {
         self.services = services
+        self.brokerRuntime = BrokerRuntime(catalog: services.brokers, core: services.brokerCore)
         let configurationStore = services.configurationStore
         self.environment = configurationStore.value(for: AppConfigurationKeys.App.tradeEnvironment)
         self.appearanceMode = configurationStore.value(for: AppConfigurationKeys.App.appearanceMode)
@@ -195,11 +199,9 @@ final class AppModel: AssetDetailServicing {
         activeAccountContext != nil
     }
 
-    var currentBrokerCapabilities: BrokerCapabilities {
-        guard let activeAccountContext else {
-            return .alpaca
-        }
-        return services.broker.capabilities(for: activeAccountContext)
+    /// Whether the active account's broker supports `feature` and our flag for it is on.
+    func isBrokerFeatureEnabled(_ feature: BrokerFeature) -> Bool {
+        brokerRuntime.isEnabled(feature)
     }
 
     var credentialGateState: CredentialGateState {

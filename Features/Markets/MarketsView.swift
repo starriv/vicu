@@ -51,7 +51,8 @@ struct MarketsView: View {
         app.services.marketIntelligence.computePortfolioExposures(
             positions: app.portfolio.positions,
             themes: app.investmentThemes,
-            detailsBySlug: app.themeDetailsBySlug
+            detailsBySlug: app.themeDetailsBySlug,
+            currencyCode: app.portfolio.account?.currency ?? "USD"
         )
     }
 

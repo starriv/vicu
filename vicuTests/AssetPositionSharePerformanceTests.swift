@@ -75,6 +75,32 @@ final class AssetPositionSharePerformanceTests: XCTestCase {
         XCTAssertEqual(AssetPositionShareScope.defaultScope(for: position), .intraday)
     }
 
+    func testShortPositionFallbackPercentPreservesProfitLossSign() {
+        let profitableShort = makePosition(
+            quantity: "-10",
+            side: "short",
+            marketValue: "-800.00",
+            costBasis: "-1000.00",
+            unrealizedPL: nil,
+            unrealizedPLPC: nil
+        )
+        let gain = AssetPositionSharePerformance.unrealized(position: profitableShort)
+        XCTAssertEqual(gain.amount ?? .nan, 200.0, accuracy: 0.0001)
+        XCTAssertEqual(gain.percent ?? .nan, 0.20, accuracy: 0.0001)
+
+        let losingShort = makePosition(
+            quantity: "-10",
+            side: "short",
+            marketValue: "-1250.00",
+            costBasis: "-1000.00",
+            unrealizedPL: nil,
+            unrealizedPLPC: nil
+        )
+        let loss = AssetPositionSharePerformance.unrealized(position: losingShort)
+        XCTAssertEqual(loss.amount ?? .nan, -250.0, accuracy: 0.0001)
+        XCTAssertEqual(loss.percent ?? .nan, -0.25, accuracy: 0.0001)
+    }
+
     private func makePosition(
         symbol: String = "AAPL",
         exchange: String? = "NASDAQ",
@@ -91,8 +117,8 @@ final class AssetPositionSharePerformanceTests: XCTestCase {
         currentPrice: String? = "112.00",
         lastDayPrice: String? = "111.50",
         changeToday: String? = "0.0045"
-    ) -> AlpacaPosition {
-        AlpacaPosition(
+    ) -> Holding {
+        Holding(
             assetID: nil,
             symbol: symbol,
             exchange: exchange,

@@ -167,6 +167,38 @@ enum AppFormatter {
     }
 
     static func signedCompactMoney(
+        _ value: Decimal?,
+        currencyCode: String = "USD",
+        fractionLength: Int = 1,
+        standardFractionLength: Int = 2,
+        threshold: Double = AppFormatter.compactMoneyThreshold,
+        usesCompactFormatting: Bool = true,
+        placeholder: String = AppFormatter.placeholder
+    ) -> String {
+        guard let value else {
+            return placeholder
+        }
+
+        let doubleValue = NSDecimalNumber(decimal: value).doubleValue
+        let magnitude = abs(doubleValue)
+        if usesCompactFormatting, magnitude >= threshold {
+            return signedCompactMoney(
+                doubleValue,
+                currencyCode: currencyCode,
+                fractionLength: fractionLength,
+                standardFractionLength: standardFractionLength,
+                threshold: threshold,
+                usesCompactFormatting: usesCompactFormatting,
+                placeholder: placeholder
+            )
+        }
+
+        let normalized = value == 0 ? 0 : value
+        let sign = normalized >= 0 ? "+" : ""
+        return "\(sign)\(money(normalized, currencyCode: currencyCode, fractionLength: standardFractionLength, placeholder: placeholder))"
+    }
+
+    static func signedCompactMoney(
         _ value: Double?,
         currencyCode: String = "USD",
         fractionLength: Int = 1,

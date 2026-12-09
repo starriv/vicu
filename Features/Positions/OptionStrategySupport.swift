@@ -3,7 +3,7 @@ import SwiftUI
 extension OptionStrategyLegInput {
     /// Reads an open option position as the active broker reports it. Returns `nil` for anything
     /// that is not a well-formed OCC contract with a quantity.
-    init?(position: AlpacaPosition) {
+    init?(position: Holding) {
         guard let magnitude = NumberParser.decimal(from: position.quantity).map({ abs($0) }), magnitude > 0 else {
             return nil
         }
@@ -25,7 +25,7 @@ extension OptionStrategyLegInput {
 
 extension OptionStrategyStockInput {
     /// Reads a long US equity/ETF share position that options may be written against.
-    init?(position: AlpacaPosition) {
+    init?(position: Holding) {
         guard (position.assetCategory == .stock || position.assetCategory == .etf),
               position.isUSMarketTradable,
               position.side?.lowercased() != "short",
@@ -46,9 +46,9 @@ extension OptionStrategyStockInput {
 /// before strategies existed.
 enum OptionPositionListItem: Identifiable {
     /// A whole position that stands alone, or one the matcher could not read.
-    case position(AlpacaPosition)
+    case position(Holding)
     /// A strategy. `positions` holds the broker positions behind its legs, by contract symbol.
-    case strategy(OptionStrategyGroup, positions: [String: AlpacaPosition])
+    case strategy(OptionStrategyGroup, positions: [String: Holding])
 
     var id: String {
         switch self {
@@ -62,14 +62,14 @@ enum OptionPositionListItem: Identifiable {
     /// - Parameter stocks: the account's share positions, which covered calls, protective puts
     ///   and collars draw on. They are not listed here; they stay in their own category.
     static func items(
-        for positions: [AlpacaPosition],
-        stocks: [AlpacaPosition] = [],
+        for positions: [Holding],
+        stocks: [Holding] = [],
         precomputedGroups: [OptionStrategyGroup]? = nil
     ) -> [OptionPositionListItem] {
-        var bySymbol: [String: AlpacaPosition] = [:]
-        var positionsBySymbol: [String: [AlpacaPosition]] = [:]
+        var bySymbol: [String: Holding] = [:]
+        var positionsBySymbol: [String: [Holding]] = [:]
         var inputs: [OptionStrategyLegInput] = []
-        var unreadable: [AlpacaPosition] = []
+        var unreadable: [Holding] = []
 
         for position in positions {
             if let input = OptionStrategyLegInput(position: position) {
@@ -102,7 +102,7 @@ enum OptionPositionListItem: Identifiable {
     }
 
     /// The strategies formed by option positions, including lone contracts.
-    static func strategies(for positions: [AlpacaPosition], stocks: [AlpacaPosition] = []) -> [OptionStrategyGroup] {
+    static func strategies(for positions: [Holding], stocks: [Holding] = []) -> [OptionStrategyGroup] {
         let inputs = positions.compactMap { OptionStrategyLegInput(position: $0) }
         return OptionStrategyMatcher.groups(
             for: inputs,
@@ -111,9 +111,9 @@ enum OptionPositionListItem: Identifiable {
     }
 
     /// Finds a strategy again in fresh positions, so a detail screen follows live updates.
-    static func strategy(id: String, in positions: [AlpacaPosition]) -> OptionStrategyGroup? {
+    static func strategy(id: String, in positions: [Holding]) -> OptionStrategyGroup? {
         let targetUnderlying = id.split(separator: "|", maxSplits: 1).first.map(String.init)
-        let scopedPositions: [AlpacaPosition] = if let targetUnderlying, !targetUnderlying.isEmpty {
+        let scopedPositions: [Holding] = if let targetUnderlying, !targetUnderlying.isEmpty {
             positions.filter {
                 OCCOptionSymbol.underlyingSymbol(for: $0.symbol, isOption: $0.assetCategory == .option) == targetUnderlying
             }
@@ -606,9 +606,9 @@ struct OptionStrategyCard: View {
 
 /// The option positions list, one card per strategy.
 struct OptionStrategyPositionList: View {
-    let positions: [AlpacaPosition]
+    let positions: [Holding]
     /// The account's share positions, for the strategies that include shares.
-    var stocks: [AlpacaPosition] = []
+    var stocks: [Holding] = []
     var precomputedGroups: [OptionStrategyGroup]? = nil
     let locale: Locale
 

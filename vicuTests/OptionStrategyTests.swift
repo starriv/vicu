@@ -455,8 +455,8 @@ final class OptionStrategyTests: XCTestCase {
             side: String,
             avg: String = "1.00",
             cur: String = "1.20"
-        ) -> AlpacaPosition {
-            AlpacaPosition(
+        ) -> Holding {
+            Holding(
                 assetID: nil, symbol: symbol, exchange: nil, assetClass: "us_option", assetMarginable: nil,
                 quantity: qty, quantityAvailable: qty, averageEntryPrice: avg, side: side,
                 marketValue: nil, costBasis: nil, unrealizedPL: nil, unrealizedPLPC: nil,
@@ -688,7 +688,7 @@ final class OptionStrategyTests: XCTestCase {
     }
 
     func testLegInputPreservesNegativeDilutedCostAndHandlesUnsignedShort() throws {
-        let negativeCostShort = AlpacaPosition(
+        let negativeCostShort = Holding(
             assetID: nil, symbol: "AAPL270115C00200000", exchange: nil, assetClass: "us_option",
             assetMarginable: nil, quantity: "-2", quantityAvailable: "-2",
             averageEntryPrice: "-1.50", side: nil, marketValue: nil, costBasis: nil,
@@ -702,8 +702,8 @@ final class OptionStrategyTests: XCTestCase {
     }
 
     func testStrategyLookupAndPortfolioStateCacheTrackLiveUpdatesAndClose() throws {
-        func option(_ symbol: String, qty: String, price: String) -> AlpacaPosition {
-            AlpacaPosition(
+        func option(_ symbol: String, qty: String, price: String) -> Holding {
+            Holding(
                 assetID: nil, symbol: symbol, exchange: nil, assetClass: "us_option", assetMarginable: nil,
                 quantity: qty, quantityAvailable: qty, averageEntryPrice: "1.00", side: qty.hasPrefix("-") ? "short" : "long",
                 marketValue: nil, costBasis: nil, unrealizedPL: nil, unrealizedPLPC: nil,

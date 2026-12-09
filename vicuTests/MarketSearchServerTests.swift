@@ -264,8 +264,8 @@ final class MarketSearchServerTests: XCTestCase {
         let service = StubCompanyService(result: .success([apple]))
         let app = makeApp(company: service)
         app.portfolio.positions = [
-            try JSONDecoder().decode(AlpacaPosition.self, from: Data(#"{"symbol":"AAPL","asset_class":"us_equity"}"#.utf8)),
-            try JSONDecoder().decode(AlpacaPosition.self, from: Data(#"{"symbol":"AAPL260116C00200000","asset_class":"us_option"}"#.utf8))
+            try JSONDecoder().decode(Holding.self, from: Data(#"{"symbol":"AAPL","asset_class":"us_equity"}"#.utf8)),
+            try JSONDecoder().decode(Holding.self, from: Data(#"{"symbol":"AAPL260116C00200000","asset_class":"us_option"}"#.utf8))
         ]
         let store = MarketSearchStore()
         store.updateScope(.saved, app: app)

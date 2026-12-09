@@ -4,6 +4,9 @@ import Foundation
 // so each feature can be tested in isolation with a narrow mock.
 struct AppServices: Sendable {
     let broker: any BrokerGateway
+    let brokers: BrokerCatalog
+    let brokerage: any BrokerageServicing
+    let brokerCore: BrokerCoreServices
     let vicuAuth: any VicuAuthServicing
     let vicuTrading: any VicuTradingServicing
     let vicuMarket: any VicuMarketServicing
@@ -31,6 +34,8 @@ struct AppServices: Sendable {
 
     init(
         broker: (any BrokerGateway)? = nil,
+        brokers: BrokerCatalog = .app,
+        brokerage: (any BrokerageServicing)? = nil,
         vicuAuth: (any VicuAuthServicing)? = nil,
         vicuTrading: (any VicuTradingServicing)? = nil,
         vicuMarket: (any VicuMarketServicing)? = nil,
@@ -81,13 +86,26 @@ struct AppServices: Sendable {
         let resolvedVicuMarket = vicuMarket ?? VicuMarketClient(connect: connectTransport)
         let resolvedVicuTheme = vicuTheme ?? VicuThemeClient(connect: connectTransport)
         let resolvedVicuMarketIntelligence = vicuMarketIntelligence ?? VicuMarketIntelligenceClient(connect: connectTransport)
-        let resolvedBroker = broker ?? VicuTradingBrokerAdapter(trading: resolvedVicuTrading)
+        let resolvedBrokerage = brokerage ?? VicuBrokerageClient(
+            connect: connectTransport,
+            sessionCoordinator: resolvedSessionCoordinator
+        )
+        let resolvedBroker = broker ?? VicuTradingBrokerAdapter(
+            trading: resolvedVicuTrading,
+            brokerage: resolvedBrokerage
+        )
         let resolvedMarkets = markets ?? MarketsService(
             vicuMarket: resolvedVicuMarket,
             broker: resolvedBroker
         )
 
         self.broker = resolvedBroker
+        self.brokers = brokers
+        self.brokerage = resolvedBrokerage
+        self.brokerCore = BrokerCoreServices(
+            rpc: VicuBrokerRPC(connect: connectTransport, sessionCoordinator: resolvedSessionCoordinator),
+            trading: resolvedVicuTrading
+        )
         self.vicuAuth = resolvedVicuAuth
         self.vicuTrading = resolvedVicuTrading
         self.vicuMarket = resolvedVicuMarket
@@ -110,7 +128,8 @@ struct AppServices: Sendable {
         self.watchlists = watchlists ?? WatchlistsService(
             markets: resolvedMarkets,
             vicuTrading: resolvedVicuTrading,
-            configurationStore: configurationStore
+            configurationStore: configurationStore,
+            brokers: brokers
         )
         self.trade = trade ?? TradeService(broker: resolvedBroker)
         self.appNotifier = appNotifier

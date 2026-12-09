@@ -9,15 +9,31 @@ protocol MarketIntelligenceServicing: Sendable {
     ) -> MarketPulseSnapshot
 
     func computePortfolioExposures(
-        positions: [AlpacaPosition],
+        positions: [Holding],
         themes: [InvestmentTheme],
-        detailsBySlug: [String: InvestmentThemeDetail]
+        detailsBySlug: [String: InvestmentThemeDetail],
+        currencyCode: String
     ) -> [PortfolioThemeExposure]
 
     func buildThemeBrief(
         detail: InvestmentThemeDetail,
         locale: Locale
     ) -> ThemeBriefSnapshot
+}
+
+extension MarketIntelligenceServicing {
+    func computePortfolioExposures(
+        positions: [Holding],
+        themes: [InvestmentTheme],
+        detailsBySlug: [String: InvestmentThemeDetail]
+    ) -> [PortfolioThemeExposure] {
+        computePortfolioExposures(
+            positions: positions,
+            themes: themes,
+            detailsBySlug: detailsBySlug,
+            currencyCode: "USD"
+        )
+    }
 }
 
 /// Deterministic L1 market intelligence engine.
@@ -138,21 +154,24 @@ struct LocalMarketIntelligenceService: MarketIntelligenceServicing {
     }
 
     func computePortfolioExposures(
-        positions: [AlpacaPosition],
+        positions: [Holding],
         themes: [InvestmentTheme],
-        detailsBySlug: [String: InvestmentThemeDetail]
+        detailsBySlug: [String: InvestmentThemeDetail],
+        currencyCode: String = "USD"
     ) -> [PortfolioThemeExposure] {
-        guard !positions.isEmpty, !themes.isEmpty else {
+        let scopedPositions = positions.inCurrency(currencyCode)
+        guard !scopedPositions.isEmpty, !themes.isEmpty else {
             return []
         }
 
-        var valueBySymbol: [String: Double] = [:]
-        var totalGrossValue = 0.0
+        var valueBySymbol: [String: Decimal] = [:]
+        var totalGrossValue: Decimal = 0
 
-        for position in positions where position.assetCategory != .option {
+        for position in scopedPositions where position.assetCategory != .option {
             let symbol = position.symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
             guard !symbol.isEmpty else { continue }
-            let absMV = abs(NumberParser.double(from: position.marketValue) ?? 0)
+            guard let marketValue = NumberParser.decimal(from: position.marketValue) else { continue }
+            let absMV = abs(marketValue)
             guard absMV > 0 else { continue }
             valueBySymbol[symbol, default: 0] += absMV
             totalGrossValue += absMV
@@ -167,7 +186,7 @@ struct LocalMarketIntelligenceService: MarketIntelligenceServicing {
             let memberSymbols = resolvedMemberSymbols(for: theme, detailsBySlug: detailsBySlug)
             guard !memberSymbols.isEmpty else { continue }
 
-            var matched: [(symbol: String, value: Double)] = []
+            var matched: [(symbol: String, value: Decimal)] = []
             for symbol in memberSymbols {
                 if let value = valueBySymbol[symbol], value > 0 {
                     matched.append((symbol, value))
@@ -176,8 +195,9 @@ struct LocalMarketIntelligenceService: MarketIntelligenceServicing {
             guard !matched.isEmpty else { continue }
 
             matched.sort { $0.value > $1.value }
-            let matchedTotal = matched.reduce(0.0) { $0 + $1.value }
-            let weight = min(max(matchedTotal / totalGrossValue, 0), 1)
+            let matchedTotal = matched.reduce(Decimal.zero) { $0 + $1.value }
+            let rawWeight = NSDecimalNumber(decimal: matchedTotal / totalGrossValue).doubleValue
+            let weight = min(max(rawWeight, 0), 1)
             exposures.append(
                 PortfolioThemeExposure(
                     theme: theme,

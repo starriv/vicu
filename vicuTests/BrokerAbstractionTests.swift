@@ -36,23 +36,19 @@ final class BrokerAbstractionTests: XCTestCase {
         // A sign-in method that is not a brokerage account never becomes an account.
         XCTAssertEqual(session.brokerIdentities(for: .live).map(\.id), ["id-lb", "id-alp-live"])
 
-        // The preferred identity decides the active account, whichever broker holds it.
-        let chosen = AccountContextResolver.resolve(
-            environment: .live, session: session, preferredIdentityID: "id-lb"
-        )
+        // The most recently signed-in brokerage account is the active one, whichever broker holds it.
+        let chosen = AccountContextResolver.resolve(environment: .live, session: session)
         XCTAssertEqual(chosen.context?.identityID, "id-lb")
         XCTAssertEqual(chosen.context?.brokerAccountID, "H10000001")
         XCTAssertEqual(chosen.context?.brokerProvider, .longbridge)
 
-        let alpacaChosen = AccountContextResolver.resolve(
-            environment: .live, session: session, preferredIdentityID: "id-alp-live"
-        )
+        var alpacaSession = session
+        alpacaSession.identities = [alpacaLive]
+        let alpacaChosen = AccountContextResolver.resolve(environment: .live, session: alpacaSession)
         XCTAssertEqual(alpacaChosen.context?.brokerProvider, .alpaca)
 
         // Longbridge has no paper accounts.
-        let paper = AccountContextResolver.resolve(
-            environment: .paper, session: session, preferredIdentityID: "id-lb"
-        )
+        let paper = AccountContextResolver.resolve(environment: .paper, session: session)
         XCTAssertNil(paper.context)
 
         // Two accounts of different brokers never share cached data.
@@ -72,7 +68,7 @@ final class BrokerAbstractionTests: XCTestCase {
         XCTAssertEqual(target.env, "ACCOUNT_ENV_LIVE")
     }
 
-    func testAccountContextResolverPicksPreferredIdentityAndSurfacesExpiredGrant() {
+    func testAccountContextResolverPicksLatestSignInAndSurfacesExpiredGrant() {
         let now = Date(timeIntervalSince1970: 1_700_000_000)
         let identityPaperA = VicuLinkedIdentity(
             id: "id-paper-a",
@@ -105,28 +101,14 @@ final class BrokerAbstractionTests: XCTestCase {
             identities: [identityPaperA, identityPaperB]
         )
 
-        // Most recent `lastLoginAt` wins by default (`identityPaperB`).
-        let byDefault = AccountContextResolver.resolve(
-            environment: .paper,
-            session: session,
-            preferredIdentityID: nil
-        )
-        XCTAssertEqual(byDefault.context?.identityID, "id-paper-b")
-        XCTAssertEqual(byDefault.context?.brokerAccountID, "alpaca-acct-uuid-222")
-        XCTAssertEqual(byDefault.context?.brokerProvider, .alpaca)
-
-        let preferred = AccountContextResolver.resolve(
-            environment: .paper,
-            session: session,
-            preferredIdentityID: "id-paper-a"
-        )
-        XCTAssertEqual(preferred.context?.identityID, "id-paper-a")
-        XCTAssertNotEqual(byDefault.context?.cacheScopeID, preferred.context?.cacheScopeID)
+        // Most recent `lastLoginAt` wins (`identityPaperB`).
+        let latest = AccountContextResolver.resolve(environment: .paper, session: session)
+        XCTAssertEqual(latest.context?.identityID, "id-paper-b")
+        XCTAssertEqual(latest.context?.brokerAccountID, "alpaca-acct-uuid-222")
+        XCTAssertEqual(latest.context?.brokerProvider, .alpaca)
 
         // No session, no account.
-        XCTAssertNil(
-            AccountContextResolver.resolve(environment: .paper, session: nil, preferredIdentityID: nil).context
-        )
+        XCTAssertNil(AccountContextResolver.resolve(environment: .paper, session: nil).context)
 
         // An expired grant leaves no active account and is surfaced for reconnecting.
         var expiredIdentity = identityPaperA
@@ -134,13 +116,35 @@ final class BrokerAbstractionTests: XCTestCase {
         var expiredSession = session
         expiredSession.identities = [expiredIdentity]
 
-        let expired = AccountContextResolver.resolve(
-            environment: .paper,
-            session: expiredSession,
-            preferredIdentityID: nil
-        )
+        let expired = AccountContextResolver.resolve(environment: .paper, session: expiredSession)
         XCTAssertNil(expired.context)
         XCTAssertEqual(expired.expiredIdentity?.id, "id-paper-a")
+
+        // If the most recently signed-in identity expired, do not silently fall back to an older one.
+        let latestExpiredSession = VicuSession(
+            accessToken: "at-1",
+            accessExpiresAt: now.addingTimeInterval(600),
+            refreshToken: "rt-1",
+            refreshExpiresAt: now.addingTimeInterval(86_400),
+            userID: "user-1",
+            displayName: "Trader",
+            identities: [
+                identityPaperA,
+                VicuLinkedIdentity(
+                    id: "id-paper-b",
+                    provider: "alpaca",
+                    subject: "alpaca-acct-uuid-222",
+                    env: "paper",
+                    label: "Alpaca paper ••2222",
+                    createdAt: now.addingTimeInterval(-1800),
+                    lastLoginAt: now,
+                    oauthConnected: false
+                ),
+            ]
+        )
+        let latestExpired = AccountContextResolver.resolve(environment: .paper, session: latestExpiredSession)
+        XCTAssertNil(latestExpired.context)
+        XCTAssertEqual(latestExpired.expiredIdentity?.id, "id-paper-b")
     }
 
     // MARK: - 2. TradingService Decimal Precision, Protobuf `oneof size`, & Error Reasons
@@ -247,13 +251,12 @@ final class BrokerAbstractionTests: XCTestCase {
         XCTAssertNil(omittedCryptoAccount?.optionsApprovedLevel)
         XCTAssertNil(omittedCryptoAccount?.optionsTradingLevel)
 
-        // Verify AccountDetailFormatter.statusTint treats nil/blank as neutral secondary gray
-        XCTAssertEqual(AccountDetailFormatter.statusTint(nil), .secondary)
-        XCTAssertEqual(AccountDetailFormatter.statusTint(""), .secondary)
-        XCTAssertEqual(AccountDetailFormatter.statusTint("   "), .secondary)
-        XCTAssertEqual(AccountDetailFormatter.statusTint("ACTIVE"), AppTheme.ColorToken.positive)
-        XCTAssertEqual(AccountDetailFormatter.statusTint(" active "), AppTheme.ColorToken.positive)
-        XCTAssertEqual(AccountDetailFormatter.statusTint("INACTIVE"), AppTheme.ColorToken.warning)
+        // The Alpaca section keeps a normal or unknown status neutral and marks anything else as a warning
+        XCTAssertEqual(AlpacaAccountSection.statusTint(nil), .secondary)
+        XCTAssertEqual(AlpacaAccountSection.statusTint("   "), .secondary)
+        XCTAssertEqual(AlpacaAccountSection.statusTint(" active "), .secondary)
+        XCTAssertEqual(AlpacaAccountSection.statusTint("INACTIVE"), AppTheme.ColorToken.warning)
+        XCTAssertEqual(AlpacaAccountSection.statusText(" active ", activeText: "OK"), "OK")
 
         // Verify BROKER_OAUTH_EXPIRED marks identity disconnected while BROKER_REJECTED preserves OAuth state
         let now = Date(timeIntervalSince1970: 1_700_000_000)
@@ -425,7 +428,7 @@ final class BrokerAbstractionTests: XCTestCase {
     @MainActor
     func testLocalWatchlistIsolationAndBootstrapActivatesLongbridgeAccount() async throws {
         let configStore = MemoryAppConfigurationStore()
-        let broker = VicuTradingBrokerAdapter(trading: RecordingWatchlistTradingSpy())
+        let broker = VicuTradingBrokerAdapter(trading: RecordingWatchlistTradingSpy(), brokerage: FixedBrokerageService())
         let markets = MarketsService(
             vicuMarket: StubVicuMarketService(),
             broker: broker
@@ -498,22 +501,22 @@ final class BrokerAbstractionTests: XCTestCase {
         )
         let zhHans = Locale(identifier: "zh-Hans")
         let enUS = Locale(identifier: "en_US")
-        XCTAssertEqual(longbridgeIdentity.localizedDisplayLabel(locale: zhHans), "长桥 ••0001")
-        XCTAssertEqual(longbridgeIdentity.localizedDisplayLabel(locale: enUS), "Longbridge ••0001")
-        XCTAssertEqual(alpacaIdentity.localizedDisplayLabel(locale: zhHans), "Alpaca 模拟账户 ••1234")
-        XCTAssertEqual(alpacaIdentity.localizedDisplayLabel(locale: enUS), "Alpaca Paper ••1234")
+        XCTAssertEqual(longbridgeIdentity.localizedDisplayLabel(locale: zhHans), "长桥证券 ••0001")
+        XCTAssertEqual(longbridgeIdentity.localizedDisplayLabel(locale: enUS), "Long Bridge ••0001")
+        XCTAssertEqual(alpacaIdentity.localizedDisplayLabel(locale: zhHans), "Alpaca Securities 模拟账户 ••1234")
+        XCTAssertEqual(alpacaIdentity.localizedDisplayLabel(locale: enUS), "Alpaca Securities Paper ••1234")
 
         // Verify non-US market read-only guards
         XCTAssertTrue("00700.HK".isNonUSMarketSymbol)
         XCTAssertTrue("D05.SG".isNonUSMarketSymbol)
         XCTAssertFalse("BRK.B".isNonUSMarketSymbol)
         let hkPosition = try JSONDecoder().decode(
-            AlpacaPosition.self,
+            Holding.self,
             from: Data(#"{"symbol":"00700.HK","exchange":"HK"}"#.utf8)
         )
         XCTAssertFalse(hkPosition.isUSMarketTradable)
         let usPosition = try JSONDecoder().decode(
-            AlpacaPosition.self,
+            Holding.self,
             from: Data(#"{"symbol":"AAPL","exchange":"NASDAQ"}"#.utf8)
         )
         XCTAssertTrue(usPosition.isUSMarketTradable)
@@ -548,8 +551,8 @@ final class BrokerAbstractionTests: XCTestCase {
         await app.bootstrap()
 
         XCTAssertEqual(app.activeLinkedIdentity?.id, "id-lb")
-        XCTAssertEqual(app.activeBrokerDisplayName(locale: zhHans), "长桥")
-        XCTAssertEqual(app.activeBrokerAccountLabel(locale: zhHans), "长桥 ••0001")
+        XCTAssertEqual(app.activeBrokerDisplayName(locale: zhHans), "长桥证券")
+        XCTAssertEqual(app.activeBrokerAccountLabel(locale: zhHans), "长桥证券 ••0001")
         XCTAssertEqual(app.activeAccountContext?.brokerProvider, .longbridge)
 
         app.presentOAuthReconnectSheet(provider: .longbridge, targetEnvironment: .live)
@@ -905,15 +908,7 @@ final class BrokerAbstractionTests: XCTestCase {
 
     // MARK: - 9. Authoritative Alpaca Assets, Parity Fields, & Market Schedule
 
-    func testVicuPositionOrderAssetAndScheduleDTOsAndRPCs() async throws {
-        // 1) VicuPositionDTO preserves true, false, and nil (omitted) assetMarginable.
-        let posTrue = try JSONDecoder().decode(VicuPositionDTO.self, from: Data(#"{"symbol":"AAPL","assetMarginable":true}"#.utf8)).toAlpacaPosition()
-        let posFalse = try JSONDecoder().decode(VicuPositionDTO.self, from: Data(#"{"symbol":"GME","assetMarginable":false}"#.utf8)).toAlpacaPosition()
-        let posNil = try JSONDecoder().decode(VicuPositionDTO.self, from: Data(#"{"symbol":"NVDA"}"#.utf8)).toAlpacaPosition()
-        XCTAssertEqual(posTrue.assetMarginable, true)
-        XCTAssertEqual(posFalse.assetMarginable, false)
-        XCTAssertNil(posNil.assetMarginable)
-
+    func testVicuOrderAssetAndScheduleDTOsAndRPCs() async throws {
         // 2) VicuOrderDTO decodes bracket orderClass, recursive legs, timestamps, and hwm, defaulting omitted orderClass to "simple".
         let bracketOrderJSON = Data("""
         {
@@ -1070,8 +1065,7 @@ final class BrokerAbstractionTests: XCTestCase {
             baseURL: URL(string: "https://api.vicu.trading")!
         )
         let tradingClient = VicuTradingClient(connect: connect, sessionCoordinator: coordinator)
-        let managedGateway = VicuTradingBrokerAdapter(trading: tradingClient
-        )
+        let managedGateway = VicuTradingBrokerAdapter(trading: tradingClient, brokerage: FixedBrokerageService())
 
         let vicuMarketStub = ConfigurableVicuMarketService(
             assetMarketData: VicuAssetMarketData(
@@ -1311,14 +1305,69 @@ final class BrokerAbstractionTests: XCTestCase {
     }
 
     func testLongbridgeHistoryIsDailyOnly() {
-        XCTAssertTrue(BrokerCapabilities.alpaca.supportsPortfolioHistory)
-        XCTAssertEqual(BrokerCapabilities.alpaca.portfolioHistoryRanges, PortfolioHistoryRange.allCases)
-        XCTAssertEqual(BrokerCapabilities.alpaca.supportedHistoryRange(.oneDay), .oneDay)
+        let brokers = BrokerCatalog.app
+        XCTAssertTrue(brokers.isEnabled(.intradayPortfolioHistory, for: .alpaca))
+        XCTAssertEqual(PortfolioHistoryRange.supported(intraday: true), PortfolioHistoryRange.allCases)
+        XCTAssertEqual(PortfolioHistoryRange.oneDay.supported(intraday: true), .oneDay)
 
-        XCTAssertTrue(BrokerCapabilities.longbridge.supportsPortfolioHistory)
-        XCTAssertFalse(BrokerCapabilities.longbridge.portfolioHistoryRanges.contains(.oneDay))
-        XCTAssertEqual(BrokerCapabilities.longbridge.supportedHistoryRange(.oneDay), .oneWeek)
-        XCTAssertEqual(BrokerCapabilities.longbridge.supportedHistoryRange(.threeMonths), .threeMonths)
+        XCTAssertFalse(brokers.isEnabled(.intradayPortfolioHistory, for: .longbridge))
+        XCTAssertFalse(PortfolioHistoryRange.supported(intraday: false).contains(.oneDay))
+        XCTAssertEqual(PortfolioHistoryRange.oneDay.supported(intraday: false), .oneWeek)
+        XCTAssertEqual(PortfolioHistoryRange.threeMonths.supported(intraday: false), .threeMonths)
+    }
+
+    func testBrokerFeatureNeedsModuleSupportAndFlag() {
+        let allOn = BrokerCatalog.app
+        XCTAssertTrue(allOn.isEnabled(.remoteWatchlists, for: .alpaca))
+        XCTAssertFalse(allOn.isEnabled(.remoteWatchlists, for: .longbridge))
+        XCTAssertFalse(allOn.isEnabled(.bracketOrders, for: .alpaca))
+
+        let flagged = BrokerCatalog(
+            modules: [AlpacaModule(), LongbridgeModule()],
+            flags: LocalFeatureFlags(off: [.remoteWatchlists])
+        )
+        XCTAssertFalse(flagged.isEnabled(.remoteWatchlists, for: .alpaca))
+        XCTAssertTrue(flagged.isEnabled(.intradayPortfolioHistory, for: .alpaca))
+
+        let alpacaOnly = BrokerCatalog(modules: [AlpacaModule()], flags: LocalFeatureFlags.allOn)
+        XCTAssertFalse(alpacaOnly.isEnabled(.intradayPortfolioHistory, for: .longbridge))
+    }
+
+    @MainActor
+    func testBrokerRuntimeRebuildsSessionPerAccount() {
+        let runtime = BrokerRuntime(catalog: .app, core: .stub())
+        XCTAssertNil(runtime.session)
+        XCTAssertFalse(runtime.isEnabled(.intradayPortfolioHistory))
+
+        let alpaca = ActiveAccountContext(
+            environment: .paper,
+            brokerProvider: .alpaca,
+            identityID: "id-alpaca",
+            brokerAccountID: "PA1",
+            displayLabel: "••PA1"
+        )
+        runtime.activate(alpaca)
+        XCTAssertTrue(runtime.session is AlpacaBrokerSession)
+        XCTAssertTrue(runtime.isEnabled(.intradayPortfolioHistory))
+
+        let first = runtime.session
+        runtime.activate(alpaca)
+        XCTAssertTrue(runtime.session === first)
+
+        let longbridge = ActiveAccountContext(
+            environment: .live,
+            brokerProvider: .longbridge,
+            identityID: "id-longbridge",
+            brokerAccountID: "LB1",
+            displayLabel: "••LB1"
+        )
+        runtime.activate(longbridge)
+        XCTAssertTrue(runtime.session is LongbridgeBrokerSession)
+        XCTAssertFalse(runtime.isEnabled(.intradayPortfolioHistory))
+
+        runtime.activate(nil)
+        XCTAssertNil(runtime.session)
+        XCTAssertFalse(runtime.isEnabled(.remoteWatchlists))
     }
 
     @MainActor
@@ -1358,9 +1407,13 @@ final class BrokerAbstractionTests: XCTestCase {
         let services = AppServices.testing(vicuTrading: tradingSpy)
         try services.vicuSessionStore.save(session)
         let app = AppModel(services: services)
+        var alpacaOnly = session
+        alpacaOnly.identities = [alpacaLive]
+        var longbridgeOnly = session
+        longbridgeOnly.identities = [longbridgeLive]
+
         app.environment = .live
-        app.setPreferredIdentity("id-alp-live", for: .live)
-        app.vicuSession = session
+        app.vicuSession = alpacaOnly
         app.recomputeActiveAccountContext()
 
         XCTAssertEqual(app.activeAccountContext?.brokerProvider, .alpaca)
@@ -1372,7 +1425,9 @@ final class BrokerAbstractionTests: XCTestCase {
         XCTAssertNotNil(app.portfolio.historyByRange[.oneDay])
 
         // Switching from Alpaca (1D cached) to Longbridge clears previous 1D cache, clamps 1D -> 1W, and loads 1W.
-        await app.selectPreferredOAuthIdentity("id-lb-live", for: .live)
+        app.vicuSession = longbridgeOnly
+        app.recomputeActiveAccountContext()
+        await app.refresh()
         XCTAssertEqual(app.activeAccountContext?.brokerProvider, .longbridge)
         XCTAssertTrue(app.isDailyPortfolioHistory)
         XCTAssertEqual(app.portfolio.historyRange, .oneWeek)
@@ -1380,11 +1435,11 @@ final class BrokerAbstractionTests: XCTestCase {
         XCTAssertNotNil(app.portfolio.historyByRange[.oneWeek])
 
         // Silent context switch via recomputeActiveAccountContext() also clears previous account's portfolio cache.
-        app.setPreferredIdentity("id-alp-live", for: .live)
+        app.vicuSession = alpacaOnly
         app.recomputeActiveAccountContext()
         XCTAssertEqual(app.activeAccountContext?.brokerProvider, .alpaca)
         XCTAssertTrue(app.portfolio.historyByRange.isEmpty)
-        app.setPreferredIdentity("id-lb-live", for: .live)
+        app.vicuSession = longbridgeOnly
         app.recomputeActiveAccountContext()
         XCTAssertEqual(app.activeAccountContext?.brokerProvider, .longbridge)
         XCTAssertEqual(app.portfolio.historyRange, .oneWeek)
@@ -1411,7 +1466,7 @@ final class BrokerAbstractionTests: XCTestCase {
     }
 
     func testLongbridgeWatchlistsShortCircuitLocally() async throws {
-        XCTAssertFalse(BrokerCapabilities.longbridge.supportsRemoteWatchlists)
+        XCTAssertFalse(BrokerCatalog.app.isEnabled(.remoteWatchlists, for: .longbridge))
 
         let tradingSpy = RecordingWatchlistTradingSpy()
         let configStore = MemoryAppConfigurationStore()
@@ -1432,7 +1487,7 @@ final class BrokerAbstractionTests: XCTestCase {
         XCTAssertEqual(lists.count, 1)
         XCTAssertEqual(lists.first?.name, "Core")
         let remoteCalls = await tradingSpy.callCount
-        XCTAssertEqual(remoteCalls, 0, "Longbridge watchlists must short-circuit locally without remote RPCs")
+        XCTAssertEqual(remoteCalls, 0, "Long Bridge watchlists must short-circuit locally without remote RPCs")
     }
 
     @MainActor
@@ -1503,7 +1558,7 @@ final class BrokerAbstractionTests: XCTestCase {
         let startBrokers = await authSpy.startedBrokers
         XCTAssertEqual(startBrokers, [.longbridge])
         let alpacaLogins = await authSpy.alpacaLoginCalls
-        XCTAssertEqual(alpacaLogins, 0, "Longbridge reconnect must never call Alpaca OAuth")
+        XCTAssertEqual(alpacaLogins, 0, "Long Bridge reconnect must never call Alpaca OAuth")
 
         // Signing in from onboarding with no session reaches the broker's authorization.
         app.vicuSession = nil
@@ -1514,6 +1569,27 @@ final class BrokerAbstractionTests: XCTestCase {
         }
         XCTAssertEqual(app.activeAccountContext?.brokerProvider, .longbridge)
         XCTAssertEqual(app.environment, .live)
+
+        // An expired callback for a foreign identity does not present a reconnect sheet.
+        app.handleServerOAuthReconnectRequired(environment: .live, identityID: "foreign-id")
+        XCTAssertNil(app.oauthReconnectPrompt)
+
+        // When Longbridge expires and activeAccountContext becomes nil, reconnect still preserves .longbridge and label.
+        var expiredLB = connectedLongbridge
+        expiredLB.oauthConnected = false
+        let expiredSession = VicuSession(
+            accessToken: "at-expired",
+            accessExpiresAt: now.addingTimeInterval(600),
+            refreshToken: "rt-expired",
+            refreshExpiresAt: now.addingTimeInterval(86_400),
+            userID: "user-lb",
+            displayName: "LB User",
+            identities: [expiredLB]
+        )
+        try services.vicuSessionStore.save(expiredSession)
+        app.handleServerOAuthReconnectRequired(environment: .live, identityID: "id-lb-1")
+        XCTAssertEqual(app.oauthReconnectPrompt?.provider, .longbridge)
+        XCTAssertEqual(app.oauthReconnectPrompt?.currentAccountLabel, "••0001", "the sheet already names the broker")
         let startsAfterSignIn = await authSpy.startedBrokers
         XCTAssertEqual(startsAfterSignIn, [.longbridge, .longbridge])
     }
@@ -1843,8 +1919,6 @@ private actor PortfolioHistoryTradingSpy: VicuTradingServicing {
             PortfolioHistoryPoint(date: now, equity: 10_500, profitLoss: 500, profitLossPercent: 0.05)
         ]
     }
-
-    func listPositions(target: VicuAccountTargetDTO) async throws -> [AlpacaPosition] { [] }
     func closePosition(target: VicuAccountTargetDTO, symbolOrAssetID: String) async throws -> AlpacaOrder { throw APIClientError.emptyResponse }
     func listOrders(target: VicuAccountTargetDTO, status: String, limit: Int, symbols: [String]?, after: Date?, nested: Bool) async throws -> [AlpacaOrder] { [] }
     func getOrder(target: VicuAccountTargetDTO, orderID: String, nested: Bool) async throws -> AlpacaOrder { throw APIClientError.emptyResponse }
@@ -1867,7 +1941,6 @@ private actor RecordingWatchlistTradingSpy: VicuTradingServicing {
 
     func getAccount(target: VicuAccountTargetDTO) async throws -> AlpacaAccount { callCount += 1; throw APIClientError.emptyResponse }
     func getPortfolioHistory(target: VicuAccountTargetDTO, range: PortfolioHistoryRange, accountCreatedAt: String?) async throws -> [PortfolioHistoryPoint] { callCount += 1; return [] }
-    func listPositions(target: VicuAccountTargetDTO) async throws -> [AlpacaPosition] { callCount += 1; return [] }
     func closePosition(target: VicuAccountTargetDTO, symbolOrAssetID: String) async throws -> AlpacaOrder { callCount += 1; throw APIClientError.emptyResponse }
     func listOrders(target: VicuAccountTargetDTO, status: String, limit: Int, symbols: [String]?, after: Date?, nested: Bool) async throws -> [AlpacaOrder] { callCount += 1; return [] }
     func getOrder(target: VicuAccountTargetDTO, orderID: String, nested: Bool) async throws -> AlpacaOrder { callCount += 1; throw APIClientError.emptyResponse }
@@ -2051,7 +2124,8 @@ extension AppServices {
         trade: (any TradeServicing)? = nil,
         appNotifier: any AppNotifying = NoopAppNotificationCenter(),
         configurationStore: (any AppConfigurationStoring)? = nil,
-        pageCache: (any PageCacheStoring)? = nil
+        pageCache: (any PageCacheStoring)? = nil,
+        brokerage: (any BrokerageServicing)? = nil
     ) -> AppServices {
         let resolvedSigner = signer ?? sessionCoordinator?.signer ?? VicuRequestSigner(keyStore: deviceKeyStore)
         let resolvedCoordinator = sessionCoordinator ?? VicuSessionCoordinator(
@@ -2062,6 +2136,7 @@ extension AppServices {
         )
         return AppServices(
             broker: broker,
+            brokerage: brokerage ?? FixedBrokerageService(),
             vicuAuth: vicuAuth ?? OfflineVicuAuthClient(),
             vicuTrading: vicuTrading ?? RecordingWatchlistTradingSpy(),
             vicuMarket: vicuMarket ?? StubVicuMarketService(),
@@ -2415,12 +2490,10 @@ final class OAuthSessionRefactorTests: XCTestCase {
         let services = AppServices.testing(vicuAuth: authSpy, oauthCoordinator: oauth)
         let app = AppModel(services: services)
 
-        // Seed User A signed into Live with leftovers (diagnostics, themes, preferred identity IDs).
+        // Seed User A signed into Live with leftovers (diagnostics, themes).
         let userA = makeSession(userID: "user-A", identityID: "id-A", provider: .longbridge, environment: .live, oauthConnected: false)
         app.environment = .live
         app.vicuSession = userA
-        services.configurationStore.setValue("id-A", for: AppConfigurationKeys.Auth.preferredIdentityID(for: .live))
-        services.configurationStore.setValue("old-paper-id", for: AppConfigurationKeys.Auth.preferredIdentityID(for: .paper))
         app.connectionDiagnostics = ConnectionDiagnostics(
             environment: .live,
             endpoint: "https://api.vicu.trading",
@@ -2443,8 +2516,6 @@ final class OAuthSessionRefactorTests: XCTestCase {
         XCTAssertEqual(app.vicuSession?.userID, "user-B")
         XCTAssertEqual(app.environment, .paper)
         XCTAssertEqual(app.activeAccountContext?.identityID, "id-B")
-        XCTAssertEqual(services.configurationStore.value(for: AppConfigurationKeys.Auth.preferredIdentityID(for: .live)), "", "Stale preferredIdentityID for User A's environment must be wiped")
-        XCTAssertEqual(services.configurationStore.value(for: AppConfigurationKeys.Auth.preferredIdentityID(for: .paper)), "id-B")
         XCTAssertNil(app.connectionDiagnostics)
         XCTAssertNil(app.investmentThemesError)
     }
@@ -2499,7 +2570,6 @@ final class OAuthSessionRefactorTests: XCTestCase {
         app.vicuSession = expiredSession
         app.recomputeActiveAccountContext()
         XCTAssertNil(app.activeAccountContext)
-        services.configurationStore.setValue("id-exp", for: AppConfigurationKeys.Auth.preferredIdentityID(for: .paper))
         app.connectionDiagnostics = ConnectionDiagnostics(
             environment: .paper,
             endpoint: "https://api.vicu.trading",
@@ -2514,7 +2584,6 @@ final class OAuthSessionRefactorTests: XCTestCase {
         XCTAssertNil(app.vicuSession)
         XCTAssertNil(app.oauthReconnectPrompt)
         XCTAssertNil(app.connectionDiagnostics)
-        XCTAssertEqual(services.configurationStore.value(for: AppConfigurationKeys.Auth.preferredIdentityID(for: .paper)), "")
         XCTAssertNotNil(app.credentialMessage)
 
         // 2. logoutVicuSession clears credentialMessage & state.
@@ -2534,26 +2603,24 @@ final class OAuthSessionRefactorTests: XCTestCase {
     }
 
     @MainActor
-    func testEnvironmentSwitchAndPreferredIdentitySelection() async {
+    func testEnvironmentSwitchWithoutIdentityClearsAccountContext() async {
         let services = AppServices.testing()
         let app = AppModel(services: services)
         let now = Date()
         let alpaca1 = VicuLinkedIdentity(id: "alp-1", provider: "alpaca", subject: "s1", env: "paper", label: "••0001", createdAt: now, lastLoginAt: now, oauthConnected: true)
-        let alpaca2 = VicuLinkedIdentity(id: "alp-2", provider: "alpaca", subject: "s2", env: "paper", label: "••0002", createdAt: now, lastLoginAt: now, oauthConnected: true)
         app.vicuSession = VicuSession(
             accessToken: "at",
             accessExpiresAt: now.addingTimeInterval(600),
             refreshToken: "rt",
             refreshExpiresAt: now.addingTimeInterval(3600),
-            userID: "u-multi",
-            displayName: "Multi",
-            identities: [alpaca1, alpaca2]
+            userID: "u-paper",
+            displayName: "Paper",
+            identities: [alpaca1]
         )
         app.environment = .paper
         app.recomputeActiveAccountContext()
 
-        await app.selectPreferredOAuthIdentity("alp-2", for: .paper)
-        XCTAssertEqual(app.activeAccountContext?.identityID, "alp-2")
+        XCTAssertEqual(app.activeAccountContext?.identityID, "alp-1")
 
         // Switching to .live when only .paper identities exist clears activeAccountContext.
         await app.updateEnvironment(.live)
@@ -2597,4 +2664,468 @@ final class OAuthSessionRefactorTests: XCTestCase {
         )
         XCTAssertEqual(repeatStatus, errSecItemNotFound)
     }
+}
+
+// MARK: - BrokerageService core account
+
+private actor StubBrokerageService: BrokerageServicing {
+    var results: [Result<BrokerageAccount, Error>]
+    init(_ results: [Result<BrokerageAccount, Error>]) { self.results = results }
+
+    func getPortfolio(context: ActiveAccountContext) async throws -> BrokeragePortfolio {
+        BrokeragePortfolio(account: try results.removeFirst().get(), holdings: [])
+    }
+}
+
+final class BrokerageAccountTests: XCTestCase {
+    private func decode(_ json: String) throws -> BrokerageAccount {
+        let response = try JSONDecoder().decode(GetPortfolioResponseDTO.self, from: Data(json.utf8))
+        return try XCTUnwrap(response.account).toModel()
+    }
+
+    func testDecodesProto3JSONWithOmittedFields() throws {
+        let account = try decode("""
+        {"account":{"identityId":"id-1","provider":"BROKER_PROVIDER_LONGBRIDGE","env":"ACCOUNT_ENV_LIVE",
+        "accountNumber":"LB001","currency":"hkd","netAssets":"1234.50","cash":"-10","buyingPower":"0",
+        "longMarketValue":"1244.5","shortMarketValue":"0","unrealizedProfitLoss":"-3.21","canTrade":true},
+        "holdings":[{"symbol":"AAPL"}]}
+        """)
+        XCTAssertEqual(account.provider, .longbridge)
+        XCTAssertEqual(account.environment, .live)
+        XCTAssertEqual(account.currency, "HKD")
+        XCTAssertEqual(account.netAssets, Decimal(string: "1234.50"))
+        XCTAssertEqual(account.cash, -10)
+        XCTAssertEqual(account.buyingPower, 0)
+        XCTAssertNil(account.dayProfitLoss, "an omitted amount stays unknown, not zero")
+        XCTAssertNil(account.initialMargin)
+        XCTAssertFalse(account.hasMargin)
+        XCTAssertTrue(account.canTrade)
+    }
+
+    func testOmittedCanTradeAndCurrencyFallBack() throws {
+        let account = try decode(#"{"account":{"provider":"BROKER_PROVIDER_ALPACA","env":"ACCOUNT_ENV_PAPER","maintenanceMargin":"5"}}"#)
+        XCTAssertEqual(account.provider, .alpaca)
+        XCTAssertEqual(account.environment, .paper)
+        XCTAssertEqual(account.currency, "USD")
+        XCTAssertFalse(account.canTrade)
+        XCTAssertTrue(account.hasMargin)
+    }
+
+    func testSignedMoney() {
+        XCTAssertEqual(AccountMoney.signed(Decimal(string: "312.4"), currency: "USD"), "+$312.40")
+        XCTAssertEqual(AccountMoney.signed(Decimal(string: "-1205.88"), currency: "USD"), "\u{2212}$1,205.88")
+        XCTAssertEqual(AccountMoney.signed(0, currency: "USD"), "$0.00")
+        XCTAssertEqual(AccountMoney.signed(nil, currency: "USD"), AppFormatter.placeholder)
+    }
+
+    private func account(_ identityID: String, netAssets: Decimal) -> BrokerageAccount {
+        BrokerageAccount(
+            identityID: identityID, provider: .alpaca, environment: .paper, accountNumber: "PA1", currency: "USD",
+            netAssets: netAssets, cash: nil, buyingPower: nil, longMarketValue: nil, shortMarketValue: nil,
+            dayProfitLoss: nil, unrealizedProfitLoss: nil, initialMargin: nil, maintenanceMargin: nil, canTrade: true
+        )
+    }
+
+    private func context(_ identityID: String) -> ActiveAccountContext {
+        ActiveAccountContext(
+            environment: .paper, brokerProvider: .alpaca, identityID: identityID,
+            brokerAccountID: identityID, displayLabel: "••"
+        )
+    }
+
+    @MainActor
+    func testStoreKeepsDataOnFailedRefreshAndReportsTheError() async {
+        let store = AccountStore()
+        let service = StubBrokerageService([
+            .success(account("a", netAssets: 100)),
+            .failure(URLError(.notConnectedToInternet)),
+        ])
+        let first = await store.load(context: context("a"), service: service)
+        XCTAssertNil(first)
+        XCTAssertEqual(store.account?.netAssets, 100)
+
+        let second = await store.load(context: context("a"), service: service)
+        XCTAssertNotNil(second)
+        XCTAssertEqual(store.account?.netAssets, 100)
+        XCTAssertFalse(store.loadFailed)
+    }
+
+    @MainActor
+    func testStoreFirstFailureShowsRetryAndNewAccountClearsOldData() async {
+        let store = AccountStore()
+        let service = StubBrokerageService([
+            .failure(URLError(.timedOut)),
+            .success(account("a", netAssets: 100)),
+            .failure(URLError(.timedOut)),
+        ])
+        let reported = await store.load(context: context("a"), service: service)
+        XCTAssertNil(reported, "with nothing on screen the page shows the retry view instead of a toast")
+        XCTAssertTrue(store.loadFailed)
+
+        await store.load(context: context("a"), service: service)
+        XCTAssertEqual(store.account?.netAssets, 100)
+
+        await store.load(context: context("b"), service: service)
+        XCTAssertNil(store.account, "another account's data is never shown")
+        XCTAssertTrue(store.loadFailed)
+    }
+}
+
+// MARK: - Broker modules
+
+private struct UnusedBrokerRPC: BrokerRPCPosting {
+    func post<Request: Encodable & Sendable, Response: Decodable & Sendable>(
+        path: String, body: Request, context: ActiveAccountContext
+    ) async throws -> Response {
+        throw URLError(.unsupportedURL)
+    }
+}
+
+extension BrokerCoreServices {
+    static func stub(rpc: any BrokerRPCPosting = UnusedBrokerRPC()) -> BrokerCoreServices {
+        BrokerCoreServices(rpc: rpc, trading: RecordingWatchlistTradingSpy())
+    }
+}
+
+final class BrokerModuleTests: XCTestCase {
+    func testDecodesLongbridgeFunds() throws {
+        let json = #"""
+        {"funds":{"currency":"usd","cashBalances":[{"currency":"USD","available":"31420.55","frozen":"1200","settling":"2310","withdrawable":"30220.55"},{"currency":"HKD","available":"83560"},{"available":"1"}],
+        "riskLevel":"LONGBRIDGE_RISK_LEVEL_WARNING","marginCall":"0","financingLimit":"50000","financingRemaining":"38000"}}
+        """#
+        let funds = try XCTUnwrap(JSONDecoder().decode(GetLongbridgeFundsResponseDTO.self, from: Data(json.utf8)).funds).toModel()
+        XCTAssertEqual(funds.currency, "USD")
+        XCTAssertEqual(funds.cashBalances.map(\.currency), ["USD", "HKD"], "a balance without a currency is dropped")
+        XCTAssertEqual(funds.cashBalances.first?.frozen, 1200)
+        XCTAssertNil(funds.cashBalances.last?.frozen)
+        XCTAssertEqual(funds.riskLevel, .warning)
+        XCTAssertEqual(funds.financingUsed, 12000)
+    }
+
+    func testUnknownRiskLevelAndMissingFinancingStayUnknown() throws {
+        let funds = try XCTUnwrap(JSONDecoder().decode(GetLongbridgeFundsResponseDTO.self, from: Data(#"{"funds":{"riskLevel":"LONGBRIDGE_RISK_LEVEL_UNSPECIFIED","financingLimit":"100"}}"#.utf8)).funds).toModel()
+        XCTAssertNil(funds.riskLevel)
+        XCTAssertNil(funds.financingUsed)
+        XCTAssertTrue(funds.cashBalances.isEmpty)
+    }
+
+    func testAlpacaAccountIDIsShortenedInTheMiddle() {
+        XCTAssertEqual(AlpacaAccountSection.shortID("ee008a1e-5d3c-4f6a-9b1e-8f2c4d286c9d"), "ee008a1e…286c9d")
+        XCTAssertEqual(AlpacaAccountSection.shortID("short-id"), "short-id")
+    }
+
+    @MainActor
+    func testSectionStoreFailsAloneAndKeepsDataOnRefreshFailure() async {
+        final class Box: @unchecked Sendable { var results: [Result<Int, Error>] = [] }
+        let box = Box()
+        box.results = [.failure(URLError(.timedOut)), .success(1), .failure(URLError(.timedOut))]
+        let store = BrokerSectionStore<Int> { try box.results.removeFirst().get() }
+
+        await store.load()
+        XCTAssertTrue(store.failed)
+        XCTAssertNil(store.value)
+
+        await store.retry()
+        XCTAssertFalse(store.failed)
+        XCTAssertEqual(store.value, 1)
+
+        await store.load()
+        XCTAssertEqual(store.value, 1)
+        XCTAssertFalse(store.failed)
+    }
+
+    @MainActor
+    func testBrokerSectionHidesWhenItsFlagIsOff() {
+        let context = ActiveAccountContext(
+            environment: .live, brokerProvider: .longbridge, identityID: "id-lb",
+            brokerAccountID: "LB1", displayLabel: "••LB1"
+        )
+        let session = LongbridgeModule().makeSession(for: context, core: .stub())
+        XCTAssertNotNil(session.content(for: .accountDetail, isEnabled: { _ in true }))
+        XCTAssertNil(session.content(for: .accountDetail, isEnabled: { $0 != .longbridgeFunds }))
+
+        let off = BrokerCatalog(modules: [LongbridgeModule()], flags: LocalFeatureFlags(off: [.longbridgeFunds]))
+        XCTAssertFalse(off.isEnabled(.longbridgeFunds, for: .longbridge))
+        XCTAssertTrue(BrokerCatalog.app.isEnabled(.alpacaAccountDetails, for: .alpaca))
+        XCTAssertFalse(BrokerCatalog.app.isEnabled(.alpacaAccountDetails, for: .longbridge))
+    }
+}
+
+// MARK: - Holdings from BrokerageService
+
+/// Answers every `GetPortfolio` with the same holdings.
+struct FixedBrokerageService: BrokerageServicing {
+    var holdings: [Holding] = []
+
+    func getPortfolio(context: ActiveAccountContext) async throws -> BrokeragePortfolio {
+        BrokeragePortfolio(
+            account: BrokerageAccount(
+                identityID: context.identityID, provider: context.brokerProvider, environment: context.environment,
+                accountNumber: "", currency: "USD", netAssets: nil, cash: nil, buyingPower: nil,
+                longMarketValue: nil, shortMarketValue: nil, dayProfitLoss: nil, unrealizedProfitLoss: nil,
+                initialMargin: nil, maintenanceMargin: nil, canTrade: true
+            ),
+            holdings: holdings
+        )
+    }
+}
+
+final class HoldingTests: XCTestCase {
+    private func decodeHoldings(_ json: String) throws -> [Holding] {
+        let response = try JSONDecoder().decode(GetPortfolioResponseDTO.self, from: Data(json.utf8))
+        return (response.holdings ?? []).compactMap { $0.toModel() }
+    }
+
+    func testMapsCoreHoldingToTheAppModel() throws {
+        let holdings = try decodeHoldings(#"""
+        {"holdings":[
+          {"symbol":"AAPL","assetClass":"ASSET_CLASS_EQUITY","market":"US","side":"HOLDING_SIDE_LONG","quantity":"10","availableQuantity":"8",
+           "averageCost":"150","multiplier":"1","lastPrice":"200","previousClose":"190","marketValue":"2000","costBasis":"1500",
+           "unrealizedProfitLoss":"500","unrealizedProfitLossRatio":"0.3333","dayProfitLoss":"100","dayChangeRatio":"0.0526"},
+          {"symbol":"AAPL261218C00200000","assetClass":"ASSET_CLASS_OPTION","side":"HOLDING_SIDE_SHORT","quantity":"-2",
+           "multiplier":"100","previousClose":"5","marketValue":"-1100","dayProfitLoss":"-100"},
+          {"symbol":"NVDA","quantity":"10","averageCost":"210","previousClose":"200","lastPrice":"220","marketValue":"2200","dayProfitLoss":"100"},
+          {"symbol":"700.HK","market":"HK","currency":"hkd","quantity":"100"},
+          {"quantity":"1"}
+        ]}
+        """#)
+        XCTAssertEqual(holdings.map(\.symbol), ["AAPL", "AAPL261218C00200000", "NVDA", "700.HK"], "a holding without a symbol is dropped")
+
+        let stock = holdings[0]
+        XCTAssertEqual(stock.assetClass, "us_equity")
+        XCTAssertEqual(stock.side, "long")
+        XCTAssertNil(stock.exchange)
+        XCTAssertEqual(stock.quantityAvailable, "8")
+        XCTAssertEqual(stock.averageEntryPrice, "150")
+        XCTAssertEqual(stock.unrealizedIntradayPL, "100")
+        XCTAssertEqual(stock.changeToday, "0.0526")
+        XCTAssertEqual(stock.id, "AAPL")
+        XCTAssertTrue(stock.isUSMarketTradable)
+
+        let option = holdings[1]
+        XCTAssertEqual(option.assetCategory, .option)
+        XCTAssertEqual(option.side, "short")
+        XCTAssertEqual(NumberParser.decimal(from: option.unrealizedIntradayPLPC), Decimal(string: "-0.1"),
+                       "today's P&L over the value at the previous close, contracts times 100")
+
+        // Bought today at 210: today's P&L runs from the entry cost, not the previous close.
+        XCTAssertEqual(NumberParser.decimal(from: holdings[2].unrealizedIntradayPLPC), Decimal(100) / Decimal(2100))
+
+        XCTAssertEqual(stock.currencyCode, "USD", "no currency means the USD every older cache used")
+        XCTAssertEqual(holdings[3].currency, "HKD")
+        XCTAssertEqual(holdings.inCurrency("usd").map(\.symbol), ["AAPL", "AAPL261218C00200000", "NVDA"],
+                       "totals leave out a holding they could only add with a made-up rate")
+        XCTAssertEqual(holdings[3].exchange, "HK")
+        XCTAssertFalse(holdings[3].isUSMarketTradable)
+
+        // Empty strings and whitespace currency normalize cleanly.
+        let blankHoldings = try decodeHoldings(#"""
+        {"holdings":[{"symbol":"MSFT","currency":"   ","quantity":"","availableQuantity":" ","averageCost":"","marketValue":""}]}
+        """#)
+        let blank = try XCTUnwrap(blankHoldings.first)
+        XCTAssertNil(blank.currency)
+        XCTAssertEqual(blank.currencyCode, "USD")
+        XCTAssertNil(blank.quantity)
+        XCTAssertNil(blank.quantityAvailable)
+        XCTAssertNil(blank.averageEntryPrice)
+        XCTAssertNil(blank.marketValue)
+    }
+
+    func testOpenPositionComesFromCoreHoldings() async throws {
+        let holdings = try decodeHoldings(#"{"holdings":[{"symbol":"MSFT","quantity":"3"},{"symbol":"NVDA","quantity":"1"}]}"#)
+        let gateway = VicuTradingBrokerAdapter(
+            trading: RecordingWatchlistTradingSpy(),
+            brokerage: FixedBrokerageService(holdings: holdings)
+        )
+        let context = ActiveAccountContext(
+            environment: .live, brokerProvider: .longbridge, identityID: "id", brokerAccountID: "LB", displayLabel: "••"
+        )
+        let positions = try await gateway.fetchPositions(context: context)
+        XCTAssertEqual(positions.count, 2)
+        let found = try await gateway.fetchOpenPosition(symbolOrAssetID: " nvda ", context: context)
+        XCTAssertEqual(found?.symbol, "NVDA")
+        let missing = try await gateway.fetchOpenPosition(symbolOrAssetID: "TSLA", context: context)
+        XCTAssertNil(missing)
+    }
+}
+
+/// Answers `GetPortfolio` from a queue of results, each after its own delay.
+private actor ScriptedBrokerageService: BrokerageServicing {
+    private var replies: [(delay: UInt64, result: Result<BrokerageAccount, Error>)]
+    private(set) var calls = 0
+
+    init(_ replies: [(delay: UInt64, result: Result<BrokerageAccount, Error>)]) {
+        self.replies = replies
+    }
+
+    func getPortfolio(context: ActiveAccountContext) async throws -> BrokeragePortfolio {
+        calls += 1
+        let reply = replies.removeFirst()
+        try await Task.sleep(nanoseconds: reply.delay)
+        return BrokeragePortfolio(account: try reply.result.get(), holdings: [])
+    }
+}
+
+@MainActor
+final class AccountStoreTests: XCTestCase {
+    private let context = ActiveAccountContext(
+        environment: .live, brokerProvider: .alpaca, identityID: "id", brokerAccountID: "A", displayLabel: "••"
+    )
+
+    private func account(cash: Decimal) -> BrokerageAccount {
+        BrokerageAccount(
+            identityID: "id", provider: .alpaca, environment: .live, accountNumber: "A", currency: "USD",
+            netAssets: nil, cash: cash, buyingPower: nil, longMarketValue: nil, shortMarketValue: nil,
+            dayProfitLoss: nil, unrealizedProfitLoss: nil, initialMargin: nil, maintenanceMargin: nil, canTrade: true
+        )
+    }
+
+    func testAnOlderSlowerLoadDoesNotReplaceANewerOne() async {
+        let service = ScriptedBrokerageService([
+            (delay: 200_000_000, result: .success(account(cash: 1))),
+            (delay: 0, result: .success(account(cash: 2))),
+        ])
+        let store = AccountStore()
+        async let first = store.load(context: context, service: service)
+        try? await Task.sleep(nanoseconds: 20_000_000)
+        await store.load(context: context, service: service)
+        _ = await first
+        XCTAssertEqual(store.account?.cash, 2)
+    }
+
+    func testRetryGoesBackToLoadingAndAppliedAccountShowsAtOnce() async {
+        let service = ScriptedBrokerageService([
+            (delay: 0, result: .failure(URLError(.notConnectedToInternet))),
+            (delay: 0, result: .success(account(cash: 3))),
+        ])
+        let store = AccountStore()
+        await store.load(context: context, service: service)
+        XCTAssertTrue(store.loadFailed)
+        await store.load(context: context, service: service)
+        XCTAssertFalse(store.loadFailed)
+        XCTAssertEqual(store.account?.cash, 3)
+
+        store.apply(account(cash: 4), identityID: "id")
+        XCTAssertEqual(store.account?.cash, 4)
+    }
+
+    func testRefreshFailureWithDataOnScreenIsReturned() async {
+        let service = ScriptedBrokerageService([
+            (delay: 0, result: .success(account(cash: 5))),
+            (delay: 0, result: .failure(URLError(.timedOut))),
+        ])
+        let store = AccountStore()
+        await store.load(context: context, service: service)
+        let error = await store.load(context: context, service: service)
+        XCTAssertNotNil(error)
+        XCTAssertEqual(store.account?.cash, 5)
+    }
+
+    func testActiveLoadIgnoresLatePassiveApplyAndHandlesCancellation() async {
+        let service = ScriptedBrokerageService([
+            (delay: 120_000_000, result: .success(account(cash: 10))),
+            (delay: 50_000_000, result: .failure(CancellationError())),
+        ])
+        let store = AccountStore()
+        let staleStartedAt = Date().addingTimeInterval(-5)
+
+        async let activeLoad = store.load(context: context, service: service)
+        try? await Task.sleep(nanoseconds: 20_000_000)
+        // Late passive apply during active load must neither overwrite nor cancel the in-flight load.
+        store.apply(account(cash: 99), identityID: context.identityID, requestedAt: staleStartedAt)
+        _ = await activeLoad
+        XCTAssertEqual(store.account?.cash, 10)
+
+        // A stale passive apply older than the last applied load is ignored.
+        store.apply(account(cash: 1), identityID: context.identityID, requestedAt: staleStartedAt)
+        XCTAssertEqual(store.account?.cash, 10)
+
+        // Switching to a fresh context and hitting cancellation surfaces retry instead of sticking in placeholder.
+        let other = ActiveAccountContext(
+            environment: .live, brokerProvider: .alpaca, identityID: "id-2", brokerAccountID: "B", displayLabel: "••"
+        )
+        await store.load(context: other, service: service)
+        XCTAssertTrue(store.loadFailed)
+    }
+}
+
+extension AccountStoreTests {
+    func testLeavingThePageMidLoadShowsNoErrorAndResetKeepsLoadsCounted() async {
+        let service = ScriptedBrokerageService([
+            (delay: 5_000_000_000, result: .success(account(cash: 1))),
+            (delay: 300_000_000, result: .success(account(cash: 2))),
+        ])
+        let store = AccountStore()
+        let page = Task { await store.load(context: context, service: service) }
+        try? await Task.sleep(nanoseconds: 20_000_000)
+        page.cancel()
+        _ = await page.value
+        XCTAssertFalse(store.loadFailed, "a load cancelled with its page is not a failure")
+
+        // A reset while a load runs must not let Home's result replace that load's answer early.
+        let running = Task { await store.load(context: context, service: service) }
+        try? await Task.sleep(nanoseconds: 20_000_000)
+        store.reset()
+        _ = await running.value
+        let fresh = Task { await store.load(context: context, service: ScriptedBrokerageService([
+            (delay: 200_000_000, result: .success(account(cash: 3))),
+        ])) }
+        try? await Task.sleep(nanoseconds: 20_000_000)
+        store.apply(account(cash: 9), identityID: "id")
+        _ = await fresh.value
+        XCTAssertEqual(store.account?.cash, 3)
+    }
+}
+
+@MainActor
+final class BrokerSectionStoreTests: XCTestCase {
+    func testConcurrentLoadsShareOneRequestAndRefreshErrorsAreReturned() async {
+        let counter = CallCounter()
+        let store = BrokerSectionStore<Int> {
+            let call = await counter.next()
+            try await Task.sleep(nanoseconds: 50_000_000)
+            if call > 1 { throw URLError(.timedOut) }
+            return 7
+        }
+        async let a = store.load()
+        async let b = store.load()
+        _ = await (a, b)
+        let calls = await counter.count
+        XCTAssertEqual(calls, 1)
+        XCTAssertEqual(store.value, 7)
+
+        let error = await store.load()
+        XCTAssertNotNil(error, "a failed refresh with a value on screen reports its error")
+        XCTAssertEqual(store.value, 7)
+        XCTAssertFalse(store.failed)
+    }
+
+    func testCancellationMarksFailedOnInitialLoadButSessionCancelStaysClean() async {
+        let store = BrokerSectionStore<Int> {
+            throw CancellationError()
+        }
+        await store.load()
+        XCTAssertTrue(store.failed)
+
+        let runtime = BrokerRuntime(catalog: .app, core: .stub())
+        let ctx1 = ActiveAccountContext(
+            environment: .live, brokerProvider: .longbridge, identityID: "id-lb-1",
+            brokerAccountID: "LB1", displayLabel: "••"
+        )
+        runtime.activate(ctx1)
+        let lbSession = runtime.session as? LongbridgeBrokerSession
+        XCTAssertNotNil(lbSession)
+
+        let loadTask = Task { await runtime.session?.loadIfNeeded(.accountDetail) }
+        await Task.yield()
+        runtime.activate(nil)
+        await loadTask.value
+        XCTAssertNil(lbSession?.funds.value)
+        XCTAssertFalse(lbSession?.funds.failed ?? true)
+    }
+}
+
+private actor CallCounter {
+    private(set) var count = 0
+    func next() -> Int { count += 1; return count }
 }

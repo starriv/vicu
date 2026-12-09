@@ -179,10 +179,10 @@ final class OptionTradeStore {
     private(set) var account: AlpacaAccount? {
         didSet { refreshDerivedState() }
     }
-    private(set) var position: AlpacaPosition? {
+    private(set) var position: Holding? {
         didSet { refreshDerivedState() }
     }
-    private(set) var underlyingPosition: AlpacaPosition? {
+    private(set) var underlyingPosition: Holding? {
         didSet { refreshDerivedState() }
     }
     private(set) var underlyingSpotPrice: Double?
@@ -481,20 +481,16 @@ final class OptionTradeStore {
             firstError = firstError ?? error
         }
 
+        // A call can be covered by shares, so it needs the underlying's position too; one request finds both.
+        let symbols = descriptor.type == .call ? [contractSymbol, descriptor.underlyingSymbol] : [contractSymbol]
         do {
-            position = try await app.fetchOpenPosition(symbol: contractSymbol)
+            let positions = try await app.fetchOpenPositions(symbols: symbols)
+            position = positions[app.normalizedMarketSymbol(contractSymbol)]
+            underlyingPosition = descriptor.type == .call
+                ? positions[app.normalizedMarketSymbol(descriptor.underlyingSymbol)]
+                : nil
         } catch {
             firstError = firstError ?? error
-        }
-
-        if descriptor.type == .call {
-            do {
-                underlyingPosition = try await app.fetchOpenPosition(symbol: descriptor.underlyingSymbol)
-            } catch {
-                firstError = firstError ?? error
-            }
-        } else {
-            underlyingPosition = nil
         }
 
         do {
@@ -661,8 +657,8 @@ final class OptionTradeStore {
     #if DEBUG
     func configureForTesting(
         account: AlpacaAccount?,
-        position: AlpacaPosition? = nil,
-        underlyingPosition: AlpacaPosition? = nil,
+        position: Holding? = nil,
+        underlyingPosition: Holding? = nil,
         underlyingSpotPrice: Double? = nil
     ) {
         self.account = account

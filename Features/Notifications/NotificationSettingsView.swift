@@ -14,16 +14,18 @@ struct NotificationSettingsView: View {
         BasicLayout(L10n.NotificationSettings.title, titleDisplayMode: .inline, style: .form) {
             Section {
                 Toggle(isOn: $app.notificationPreferences.isEnabled) {
-                    NotificationSettingsLabel(
+                    AppSettingsRow(
                         title: L10n.NotificationSettings.allowNotifications,
-                        systemImage: AppIcon.Settings.notifications
+                        systemImage: AppIcon.Settings.notifications,
+                        badgeColor: .red
                     )
                 }
 
                 Toggle(isOn: $app.notificationPreferences.tradeOrderSubmittedNotificationsEnabled) {
-                    NotificationSettingsLabel(
+                    AppSettingsRow(
                         title: L10n.NotificationSettings.tradeOrderSubmitted,
-                        systemImage: AppIcon.Settings.tradeNotifications
+                        systemImage: AppIcon.Settings.tradeNotifications,
+                        badgeColor: .blue
                     )
                 }
                 .disabled(!app.notificationPreferences.isEnabled)
@@ -63,25 +65,28 @@ struct NotificationSettingsView: View {
 
             Section {
                 Toggle(isOn: $app.liveActivitySettings.isEnabled) {
-                    NotificationSettingsLabel(
+                    AppSettingsRow(
                         title: L10n.LiveActivity.settingsEnabled,
-                        systemImage: "lock.rectangle.stack.fill"
+                        systemImage: "lock.rectangle.stack.fill",
+                        badgeColor: .indigo
                     )
                 }
 
                 Toggle(isOn: $app.liveActivitySettings.orderCardEnabled) {
-                    NotificationSettingsLabel(
+                    AppSettingsRow(
                         title: L10n.LiveActivity.settingsOrderCard,
-                        systemImage: "list.bullet.rectangle"
+                        systemImage: "list.bullet.rectangle",
+                        badgeColor: .blue
                     )
                 }
                 .disabled(!app.liveActivitySettings.isEnabled)
                 .opacity(app.liveActivitySettings.isEnabled ? 1 : 0.55)
 
                 Toggle(isOn: $app.liveActivitySettings.sessionCardEnabled) {
-                    NotificationSettingsLabel(
+                    AppSettingsRow(
                         title: L10n.LiveActivity.settingsSessionCard,
-                        systemImage: "clock.badge.checkmark"
+                        systemImage: "clock.badge.checkmark",
+                        badgeColor: .teal
                     )
                 }
                 .disabled(!app.liveActivitySettings.isEnabled)
@@ -115,22 +120,6 @@ struct NotificationSettingsView: View {
         .task {
             notificationAuthStatus = await app.services.appNotifier.authorizationStatus()
             liveActivitiesAvailable = ActivityAuthorizationInfo().areActivitiesEnabled
-        }
-    }
-}
-
-private struct NotificationSettingsLabel: View {
-    let title: LocalizedStringKey
-    let systemImage: String
-
-    var body: some View {
-        Label {
-            Text(title)
-        } icon: {
-            Image(systemName: systemImage)
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(AppTheme.ColorToken.icon)
-                .frame(width: 30)
         }
     }
 }

@@ -40,7 +40,7 @@ struct LocalPortfolioIntelligenceService: PortfolioIntelligenceServicing {
         locale: Locale
     ) -> PortfolioIntelligenceSnapshot {
         let account = portfolio.account
-        let positions = portfolio.positions
+        let positions = portfolio.positions.inCurrency(account?.currency ?? "USD")
         let orders = portfolio.orders
         let history = portfolio.displayedHistory(for: portfolio.historyRange)
         let currency = account?.currency ?? "USD"
@@ -772,7 +772,7 @@ struct LocalPortfolioIntelligenceService: PortfolioIntelligenceServicing {
         return PortfolioAIBriefing(headline: headline, summary: summary, tags: tags)
     }
 
-    private func rebalanceDetail(position: AlpacaPosition, weight: Double, currencyCode: String, locale: Locale) -> String {
+    private func rebalanceDetail(position: Holding, weight: Double, currencyCode: String, locale: Locale) -> String {
         guard weight < 1 else {
             return L10n.format("home_ai.rebalance.sole_holding", locale: locale, position.symbol)
         }
@@ -802,7 +802,7 @@ struct LocalPortfolioIntelligenceService: PortfolioIntelligenceServicing {
     }
 }
 
-private extension AlpacaPosition {
+private extension Holding {
     var trimDestination: PortfolioAIActionDestination {
         let short = side?.lowercased() == "short" || (NumberParser.double(from: quantity) ?? 0) < 0
         switch assetCategory {
@@ -817,7 +817,7 @@ private extension AlpacaPosition {
 }
 
 private struct ParsedPosition {
-    let position: AlpacaPosition
+    let position: Holding
     let symbol: String
     let category: PositionAssetCategory
     let marketValue: Double

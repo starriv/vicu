@@ -6,58 +6,8 @@ struct BrokerMarketSchedule: Sendable {
     let overnightCalendar: [AlpacaCalendarDay]
 }
 
-/// What the active account's broker supports through `vicu-server`.
-struct BrokerCapabilities: Sendable, Equatable {
-    let supportsAccountActivities: Bool
-    let supportsPortfolioHistory: Bool
-    /// Whether the broker serves an intraday (1D) equity curve; daily-only brokers start at 1W.
-    let supportsIntradayHistory: Bool
-    let supportsRemoteWatchlists: Bool
-    let supportsMarketNews: Bool
-    let supportsOptionCharts: Bool
-    let supportsBracketOrders: Bool
-
-    static let alpaca = BrokerCapabilities(
-        supportsAccountActivities: false,
-        supportsPortfolioHistory: true,
-        supportsIntradayHistory: true,
-        supportsRemoteWatchlists: true,
-        supportsMarketNews: false,
-        supportsOptionCharts: false,
-        supportsBracketOrders: false
-    )
-
-    /// A Longbridge account: the server keeps a daily equity curve (no intraday points) and no watchlists.
-    static let longbridge = BrokerCapabilities(
-        supportsAccountActivities: false,
-        supportsPortfolioHistory: true,
-        supportsIntradayHistory: false,
-        supportsRemoteWatchlists: false,
-        supportsMarketNews: false,
-        supportsOptionCharts: false,
-        supportsBracketOrders: false
-    )
-
-    /// The chart ranges this broker can serve, in picker order.
-    var portfolioHistoryRanges: [PortfolioHistoryRange] {
-        supportsIntradayHistory
-            ? PortfolioHistoryRange.allCases
-            : PortfolioHistoryRange.allCases.filter { $0 != .oneDay }
-    }
-
-    /// `range` if this broker serves it, else its closest supported range.
-    func supportedHistoryRange(_ range: PortfolioHistoryRange) -> PortfolioHistoryRange {
-        if portfolioHistoryRanges.contains(range) {
-            return range
-        }
-        return portfolioHistoryRanges.first ?? range
-    }
-}
-
 /// Brokerage operations on the active account, served by `vicu-server`.
 protocol BrokerGateway: Sendable {
-    func capabilities(for context: ActiveAccountContext) -> BrokerCapabilities
-
     func fetchAccount(context: ActiveAccountContext) async throws -> AlpacaAccount
     func fetchAsset(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaAsset
     func fetchMarketSchedule(
@@ -71,8 +21,10 @@ protocol BrokerGateway: Sendable {
         context: ActiveAccountContext
     ) async throws -> [PortfolioHistoryPoint]
 
-    func fetchPositions(context: ActiveAccountContext) async throws -> [AlpacaPosition]
-    func fetchOpenPosition(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaPosition?
+    /// The core account and its holdings, valued by the server in one request.
+    func fetchPortfolio(context: ActiveAccountContext) async throws -> BrokeragePortfolio
+    func fetchPositions(context: ActiveAccountContext) async throws -> [Holding]
+    func fetchOpenPosition(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> Holding?
     func closeOpenPosition(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaOrder
 
     func fetchRecentOrders(context: ActiveAccountContext) async throws -> [AlpacaOrder]
@@ -106,13 +58,11 @@ protocol BrokerGateway: Sendable {
 
 struct VicuTradingBrokerAdapter: BrokerGateway {
     private let trading: any VicuTradingServicing
+    private let brokerage: any BrokerageServicing
 
-    init(trading: any VicuTradingServicing) {
+    init(trading: any VicuTradingServicing, brokerage: any BrokerageServicing) {
         self.trading = trading
-    }
-
-    func capabilities(for context: ActiveAccountContext) -> BrokerCapabilities {
-        context.brokerProvider == .longbridge ? .longbridge : .alpaca
+        self.brokerage = brokerage
     }
 
     func fetchAccount(context: ActiveAccountContext) async throws -> AlpacaAccount {
@@ -147,14 +97,18 @@ struct VicuTradingBrokerAdapter: BrokerGateway {
         )
     }
 
-    func fetchPositions(context: ActiveAccountContext) async throws -> [AlpacaPosition] {
-        try await trading.listPositions(target: makeTarget(from: context))
+    func fetchPortfolio(context: ActiveAccountContext) async throws -> BrokeragePortfolio {
+        try await brokerage.getPortfolio(context: context)
     }
 
-    func fetchOpenPosition(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaPosition? {
+    func fetchPositions(context: ActiveAccountContext) async throws -> [Holding] {
+        try await fetchPortfolio(context: context).holdings
+    }
+
+    func fetchOpenPosition(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> Holding? {
         let query = symbolOrAssetID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return nil }
-        let positions = try await trading.listPositions(target: makeTarget(from: context))
+        let positions = try await brokerage.getPortfolio(context: context).holdings
         return positions.first { position in
             position.symbol.caseInsensitiveCompare(query) == .orderedSame
                 || position.assetID?.caseInsensitiveCompare(query) == .orderedSame

@@ -45,7 +45,8 @@ struct ThemeDetailView: View {
         let exposures = app.services.marketIntelligence.computePortfolioExposures(
             positions: app.portfolio.positions,
             themes: [activeTheme],
-            detailsBySlug: detail.map { [$0.theme.slug: $0] } ?? app.themeDetailsBySlug
+            detailsBySlug: detail.map { [$0.theme.slug: $0] } ?? app.themeDetailsBySlug,
+            currencyCode: app.portfolio.account?.currency ?? "USD"
         )
         return exposures.first
     }

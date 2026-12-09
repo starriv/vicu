@@ -5,7 +5,7 @@ import RxSwift
 struct TradeContext: Sendable {
     let account: AlpacaAccount
     let asset: AlpacaAsset
-    let position: AlpacaPosition?
+    let position: Holding?
     let snapshot: AlpacaStockSnapshot?
     let feed: AlpacaMarketDataFeed
     let activeSession: MarketSessionKind?
@@ -14,7 +14,7 @@ struct TradeContext: Sendable {
 struct TradeSeedContext: Sendable {
     let account: AlpacaAccount?
     let asset: AlpacaAsset?
-    let position: AlpacaPosition?
+    let position: Holding?
     let latestQuote: AlpacaRealtimeQuote?
     let latestTrade: AlpacaRealtimeTrade?
     let feed: AlpacaMarketDataFeed
@@ -22,7 +22,7 @@ struct TradeSeedContext: Sendable {
     init(
         account: AlpacaAccount? = nil,
         asset: AlpacaAsset? = nil,
-        position: AlpacaPosition? = nil,
+        position: Holding? = nil,
         latestQuote: AlpacaRealtimeQuote? = nil,
         latestTrade: AlpacaRealtimeTrade? = nil,
         feed: AlpacaMarketDataFeed = .iex
@@ -175,7 +175,7 @@ final class TradeStore {
     private var locale = AppLocale.current
     private var optimisticAccount: AlpacaAccount?
     private var optimisticAsset: AlpacaAsset?
-    private var optimisticPosition: AlpacaPosition?
+    private var optimisticPosition: Holding?
     private var estimatedNotionalSnapshot: Decimal?
     private var estimatedQuantitySnapshot: Decimal?
     private var estimatedExecutionPriceSnapshot: Decimal?
@@ -865,7 +865,7 @@ final class TradeStore {
         context?.asset ?? optimisticAsset
     }
 
-    private var currentPosition: AlpacaPosition? {
+    private var currentPosition: Holding? {
         context?.position ?? optimisticPosition
     }
 

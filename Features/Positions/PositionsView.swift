@@ -193,19 +193,24 @@ struct PositionsView: View {
 }
 
 private struct PositionsSummaryPanel: View {
-    let positions: [AlpacaPosition]
+    let positions: [Holding]
     let account: AlpacaAccount?
 
-    private var totalMarketValue: Double? {
-        Self.sum(positions.map(\.marketValue))
+    /// The holdings the totals can add up: those in the account's currency.
+    private var countedPositions: [Holding] {
+        positions.inCurrency(currencyCode)
     }
 
-    private var totalUnrealizedPL: Double? {
-        Self.sum(positions.map(\.unrealizedPL))
+    private var totalMarketValue: Decimal? {
+        Self.sum(countedPositions.map(\.marketValue))
     }
 
-    private var totalIntradayPL: Double? {
-        Self.sum(positions.map(\.unrealizedIntradayPL))
+    private var totalUnrealizedPL: Decimal? {
+        Self.sum(countedPositions.map(\.unrealizedPL))
+    }
+
+    private var totalIntradayPL: Decimal? {
+        Self.sum(countedPositions.map(\.unrealizedIntradayPL))
     }
 
     private var currencyCode: String {
@@ -228,19 +233,19 @@ private struct PositionsSummaryPanel: View {
             HStack(spacing: 12) {
                 PositionsSummaryMetric(
                     title: L10n.Positions.totalMarketValue,
-                    value: AppFormatter.compactMoney(totalMarketValue),
+                    value: AppFormatter.compactMoney(totalMarketValue, currencyCode: currencyCode),
                     tint: .primary
                 )
 
                 PositionsSummaryMetric(
                     title: L10n.Positions.totalUnrealizedPL,
-                    value: AppFormatter.signedCompactMoney(totalUnrealizedPL),
+                    value: AppFormatter.signedCompactMoney(totalUnrealizedPL, currencyCode: currencyCode),
                     tint: PositionDisplay.tint(for: totalUnrealizedPL)
                 )
 
                 PositionsSummaryMetric(
                     title: L10n.Positions.totalIntradayPL,
-                    value: AppFormatter.signedCompactMoney(totalIntradayPL),
+                    value: AppFormatter.signedCompactMoney(totalIntradayPL, currencyCode: currencyCode),
                     tint: PositionDisplay.tint(for: totalIntradayPL)
                 )
             }
@@ -272,13 +277,19 @@ private struct PositionsSummaryPanel: View {
         .background(AppTheme.ColorToken.groupedSurface, in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous))
     }
 
-    private static func sum(_ values: [String?]) -> Double? {
-        let parsedValues = values.compactMap(NumberParser.double)
-        guard !parsedValues.isEmpty else {
+    private static func sum(_ values: [String?]) -> Decimal? {
+        guard !values.isEmpty else {
             return nil
         }
 
-        return parsedValues.reduce(0, +)
+        var total: Decimal = 0
+        for raw in values {
+            guard let decimal = NumberParser.decimal(from: raw) else {
+                return nil
+            }
+            total += decimal
+        }
+        return total
     }
 }
 
@@ -306,7 +317,7 @@ private struct PositionsSummaryMetric: View {
 }
 
 struct PositionListCard: View {
-    let position: AlpacaPosition
+    let position: Holding
     let locale: Locale
 
     private var sideTint: Color {
@@ -358,7 +369,9 @@ struct PositionListCard: View {
 
                 HStack(spacing: 6) {
                     Text(position.assetCategory.title(locale: locale))
-                    Text(PositionDisplay.apiValue(position.exchange))
+                    if let exchange = PositionDisplay.clean(position.exchange) {
+                        Text(PositionDisplay.apiValue(exchange))
+                    }
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -382,6 +395,7 @@ struct PositionListCard: View {
             VStack(alignment: .trailing, spacing: 7) {
                 AppPriceText(
                     position.marketValue,
+                    currencyCode: position.currencyCode,
                     font: .headline.monospacedDigit().weight(.semibold),
                     minimumScaleFactor: 0.76,
                     notation: .compact
@@ -399,13 +413,13 @@ struct PositionListCard: View {
         LazyVGrid(columns: metricColumns, alignment: .leading, spacing: 14) {
             PositionListMetric(
                 title: L10n.PositionDetail.unrealizedPL,
-                value: "\(PositionDisplay.signedCompactMoney(position.unrealizedPL)) \(PositionDisplay.signedPercent(position.unrealizedPLPC))",
+                value: "\(PositionDisplay.signedCompactMoney(position.unrealizedPL, currencyCode: position.currencyCode)) \(PositionDisplay.signedPercent(position.unrealizedPLPC))",
                 valueTint: unrealizedTint
             )
 
             PositionListMetric(
                 title: L10n.PositionDetail.today,
-                value: "\(PositionDisplay.signedCompactMoney(position.unrealizedIntradayPL)) \(PositionDisplay.signedPercent(position.unrealizedIntradayPLPC))",
+                value: "\(PositionDisplay.signedCompactMoney(position.unrealizedIntradayPL, currencyCode: position.currencyCode)) \(PositionDisplay.signedPercent(position.unrealizedIntradayPLPC))",
                 valueTint: intradayTint
             )
 
@@ -421,17 +435,17 @@ struct PositionListCard: View {
 
             PositionListMetric(
                 title: L10n.PositionDetail.averageEntryPriceShort,
-                value: AppFormatter.compactMoney(position.averageEntryPrice)
+                value: AppFormatter.compactMoney(position.averageEntryPrice, currencyCode: position.currencyCode)
             )
 
             PositionListMetric(
                 title: L10n.PositionDetail.currentPrice,
-                value: AppFormatter.compactMoney(position.currentPrice)
+                value: AppFormatter.compactMoney(position.currentPrice, currencyCode: position.currencyCode)
             )
 
             PositionListMetric(
                 title: L10n.PositionDetail.costBasisShort,
-                value: AppFormatter.compactMoney(position.costBasis)
+                value: AppFormatter.compactMoney(position.costBasis, currencyCode: position.currencyCode)
             )
         }
     }
@@ -467,14 +481,14 @@ private struct PositionListMetric: View {
     }
 }
 
-extension AlpacaPosition {
+extension Holding {
     func listAccessibilityTitle(locale: Locale) -> String {
         [
             PositionDisplay.normalizedSymbol(symbol),
             PositionDisplay.sideText(side, locale: locale),
             PositionDisplay.quantityText(quantity, assetClass: assetClass, symbol: symbol, locale: locale),
-            AppFormatter.money(marketValue),
-            PositionDisplay.signedMoney(unrealizedPL)
+            AppFormatter.money(marketValue, currencyCode: currencyCode),
+            PositionDisplay.signedMoney(unrealizedPL, currencyCode: currencyCode)
         ].joined(separator: ", ")
     }
 }

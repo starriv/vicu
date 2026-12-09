@@ -29,7 +29,7 @@ struct MoreView: View {
 
             Section {
                 NavigationLink {
-                    AlpacaView()
+                    BrokerSettingsView()
                 } label: {
                     AppSettingsRow(
                         title: app.activeBrokerDisplayName(locale: locale).map { LocalizedStringKey($0) } ?? L10n.Broker.brokerLabel,
@@ -131,9 +131,11 @@ private struct MoreAvatarRingModifier: ViewModifier {
 }
 
 #Preview {
+    let app = AppModel()
     NavigationStack {
         MoreView()
-            .environment(AppModel())
+            .environment(app)
+            .environment(app.brokerRuntime)
             .environment(AppToastCenter())
     }
 }

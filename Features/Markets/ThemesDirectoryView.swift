@@ -11,7 +11,8 @@ struct ThemesDirectoryView: View {
         let list = app.services.marketIntelligence.computePortfolioExposures(
             positions: app.portfolio.positions,
             themes: app.investmentThemes,
-            detailsBySlug: app.themeDetailsBySlug
+            detailsBySlug: app.themeDetailsBySlug,
+            currencyCode: app.portfolio.account?.currency ?? "USD"
         )
         return Dictionary(list.map { ($0.theme.slug, $0) }, uniquingKeysWith: { first, _ in first })
     }

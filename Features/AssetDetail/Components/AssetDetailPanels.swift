@@ -5,7 +5,7 @@ struct AssetDetailMarketDataContent: View {
     let insightRefreshToken: Int
     let showOptions: () -> Void
     let showInsightDetail: () -> Void
-    let sharePosition: (AlpacaPosition) -> Void
+    let sharePosition: (Holding) -> Void
 
     @Environment(AppModel.self) private var app
     @State private var isAwaitingInsight = false
@@ -78,7 +78,7 @@ struct AssetDetailMarketDataContent: View {
 
 private struct AssetPositionSection: View {
     let store: AssetDetailStore
-    let sharePosition: (AlpacaPosition) -> Void
+    let sharePosition: (Holding) -> Void
 
     var body: some View {
         if let position = store.position {

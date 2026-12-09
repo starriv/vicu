@@ -2,7 +2,7 @@ import Foundation
 
 struct PortfolioState: Sendable {
     var account: AlpacaAccount?
-    var positions: [AlpacaPosition] = [] {
+    var positions: [Holding] = [] {
         didSet {
             rebuildOptionStrategyCache()
         }
@@ -53,7 +53,7 @@ struct PortfolioState: Sendable {
 
     mutating func applySnapshot(
         account: AlpacaAccount,
-        positions: [AlpacaPosition],
+        positions: [Holding],
         orders: [AlpacaOrder],
         history: [PortfolioHistoryPoint]
     ) {
@@ -71,7 +71,7 @@ struct PortfolioState: Sendable {
         hasLoadedAccount = true
     }
 
-    mutating func applyPositions(_ positions: [AlpacaPosition]) {
+    mutating func applyPositions(_ positions: [Holding]) {
         self.positions = positions
         hasLoadedPositions = true
     }

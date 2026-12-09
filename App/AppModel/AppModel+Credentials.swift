@@ -27,6 +27,7 @@ extension AppModel {
         connectionDiagnostics = nil
         clearCredentialMessage()
         portfolio.clear()
+        accountStore.reset()
         resetMarketOverviewCache()
         resetFavoriteMarketSymbols()
         resetMarketSearchCaches()
@@ -124,14 +125,12 @@ extension AppModel {
         guard isCurrentCredentialOperation(generation, environment: context.environment) else {
             return
         }
+        // The last result stays on screen until this check replaces it.
         credentialsStatus = .testing(context.environment)
-        connectionDiagnostics = nil
         clearCredentialMessage()
 
         let startedAt = Date()
-        let endpoint = APIPaths.VicuServer.resolvedBaseURL
-            .appendingPathComponent(APIPaths.VicuServer.Trading.getAccount)
-            .absoluteString
+        let endpoint = Self.connectionCheckEndpoint
 
         do {
             async let refreshUserTask: Void = refreshVicuUserSessionSilently()
@@ -146,7 +145,8 @@ extension AppModel {
                 endpoint: endpoint,
                 startedAt: startedAt,
                 statusCode: 200,
-                succeeded: true
+                succeeded: true,
+                failureMessage: nil
             )
             portfolio.applyAccount(account)
             credentialsStatus = .connected(context.environment)
@@ -162,14 +162,15 @@ extension AppModel {
             guard isCurrentCredentialOperation(generation, environment: context.environment) else {
                 return
             }
+            let message = credentialErrorMessage(for: error)
             recordConnectionDiagnostics(
                 environment: context.environment,
                 endpoint: endpoint,
                 startedAt: startedAt,
                 statusCode: apiStatusCode(from: error),
-                succeeded: false
+                succeeded: false,
+                failureMessage: message
             )
-            let message = credentialErrorMessage(for: error)
             if error.isAuthenticationFailure {
                 vicuSession = try? services.vicuSessionStore.load()
                 recomputeActiveAccountContext()
@@ -181,12 +182,20 @@ extension AppModel {
         }
     }
 
+    /// The request a connection check makes: fetching the active account through `vicu-server`.
+    static var connectionCheckEndpoint: String {
+        APIPaths.VicuServer.resolvedBaseURL
+            .appendingPathComponent(APIPaths.VicuServer.Trading.getAccount)
+            .absoluteString
+    }
+
     private func recordConnectionDiagnostics(
         environment: TradeEnvironment,
         endpoint: String,
         startedAt: Date,
         statusCode: Int?,
-        succeeded: Bool
+        succeeded: Bool,
+        failureMessage: String?
     ) {
         let completedAt = Date()
         let latency = max(0, Int((completedAt.timeIntervalSince(startedAt) * 1_000).rounded()))
@@ -196,7 +205,8 @@ extension AppModel {
             latencyMilliseconds: latency,
             httpStatusCode: statusCode,
             checkedAt: completedAt,
-            succeeded: succeeded
+            succeeded: succeeded,
+            failureMessage: failureMessage
         )
     }
 
