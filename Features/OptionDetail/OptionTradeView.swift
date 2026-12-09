@@ -1643,3 +1643,47 @@ private enum OptionTradeFormat {
         return OptionValueText.moneyFractionLength(for: doubleValue)
     }
 }
+
+extension OptionPayoffLeg {
+    init(
+        contractType: AlpacaOptionContractType,
+        side: OptionPayoffSide,
+        strike: Double,
+        premium: Double,
+        ratio: Int = 1
+    ) {
+        self.init(
+            right: contractType == .call ? .call : .put,
+            side: side,
+            strike: strike,
+            premium: premium,
+            ratio: ratio
+        )
+    }
+}
+
+extension OptionPayoffSpec {
+    init(
+        contractType: AlpacaOptionContractType,
+        side: OptionPayoffSide,
+        strike: Double,
+        premium: Double,
+        contracts: Int,
+        multiplier: Double = 100,
+        underlyingPrice: Double? = nil,
+        currencyCode: String = "USD",
+        isSimulatedPreview: Bool = false
+    ) {
+        self.init(
+            right: contractType == .call ? .call : .put,
+            side: side,
+            strike: strike,
+            premium: premium,
+            contracts: contracts,
+            multiplier: multiplier,
+            underlyingPrice: underlyingPrice,
+            currencyCode: currencyCode,
+            isSimulatedPreview: isSimulatedPreview
+        )
+    }
+}

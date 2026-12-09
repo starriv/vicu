@@ -581,6 +581,82 @@ enum L10n {
         static var title: LocalizedStringKey { "position_detail.title" }
         static var loading: LocalizedStringKey { "position_detail.loading" }
         static var notFound: LocalizedStringKey { "position_detail.not_found" }
+    enum OptionStrategy {
+        static func kind(_ kind: OptionStrategyKind, locale: Locale) -> String {
+            let key: String = switch kind {
+            case .longCall: "option_strategy.kind.long_call"
+            case .longPut: "option_strategy.kind.long_put"
+            case .shortCall: "option_strategy.kind.short_call"
+            case .shortPut: "option_strategy.kind.short_put"
+            case .bullCallSpread: "option_strategy.kind.bull_call_spread"
+            case .bearPutSpread: "option_strategy.kind.bear_put_spread"
+            case .bullPutSpread: "option_strategy.kind.bull_put_spread"
+            case .bearCallSpread: "option_strategy.kind.bear_call_spread"
+            case .calendarSpread: "option_strategy.kind.calendar_spread"
+            case .diagonalSpread: "option_strategy.kind.diagonal_spread"
+            case .longStraddle: "option_strategy.kind.long_straddle"
+            case .shortStraddle: "option_strategy.kind.short_straddle"
+            case .longStrangle: "option_strategy.kind.long_strangle"
+            case .shortStrangle: "option_strategy.kind.short_strangle"
+            case .butterfly: "option_strategy.kind.butterfly"
+            case .condor: "option_strategy.kind.condor"
+            case .ironButterfly: "option_strategy.kind.iron_butterfly"
+            case .ironCondor: "option_strategy.kind.iron_condor"
+            case .reverseIronButterfly: "option_strategy.kind.reverse_iron_butterfly"
+            case .reverseIronCondor: "option_strategy.kind.reverse_iron_condor"
+            case .coveredCall: "option_strategy.kind.covered_call"
+            case .protectivePut: "option_strategy.kind.protective_put"
+            case .collar: "option_strategy.kind.collar"
+            }
+            return L10n.string(key, locale: locale)
+        }
+        static func buyShort(locale: Locale) -> String {
+            L10n.string("option_strategy.buy_short", locale: locale)
+        }
+        static func sellShort(locale: Locale) -> String {
+            L10n.string("option_strategy.sell_short", locale: locale)
+        }
+        static func units(_ count: Int, locale: Locale) -> String {
+            L10n.format("option_strategy.units_format", locale: locale, count)
+        }
+        static func unitsTitle(locale: Locale) -> String {
+            L10n.string("option_strategy.units", locale: locale)
+        }
+        static func days(_ count: Int, locale: Locale) -> String {
+            L10n.format("option_strategy.days_format", locale: locale, count)
+        }
+        static func expires(_ date: String, locale: Locale) -> String {
+            L10n.format("option_strategy.expires_format", locale: locale, date)
+        }
+        static func holdShort(locale: Locale) -> String {
+            L10n.string("option_strategy.hold_short", locale: locale)
+        }
+        static func shares(locale: Locale) -> String {
+            L10n.string("option_strategy.shares", locale: locale)
+        }
+        static func netCost(locale: Locale) -> String {
+            L10n.string("option_strategy.net_cost", locale: locale)
+        }
+        static func netCredit(locale: Locale) -> String {
+            L10n.string("option_strategy.net_credit", locale: locale)
+        }
+        static func netDebit(locale: Locale) -> String {
+            L10n.string("option_strategy.net_debit", locale: locale)
+        }
+        static func legs(locale: Locale) -> String {
+            L10n.string("option_strategy.legs", locale: locale)
+        }
+        static func averageCost(_ price: String, locale: Locale) -> String {
+            L10n.format("option_strategy.average_cost_format", locale: locale, price)
+        }
+        static func unavailableTitle(locale: Locale) -> String {
+            L10n.string("option_strategy.unavailable_title", locale: locale)
+        }
+        static func unavailableMessage(locale: Locale) -> String {
+            L10n.string("option_strategy.unavailable_message", locale: locale)
+        }
+    }
+
         static var viewAsset: LocalizedStringKey { "position_detail.view_asset" }
         static var share: LocalizedStringKey { "position_detail.share" }
         static var yourPosition: LocalizedStringKey { "position_detail.your_position" }

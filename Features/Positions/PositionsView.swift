@@ -7,17 +7,82 @@ struct PositionsView: View {
     @State private var hasLoaded = false
     @State private var positionsSharePayload: PositionsSharePayload?
 
+    /// When set, the screen shows only what is held on this underlying.
+    private let underlying: String?
+
     init(initialCategory: PositionAssetCategory? = nil) {
         _selectedCategory = State(initialValue: initialCategory)
+        underlying = nil
+    }
+
+    /// Everything held on one underlying: its shares, then its option strategies.
+    init(underlying: String) {
+        _selectedCategory = State(initialValue: nil)
+        self.underlying = underlying
     }
 
     var body: some View {
+        if let underlying {
+            underlyingBody(underlying)
+        } else {
+            allPositionsBody
+        }
+    }
+
+    private func underlyingBody(_ underlying: String) -> some View {
+        let positions = app.portfolio.positions.filter {
+            OCCOptionSymbol.underlyingSymbol(for: $0.symbol, isOption: $0.assetCategory == .option) == underlying
+        }
+        let options = positions.filter { $0.assetCategory == .option }
+        let cachedStrategies = app.portfolio.optionStrategiesByUnderlying[underlying] ?? []
+
+        return BasicLayout(verbatim: underlying, titleDisplayMode: .inline, style: .scroll(spacing: 12)) {
+            if positions.isEmpty {
+                AppEmptyStateView(
+                    title: L10n.Positions.emptyTitle,
+                    message: L10n.Positions.emptyDescription,
+                    systemImage: AppIcon.Position.empty,
+                    style: .page
+                )
+            } else {
+                Group {
+                    ForEach(positions.filter { $0.assetCategory != .option }) { position in
+                        NavigationLink {
+                            PositionDetailView(position: position)
+                        } label: {
+                            PositionListCard(position: position, locale: locale)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(position.listAccessibilityTitle(locale: locale))
+                    }
+
+                    if !options.isEmpty {
+                        OptionStrategyPositionList(
+                            positions: options,
+                            stocks: positions.filter { $0.assetCategory != .option },
+                            precomputedGroups: cachedStrategies,
+                            locale: locale
+                        )
+                    }
+                }
+                // Keep the last result visible but dimmed while it revalidates.
+                .opacity(app.portfolio.isRefreshing ? 0.6 : 1)
+                .animation(.easeOut(duration: 0.2), value: app.portfolio.isRefreshing)
+            }
+        }
+        .toolbar(.hidden, for: .tabBar)
+        .refreshable {
+            await refreshPositions()
+        }
+    }
+
+    private var allPositionsBody: some View {
         let snapshot = PositionCategorySnapshot(
             positions: app.portfolio.positions,
             selectedCategory: selectedCategory
         )
 
-        BasicLayout(L10n.Positions.title, titleDisplayMode: .inline, style: .scroll(spacing: 18)) {
+        return BasicLayout(L10n.Positions.title, titleDisplayMode: .inline, style: .scroll(spacing: 18)) {
             content(snapshot: snapshot)
                 // Keep the last result visible but dimmed while it revalidates.
                 .opacity(app.portfolio.isRefreshing && !snapshot.isEmpty ? 0.6 : 1)
@@ -86,15 +151,25 @@ struct PositionsView: View {
                 )
             }
 
-            LazyVStack(spacing: 12) {
-                ForEach(snapshot.visiblePositions) { position in
-                    NavigationLink {
-                        PositionDetailView(position: position)
-                    } label: {
-                        PositionListCard(position: position, locale: locale)
+            if snapshot.selectedCategory == .option {
+                // Options are shown as the strategies they form rather than contract by contract.
+                OptionStrategyPositionList(
+                    positions: snapshot.visiblePositions,
+                    stocks: app.portfolio.positions.filter { $0.assetCategory != .option },
+                    precomputedGroups: app.portfolio.optionStrategies,
+                    locale: locale
+                )
+            } else {
+                LazyVStack(spacing: 12) {
+                    ForEach(snapshot.visiblePositions) { position in
+                        NavigationLink {
+                            PositionDetailView(position: position)
+                        } label: {
+                            PositionListCard(position: position, locale: locale)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(position.listAccessibilityTitle(locale: locale))
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(position.listAccessibilityTitle(locale: locale))
                 }
             }
         }
@@ -230,7 +305,7 @@ private struct PositionsSummaryMetric: View {
     }
 }
 
-private struct PositionListCard: View {
+struct PositionListCard: View {
     let position: AlpacaPosition
     let locale: Locale
 
@@ -392,7 +467,7 @@ private struct PositionListMetric: View {
     }
 }
 
-private extension AlpacaPosition {
+extension AlpacaPosition {
     func listAccessibilityTitle(locale: Locale) -> String {
         [
             PositionDisplay.normalizedSymbol(symbol),

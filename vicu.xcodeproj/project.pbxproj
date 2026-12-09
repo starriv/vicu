@@ -148,6 +148,9 @@
 		0A00000000000000000001A2 /* Features/AssetDetail/AssetShareSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000002A2 /* Features/AssetDetail/AssetShareSupport.swift */; };
 		0A00000000000000000001B0 /* Features/Positions/PositionDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000002B0 /* Features/Positions/PositionDetailView.swift */; };
 		0A00000000000000000001B1 /* Features/Positions/PositionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000002B1 /* Features/Positions/PositionsView.swift */; };
+		0AF5A00000000000000001A1 /* Models/Options/OptionStrategy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AF5A00000000000000002A1 /* Models/Options/OptionStrategy.swift */; };
+		0AF5A00000000000000001A2 /* Features/Positions/OptionStrategySupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AF5A00000000000000002A2 /* Features/Positions/OptionStrategySupport.swift */; };
+		0AF5A00000000000000001A3 /* Features/Positions/OptionStrategyDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AF5A00000000000000002A3 /* Features/Positions/OptionStrategyDetailView.swift */; };
 		0A00000000000000000001B2 /* Features/Positions/PositionCategorySupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000002B2 /* Features/Positions/PositionCategorySupport.swift */; };
 		0A00000000000000000001B3 /* Features/Positions/PositionsShareSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000002B3 /* Features/Positions/PositionsShareSheet.swift */; };
 		0A00000000000000000001C1 /* Shared/Utilities/ErrorCancellation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000002C1 /* Shared/Utilities/ErrorCancellation.swift */; };
@@ -256,6 +259,7 @@
 		0BA00000000000000000010A /* AppModel+OAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA00000000000000000020A /* AppModel+OAuth.swift */; };
 		0BA00000000000000000010B /* Features/Alpaca/OAuthReconnectSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA00000000000000000020B /* Features/Alpaca/OAuthReconnectSheet.swift */; };
 		0BA00000000000000000010D /* vicuTests/BrokerAbstractionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA00000000000000000020D /* vicuTests/BrokerAbstractionTests.swift */; };
+		0AF5A00000000000000001A4 /* vicuTests/OptionStrategyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AF5A00000000000000002A4 /* vicuTests/OptionStrategyTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -427,6 +431,9 @@
 		0A00000000000000000002A2 /* Features/AssetDetail/AssetShareSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/AssetDetail/AssetShareSupport.swift; sourceTree = "<group>"; };
 		0A00000000000000000002B0 /* Features/Positions/PositionDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Positions/PositionDetailView.swift; sourceTree = "<group>"; };
 		0A00000000000000000002B1 /* Features/Positions/PositionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Positions/PositionsView.swift; sourceTree = "<group>"; };
+		0AF5A00000000000000002A1 /* Models/Options/OptionStrategy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/Options/OptionStrategy.swift; sourceTree = "<group>"; };
+		0AF5A00000000000000002A2 /* Features/Positions/OptionStrategySupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Positions/OptionStrategySupport.swift; sourceTree = "<group>"; };
+		0AF5A00000000000000002A3 /* Features/Positions/OptionStrategyDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Positions/OptionStrategyDetailView.swift; sourceTree = "<group>"; };
 		0A00000000000000000002B2 /* Features/Positions/PositionCategorySupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Positions/PositionCategorySupport.swift; sourceTree = "<group>"; };
 		0A00000000000000000002B3 /* Features/Positions/PositionsShareSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Positions/PositionsShareSheet.swift; sourceTree = "<group>"; };
 		0A00000000000000000002C1 /* Shared/Utilities/ErrorCancellation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Utilities/ErrorCancellation.swift; sourceTree = "<group>"; };
@@ -533,6 +540,7 @@
 		0BA00000000000000000020A /* AppModel+OAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppModel+OAuth.swift"; sourceTree = "<group>"; };
 		0BA00000000000000000020B /* Features/Alpaca/OAuthReconnectSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Alpaca/OAuthReconnectSheet.swift; sourceTree = "<group>"; };
 		0BA00000000000000000020D /* vicuTests/BrokerAbstractionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = vicuTests/BrokerAbstractionTests.swift; sourceTree = "<group>"; };
+		0AF5A00000000000000002A4 /* vicuTests/OptionStrategyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = vicuTests/OptionStrategyTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -637,6 +645,9 @@
 				0A00000000000000000002A2 /* Features/AssetDetail/AssetShareSupport.swift */,
 				0A00000000000000000002B0 /* Features/Positions/PositionDetailView.swift */,
 				0A00000000000000000002B1 /* Features/Positions/PositionsView.swift */,
+				0AF5A00000000000000002A1 /* Models/Options/OptionStrategy.swift */,
+				0AF5A00000000000000002A2 /* Features/Positions/OptionStrategySupport.swift */,
+				0AF5A00000000000000002A3 /* Features/Positions/OptionStrategyDetailView.swift */,
 				0A00000000000000000002B2 /* Features/Positions/PositionCategorySupport.swift */,
 				0A00000000000000000002B3 /* Features/Positions/PositionsShareSheet.swift */,
 				0A7777777777777777777802 /* Features/Watchlists/WatchlistsStore.swift */,
@@ -798,6 +809,7 @@
 				0BA000000000000000000209 /* Services/Auth/AlpacaOAuthCoordinator.swift */,
 				0BA00000000000000000020B /* Features/Alpaca/OAuthReconnectSheet.swift */,
 				0BA00000000000000000020D /* vicuTests/BrokerAbstractionTests.swift */,
+				0AF5A00000000000000002A4 /* vicuTests/OptionStrategyTests.swift */,
 				0A0000000000000000000232 /* Features/Home/HomeHeroView.swift */,
 				0A0000000000000000000233 /* Features/Home/AccountMetricsView.swift */,
 				0A0000000000000000000264 /* Features/Home/RecentOrdersSummaryView.swift */,
@@ -1049,6 +1061,9 @@
 				0A00000000000000000001A2 /* Features/AssetDetail/AssetShareSupport.swift in Sources */,
 				0A00000000000000000001B0 /* Features/Positions/PositionDetailView.swift in Sources */,
 				0A00000000000000000001B1 /* Features/Positions/PositionsView.swift in Sources */,
+				0AF5A00000000000000001A1 /* Models/Options/OptionStrategy.swift in Sources */,
+				0AF5A00000000000000001A2 /* Features/Positions/OptionStrategySupport.swift in Sources */,
+				0AF5A00000000000000001A3 /* Features/Positions/OptionStrategyDetailView.swift in Sources */,
 				0A00000000000000000001B2 /* Features/Positions/PositionCategorySupport.swift in Sources */,
 				0A00000000000000000001B3 /* Features/Positions/PositionsShareSheet.swift in Sources */,
 				0A7777777777777777777702 /* Features/Watchlists/WatchlistsStore.swift in Sources */,
@@ -1241,6 +1256,7 @@
 				0B7A00000000000000000006 /* vicuTests/NotificationTests.swift in Sources */,
 				0B9A00000000000000000005 /* vicuTests/RequestSigningTests.swift in Sources */,
 				0BA00000000000000000010D /* vicuTests/BrokerAbstractionTests.swift in Sources */,
+				0AF5A00000000000000001A4 /* vicuTests/OptionStrategyTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

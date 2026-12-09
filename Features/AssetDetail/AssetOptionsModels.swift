@@ -347,13 +347,15 @@ enum OptionValueText {
         return date.formatted(date: .abbreviated, time: .omitted)
     }
 
-    static func expiration(year: Int, month: Int, day: Int) -> String {
+    static func expiration(year: Int, month: Int, day: Int, locale: Locale = AppLocale.current) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
         guard let date = calendar.date(from: DateComponents(year: year, month: month, day: day)) else {
             return AppFormatter.placeholder
         }
 
-        return date.formatted(date: .abbreviated, time: .omitted)
+        var style = Date.FormatStyle.dateTime.year().month(.abbreviated).day().locale(locale)
+        style.timeZone = calendar.timeZone
+        return date.formatted(style)
     }
 }

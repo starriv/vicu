@@ -6,16 +6,21 @@ enum BasicLayoutStyle {
     case list
 }
 
+enum BasicLayoutTitle {
+    case localized(LocalizedStringKey)
+    case verbatim(String)
+}
+
 struct BasicLayout<TitleAccessory: View, Content: View>: View {
-    private let title: LocalizedStringKey?
+    private let title: BasicLayoutTitle?
     private let titleDisplayMode: NavigationBarItem.TitleDisplayMode
     private let style: BasicLayoutStyle
     private let hasTitleAccessory: Bool
     private let titleAccessory: TitleAccessory
     private let content: Content
 
-    init(
-        _ title: LocalizedStringKey,
+    fileprivate init(
+        title: BasicLayoutTitle?,
         titleDisplayMode: NavigationBarItem.TitleDisplayMode = .large,
         style: BasicLayoutStyle = .scroll(),
         @ViewBuilder titleAccessory: () -> TitleAccessory,
@@ -27,6 +32,22 @@ struct BasicLayout<TitleAccessory: View, Content: View>: View {
         self.hasTitleAccessory = TitleAccessory.self != EmptyView.self
         self.titleAccessory = titleAccessory()
         self.content = content()
+    }
+
+    init(
+        _ title: LocalizedStringKey,
+        titleDisplayMode: NavigationBarItem.TitleDisplayMode = .large,
+        style: BasicLayoutStyle = .scroll(),
+        @ViewBuilder titleAccessory: () -> TitleAccessory,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.init(
+            title: .localized(title),
+            titleDisplayMode: titleDisplayMode,
+            style: style,
+            titleAccessory: titleAccessory,
+            content: content
+        )
     }
 
     var body: some View {
@@ -81,16 +102,21 @@ struct BasicLayout<TitleAccessory: View, Content: View>: View {
 }
 
 private struct BasicLayoutNavigationTitleModifier: ViewModifier {
-    let title: LocalizedStringKey?
+    let title: BasicLayoutTitle?
     let titleDisplayMode: NavigationBarItem.TitleDisplayMode
 
     @ViewBuilder
     func body(content: Content) -> some View {
-        if let title {
+        switch title {
+        case .localized(let key):
             content
-                .navigationTitle(title)
+                .navigationTitle(key)
                 .navigationBarTitleDisplayMode(titleDisplayMode)
-        } else {
+        case .verbatim(let text):
+            content
+                .navigationTitle(Text(verbatim: text))
+                .navigationBarTitleDisplayMode(titleDisplayMode)
+        case nil:
             content
                 .navigationTitle("")
                 .navigationBarTitleDisplayMode(.inline)
@@ -103,12 +129,13 @@ extension BasicLayout where TitleAccessory == EmptyView {
         style: BasicLayoutStyle = .scroll(),
         @ViewBuilder content: () -> Content
     ) {
-        self.title = nil
-        self.titleDisplayMode = .inline
-        self.style = style
-        self.hasTitleAccessory = false
-        self.titleAccessory = EmptyView()
-        self.content = content()
+        self.init(
+            title: nil,
+            titleDisplayMode: .inline,
+            style: style,
+            titleAccessory: { EmptyView() },
+            content: content
+        )
     }
 
     init(
@@ -118,7 +145,22 @@ extension BasicLayout where TitleAccessory == EmptyView {
         @ViewBuilder content: () -> Content
     ) {
         self.init(
-            title,
+            title: .localized(title),
+            titleDisplayMode: titleDisplayMode,
+            style: style,
+            titleAccessory: { EmptyView() },
+            content: content
+        )
+    }
+
+    init(
+        verbatim title: String,
+        titleDisplayMode: NavigationBarItem.TitleDisplayMode = .large,
+        style: BasicLayoutStyle = .scroll(),
+        @ViewBuilder content: () -> Content
+    ) {
+        self.init(
+            title: .verbatim(title),
             titleDisplayMode: titleDisplayMode,
             style: style,
             titleAccessory: { EmptyView() },

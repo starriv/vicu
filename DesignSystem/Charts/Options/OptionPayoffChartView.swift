@@ -7,6 +7,7 @@ import UIKit
 struct OptionPayoffChartCard: View {
     let spec: OptionPayoffSpec
     let underlyingSymbol: String
+    var showsScrubHint: Bool = false
 
     @Environment(\.locale) private var locale
     @State private var scrubSample: OptionPayoffScrubSample?
@@ -23,6 +24,7 @@ struct OptionPayoffChartCard: View {
                 scrubSample: $scrubSample
             )
             .frame(height: 176)
+            .accessibilityHidden(true)
 
             metricsFooter(metrics: metrics)
         }
@@ -31,10 +33,6 @@ struct OptionPayoffChartCard: View {
             AppTheme.ColorToken.groupedSurface,
             in: RoundedRectangle(cornerRadius: 20, style: .continuous)
         )
-        .overlay {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Color(.separator).opacity(0.14), lineWidth: 0.75)
-        }
     }
 
     private func headerSection(metrics: OptionPayoffMetrics) -> some View {
@@ -69,7 +67,7 @@ struct OptionPayoffChartCard: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
-                } else {
+                } else if showsScrubHint {
                     Text(L10n.Trade.optionPayoffScrubHint(locale: locale))
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -116,15 +114,13 @@ struct OptionPayoffChartCard: View {
             OptionPayoffMetricColumn(
                 title: L10n.Trade.optionPayoffMaxProfit(locale: locale),
                 value: OptionPayoffFormat.bound(metrics.maxProfit, currencyCode: spec.currencyCode, locale: locale),
-                tint: AppTheme.ColorToken.positive,
+                tint: boundTint(metrics.maxProfit, unlimitedTint: AppTheme.ColorToken.positive),
                 alignment: .leading
             )
 
             OptionPayoffMetricColumn(
                 title: L10n.Trade.optionPayoffBreakeven(locale: locale),
-                value: metrics.breakeven.map {
-                    OptionPayoffFormat.price($0, currencyCode: spec.currencyCode)
-                } ?? AppFormatter.placeholder,
+                value: OptionPayoffFormat.breakevens(metrics.breakevens, currencyCode: spec.currencyCode),
                 tint: .primary,
                 alignment: .center
             )
@@ -132,11 +128,20 @@ struct OptionPayoffChartCard: View {
             OptionPayoffMetricColumn(
                 title: L10n.Trade.optionPayoffMaxLoss(locale: locale),
                 value: OptionPayoffFormat.bound(metrics.maxLoss, currencyCode: spec.currencyCode, locale: locale),
-                tint: AppTheme.ColorToken.negative,
+                tint: boundTint(metrics.maxLoss, unlimitedTint: AppTheme.ColorToken.negative),
                 alignment: .trailing
             )
         }
         .padding(.top, 2)
+    }
+
+    private func boundTint(_ bound: OptionPayoffBound, unlimitedTint: Color) -> Color {
+        switch bound {
+        case .unlimited:
+            unlimitedTint
+        case .finite(let value):
+            pnlTint(for: value)
+        }
     }
 
     private func pnlTint(for value: Double) -> Color {
@@ -167,6 +172,7 @@ private struct OptionPayoffMetricColumn: View {
                 .minimumScaleFactor(0.75)
         }
         .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -371,9 +377,9 @@ private struct OptionPayoffBaseCanvas: View, Equatable {
             // 2. Profit (green) & Loss (red) clipped area fills and segmented strokes
             drawPayoffSegments(in: &context, vertices: vertices, points: points, zeroY: zeroY)
 
-            // 3. Strike vertical hairline
-            if spec.strike > metrics.priceMin && spec.strike < metrics.priceMax {
-                let strikeX = xPosition(for: spec.strike)
+            // 3. Strike vertical hairlines
+            for strike in spec.strikes where strike > metrics.priceMin && strike < metrics.priceMax {
+                let strikeX = xPosition(for: strike)
                 var strikeLine = Path()
                 strikeLine.move(to: CGPoint(x: strikeX, y: plotRect.minY))
                 strikeLine.addLine(to: CGPoint(x: strikeX, y: plotRect.maxY))
@@ -402,8 +408,8 @@ private struct OptionPayoffBaseCanvas: View, Equatable {
                 context.stroke(Path(ellipseIn: dotRect.insetBy(dx: -1.5, dy: -1.5)), with: .color(AppTheme.ColorToken.groupedSurface), lineWidth: 2)
             }
 
-            // 5. Breakeven marker dot on $0 line
-            if let be = metrics.breakeven, be >= metrics.priceMin, be <= metrics.priceMax {
+            // 5. Breakeven marker dots on $0 line
+            for be in metrics.breakevens where be >= metrics.priceMin && be <= metrics.priceMax {
                 let beX = xPosition(for: be)
                 let outer = CGRect(x: beX - 5, y: zeroY - 5, width: 10, height: 10)
                 let inner = CGRect(x: beX - 2.8, y: zeroY - 2.8, width: 5.6, height: 5.6)
@@ -431,30 +437,33 @@ private struct OptionPayoffBaseCanvas: View, Equatable {
             let p1 = points[index + 1]
             let v0 = vertices[index].pnl
             let v1 = vertices[index + 1].pnl
+            let isFlatZero = abs(v0) < 1e-6 && abs(v1) < 1e-6
             let isProfit = (v0 + v1) >= 0
-            let color = isProfit ? profitColor : lossColor
+            let color: Color = isFlatZero ? Color(.separator) : (isProfit ? profitColor : lossColor)
 
-            var fillPath = Path()
-            fillPath.move(to: CGPoint(x: p0.x, y: zeroY))
-            fillPath.addLine(to: p0)
-            fillPath.addLine(to: p1)
-            fillPath.addLine(to: CGPoint(x: p1.x, y: zeroY))
-            fillPath.closeSubpath()
+            if !isFlatZero {
+                var fillPath = Path()
+                fillPath.move(to: CGPoint(x: p0.x, y: zeroY))
+                fillPath.addLine(to: p0)
+                fillPath.addLine(to: p1)
+                fillPath.addLine(to: CGPoint(x: p1.x, y: zeroY))
+                fillPath.closeSubpath()
 
-            let gradientStart = isProfit
-                ? CGPoint(x: 0, y: plotRect.minY)
-                : CGPoint(x: 0, y: zeroY)
-            let gradientEnd = isProfit
-                ? CGPoint(x: 0, y: zeroY)
-                : CGPoint(x: 0, y: plotRect.maxY)
-            let gradient = Gradient(colors: isProfit
-                ? [color.opacity(0.24), color.opacity(0.03)]
-                : [color.opacity(0.03), color.opacity(0.24)]
-            )
-            context.fill(
-                fillPath,
-                with: .linearGradient(gradient, startPoint: gradientStart, endPoint: gradientEnd)
-            )
+                let gradientStart = isProfit
+                    ? CGPoint(x: 0, y: plotRect.minY)
+                    : CGPoint(x: 0, y: zeroY)
+                let gradientEnd = isProfit
+                    ? CGPoint(x: 0, y: zeroY)
+                    : CGPoint(x: 0, y: plotRect.maxY)
+                let gradient = Gradient(colors: isProfit
+                    ? [color.opacity(0.24), color.opacity(0.03)]
+                    : [color.opacity(0.03), color.opacity(0.24)]
+                )
+                context.fill(
+                    fillPath,
+                    with: .linearGradient(gradient, startPoint: gradientStart, endPoint: gradientEnd)
+                )
+            }
 
             var linePath = Path()
             linePath.move(to: p0)
@@ -472,6 +481,13 @@ private struct OptionPayoffBaseCanvas: View, Equatable {
         let font = Font.caption2.monospacedDigit()
         let color = Color.secondary
 
+        // Multi-strike combinations are read by their strikes; single-strike profiles (including
+        // covered calls and protective puts) frame the price range and anchor around strike/BE.
+        guard spec.strikes.count == 1 else {
+            drawStrikeLabels(in: &context, labelY: labelY, font: font, color: color)
+            return
+        }
+
         let minText = context.resolve(
             Text(OptionPayoffFormat.compactPrice(metrics.priceMin))
                 .font(font)
@@ -486,7 +502,11 @@ private struct OptionPayoffBaseCanvas: View, Equatable {
         )
         context.draw(maxText, at: CGPoint(x: plotRect.maxX, y: labelY), anchor: .trailing)
 
-        let centerAnchorPrice = metrics.breakeven ?? spec.strike
+        guard let strike = spec.strikes.first else {
+            return
+        }
+
+        let centerAnchorPrice = metrics.breakeven ?? strike
         if centerAnchorPrice > metrics.priceMin && centerAnchorPrice < metrics.priceMax {
             let centerX = xPosition(for: centerAnchorPrice)
             let minSafeX = plotRect.minX + 56
@@ -500,6 +520,35 @@ private struct OptionPayoffBaseCanvas: View, Equatable {
                 )
                 context.draw(centerText, at: CGPoint(x: centerX, y: labelY), anchor: .center)
             }
+        }
+    }
+
+    /// Labels each strike of a combination under its hairline, skipping any that would collide
+    /// with the range labels or with the previous strike.
+    private func drawStrikeLabels(
+        in context: inout GraphicsContext,
+        labelY: CGFloat,
+        font: Font,
+        color: Color
+    ) {
+        let gap: CGFloat = 6
+        var occupiedMaxX = -CGFloat.infinity
+
+        for strike in spec.strikes where strike > metrics.priceMin && strike < metrics.priceMax {
+            let text = context.resolve(
+                Text(OptionPayoffFormat.strike(strike))
+                    .font(font)
+                    .foregroundStyle(color)
+            )
+            let width = text.measure(in: CGSize(width: 200, height: 40)).width
+            let centerX = xPosition(for: strike)
+            let minX = centerX - width / 2
+            let maxX = centerX + width / 2
+            guard minX >= occupiedMaxX + gap, minX >= plotRect.minX, maxX <= plotRect.maxX else {
+                continue
+            }
+            context.draw(text, at: CGPoint(x: centerX, y: labelY), anchor: .center)
+            occupiedMaxX = maxX
         }
     }
 
@@ -579,6 +628,20 @@ private enum OptionPayoffFormat {
         return AppFormatter.money(value, fractionLength: value < 1 ? 3 : 2)
     }
 
+    static func strike(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(0...2)).grouping(.never))
+    }
+
+    static func breakevens(_ values: [Double], currencyCode: String) -> String {
+        guard !values.isEmpty else {
+            return AppFormatter.placeholder
+        }
+        if values.count == 1 {
+            return price(values[0], currencyCode: currencyCode)
+        }
+        return values.map(strike).joined(separator: " / ")
+    }
+
     static func signedMoney(_ value: Double, currencyCode: String) -> String {
         if abs(value) < 0.005 {
             return AppFormatter.money(0.0, currencyCode: currencyCode)
@@ -591,6 +654,9 @@ private enum OptionPayoffFormat {
         case .unlimited:
             return L10n.Trade.optionPayoffUnlimited(locale: locale)
         case .finite(let value):
+            if abs(value) < 0.005 {
+                return AppFormatter.money(0.0, currencyCode: currencyCode)
+            }
             if value > 0 {
                 return "+\(AppFormatter.compactMoney(value, currencyCode: currencyCode, threshold: 100_000))"
             }

@@ -2,9 +2,17 @@ import Foundation
 
 struct PortfolioState: Sendable {
     var account: AlpacaAccount?
-    var positions: [AlpacaPosition] = []
+    var positions: [AlpacaPosition] = [] {
+        didSet {
+            rebuildOptionStrategyCache()
+        }
+    }
+    private(set) var optionStrategies: [OptionStrategyGroup] = []
+    private(set) var optionStrategiesByID: [String: OptionStrategyGroup] = [:]
+    private(set) var optionStrategiesByUnderlying: [String: [OptionStrategyGroup]] = [:]
     var orders: [AlpacaOrder] = []
     var historyRange: PortfolioHistoryRange = .oneDay
+    var isDailyHistory = false
     var history: [PortfolioHistoryPoint] = []
     var historyLoadedRange: PortfolioHistoryRange?
     var historyByRange: [PortfolioHistoryRange: [PortfolioHistoryPoint]] = [:]
@@ -12,7 +20,6 @@ struct PortfolioState: Sendable {
     var isRefreshing = false
     var isLoadingHistory = false
     var hasLoadedAccount = false
-    var isDailyHistory = false
     var hasLoadedPositions = false
     var hasLoadedOrders = false
     var hasLoadedHistory = false
@@ -115,6 +122,29 @@ struct PortfolioState: Sendable {
         }
     }
 
+    func optionStrategy(id: String) -> OptionStrategyGroup? {
+        optionStrategiesByID[id]
+    }
+
+    private mutating func rebuildOptionStrategyCache() {
+        let options = positions.filter { $0.assetCategory == .option }
+        guard !options.isEmpty else {
+            optionStrategies = []
+            optionStrategiesByID = [:]
+            optionStrategiesByUnderlying = [:]
+            return
+        }
+
+        let stocks = positions.filter { $0.assetCategory != .option }
+        let groups = OptionStrategyMatcher.groups(
+            for: options.compactMap { OptionStrategyLegInput(position: $0) },
+            stocks: stocks.compactMap { OptionStrategyStockInput(position: $0) }
+        )
+        optionStrategies = groups
+        optionStrategiesByID = Dictionary(groups.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        optionStrategiesByUnderlying = Dictionary(grouping: groups, by: \.underlying)
+    }
+
     mutating func prepareForRefresh() {
         isRefreshing = true
         if displayedHistory(for: historyRange).isEmpty {
@@ -164,6 +194,7 @@ enum PortfolioEquitySeriesNormalizer {
         history: [PortfolioHistoryPoint],
         account: AlpacaAccount?,
         range: PortfolioHistoryRange = .oneDay,
+        isDailySeries: Bool = false,
         now: Date = Date()
     ) -> [NormalizedPortfolioHistoryPoint] {
         guard !history.isEmpty else {
@@ -194,7 +225,6 @@ enum PortfolioEquitySeriesNormalizer {
                 profitLoss: resolvedPL,
                 profitLossPercent: resolvedPLPct
             )
-        isDailySeries: Bool = false,
         }
 
         // For multi-day calendar-window ranges (1W/1M/3M/1Y/YTD), keep the trailing edge
@@ -207,6 +237,7 @@ enum PortfolioEquitySeriesNormalizer {
             let parsedLastEquity = NumberParser.double(from: account?.lastEquity)
             let hasMaterialEquityDiff = abs(liveEquity - lastPoint.equity) > 0.01
             let isAtOrAheadOfNow = lastPoint.date >= now
+            let treatsRangeAsDaily = isDailySeries || range != .oneWeek
             let isSameOrFutureNYDay = isAtOrAheadOfNow ||
                 (treatsRangeAsDaily && nyCalendar.isDate(lastPoint.date, inSameDayAs: now))
 
@@ -237,7 +268,6 @@ enum PortfolioEquitySeriesNormalizer {
                     profitLoss: lastPoint.profitLoss,
                     profitLossPercent: lastPoint.profitLossPercent
                 )
-            let treatsRangeAsDaily = isDailySeries || range != .oneWeek
             } else if now.timeIntervalSince(lastPoint.date) > 6 * 3600 || hasMaterialEquityDiff {
                 let oneDay: TimeInterval = 24 * 3600
                 let hasSettledYesterdayEquity = (parsedLastEquity ?? 0) > 0 && lastPoint.equity <= 0.01
@@ -395,6 +425,7 @@ enum PortfolioChartTimeline {
     static func axisLabels(
         for range: PortfolioHistoryRange,
         dates: [Date],
+        isDailySeries: Bool = false,
         now: Date = Date(),
         locale: Locale = .current
     ) -> [String] {
@@ -425,7 +456,6 @@ enum PortfolioChartTimeline {
             let fraction: Double
             if slotCount <= 1 {
                 fraction = 0.5
-        isDailySeries: Bool = false,
             } else {
                 // Span from 5% to 95% so edge labels land accurately on the starting & current month/date.
                 fraction = 0.05 + 0.90 * (Double(slot) / Double(slotCount - 1))
@@ -435,6 +465,7 @@ enum PortfolioChartTimeline {
             return formatTick(
                 date: date,
                 range: range,
+                isDailySeries: isDailySeries,
                 referenceEndDate: referenceEndDate,
                 locale: locale
             )
@@ -446,6 +477,7 @@ enum PortfolioChartTimeline {
     private static func formatTick(
         date: Date,
         range: PortfolioHistoryRange,
+        isDailySeries: Bool = false,
         referenceEndDate: Date,
         locale: Locale
     ) -> String {
@@ -467,7 +499,6 @@ enum PortfolioChartTimeline {
                 nyCalendar.component(.month, from: referenceEndDate) == 1 {
                 return formatMonthDay(date, timeZone: PortfolioHistoryRange.newYorkTimeZone)
             }
-                isDailySeries: isDailySeries,
             return formatShortMonth(date, locale: locale)
         }
     }
@@ -479,7 +510,6 @@ enum PortfolioChartTimeline {
         return formatter.string(from: date)
     }
 
-        isDailySeries: Bool = false,
     private static func formatMonthDay(_ date: Date, timeZone: TimeZone) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
