@@ -9,7 +9,6 @@ struct AssetLevelOneBook: View {
     let spread: Double?
     let quoteTime: String?
     var isLive: Bool = true
-    let showHistory: () -> Void
 
     private var sanitizedBidPrice: Double? {
         Self.validPrice(bidPrice)
@@ -54,20 +53,6 @@ struct AssetLevelOneBook: View {
                 )
                 Spacer()
                 Text(AssetQuoteTimeFormatter.shortTime(quoteTime) ?? AppFormatter.placeholder)
-
-                Button(action: showHistory) {
-                    Image(systemName: "clock.arrow.circlepath")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(.primary)
-                        .frame(width: 28, height: 28)
-                        .background(.thinMaterial, in: Circle())
-                        .overlay {
-                            Circle()
-                                .strokeBorder(Color(.separator).opacity(0.18))
-                        }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(L10n.AssetDetail.quoteHistoryTitle)
             }
             .font(.caption2.weight(.medium))
             .foregroundStyle(.secondary)

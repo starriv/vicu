@@ -19,7 +19,6 @@ protocol VicuMarketServicing: Sendable {
     func fetchAssetMarketData(symbol: String, range: AssetChartRange) async throws -> VicuAssetMarketData
     func fetchStockSnapshot(symbol: String) async throws -> AlpacaStockSnapshot?
     func fetchLatestStockBar(symbol: String) async throws -> AlpacaMarketBar?
-    func fetchHistoricalStockQuotes(symbol: String, limit: Int) async throws -> AlpacaStockQuotesPage
     func fetchOptionChain(
         symbol: String,
         type: AlpacaOptionContractType?,
@@ -30,11 +29,6 @@ protocol VicuMarketServicing: Sendable {
     func fetchOptionSnapshots(symbols: [String], limit: Int) async throws -> AlpacaOptionSnapshotsPage
     func fetchLatestOptionTrades(symbols: [String]) async throws -> [String: AlpacaOptionTrade]
     func fetchOptionExpirations(symbol: String) async throws -> [String]
-    func fetchOptionContracts(
-        symbol: String,
-        expirationDateGTE: String?,
-        expirationDateLTE: String?
-    ) async throws -> AlpacaOptionContractsPage
     func fetchMarketSymbols(symbols: [String]) async throws -> [MarketActiveSymbol]
     func fetchMostActiveMarketSymbols(top: Int, sort: MarketMostActiveSort) async throws -> [MarketActiveSymbol]
 }
@@ -49,8 +43,8 @@ extension VicuMarketServicing {
     }
 }
 
-/// Adapts `vicu.app.v1.MarketService` RPCs to Vicu's unified market domain models so pure OAuth
-/// (`vicuManaged`) users have full market, chart, search, and option-chain functionality without local API keys.
+/// Adapts `vicu.app.v1.MarketService` RPCs to Vicu's market domain models: quotes, charts, search
+/// and option chains.
 struct VicuMarketClient: VicuMarketServicing {
     private static let indexProxies: [(title: String, symbol: String)] = [
         ("S&P 500", "SPY"),
@@ -251,17 +245,6 @@ struct VicuMarketClient: VicuMarketServicing {
         return quotes[normalized]?.toAlpacaStockSnapshot().dailyBar
     }
 
-    func fetchHistoricalStockQuotes(symbol: String, limit: Int) async throws -> AlpacaStockQuotesPage {
-        let normalized = Self.normalizedSymbol(symbol)
-        guard !normalized.isEmpty else {
-            return AlpacaStockQuotesPage(quotes: [], nextPageToken: nil)
-        }
-        guard let quote = try await fetchLatestDepthQuote(symbol: normalized) else {
-            return AlpacaStockQuotesPage(quotes: [], nextPageToken: nil)
-        }
-        return AlpacaStockQuotesPage(quotes: [quote], nextPageToken: nil)
-    }
-
     private func fetchLatestDepthQuote(symbol: String) async throws -> AlpacaStockQuote? {
         let normalized = Self.normalizedSymbol(symbol)
         guard !normalized.isEmpty else {
@@ -390,45 +373,6 @@ struct VicuMarketClient: VicuMarketServicing {
             auth: .requiredAppSession
         )
         return response.expiryDates.sorted()
-    }
-
-    func fetchOptionContracts(
-        symbol: String,
-        expirationDateGTE: String?,
-        expirationDateLTE: String?
-    ) async throws -> AlpacaOptionContractsPage {
-        let normalized = Self.normalizedSymbol(symbol)
-        guard !normalized.isEmpty else {
-            return AlpacaOptionContractsPage(contracts: [], nextPageToken: nil)
-        }
-
-        let response: GetOptionChainExpiriesResponseDTO = try await connect.post(
-            path: APIPaths.VicuServer.Market.getOptionChainExpiries,
-            body: VicuSingleSymbolRequestDTO(symbol: normalized),
-            auth: .requiredAppSession
-        )
-
-        let contracts = response.expiryDates
-            .filter { date in
-                if let gte = expirationDateGTE, date < gte { return false }
-                if let lte = expirationDateLTE, date > lte { return false }
-                return true
-            }
-            .map { expiry in
-                AlpacaOptionContract(
-                    contractID: "\(normalized)-\(expiry)",
-                    symbol: normalized,
-                    name: nil,
-                    status: "active",
-                    expirationDate: expiry,
-                    rootSymbol: normalized,
-                    underlyingSymbol: normalized,
-                    type: nil,
-                    strikePrice: nil
-                )
-            }
-
-        return AlpacaOptionContractsPage(contracts: contracts, nextPageToken: nil)
     }
 
     func fetchMarketSymbols(symbols: [String]) async throws -> [MarketActiveSymbol] {

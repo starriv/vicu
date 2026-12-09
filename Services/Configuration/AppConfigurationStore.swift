@@ -69,14 +69,6 @@ enum AppConfigurationKeys {
         )
     }
 
-    enum MarketData {
-        static let sourcePreference = AppConfigurationKey<MarketDataSourcePreference>(
-            namespace: "market_data",
-            name: MarketDataSourcePreference.storageKey,
-            defaultValue: .auto
-        )
-    }
-
     enum Integrations {
         static let logoDevAPIKey = AppConfigurationKey<String>(
             namespace: "integrations.logo_dev",
@@ -108,13 +100,6 @@ enum AppConfigurationKeys {
     }
 
     enum Search {
-        static func recentSymbols(credentials: AlpacaCredentials) -> AppConfigurationKey<[String]> {
-            AppConfigurationKey(
-                namespace: "search",
-                name: "recent_symbols.\(credentials.environment.rawValue).\(credentials.keyID)",
-                defaultValue: []
-            )
-        }
 
         static func recentSymbols(context: ActiveAccountContext) -> AppConfigurationKey<[String]> {
             AppConfigurationKey(
@@ -134,15 +119,11 @@ enum AppConfigurationKeys {
             )
         }
 
-        /// Set after the user removes a direct API key that had no verified OAuth match: managed mode
-        /// must not silently fall back to some other linked account until the user picks one explicitly.
-        static func requiresExplicitIdentitySelection(for environment: TradeEnvironment) -> AppConfigurationKey<Bool> {
-            AppConfigurationKey(
-                namespace: "auth",
-                name: "requires_explicit_identity_selection.\(environment.rawValue)",
-                defaultValue: false
-            )
-        }
+        static let didCleanupRetiredAPIKeys = AppConfigurationKey<Bool>(
+            namespace: "auth",
+            name: "did_cleanup_retired_api_keys",
+            defaultValue: false
+        )
     }
 
     enum Watchlists {
@@ -152,53 +133,6 @@ enum AppConfigurationKeys {
                 name: "local.\(scope)",
                 defaultValue: []
             )
-        }
-    }
-
-    enum Realtime {
-        static func activityLastEventID(credentials: AlpacaCredentials) -> AppConfigurationKey<String> {
-            AppConfigurationKey(
-                namespace: "runtime",
-                name: realtimeKey(prefix: "alpaca.activity", name: "last_event_id", credentials: credentials),
-                defaultValue: ""
-            )
-        }
-
-        static func recentActivityRefIDs(credentials: AlpacaCredentials) -> AppConfigurationKey<[String]> {
-            AppConfigurationKey(
-                namespace: "runtime",
-                name: realtimeKey(prefix: "alpaca.activity", name: "recent_ref_ids", credentials: credentials),
-                defaultValue: []
-            )
-        }
-
-        static func tradeLastEventID(credentials: AlpacaCredentials) -> AppConfigurationKey<String> {
-            AppConfigurationKey(
-                namespace: "runtime",
-                name: realtimeKey(prefix: "alpaca.trade_event", name: "last_event_id", credentials: credentials),
-                defaultValue: ""
-            )
-        }
-
-        static func recentTradeEventIDs(credentials: AlpacaCredentials) -> AppConfigurationKey<[String]> {
-            AppConfigurationKey(
-                namespace: "runtime",
-                name: realtimeKey(prefix: "alpaca.trade_event", name: "recent_event_ids", credentials: credentials),
-                defaultValue: []
-            )
-        }
-
-        private static func realtimeKey(
-            prefix: String,
-            name: String,
-            credentials: AlpacaCredentials
-        ) -> String {
-            [
-                prefix,
-                name,
-                credentials.environment.rawValue,
-                credentials.keyID
-            ].joined(separator: ".")
         }
     }
 }

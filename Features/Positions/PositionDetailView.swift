@@ -121,7 +121,7 @@ struct PositionDetailView: View {
 
     private func presentCloseConfirmation(for position: AlpacaPosition) {
         guard app.hasCredentials else {
-            toastCenter.showErrorMessage(L10n.Credentials.apiKeyRequired(locale: app.appLanguage.locale))
+            toastCenter.showErrorMessage(L10n.Credentials.accountRequired(locale: app.appLanguage.locale))
             return
         }
 
@@ -132,7 +132,7 @@ struct PositionDetailView: View {
 
     private func loadPosition() async {
         guard app.hasCredentials else {
-            toastCenter.showErrorMessage(L10n.Credentials.apiKeyRequired(locale: app.appLanguage.locale))
+            toastCenter.showErrorMessage(L10n.Credentials.accountRequired(locale: app.appLanguage.locale))
             return
         }
 

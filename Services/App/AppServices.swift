@@ -1,10 +1,8 @@
 import Foundation
 
 // Page services wrap BrokerGateway + MarketsServicing into domain-focused protocols
-// so each feature can be tested in isolation with a narrow mock, and so dual-mode
-// routing (`directAlpaca` vs `vicuManaged`) remains invisible to UI views & stores.
+// so each feature can be tested in isolation with a narrow mock.
 struct AppServices: Sendable {
-    let alpaca: any AlpacaServicing
     let broker: any BrokerGateway
     let vicuAuth: any VicuAuthServicing
     let vicuTrading: any VicuTradingServicing
@@ -27,17 +25,11 @@ struct AppServices: Sendable {
     let markets: any MarketsServicing
     let watchlists: any WatchlistsServicing
     let trade: any TradeServicing
-    let credentialConnection: any CredentialConnectionServicing
-    let stockStream: any AlpacaStockStreaming
-    let activityStream: any AlpacaActivityStreaming
-    let tradeEventStream: any AlpacaTradeEventStreaming
     let appNotifier: any AppNotifying
-    let credentialStore: any CredentialStore
     let configurationStore: any AppConfigurationStoring
     let pageCache: any PageCacheStoring
 
     init(
-        alpaca: any AlpacaServicing,
         broker: (any BrokerGateway)? = nil,
         vicuAuth: (any VicuAuthServicing)? = nil,
         vicuTrading: (any VicuTradingServicing)? = nil,
@@ -60,12 +52,7 @@ struct AppServices: Sendable {
         markets: (any MarketsServicing)? = nil,
         watchlists: (any WatchlistsServicing)? = nil,
         trade: (any TradeServicing)? = nil,
-        credentialConnection: (any CredentialConnectionServicing)? = nil,
-        stockStream: any AlpacaStockStreaming = AlpacaStockStreamClient.shared,
-        activityStream: any AlpacaActivityStreaming = NoopAlpacaActivityStreamClient(),
-        tradeEventStream: any AlpacaTradeEventStreaming = AlpacaTradeEventStreamClient.shared,
         appNotifier: any AppNotifying = AppNotificationCenter.shared,
-        credentialStore: any CredentialStore,
         // Default evaluates at call site — opens SQLite and runs migration.
         // Tests should pass MemoryAppConfigurationStore() explicitly to avoid disk I/O.
         configurationStore: any AppConfigurationStoring = AppConfigurationStoreFactory.live(),
@@ -94,17 +81,12 @@ struct AppServices: Sendable {
         let resolvedVicuMarket = vicuMarket ?? VicuMarketClient(connect: connectTransport)
         let resolvedVicuTheme = vicuTheme ?? VicuThemeClient(connect: connectTransport)
         let resolvedVicuMarketIntelligence = vicuMarketIntelligence ?? VicuMarketIntelligenceClient(connect: connectTransport)
-        let resolvedBroker = broker ?? RoutingBrokerGateway(
-            alpaca: alpaca,
-            vicuTrading: resolvedVicuTrading
-        )
+        let resolvedBroker = broker ?? VicuTradingBrokerAdapter(trading: resolvedVicuTrading)
         let resolvedMarkets = markets ?? MarketsService(
-            alpaca: alpaca,
             vicuMarket: resolvedVicuMarket,
             broker: resolvedBroker
         )
 
-        self.alpaca = alpaca
         self.broker = resolvedBroker
         self.vicuAuth = resolvedVicuAuth
         self.vicuTrading = resolvedVicuTrading
@@ -126,28 +108,18 @@ struct AppServices: Sendable {
         self.orders = orders ?? OrdersService(broker: resolvedBroker)
         self.markets = resolvedMarkets
         self.watchlists = watchlists ?? WatchlistsService(
-            alpaca: alpaca,
             markets: resolvedMarkets,
             vicuTrading: resolvedVicuTrading,
             configurationStore: configurationStore
         )
-        self.trade = trade ?? TradeService(
-            broker: resolvedBroker,
-            markets: resolvedMarkets
-        )
-        self.credentialConnection = credentialConnection ?? CredentialConnectionService(alpaca: alpaca)
-        self.stockStream = stockStream
-        self.activityStream = activityStream
-        self.tradeEventStream = tradeEventStream
+        self.trade = trade ?? TradeService(broker: resolvedBroker)
         self.appNotifier = appNotifier
-        self.credentialStore = credentialStore
         self.configurationStore = configurationStore
         self.pageCache = pageCache
     }
 
     @MainActor
     static var live: AppServices {
-        let alpaca = AlpacaClient()
         let sessionStore = KeychainVicuSessionStore()
         let deviceKeyStore = KeychainDeviceKeyStore()
         let signer = VicuRequestSigner(keyStore: deviceKeyStore)
@@ -160,14 +132,12 @@ struct AppServices: Sendable {
             sessionCoordinator: sessionCoordinator
         )
         return AppServices(
-            alpaca: alpaca,
             vicuMarketStream: VicuMarketStreamClient(connect: connectTransport),
             vicuSessionStore: sessionStore,
             deviceKeyStore: deviceKeyStore,
             signer: signer,
             sessionCoordinator: sessionCoordinator,
-            oauthCoordinator: AlpacaOAuthCoordinator(),
-            credentialStore: KeychainCredentialStore()
+            oauthCoordinator: AlpacaOAuthCoordinator()
         )
     }
 }

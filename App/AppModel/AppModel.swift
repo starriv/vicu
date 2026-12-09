@@ -20,7 +20,7 @@ final class AppModel: AssetDetailServicing {
     var vicuSession: VicuSession?
     var activeAccountContext: ActiveAccountContext?
     var expiredOAuthIdentity: VicuLinkedIdentity?
-    var oauthUpgradePrompt: OAuthUpgradePromptRequest?
+    var oauthReconnectPrompt: OAuthReconnectPrompt?
     var isOAuthAuthorizing = false
 
     var appearanceMode: AppearanceMode = .system {
@@ -78,34 +78,6 @@ final class AppModel: AssetDetailServicing {
             )
         }
     }
-    var marketDataSourcePreference: MarketDataSourcePreference = .auto {
-        didSet {
-            guard marketDataSourcePreference != oldValue else { return }
-            services.configurationStore.setValue(
-                marketDataSourcePreference,
-                for: AppConfigurationKeys.MarketData.sourcePreference
-            )
-            recomputeActiveAccountContext()
-            services.stockStream.reset(credentials: nil)
-            services.vicuMarketStream.reset()
-            restartActiveTopicSubscriptionsIfNeeded()
-            if let context = activeAccountContext {
-                let overviewKey = AppPageCacheKeys.marketOverview(context: context)
-                let favoritesKey = AppPageCacheKeys.marketFavorites(context: context)
-                let pageCache = services.pageCache
-                marketCacheQueue.async {
-                    pageCache.removeValue(for: overviewKey)
-                    pageCache.removeValue(for: favoritesKey)
-                }
-            }
-            cachedMarketOverview = nil
-            cachedMarketOverviewAt = nil
-            favoriteMarketQuotesBySymbol = [:]
-            favoriteMarketSymbolsUpdatedAt = nil
-            watchlistsStore.resetQuotes()
-            pageCacheRevision += 1
-        }
-    }
     var favoriteMarketSymbols: [String] = []
     var favoriteMarketAssetBySymbol: [String: AlpacaAsset] = [:]
     var favoriteMarketQuotesBySymbol: [String: MarketActiveSymbol] = [:]
@@ -131,7 +103,6 @@ final class AppModel: AssetDetailServicing {
     @ObservationIgnored var stockInsightFetchedAtBySymbol: [String: Date] = [:]
     @ObservationIgnored var stockInsightRefreshingSymbols: Set<String> = []
     var pageCacheScopeID: String?
-    var pageCacheRevision = 0
     var isLoadingFavoriteMarketSymbols = false
     var hasLoadedFavoriteMarketSymbols = false
     var favoriteMarketSymbolsError: String?
@@ -142,18 +113,6 @@ final class AppModel: AssetDetailServicing {
 
     @ObservationIgnored static let favoritesWatchlistName = "favorites"
     @ObservationIgnored let services: AppServices
-    @ObservationIgnored var isInternalCredentialSync = false
-    @ObservationIgnored var credentials: AlpacaCredentials? {
-        didSet {
-            guard !isInternalCredentialSync else { return }
-            if let newValue = credentials, environment != newValue.environment {
-                environment = newValue.environment
-            }
-            recomputeActiveAccountContext()
-        }
-    }
-    @ObservationIgnored var oauthUpgradeContinuations: [UUID: CheckedContinuation<Bool, Never>] = [:]
-    @ObservationIgnored var verifiedCredentialFingerprint: String?
     @ObservationIgnored var favoritesWatchlist: AlpacaWatchlist?
     @ObservationIgnored let marketCacheQueue = DispatchQueue(label: "vicu.market-page-cache", qos: .utility)
     @ObservationIgnored var favoriteCacheRevision = 0
@@ -191,7 +150,6 @@ final class AppModel: AssetDetailServicing {
     static let symbolOrdersFetchLimit = 500
     @ObservationIgnored var resolvedCompanyNameCache: [String: String] = [:]
     @ObservationIgnored var credentialOperationGeneration = 0
-    @ObservationIgnored lazy var realtimeCoordinator: RealtimeEventCoordinator = RealtimeEventCoordinator(app: self)
     @ObservationIgnored lazy var liveActivities: LiveActivityCoordinator = LiveActivityCoordinator(app: self)
 
     init(services: AppServices = .live) {
@@ -204,7 +162,6 @@ final class AppModel: AssetDetailServicing {
         self.isLogoDevEnabled = configurationStore.value(for: AppConfigurationKeys.Integrations.isLogoDevEnabled)
         self.showsChartTradeMarkers = configurationStore.value(for: AppConfigurationKeys.Chart.showsTradeMarkers)
         self.allowsFractionalShares = configurationStore.value(for: AppConfigurationKeys.Trading.allowsFractionalShares)
-        self.marketDataSourcePreference = configurationStore.value(for: AppConfigurationKeys.MarketData.sourcePreference)
         self.notificationPreferences = AppNotificationPreferences.load(from: configurationStore)
         self.liveActivitySettings = LiveActivitySettings.load(from: configurationStore)
         self.vicuSession = try? services.vicuSessionStore.load()
@@ -235,12 +192,12 @@ final class AppModel: AssetDetailServicing {
     }
 
     var isCurrentAccountOAuthAuthorized: Bool {
-        activeAccountContext?.isOAuthAuthorizedOnServer == true
+        activeAccountContext != nil
     }
 
     var currentBrokerCapabilities: BrokerCapabilities {
         guard let activeAccountContext else {
-            return .directAlpaca
+            return .alpaca
         }
         return services.broker.capabilities(for: activeAccountContext)
     }
@@ -250,19 +207,11 @@ final class AppModel: AssetDetailServicing {
             return .loading
         }
 
-        guard hasCredentials, !credentialsStatus.blocksAuthenticatedRoutes else {
+        guard hasCredentials else {
             return .requiresCredentials
         }
 
         return .unlocked
-    }
-
-    var maskedCredentialKeyID: String? {
-        credentials?.maskedKeyID ?? activeAccountContext?.displayLabel
-    }
-
-    var directMaskedCredentialKeyID: String? {
-        credentials?.maskedKeyID
     }
 
     var trimmedLogoDevAPIKey: String {

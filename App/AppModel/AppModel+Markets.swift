@@ -422,7 +422,7 @@ extension AppModel {
         allowStaleReturn: Bool = true
     ) async throws -> MarketSearchIndex {
         guard let activeContext = context ?? activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         if assetCache.searchIndex == nil {
@@ -619,7 +619,7 @@ extension AppModel {
 
     func toggleFavoriteMarketSymbol(_ symbol: String) async {
         guard let activeContext = activeAccountContext else {
-            lastError = L10n.Credentials.apiKeyRequired(locale: appLanguage.locale)
+            lastError = L10n.Credentials.accountRequired(locale: appLanguage.locale)
             return
         }
 
@@ -703,7 +703,7 @@ extension AppModel {
 
     func fetchMarketOverview(forceRefresh: Bool = false) async throws -> MarketOverview {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         if !forceRefresh, cachedMarketOverview == nil {
@@ -769,7 +769,7 @@ extension AppModel {
 
     func fetchMarketIndexQuotes(feed: AlpacaMarketDataFeed = .iex) async throws -> [MarketIndexQuote] {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         return try await services.markets.fetchMarketIndexQuotes(feed: feed, context: activeContext)
@@ -777,7 +777,7 @@ extension AppModel {
 
     func fetchAsset(symbolOrAssetID: String) async throws -> AlpacaAsset {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         let asset = try await services.markets.fetchAsset(
@@ -805,7 +805,7 @@ extension AppModel {
         feed: AlpacaMarketDataFeed = .iex
     ) async throws -> AssetDetailSnapshot {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         return try await services.markets.fetchAssetDetail(
@@ -818,7 +818,7 @@ extension AppModel {
 
     func fetchAssetSnapshot(symbol: String, feed: AlpacaMarketDataFeed = .iex) async throws -> AlpacaStockSnapshot? {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         if feed == .overnight {
@@ -833,7 +833,7 @@ extension AppModel {
         feed: AlpacaMarketDataFeed = .iex
     ) async throws -> AlpacaResolvedStockSnapshot {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         return try await services.markets.fetchCurrentStockSnapshot(
@@ -848,37 +848,12 @@ extension AppModel {
         feed: AlpacaMarketDataFeed = .iex
     ) async throws -> AlpacaMarketBar? {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         return try await services.markets.fetchLatestStockBar(
             symbol: symbol,
             feed: feed,
-            context: activeContext
-        )
-    }
-
-    func fetchHistoricalStockQuotes(
-        symbol: String,
-        feed: AlpacaMarketDataFeed = .iex,
-        start: Date,
-        end: Date,
-        limit: Int = 500,
-        pageToken: String? = nil,
-        sort: AlpacaSortDirection = .desc
-    ) async throws -> AlpacaStockQuotesPage {
-        guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
-        }
-
-        return try await services.markets.fetchHistoricalStockQuotes(
-            symbol: symbol,
-            feed: feed,
-            start: start,
-            end: end,
-            limit: limit,
-            pageToken: pageToken,
-            sort: sort,
             context: activeContext
         )
     }
@@ -892,7 +867,7 @@ extension AppModel {
         forceReload: Bool = false
     ) async throws -> AlpacaOptionChainPage {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         let normalizedSymbol = normalizedMarketSymbol(symbol)
@@ -933,7 +908,7 @@ extension AppModel {
         forceReload: Bool = false
     ) async throws -> [String] {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         let normalizedSymbol = normalizedMarketSymbol(symbol)
@@ -990,7 +965,7 @@ extension AppModel {
         forceReload: Bool = false
     ) async throws -> AlpacaOptionSnapshot? {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         let normalizedSymbol = normalizedMarketSymbol(symbol)
@@ -1022,7 +997,7 @@ extension AppModel {
         forceReload: Bool = false
     ) async throws -> AlpacaOptionTrade? {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         let normalizedSymbol = normalizedMarketSymbol(symbol)
@@ -1055,7 +1030,7 @@ extension AppModel {
         forceReload: Bool = false
     ) async throws -> AlpacaOptionBarsPage {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         let normalizedSymbol = normalizedMarketSymbol(symbol)
@@ -1098,7 +1073,7 @@ extension AppModel {
         forceReload: Bool = false
     ) async throws -> AlpacaOptionTradesPage {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         let normalizedSymbol = normalizedMarketSymbol(symbol)
@@ -1141,7 +1116,7 @@ extension AppModel {
         forceReload: Bool = false
     ) async throws -> AlpacaNewsPage {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         let normalizedSymbol = normalizedMarketSymbol(symbol)
@@ -1177,7 +1152,7 @@ extension AppModel {
 
     func fetchOpenPosition(symbol: String) async throws -> AlpacaPosition? {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         let normalizedSymbol = normalizedMarketSymbol(symbol)
@@ -1191,26 +1166,9 @@ extension AppModel {
         )
     }
 
-    func fetchTradeContext(symbol: String, feed: AlpacaMarketDataFeed = .iex) async throws -> TradeContext {
-        async let coreContextRequest = fetchTradeCoreContext(symbol: symbol, feed: feed)
-        async let snapshotRequest: AlpacaResolvedStockSnapshot? = try? fetchTradeSnapshot(symbol: symbol, feed: feed)
-
-        let coreContext = try await coreContextRequest
-        let resolvedSnapshot = await snapshotRequest
-
-        return TradeContext(
-            account: coreContext.account,
-            asset: coreContext.asset,
-            position: coreContext.position,
-            snapshot: resolvedSnapshot?.snapshot,
-            feed: resolvedSnapshot?.feed ?? coreContext.feed,
-            activeSession: resolvedSnapshot?.activeSession
-        )
-    }
-
     func fetchTradeCoreContext(symbol: String, feed: AlpacaMarketDataFeed = .iex) async throws -> TradeContext {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         let normalizedSymbol = normalizedMarketSymbol(symbol)
@@ -1243,7 +1201,7 @@ extension AppModel {
 
     func fetchTradeSnapshot(symbol: String, feed: AlpacaMarketDataFeed = .iex) async throws -> AlpacaResolvedStockSnapshot {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         let normalizedSymbol = normalizedMarketSymbol(symbol)
@@ -1260,7 +1218,7 @@ extension AppModel {
 
     func fetchSearchPopularMarketSymbols(limit: Int = 12, sort: MarketMostActiveSort = .volume) async throws -> [MarketActiveSymbol] {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         if let searchPopularSymbolsCache = searchCache.popularSymbolsCache[sort],
@@ -1397,60 +1355,6 @@ extension AppModel {
             symbols: [],
             context: context
         )
-    }
-
-    nonisolated static func rankMarketAssets(_ assets: [AlpacaAsset], query: String, limit: Int) -> [AlpacaAsset] {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, limit > 0 else {
-            return []
-        }
-
-        let normalizedQuery = trimmed.uppercased()
-        let lowerQuery = trimmed.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-        let wordBoundaryQuery = " " + lowerQuery
-
-        return assets
-            .compactMap { asset -> (asset: AlpacaAsset, score: Int)? in
-                let symbol = asset.symbol.uppercased()
-                let nameLower = (asset.name ?? "")
-                    .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-
-                let score: Int?
-                if symbol == normalizedQuery {
-                    score = 0
-                } else if symbol.hasPrefix(normalizedQuery) {
-                    score = 10
-                } else if !nameLower.isEmpty && nameLower.hasPrefix(lowerQuery) {
-                    score = 20
-                } else if !nameLower.isEmpty && nameLower.contains(wordBoundaryQuery) {
-                    score = 25
-                } else if symbol.contains(normalizedQuery) {
-                    score = 30
-                } else if !nameLower.isEmpty && nameLower.contains(lowerQuery) {
-                    score = 40
-                } else {
-                    score = nil
-                }
-
-                guard let score else {
-                    return nil
-                }
-
-                return (asset, score)
-            }
-            .sorted { lhs, rhs in
-                if lhs.score != rhs.score {
-                    return lhs.score < rhs.score
-                }
-
-                if lhs.asset.symbol.count != rhs.asset.symbol.count {
-                    return lhs.asset.symbol.count < rhs.asset.symbol.count
-                }
-
-                return lhs.asset.symbol < rhs.asset.symbol
-            }
-            .prefix(limit)
-            .map(\.asset)
     }
 
     func invalidateFavoritesWatchlist(context: ActiveAccountContext) {

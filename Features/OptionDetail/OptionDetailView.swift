@@ -86,6 +86,7 @@ struct OptionDetailView: View {
 }
 
 private struct OptionDetailContent: View {
+    @Environment(AppModel.self) private var app
     let store: OptionDetailStore
     @Binding var chartSelection: AssetChartSelection?
     @Binding var isChartScrubbing: Bool
@@ -95,11 +96,13 @@ private struct OptionDetailContent: View {
             OptionDetailHeader(model: store.snapshotModel)
 
             OptionPriceHeroSection(store: store, chartSelection: $chartSelection)
-            OptionChartSection(
-                store: store,
-                chartSelection: $chartSelection,
-                isChartScrubbing: $isChartScrubbing
-            )
+            if app.currentBrokerCapabilities.supportsOptionCharts {
+                OptionChartSection(
+                    store: store,
+                    chartSelection: $chartSelection,
+                    isChartScrubbing: $isChartScrubbing
+                )
+            }
             OptionQuoteSection(model: store.snapshotModel)
             OptionMetricsSection(title: store.snapshotModel.metricsTitle, metrics: store.snapshotModel.metrics)
             OptionMetricsSection(title: "Contract", metrics: store.snapshotModel.specs)

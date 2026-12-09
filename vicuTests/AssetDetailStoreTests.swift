@@ -156,7 +156,7 @@ final class AssetDetailStoreTests: XCTestCase {
         await store.refresh(service: service)
         XCTAssertEqual(store.position?.quantity, "10")
 
-        // Explicit nil (HTTP 404 from AlpacaClient) should clear position
+        // Explicit nil (no open position) should clear position
         service.positionResult = .success(nil)
         await store.refresh(service: service)
         XCTAssertNil(store.position)
@@ -892,14 +892,6 @@ final class AssetDetailStoreTests: XCTestCase {
         )
         XCTAssertNil(holidayPreClock.activeSession)
 
-        // AlpacaClient session matching allows scheduled `.overnight` when NYSE clock is closed (`nil`),
-        // but keeps NYSE clock authoritative for daytime sessions.
-        XCTAssertTrue(AlpacaClient.matchesActiveSession(clockSession: nil, scheduledSession: .overnight))
-        XCTAssertTrue(AlpacaClient.matchesActiveSession(clockSession: .overnight, scheduledSession: .overnight))
-        XCTAssertFalse(AlpacaClient.matchesActiveSession(clockSession: nil, scheduledSession: .regular))
-        XCTAssertFalse(AlpacaClient.matchesActiveSession(clockSession: nil, scheduledSession: .preMarket))
-        XCTAssertFalse(AlpacaClient.matchesActiveSession(clockSession: nil, scheduledSession: .afterHours))
-
         // Verify MarketSessionSchedule resolves Sunday 20:30 ET & 21:30 ET to Monday's overnight interval.
         let mondayDay = AlpacaCalendarDay(
             date: "2026-12-07",
@@ -919,30 +911,6 @@ final class AssetDetailStoreTests: XCTestCase {
         XCTAssertEqual(intervalAt2030.marketDate, "2026-12-07")
         XCTAssertEqual(intervalAt2130.session, .overnight)
         XCTAssertEqual(intervalAt2130.marketDate, "2026-12-07")
-    }
-
-    func testMarketDataSourcePreferenceResolutionAcrossRoutesAndSessions() {
-        let directRoute = BrokerExecutionRoute.direct(
-            AlpacaCredentials(keyID: "PK123", secretKey: "SECRET", environment: .paper)
-        )
-        let managedRoute = BrokerExecutionRoute.vicuManaged(
-            provider: .alpaca,
-            identityID: "id-1",
-            alpacaAccountID: "acct-1"
-        )
-
-        // Pure OAuth accounts always use Vicu Server regardless of preference.
-        XCTAssertTrue(MarketDataSourcePreference.auto.resolvesToVicuServer(route: managedRoute, hasVicuSession: true))
-        XCTAssertTrue(MarketDataSourcePreference.vicuServer.resolvesToVicuServer(route: managedRoute, hasVicuSession: true))
-        XCTAssertTrue(MarketDataSourcePreference.alpacaDirect.resolvesToVicuServer(route: managedRoute, hasVicuSession: true))
-
-        // Direct API key accounts honor preference and require a Vicu session for vicu-server.
-        XCTAssertTrue(MarketDataSourcePreference.auto.resolvesToVicuServer(route: directRoute, hasVicuSession: true))
-        XCTAssertFalse(MarketDataSourcePreference.auto.resolvesToVicuServer(route: directRoute, hasVicuSession: false))
-        XCTAssertTrue(MarketDataSourcePreference.vicuServer.resolvesToVicuServer(route: directRoute, hasVicuSession: true))
-        XCTAssertFalse(MarketDataSourcePreference.vicuServer.resolvesToVicuServer(route: directRoute, hasVicuSession: false))
-        XCTAssertFalse(MarketDataSourcePreference.alpacaDirect.resolvesToVicuServer(route: directRoute, hasVicuSession: true))
-        XCTAssertFalse(MarketDataSourcePreference.alpacaDirect.resolvesToVicuServer(route: directRoute, hasVicuSession: false))
     }
 
     func testRegularSessionCloseIgnoresOvernightAndAfterHoursBars() {

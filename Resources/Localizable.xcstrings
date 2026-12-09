@@ -1422,54 +1422,6 @@
         }
       }
     },
-    "alpaca.account_status.active": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Active"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当前使用"
-          }
-        }
-      }
-    },
-    "alpaca.account_status.not_configured": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Not set up · Tap to connect"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未配置 · 点击连接"
-          }
-        }
-      }
-    },
-    "alpaca.account_status.saved": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saved"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已保存"
-          }
-        }
-      }
-    },
     "alpaca.account_type": {
       "extractionState": "manual",
       "localizations": {
@@ -1483,22 +1435,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "账户"
-          }
-        }
-      }
-    },
-    "alpaca.accounts_footer": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live and Paper account connections are configured independently."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "实盘与模拟账户连接配置相互独立。"
           }
         }
       }
@@ -1519,98 +1455,18 @@
         }
       }
     },
-    "alpaca.api_key": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alpaca API Key"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alpaca API Key"
-          }
-        }
-      }
-    },
-    "alpaca.api_key_footer": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Test the selected Alpaca environment before saving to Keychain."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存到钥匙串前，请先测试所选 Alpaca 环境。"
-          }
-        }
-      }
-    },
-    "alpaca.api_key_id": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "API Key ID"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "API Key ID"
-          }
-        }
-      }
-    },
-    "alpaca.api_key_verified_footer": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connection verified. Keys stay in Keychain on this device."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "连接已验证。密钥会保存在此设备的钥匙串中。"
-          }
-        }
-      }
-    },
-    "alpaca.api_secret_key": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "API Secret Key"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "API Secret Key"
-          }
-        }
-      }
-    },
     "alpaca.bootstrap_loading": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checking Alpaca credentials"
+            "value": "Checking your account"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在检查 Alpaca 凭证"
+            "value": "正在检查账户"
           }
         }
       }
@@ -1631,56 +1487,6 @@
         }
       }
     },
-    "alpaca.connect_action": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connect Live Account"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "连接真实账户"
-          }
-        }
-      }
-    },
-    "alpaca.connect_paper_action": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connect Paper"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "连接模拟账户"
-          }
-        }
-      }
-    },
-    "alpaca.connect_submit": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connect"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "连接"
-          }
-        }
-      }
-    },
     "alpaca.connection": {
       "localizations": {
         "en": {
@@ -1693,23 +1499,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "连接"
-          }
-        }
-      }
-    },
-    "alpaca.connection_method": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Method"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "方式"
           }
         }
       }
@@ -1794,23 +1583,6 @@
         }
       }
     },
-    "alpaca.login_with_alpaca": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Log in with Alpaca"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "通过 Alpaca 登录"
-          }
-        }
-      }
-    },
     "alpaca.network_diagnostics": {
       "localizations": {
         "en": {
@@ -1827,53 +1599,19 @@
         }
       }
     },
-    "alpaca.oauth_continue": {
+    "alpaca.onboarding_expired_banner_format": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Continue to Alpaca"
+            "value": "Your %@ authorization has expired. Reconnect to continue."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "前往 Alpaca 授权"
-          }
-        }
-      }
-    },
-    "alpaca.onboarding_keychain_note": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stored locally in Keychain only."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "API 凭证仅加密存储于本机钥匙串。"
-          }
-        }
-      }
-    },
-    "alpaca.onboarding_legal_consent": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "By continuing, you agree to the [Terms of Use](https://vicu.trading/terms/) and [Privacy Policy](https://vicu.trading/privacy/)."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "继续即表示同意[使用条款](https://vicu.trading/terms/)和[隐私政策](https://vicu.trading/privacy/)"
+            "value": "您的 %@ 授权已过期，请重新授权后继续。"
           }
         }
       }
@@ -1895,6 +1633,23 @@
         }
       }
     },
+    "alpaca.onboarding_legal_consent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By continuing, you agree to the [Terms of Use](https://vicu.trading/terms/) and [Privacy Policy](https://vicu.trading/privacy/)."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续即表示同意[使用条款](https://vicu.trading/terms/)和[隐私政策](https://vicu.trading/privacy/)"
+          }
+        }
+      }
+    },
     "alpaca.onboarding_title": {
       "localizations": {
         "en": {
@@ -1911,72 +1666,6 @@
         }
       }
     },
-    "alpaca.remove_credentials": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove Credentials"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "移除凭证"
-          }
-        }
-      }
-    },
-    "alpaca.remove_credentials.confirm_message": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "This will delete your saved API key and secret from Keychain for the current environment. You can reconnect at any time."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "将从钥匙串中删除当前环境的 API Key 与 Secret，删除后可随时重新连接。"
-          }
-        }
-      }
-    },
-    "alpaca.remove_credentials.confirm_title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Remove API Credentials?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "确认移除 API 凭证？"
-          }
-        }
-      }
-    },
-    "alpaca.remove_credentials_hint": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deletes the saved Alpaca key from Keychain."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "从钥匙串删除已保存的 Alpaca Key。"
-          }
-        }
-      }
-    },
     "alpaca.result": {
       "localizations": {
         "en": {
@@ -1989,102 +1678,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "结果"
-          }
-        }
-      }
-    },
-    "alpaca.save_to_keychain": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Save to Keychain"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存到钥匙串"
-          }
-        }
-      }
-    },
-    "alpaca.save_to_keychain_hint": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stores the Alpaca key securely on this device."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在此设备上安全保存 Alpaca Key。"
-          }
-        }
-      }
-    },
-    "alpaca.saved_credentials": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saved Credentials"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已保存凭证"
-          }
-        }
-      }
-    },
-    "alpaca.saved_credentials_footer": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Local API credentials are stored separately per environment in Keychain."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "本地 API 凭证按环境独立存储于钥匙串中。"
-          }
-        }
-      }
-    },
-    "alpaca.saved_in_keychain": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Saved in Keychain"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已保存到钥匙串"
-          }
-        }
-      }
-    },
-    "alpaca.secret_saved_description": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Secret key is stored securely and never shown."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Secret Key 会安全存储且不会显示。"
           }
         }
       }
@@ -2153,34 +1746,18 @@
         }
       }
     },
-    "alpaca.test_connection": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Test Connection"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "测试连接"
-          }
-        }
-      }
-    },
     "alpaca.test_connection_hint": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Calls Alpaca GET /v2/account with the current key and secret."
+            "value": "Reads your account from the broker to check the connection."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用当前 Key 和 Secret 调用 Alpaca GET /v2/account。"
+            "value": "读取一次券商账户信息以检查连接。"
           }
         }
       }
@@ -2213,38 +1790,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在测试连接"
-          }
-        }
-      }
-    },
-    "alpaca.title": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alpaca"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alpaca"
-          }
-        }
-      }
-    },
-    "alpaca.toggle_secret_visibility": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toggle Secret Key Visibility"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "切换显示 Secret Key"
           }
         }
       }
@@ -2300,23 +1845,6 @@
         }
       }
     },
-    "api.error.credentials_rejected": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The API credentials were rejected. Check your key ID and secret key."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "API 凭证验证失败，请检查 Key ID 和 Secret Key。"
-          }
-        }
-      }
-    },
     "api.error.network_request_failed": {
       "extractionState": "manual",
       "localizations": {
@@ -2357,13 +1885,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This API key does not have permission for the selected account."
+            "value": "This sign-in does not have permission for the selected account."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前 API Key 没有访问所选账户的权限。"
+            "value": "当前登录没有访问所选账户的权限。"
           }
         }
       }
@@ -2432,6 +1960,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alpaca 服务暂不可用，请稍后再试。"
+          }
+        }
+      }
+    },
+    "api.error.session_expired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your sign-in has expired. Sign in again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录已失效，请重新登录。"
           }
         }
       }
@@ -3357,125 +2902,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "类型"
-          }
-        }
-      }
-    },
-    "asset_detail.quote_history.latest_quote": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Latest quote"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "最新报价"
-          }
-        }
-      }
-    },
-    "asset_detail.quote_history.no_history": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No quote history"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "暂无报价历史"
-          }
-        }
-      }
-    },
-    "asset_detail.quote_history.quotes_count_format": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld quotes"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 条报价"
-          }
-        }
-      }
-    },
-    "asset_detail.quote_history.range": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quote range"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "时间范围"
-          }
-        }
-      }
-    },
-    "asset_detail.quote_history.spread_flow": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spread flow"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "价差走势"
-          }
-        }
-      }
-    },
-    "asset_detail.quote_history.stream": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quote stream"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "报价明细"
-          }
-        }
-      }
-    },
-    "asset_detail.quote_history.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quote history"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "报价历史"
           }
         }
       }
@@ -4868,23 +4294,6 @@
         }
       }
     },
-    "broker.longbridge.connect_account": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connect a Longbridge account"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "连接长桥账户"
-          }
-        }
-      }
-    },
     "broker.longbridge.disclosure_disclaimer": {
       "extractionState": "manual",
       "localizations": {
@@ -5604,19 +5013,19 @@
         }
       }
     },
-    "credentials.api_key_required": {
+    "credentials.account_required": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "API key and secret are required."
+            "value": "Connect a brokerage account first."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "必须填写 API Key 和 Secret。"
+            "value": "请先连接券商账户。"
           }
         }
       }
@@ -5627,13 +5036,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Portfolio data will load from Alpaca."
+            "value": "Portfolio data will load from your connected brokerage account."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "投资组合数据将从 Alpaca 加载。"
+            "value": "投资组合数据将从已连接的券商账户加载。"
           }
         }
       }
@@ -5694,30 +5103,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connect and save Alpaca credentials to load account data."
+            "value": "Connect a brokerage account to load account data."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "连接并保存 Alpaca 凭证后加载账户数据。"
-          }
-        }
-      }
-    },
-    "credentials.test_required": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Test the current Alpaca key before saving it."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "保存前请先测试当前 Alpaca Key。"
+            "value": "连接券商账户后加载账户数据。"
           }
         }
       }
@@ -5728,13 +5120,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checking GET /v2/account with Alpaca."
+            "value": "Checking brokerage account connection through Vicu."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在通过 Alpaca 检查 GET /v2/account。"
+            "value": "正在通过 Vicu 检查券商账户连接。"
           }
         }
       }
@@ -5786,40 +5178,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 未测试"
-          }
-        }
-      }
-    },
-    "credentials.verified_description": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connection verified. Save to Keychain to use it."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "连接已验证。请保存到钥匙串后使用。"
-          }
-        }
-      }
-    },
-    "credentials.verified_format": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ verified"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 已验证"
           }
         }
       }
@@ -10707,13 +10065,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alpaca Account"
+            "value": "Brokerage Account"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alpaca 账户"
+            "value": "券商账户"
           }
         }
       }
@@ -10730,23 +10088,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "查看账户余额、购买力和交易权限"
-          }
-        }
-      }
-    },
-    "more.alpaca.title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alpaca"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alpaca"
           }
         }
       }
@@ -15687,267 +15028,6 @@
         }
       }
     },
-    "risk.decision.account_missing_static": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Account data is not loaded yet; only static risk checks were applied."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "账户数据尚未加载，仅应用静态风控检查。"
-          }
-        }
-      }
-    },
-    "risk.decision.checks_passed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Risk checks passed."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "风控检查通过。"
-          }
-        }
-      }
-    },
-    "risk.decision.kill_switch": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kill switch is enabled."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "熔断开关已启用。"
-          }
-        }
-      }
-    },
-    "risk.decision.live_locked": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live Account trading is locked in Risk controls."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "真实账户交易已在风控设置中锁定。"
-          }
-        }
-      }
-    },
-    "risk.decision.max_order_exceeded": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Order notional exceeds the configured max order limit."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "订单名义金额超过配置的最大订单限制。"
-          }
-        }
-      }
-    },
-    "risk.global_controls": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Global Controls"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "全局控制"
-          }
-        }
-      }
-    },
-    "risk.kill_switch": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kill Switch"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "熔断开关"
-          }
-        }
-      }
-    },
-    "risk.limits": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Limits"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "限制"
-          }
-        }
-      }
-    },
-    "risk.live_trading_selected": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live Account selected"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已选择真实账户"
-          }
-        }
-      }
-    },
-    "risk.max_order": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Max Order"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "最大订单"
-          }
-        }
-      }
-    },
-    "risk.max_position": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Max Position"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "最大持仓"
-          }
-        }
-      }
-    },
-    "risk.paper_trading_selected": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Paper Account selected"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已选择模拟账户"
-          }
-        }
-      }
-    },
-    "risk.require_order_confirmation": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Require Order Confirmation"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "要求订单确认"
-          }
-        }
-      }
-    },
-    "risk.status": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Status"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "状态"
-          }
-        }
-      }
-    },
-    "risk.title": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Risk"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "风控"
-          }
-        }
-      }
-    },
-    "risk.unlock_live_trading": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unlock Live Account Trading"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "解锁真实账户交易"
-          }
-        }
-      }
-    },
     "search.badge.held": {
       "localizations": {
         "en": {
@@ -16398,176 +15478,6 @@
         }
       }
     },
-    "settings.market_data": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Market Data"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "行情"
-          }
-        }
-      }
-    },
-    "settings.market_data.alpaca_direct": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alpaca Direct"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alpaca 直连"
-          }
-        }
-      }
-    },
-    "settings.market_data.auto": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Auto"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自动"
-          }
-        }
-      }
-    },
-    "settings.market_data.footer_alpaca_direct": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uses your Alpaca API key directly for all market data (IEX during daytime and BOATS delayed feed overnight on free plans)."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "所有行情均直接通过你的 Alpaca API Key 获取（免费账号日间为 IEX，夜盘为 BOATS 延迟源）。"
-          }
-        }
-      }
-    },
-    "settings.market_data.footer_auto": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uses Vicu Server full-session quotes (pre-market, regular, after-hours, and overnight) when signed in to a Vicu account; otherwise falls back to Alpaca Direct."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已登录 Vicu 账号时优先使用 Vicu 全时段行情（覆盖盘前、盘中、盘后与夜盘）；未登录时自动回落至 Alpaca 直连。"
-          }
-        }
-      }
-    },
-    "settings.market_data.footer_managed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OAuth-connected accounts automatically use Vicu Server full-session market data."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OAuth 托管账号默认使用 Vicu 全时段行情。"
-          }
-        }
-      }
-    },
-    "settings.market_data.footer_vicu_server": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stock quotes, charts, and live streams use Vicu Server full-session market data. Orders, positions, news, and options continue using your Alpaca API key."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "股票报价、分时 K 线与实时行情流均走 Vicu 全时段行情；下单、持仓、新闻与期权仍继续使用你的 Alpaca API Key。"
-          }
-        }
-      }
-    },
-    "settings.market_data.footer_vicu_session_required": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign in to a Vicu account in Account settings to enable Vicu Server market data. Currently using Alpaca Direct."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "需先在账号设置中登录 Vicu 账号才能启用 Vicu 行情，当前仍使用 Alpaca 直连。"
-          }
-        }
-      }
-    },
-    "settings.market_data.vicu_server": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vicu Server (24/5)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vicu 行情（全时段）"
-          }
-        }
-      }
-    },
-    "settings.market_data_source": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Data Source"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "行情数据源"
-          }
-        }
-      }
-    },
     "settings.privacy_and_support": {
       "localizations": {
         "en": {
@@ -16935,13 +15845,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add Alpaca credentials before placing orders."
+            "value": "Connect a brokerage account before placing orders."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "下单前请先添加 Alpaca 凭证。"
+            "value": "下单前请先连接券商账户。"
           }
         }
       }
@@ -18815,142 +17725,6 @@
         }
       }
     },
-    "vicu_oauth.connect_sheet.auth_method_label": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Authorization"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "授权方式"
-          }
-        }
-      }
-    },
-    "vicu_oauth.connect_sheet.continue_oauth": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Continue with Alpaca"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "前往 Alpaca 授权"
-          }
-        }
-      }
-    },
-    "vicu_oauth.connect_sheet.mode_api_key": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "API Key"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "API Key"
-          }
-        }
-      }
-    },
-    "vicu_oauth.connect_sheet.mode_label": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connection Method"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "连接方式"
-          }
-        }
-      }
-    },
-    "vicu_oauth.connect_sheet.mode_oauth": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OAuth"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OAuth 授权"
-          }
-        }
-      }
-    },
-    "vicu_oauth.connect_sheet.security_label": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Security"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "安全机制"
-          }
-        }
-      }
-    },
-    "vicu_oauth.connect_sheet.security_value": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hardware Key · Revocable"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "硬件密钥 · 可随时撤销"
-          }
-        }
-      }
-    },
-    "vicu_oauth.connect_sheet.verify_connect": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verify & Connect"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "验证并连接"
-          }
-        }
-      }
-    },
     "vicu_oauth.disclosure.allow": {
       "extractionState": "manual",
       "localizations": {
@@ -19070,36 +17844,19 @@
         }
       }
     },
-    "vicu_oauth.error.account_mismatch": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The authorized Alpaca account does not match your active local API Key account."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "授权的 Alpaca 账户与当前本地 API Key 账户不一致，请切换对应账户重新授权。"
-          }
-        }
-      }
-    },
     "vicu_oauth.error.bracket_unsupported": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Take-profit / stop-loss bracket orders are currently only supported in API Key Direct mode."
+            "value": "Take-profit and stop-loss bracket orders aren't supported yet. Place a separate limit order instead."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前云端托管模式暂不支持附带止盈止损括号单，请使用独立限价单或切换 API Key 直连。"
+            "value": "暂不支持附带止盈止损的括号单，请改用独立限价单。"
           }
         }
       }
@@ -19110,13 +17867,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This isn't available for accounts connected through Alpaca OAuth yet. Connect with an API key to use it."
+            "value": "This isn't available yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "通过 Alpaca OAuth 连接的账户暂不支持此功能，请使用 API Key 直连后再试。"
+            "value": "暂不支持此功能。"
           }
         }
       }
@@ -19127,13 +17884,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Invalid OAuth callback URL returned from Alpaca."
+            "value": "Invalid OAuth callback URL returned from the broker."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "收到的 Alpaca OAuth 授权回调地址无效。"
+            "value": "收到的券商 OAuth 授权回调地址无效。"
           }
         }
       }
@@ -19144,13 +17901,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Authorization code was missing from the Alpaca callback."
+            "value": "Authorization code was missing from the broker callback."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alpaca 授权回调缺少授权码（code），请重试。"
+            "value": "券商授权回调缺少授权码（code），请重试。"
           }
         }
       }
@@ -19178,13 +17935,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alpaca OAuth authorization for %@ has expired. Please reconnect."
+            "value": "Brokerage OAuth authorization for %@ has expired. Please reconnect."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 环境的 Alpaca OAuth 授权已失效，请重新连接授权。"
+            "value": "%@ 环境的券商 OAuth 授权已失效，请重新连接授权。"
           }
         }
       }
@@ -19195,13 +17952,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to launch the Alpaca authorization browser session."
+            "value": "Unable to launch the brokerage authorization browser session."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法启动 Alpaca 系统安全授权窗口，请稍后重试。"
+            "value": "无法启动券商系统安全授权窗口，请稍后重试。"
           }
         }
       }
@@ -19223,87 +17980,19 @@
         }
       }
     },
-    "vicu_oauth.mode.direct_only": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "API Key Direct"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "API Key 直连"
-          }
-        }
-      }
-    },
-    "vicu_oauth.mode.hybrid": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Direct + OAuth"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "直连 + OAuth 托管"
-          }
-        }
-      }
-    },
-    "vicu_oauth.mode.managed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OAuth Managed"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "OAuth 云端托管"
-          }
-        }
-      }
-    },
     "vicu_oauth.onboarding.authorizing": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Authorizing with Alpaca…"
+            "value": "Authorizing…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在请求 Alpaca 授权…"
-          }
-        }
-      }
-    },
-    "vicu_oauth.onboarding.dashboard_redirect_hint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "If signing in to Alpaca for the first time lands on the dashboard, close the page and tap again to authorize."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "首次登录 Alpaca 后若停留在主页，关闭网页再次点击即可进入授权页。"
+            "value": "正在授权…"
           }
         }
       }
@@ -19321,40 +18010,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已完成 Alpaca 登录但停留在主页？再次点击下方按钮即可直接进入授权确认页。"
-          }
-        }
-      }
-    },
-    "vicu_oauth.settings.authorize_upgrade": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Authorize Alpaca OAuth"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "授权开启 Alpaca OAuth 托管"
-          }
-        }
-      }
-    },
-    "vicu_oauth.settings.authorize_upgrade_footer": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Authorize Alpaca OAuth to use Vicu market data and services."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "授权 Alpaca OAuth 以使用 Vicu 行情数据与服务。"
           }
         }
       }
@@ -19399,13 +18054,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Permanently deletes your Vicu account, linked OAuth authorizations, and active sessions. Your Alpaca brokerage account itself is not affected."
+            "value": "Permanently deletes your Vicu account, linked OAuth authorizations, and active sessions. Your brokerage account itself is not affected."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将永久删除您的 Vicu 账户、所有已绑定 OAuth 授权及设备会话；您的 Alpaca 券商账户资产不受影响。"
+            "value": "将永久删除您的 Vicu 账户、所有已绑定 OAuth 授权及设备会话；您的券商账户资产不受影响。"
           }
         }
       }
@@ -19423,57 +18078,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "确认删除 Vicu 账户？"
-          }
-        }
-      }
-    },
-    "vicu_oauth.settings.execution_route": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connection Mode"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "连接模式"
-          }
-        }
-      }
-    },
-    "vicu_oauth.settings.identities_footer": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Select an account to make it active. The sole linked account cannot be unlinked."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "轻点可切换当前账户；唯一绑定账户不支持单独解绑。"
-          }
-        }
-      }
-    },
-    "vicu_oauth.settings.identities_section": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Linked Alpaca Accounts"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已绑定的 Alpaca 账户"
           }
         }
       }
@@ -19501,13 +18105,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clears the Vicu session and hardware signing key on this device. Your Vicu account and any local API keys in Keychain are not affected."
+            "value": "Clears the Vicu session and hardware signing key on this device. Your Vicu account and brokerage authorization are not affected."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将清除本机的 Vicu 登录会话与硬件签名密钥；您的 Vicu 账户及钥匙串中已保存的本地 API Key 不受影响。"
+            "value": "将清除本机的 Vicu 登录会话与硬件签名密钥；您的 Vicu 账户及券商授权不受影响。"
           }
         }
       }
@@ -19552,30 +18156,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reconnect Alpaca OAuth"
+            "value": "Reconnect Brokerage"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新授权 Alpaca OAuth"
-          }
-        }
-      }
-    },
-    "vicu_oauth.settings.row_title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alpaca OAuth"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alpaca OAuth 连接"
+            "value": "重新授权券商"
           }
         }
       }
@@ -19586,13 +18173,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These actions apply to your Vicu account only and do not affect your Alpaca brokerage assets."
+            "value": "These actions apply to your Vicu account only and do not affect your brokerage assets."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "上述操作仅作用于 Vicu 账户，不影响 Alpaca 券商资产。"
+            "value": "上述操作仅作用于 Vicu 账户，不影响您的券商资产。"
           }
         }
       }
@@ -19610,108 +18197,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vicu 账户"
-          }
-        }
-      }
-    },
-    "vicu_oauth.settings.unlink_action": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unlink Account"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "解除绑定"
-          }
-        }
-      }
-    },
-    "vicu_oauth.settings.unlink_confirm_message": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vicu Server will revoke its stored OAuth tokens for this Alpaca account."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "解除绑定后，Vicu 云端将立即清理该 Alpaca 账户的 OAuth 授权令牌。"
-          }
-        }
-      }
-    },
-    "vicu_oauth.settings.unlink_confirm_title": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Unlink Alpaca Account?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "解除该 Alpaca 账户绑定？"
-          }
-        }
-      }
-    },
-    "vicu_oauth.sheet.account_match_hint_format": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Please sign in to the same Alpaca account (%@) during authorization."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请在授权页面登录与当前一致的 Alpaca 账户（%@）。"
-          }
-        }
-      }
-    },
-    "vicu_oauth.sheet.mismatch_warning_format": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Expected account %1$@, but authorized %2$@. Please sign in to %1$@ on Alpaca."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当前直连账户为 %1$@，但授权返回账户为 %2$@。请切换登录 %1$@ 重新授权。"
-          }
-        }
-      }
-    },
-    "vicu_oauth.status.account_mismatch": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Account Mismatch"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "账号不匹配"
           }
         }
       }
@@ -19773,13 +18258,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alpaca OAuth connected"
+            "value": "Brokerage authorization updated."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alpaca OAuth 授权已连接"
+            "value": "券商授权已更新"
           }
         }
       }

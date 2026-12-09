@@ -1,15 +1,5 @@
 import Foundation
 
-struct AlpacaNewsResponse: Decodable, Sendable {
-    let news: [AlpacaNewsArticle]
-    let nextPageToken: String?
-
-    enum CodingKeys: String, CodingKey {
-        case news
-        case nextPageToken = "next_page_token"
-    }
-}
-
 struct AlpacaNewsPage: Sendable {
     let articles: [AlpacaNewsArticle]
     let nextPageToken: String?

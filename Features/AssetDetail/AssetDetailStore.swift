@@ -883,7 +883,7 @@ final class AssetDetailStore {
             }
 
             do {
-                // `AlpacaClient.fetchOpenPosition` returns `nil` on HTTP 404 (no position).
+                // `fetchOpenPosition` returns `nil` when there is no open position.
                 let loadedPosition = try await service.fetchOpenPosition(symbol: requestedSymbol)
                 guard !Task.isCancelled, self.symbol == requestedSymbol else {
                     return

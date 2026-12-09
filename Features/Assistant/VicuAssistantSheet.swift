@@ -59,13 +59,9 @@ struct VicuAssistantSheet: View {
     /// The brokerage account whose positions the server can read: one with a server-held OAuth grant.
     static func accountTarget(_ context: ActiveAccountContext?) -> VicuAccountTargetDTO? {
         guard let context else { return nil }
-        switch context.route {
-        case .vicuManaged(let provider, let identityID, _):
-            return VicuAccountTargetDTO(provider: provider, environment: context.environment, identityID: identityID)
-        case .direct:
-            guard let identityID = context.serverOAuthIdentityID else { return nil }
-            return VicuAccountTargetDTO(provider: .alpaca, environment: context.environment, identityID: identityID)
-        }
+        let provider = context.brokerProvider
+        let identityID = context.identityID
+        return VicuAccountTargetDTO(provider: provider, environment: context.environment, identityID: identityID)
     }
 
     @ViewBuilder

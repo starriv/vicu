@@ -6,11 +6,7 @@ struct MoreView: View {
 
     private var notificationsEnabledSummary: String {
         let prefs = app.notificationPreferences
-        let hasActiveChannel = prefs.isEnabled && (
-            prefs.tradeOrderSubmittedNotificationsEnabled ||
-            prefs.tradeOrderStatusNotificationsEnabled ||
-            prefs.accountActivityNotificationsEnabled
-        )
+        let hasActiveChannel = prefs.isEnabled && prefs.tradeOrderSubmittedNotificationsEnabled
         return hasActiveChannel
             ? L10n.More.notificationsOn(locale: locale)
             : L10n.More.notificationsOff(locale: locale)
@@ -37,8 +33,7 @@ struct MoreView: View {
                 } label: {
                     AppSettingsRow(
                         title: app.activeBrokerDisplayName(locale: locale).map { LocalizedStringKey($0) } ?? L10n.Broker.brokerLabel,
-                        detail: app.activeBrokerAccountLabel(locale: locale)
-                            ?? (app.activeAccountContext != nil ? L10n.VicuOAuth.modeManaged(locale: locale) : nil),
+                        detail: app.activeBrokerAccountLabel(locale: locale),
                         systemImage: AppIcon.More.alpaca,
                         badgeColor: .teal
                     )
@@ -93,7 +88,7 @@ private struct MoreAccountProfileRow: View {
     var body: some View {
         HStack(spacing: 14) {
             AppAccountAvatar(size: 54, iconSize: 52)
-                .modifier(MoreAvatarGlassRingModifier())
+                .modifier(MoreAvatarRingModifier())
 
             VStack(alignment: .leading, spacing: 3) {
                 if let primaryTitle = cleanAccountNumber ?? fallbackLabel {
@@ -125,7 +120,7 @@ private struct MoreAccountProfileRow: View {
     }
 }
 
-private struct MoreAvatarGlassRingModifier: ViewModifier {
+private struct MoreAvatarRingModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay {

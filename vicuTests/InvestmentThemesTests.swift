@@ -773,14 +773,10 @@ struct InvestmentThemesTests {
             sources: [],
             generatedAt: nil
         )
-        let services = AppServices(
-            alpaca: AlpacaClient(),
+        let services = AppServices.testing(
             vicuMarketIntelligence: StubMarketIntelligenceService(
                 stockInsightResult: .ready(insight, refreshing: true)
-            ),
-            credentialStore: KeychainCredentialStore(),
-            configurationStore: MemoryAppConfigurationStore(),
-            pageCache: MemoryPageCacheStore()
+            )
         )
         let app = AppModel(services: services)
         let now = Date()
@@ -821,12 +817,8 @@ struct InvestmentThemesTests {
             history: []
         )
         let spy = TemperatureServiceSpy(result: sample)
-        let services = AppServices(
-            alpaca: AlpacaClient(),
-            vicuMarketIntelligence: spy,
-            credentialStore: KeychainCredentialStore(),
-            configurationStore: MemoryAppConfigurationStore(),
-            pageCache: MemoryPageCacheStore()
+        let services = AppServices.testing(
+            vicuMarketIntelligence: spy
         )
         let app = AppModel(services: services)
         let now = Date()
@@ -880,15 +872,11 @@ struct InvestmentThemesTests {
                 quotesVersion: 5
             )
         )
-        let services = AppServices(
-            alpaca: AlpacaClient(),
-            vicuTheme: themeService,
-            credentialStore: KeychainCredentialStore(),
-            configurationStore: MemoryAppConfigurationStore(),
-            pageCache: MemoryPageCacheStore()
+        let services = AppServices.testing(
+            vicuTheme: themeService
         )
         let app = AppModel(services: services)
-        app.credentials = AlpacaCredentials(keyID: "fixture", secretKey: "fixture", environment: .paper)
+        app.activateTestAccount(environment: .paper)
         #expect(app.activeAccountContext != nil)
 
         try await app.fetchInvestmentThemes(forceRefresh: true)
@@ -963,15 +951,11 @@ struct InvestmentThemesTests {
             ),
             detail: detail
         )
-        let services = AppServices(
-            alpaca: AlpacaClient(),
-            vicuTheme: themeService,
-            credentialStore: KeychainCredentialStore(),
-            configurationStore: MemoryAppConfigurationStore(),
-            pageCache: MemoryPageCacheStore()
+        let services = AppServices.testing(
+            vicuTheme: themeService
         )
         let app = AppModel(services: services)
-        app.credentials = AlpacaCredentials(keyID: "fixture", secretKey: "fixture", environment: .paper)
+        app.activateTestAccount(environment: .paper)
 
         try await app.fetchInvestmentThemes(forceRefresh: true)
         try await app.fetchInvestmentThemeDetail(slug: "quantum", forceRefresh: true)
@@ -1098,15 +1082,11 @@ struct InvestmentThemesTests {
             ),
             detail: staleDetail
         )
-        let services = AppServices(
-            alpaca: AlpacaClient(),
-            vicuTheme: themeService,
-            credentialStore: KeychainCredentialStore(),
-            configurationStore: MemoryAppConfigurationStore(),
-            pageCache: MemoryPageCacheStore()
+        let services = AppServices.testing(
+            vicuTheme: themeService
         )
         let app = AppModel(services: services)
-        app.credentials = AlpacaCredentials(keyID: "fixture", secretKey: "fixture", environment: .paper)
+        app.activateTestAccount(environment: .paper)
 
         try await app.fetchInvestmentThemes(forceRefresh: true)
         app.applyThemeQuotesFrame(ThemeQuotesFrame(
@@ -1132,16 +1112,12 @@ struct InvestmentThemesTests {
                 quotesVersion: 2
             )
         )
-        let services = AppServices(
-            alpaca: AlpacaClient(),
+        let services = AppServices.testing(
             vicuTheme: themeService,
-            vicuMarketStream: stream,
-            credentialStore: KeychainCredentialStore(),
-            configurationStore: MemoryAppConfigurationStore(),
-            pageCache: MemoryPageCacheStore()
+            vicuMarketStream: stream
         )
         let app = AppModel(services: services)
-        app.credentials = AlpacaCredentials(keyID: "fixture", secretKey: "fixture", environment: .paper)
+        app.activateTestAccount(environment: .paper)
         try await app.fetchInvestmentThemes(forceRefresh: true)
 
         // Two concurrent followers share one subscription; cancelling one keeps it alive.
@@ -1167,11 +1143,6 @@ struct InvestmentThemesTests {
         stream.subject.onNext(.connection(.disconnected))
         await Task.yield()
         #expect(!app.isThemeQuotesLive)
-
-        // Changing data source preference resets and re-subscribes while a follower is active.
-        app.marketDataSourcePreference = .vicuServer
-        #expect(stream.resetCount == 1)
-        #expect(stream.activeTopicSubscribers == 1)
 
         follower1.cancel()
         await follower1.value
@@ -1263,15 +1234,12 @@ struct InvestmentThemesTests {
             )
         )
         let pageCache = MemoryPageCacheStore()
-        let services = AppServices(
-            alpaca: AlpacaClient(),
+        let services = AppServices.testing(
             vicuTheme: themeService,
-            credentialStore: KeychainCredentialStore(),
-            configurationStore: MemoryAppConfigurationStore(),
             pageCache: pageCache
         )
         let app = AppModel(services: services)
-        app.credentials = AlpacaCredentials(keyID: "fixture", secretKey: "fixture", environment: .paper)
+        app.activateTestAccount(environment: .paper)
         let context = try #require(app.activeAccountContext)
 
         // Seed disk cache with an older detail that predates heat.

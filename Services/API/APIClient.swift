@@ -1,160 +1,10 @@
 import Foundation
 
-protocol APIClient: Sendable {
-    func send<Response: Decodable & Sendable>(_ request: APIRequest<Response>) async throws -> Response
-}
-
 protocol APITransport: Sendable {
     func data(for request: URLRequest) async throws -> (Data, URLResponse)
 }
 
 extension URLSession: APITransport {}
-
-protocol APIErrorHandling: Sendable {
-    func map(_ error: Error) -> APIClientError
-}
-
-struct URLSessionAPIClient: APIClient {
-    struct Configuration: Sendable {
-        let requestInterceptors: [any APIRequestInterceptor]
-        let responseInterceptors: [any APIResponseInterceptor]
-        let errorHandler: any APIErrorHandling
-
-        init(
-            requestInterceptors: [any APIRequestInterceptor] = [
-                DefaultHeadersInterceptor()
-            ],
-            responseInterceptors: [any APIResponseInterceptor] = [
-                HTTPStatusValidationInterceptor()
-            ],
-            errorHandler: any APIErrorHandling = DefaultAPIErrorHandler()
-        ) {
-            self.requestInterceptors = requestInterceptors
-            self.responseInterceptors = responseInterceptors
-            self.errorHandler = errorHandler
-        }
-    }
-
-    private let transport: any APITransport
-    private let configuration: Configuration
-
-    init(
-        transport: any APITransport = URLSession(configuration: .vicuAPI),
-        configuration: Configuration = Configuration()
-    ) {
-        self.transport = transport
-        self.configuration = configuration
-    }
-
-    func send<Response: Decodable & Sendable>(_ request: APIRequest<Response>) async throws -> Response {
-        var retryAttempt = 0
-
-        do {
-            while true {
-                do {
-                    return try await perform(request)
-                } catch {
-                    let apiError = configuration.errorHandler.map(error)
-                    retryAttempt += 1
-
-                    guard request.retryPolicy.shouldRetry(
-                        apiError,
-                        method: request.method,
-                        retryAttempt: retryAttempt
-                    ) else {
-                        throw apiError
-                    }
-
-                    try await request.retryPolicy.sleepBeforeRetry(retryAttempt)
-                }
-            }
-        } catch is CancellationError {
-            throw APIClientError.cancelled
-        }
-    }
-
-    private func perform<Response: Decodable & Sendable>(_ request: APIRequest<Response>) async throws -> Response {
-        var urlRequest = try makeURLRequest(from: request)
-
-        for interceptor in configuration.requestInterceptors + request.requestInterceptors {
-            urlRequest = try await interceptor.adapt(urlRequest)
-        }
-
-        let (data, response) = try await transport.data(for: urlRequest)
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw APIClientError.invalidResponse
-        }
-
-        var context = APIResponseContext(request: urlRequest, response: httpResponse, data: data)
-        for interceptor in request.responseInterceptors + configuration.responseInterceptors {
-            context = try await interceptor.intercept(context)
-        }
-
-        guard !context.data.isEmpty || Response.self == EmptyAPIResponse.self else {
-            throw APIClientError.emptyResponse
-        }
-
-        if let emptyResponse = EmptyAPIResponse() as? Response {
-            return emptyResponse
-        }
-
-        do {
-            return try JSONDecoder().decode(Response.self, from: context.data)
-        } catch {
-            throw APIClientError.decodingFailed(type: String(describing: Response.self), message: error.localizedDescription)
-        }
-    }
-
-    private func makeURLRequest<Response: Decodable & Sendable>(from request: APIRequest<Response>) throws -> URLRequest {
-        var components = URLComponents(
-            url: request.baseURL.appendingPathComponent(request.path),
-            resolvingAgainstBaseURL: false
-        )
-
-        if !request.queryItems.isEmpty {
-            components?.queryItems = request.queryItems
-        }
-
-        guard let url = components?.url else {
-            throw APIClientError.invalidURL
-        }
-
-        var urlRequest = URLRequest(
-            url: url,
-            cachePolicy: request.cachePolicy,
-            timeoutInterval: request.timeoutInterval ?? URLSessionConfiguration.vicuAPI.timeoutIntervalForRequest
-        )
-        urlRequest.httpMethod = request.method.rawValue
-        urlRequest.httpBody = request.body
-        request.headers.forEach { field, value in
-            urlRequest.setValue(value, forHTTPHeaderField: field)
-        }
-
-        return urlRequest
-    }
-}
-
-struct DefaultAPIErrorHandler: APIErrorHandling {
-    func map(_ error: Error) -> APIClientError {
-        if let apiError = error as? APIClientError {
-            return apiError
-        }
-
-        if error is CancellationError {
-            return .cancelled
-        }
-
-        if let urlError = error as? URLError {
-            if urlError.code == .cancelled {
-                return .cancelled
-            }
-
-            return .transport(urlError)
-        }
-
-        return .underlying(error.localizedDescription)
-    }
-}
 
 enum APIClientError: LocalizedError, Equatable, Sendable {
     case invalidURL
@@ -205,7 +55,7 @@ enum APIErrorDisplayMessage {
         if let serverError = error as? VicuServerError {
             switch serverError {
             case .unauthenticatedSession:
-                return L10n.API.credentialsRejected(locale: locale)
+                return L10n.API.sessionExpired(locale: locale)
             case .connectError(_, _, let message, _, _):
                 return APIErrorMessageSanitizer.displayMessage(message) ?? L10n.API.unexpected(locale: locale)
             }
@@ -247,7 +97,7 @@ enum APIErrorDisplayMessage {
     private static func requestMessage(statusCode: Int, fallback: String, locale: Locale) -> String {
         switch statusCode {
         case 401:
-            L10n.API.credentialsRejected(locale: locale)
+            L10n.API.sessionExpired(locale: locale)
         case 403:
             L10n.API.permissionDenied(locale: locale)
         case 404:

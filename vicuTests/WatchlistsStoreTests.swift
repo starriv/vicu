@@ -279,20 +279,19 @@ final class WatchlistsStoreTests: XCTestCase {
             remoteLists: [makeWatchlist(id: "remote-1", name: "Cloud", symbols: ["NVDA"])]
         )
         let markets = MarketsService(
-            alpaca: AlpacaClient(),
             vicuMarket: StubVicuMarket(),
-            broker: RoutingBrokerGateway(alpaca: AlpacaClient(), vicuTrading: tradingStub)
+            broker: VicuTradingBrokerAdapter(trading: tradingStub)
         )
         let service = WatchlistsService(
-            alpaca: AlpacaClient(),
             markets: markets,
             vicuTrading: tradingStub,
             configurationStore: config
         )
         let context = ActiveAccountContext(
             environment: .paper,
-            route: .vicuManaged(provider: .alpaca, identityID: "id-1", alpacaAccountID: "acct-1"),
-            serverOAuthIdentityID: "id-1",
+            brokerProvider: .alpaca,
+            identityID: "id-1",
+            brokerAccountID: "acct-1",
             displayLabel: "••1234"
         )
 
@@ -362,20 +361,17 @@ final class WatchlistsStoreTests: XCTestCase {
         watchlists: (any WatchlistsServicing)? = nil,
         company: (any VicuCompanyServicing)? = nil
     ) -> AppModel {
-        let services = AppServices(
-            alpaca: AlpacaClient(),
+        let services = AppServices.testing(
             vicuCompany: company,
             markets: markets,
-            watchlists: watchlists,
-            credentialStore: InMemoryCredStore(),
-            configurationStore: MemoryAppConfigurationStore(),
-            pageCache: MemoryPageCacheStore()
+            watchlists: watchlists
         )
         let app = AppModel(services: services)
         app.activeAccountContext = ActiveAccountContext(
             environment: .paper,
-            route: .vicuManaged(provider: .alpaca, identityID: "id-1", alpacaAccountID: "acct-1"),
-            serverOAuthIdentityID: "id-1",
+            brokerProvider: .alpaca,
+            identityID: "id-1",
+            brokerAccountID: "acct-1",
             displayLabel: "••1234"
         )
         app.pageCacheScopeID = app.activeAccountContext?.cacheScopeID
@@ -449,7 +445,6 @@ private actor RecordingMarketsService: MarketsServicing {
     func fetchStockSnapshot(symbol: String, feed: AlpacaMarketDataFeed, context: ActiveAccountContext) async throws -> AlpacaStockSnapshot? { nil }
     func fetchCurrentStockSnapshot(symbol: String, feed: AlpacaMarketDataFeed, context: ActiveAccountContext) async throws -> AlpacaResolvedStockSnapshot { throw APIClientError.emptyResponse }
     func fetchLatestStockBar(symbol: String, feed: AlpacaMarketDataFeed, context: ActiveAccountContext) async throws -> AlpacaMarketBar? { nil }
-    func fetchHistoricalStockQuotes(symbol: String, feed: AlpacaMarketDataFeed, start: Date, end: Date, limit: Int, pageToken: String?, sort: AlpacaSortDirection, context: ActiveAccountContext) async throws -> AlpacaStockQuotesPage { AlpacaStockQuotesPage(quotes: [], nextPageToken: nil) }
     func fetchOptionChain(symbol: String, feed: AlpacaOptionFeed, type: AlpacaOptionContractType?, expirationDate: String?, limit: Int, pageToken: String?, context: ActiveAccountContext) async throws -> AlpacaOptionChainPage { AlpacaOptionChainPage(snapshots: [], nextPageToken: nil) }
     func fetchOptionSnapshots(symbols: [String], feed: AlpacaOptionFeed, limit: Int, pageToken: String?, context: ActiveAccountContext) async throws -> AlpacaOptionSnapshotsPage { AlpacaOptionSnapshotsPage(snapshots: [], nextPageToken: nil) }
     func fetchOptionBars(symbol: String, range: AssetChartRange, feed: AlpacaOptionFeed, limit: Int, pageToken: String?, sort: AlpacaSortDirection, context: ActiveAccountContext) async throws -> AlpacaOptionBarsPage { AlpacaOptionBarsPage(bars: [], nextPageToken: nil) }
@@ -531,14 +526,12 @@ private actor StubWatchlistsService: WatchlistsServicing {
         return updated
     }
 
-    func fetchAssets(assetClass: String?, context: ActiveAccountContext) async throws -> [AlpacaAsset] { [] }
-
     private static func asset(_ symbol: String) -> AlpacaAsset {
         AlpacaAsset(id: symbol, assetClass: "us_equity", exchange: "NASDAQ", symbol: symbol, name: nil, status: "active", tradable: true, marginable: nil, maintenanceMarginRequirement: nil, marginRequirementLong: nil, marginRequirementShort: nil, shortable: nil, easyToBorrow: nil, borrowStatus: nil, fractionable: nil, attributes: nil)
     }
 }
 
-private actor StubWatchlistTradingService: VicuTradingServicing {
+actor StubWatchlistTradingService: VicuTradingServicing {
     private var remoteLists: [AlpacaWatchlist]
     private var isUnimplemented = false
 
@@ -620,25 +613,23 @@ private struct StubCompanyService: VicuCompanyServicing {
     }
 }
 
-private struct StubVicuMarket: VicuMarketServicing {
+/// A market data source that answers every request with nothing, or fails the asset catalog.
+struct StubVicuMarket: VicuMarketServicing {
+    var assetsError: (any Error)?
+
     func fetchMarketOverviewData() async throws -> VicuMarketOverviewData { VicuMarketOverviewData(indexQuotes: [], mostActive: []) }
     func fetchMarketIndexQuotes() async throws -> [MarketIndexQuote] { [] }
-    func fetchAssets(assetClass: String?) async throws -> [AlpacaAsset] { [] }
+    func fetchAssets(assetClass: String?) async throws -> [AlpacaAsset] {
+        if let assetsError { throw assetsError }
+        return []
+    }
     func fetchAssetMarketData(symbol: String, range: AssetChartRange) async throws -> VicuAssetMarketData { throw APIClientError.emptyResponse }
     func fetchStockSnapshot(symbol: String) async throws -> AlpacaStockSnapshot? { nil }
     func fetchLatestStockBar(symbol: String) async throws -> AlpacaMarketBar? { nil }
-    func fetchHistoricalStockQuotes(symbol: String, limit: Int) async throws -> AlpacaStockQuotesPage { AlpacaStockQuotesPage(quotes: [], nextPageToken: nil) }
     func fetchOptionChain(symbol: String, type: AlpacaOptionContractType?, expirationDate: String?, limit: Int, pageToken: String?) async throws -> AlpacaOptionChainPage { AlpacaOptionChainPage(snapshots: [], nextPageToken: nil) }
     func fetchOptionSnapshots(symbols: [String], limit: Int) async throws -> AlpacaOptionSnapshotsPage { AlpacaOptionSnapshotsPage(snapshots: [], nextPageToken: nil) }
     func fetchLatestOptionTrades(symbols: [String]) async throws -> [String: AlpacaOptionTrade] { [:] }
     func fetchOptionExpirations(symbol: String) async throws -> [String] { [] }
-    func fetchOptionContracts(symbol: String, expirationDateGTE: String?, expirationDateLTE: String?) async throws -> AlpacaOptionContractsPage { AlpacaOptionContractsPage(contracts: [], nextPageToken: nil) }
     func fetchMarketSymbols(symbols: [String]) async throws -> [MarketActiveSymbol] { [] }
     func fetchMostActiveMarketSymbols(top: Int, sort: MarketMostActiveSort) async throws -> [MarketActiveSymbol] { [] }
-}
-
-private final class InMemoryCredStore: CredentialStore, @unchecked Sendable {
-    func save(_ credentials: AlpacaCredentials) throws {}
-    func load(environment: TradeEnvironment) throws -> AlpacaCredentials? { nil }
-    func delete(environment: TradeEnvironment) throws {}
 }

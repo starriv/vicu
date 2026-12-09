@@ -128,54 +128,6 @@ enum PortfolioHistoryRange: String, Codable, CaseIterable, Identifiable, Sendabl
     }
 }
 
-struct AlpacaPortfolioHistory: Decodable, Sendable {
-    let timestamp: [Int]?
-    let equity: [Double?]?
-    let profitLoss: [Double?]?
-    let profitLossPct: [Double?]?
-    let baseValue: Double?
-
-    enum CodingKeys: String, CodingKey {
-        case timestamp
-        case equity
-        case profitLoss = "profit_loss"
-        case profitLossPct = "profit_loss_pct"
-        case baseValue = "base_value"
-    }
-
-    func points() -> [PortfolioHistoryPoint] {
-        guard let timestamp, let equity else { return [] }
-
-        var byTimestamp: [Int: PortfolioHistoryPoint] = [:]
-        byTimestamp.reserveCapacity(min(timestamp.count, equity.count))
-
-        for index in timestamp.indices {
-            guard index < equity.count,
-                  let value = equity[index],
-                  value.isFinite else {
-                continue
-            }
-
-            let rawTimestamp = timestamp[index]
-            byTimestamp[rawTimestamp] = PortfolioHistoryPoint(
-                date: Date(timeIntervalSince1970: TimeInterval(rawTimestamp)),
-                equity: value,
-                profitLoss: optionalFiniteValue(at: index, in: profitLoss),
-                profitLossPercent: optionalFiniteValue(at: index, in: profitLossPct)
-            )
-        }
-
-        return byTimestamp.values.sorted { $0.date < $1.date }
-    }
-
-    private func optionalFiniteValue(at index: Int, in values: [Double?]?) -> Double? {
-        guard let values, index < values.count, let value = values[index], value.isFinite else {
-            return nil
-        }
-        return value
-    }
-}
-
 struct PortfolioHistoryPoint: Codable, Identifiable, Equatable, Sendable {
     let date: Date
     let equity: Double

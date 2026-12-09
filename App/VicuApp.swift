@@ -12,6 +12,7 @@ struct VicuApp: App {
                 .environment(toastCenter)
                 .task {
                     AppImagePipeline.makeShared()
+                    RetiredAPIKeyCleanup.removeStoredKeys(configurationStore: appModel.services.configurationStore)
                     await appModel.bootstrap()
                 }
         }
@@ -48,17 +49,18 @@ private struct RootView: View {
         }
         .sheet(
             item: Binding(
-                get: { app.oauthUpgradePrompt },
+                get: { app.oauthReconnectPrompt },
                 set: { nextValue in
                     if nextValue == nil {
-                        app.dismissOAuthUpgradeSheet(authorized: false)
+                        app.dismissOAuthReconnectSheet()
                     } else {
-                        app.oauthUpgradePrompt = nextValue
+                        app.oauthReconnectPrompt = nextValue
                     }
                 }
             )
         ) { prompt in
-            VicuOAuthUpgradeSheet(prompt: prompt)
+            OAuthReconnectSheet(prompt: prompt)
+                .inAppWebSheet()
         }
         .onOpenURL { url in
             app.handleDeepLink(url)
@@ -70,7 +72,7 @@ private struct RootView: View {
 
             Task { @MainActor in
                 await app.liveActivities.sceneDidBecomeActive()
-                if app.activeAccountContext?.isVicuManaged == true, app.hasCredentials {
+                if app.activeAccountContext != nil {
                     await app.refresh()
                 }
             }

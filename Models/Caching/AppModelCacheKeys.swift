@@ -693,43 +693,21 @@ enum PageCacheStoreFactory {
 }
 
 enum AppPageCacheKeys {
-    static func scope(credentials: AlpacaCredentials) -> String {
-        let rawValue = "\(credentials.environment.rawValue):\(credentials.keyID)"
-        let digest = SHA256.hash(data: Data(rawValue.utf8))
-        let fingerprint = digest.map { String(format: "%02x", $0) }.joined()
-        return "\(credentials.environment.rawValue).\(fingerprint)"
-    }
 
     static func scope(context: ActiveAccountContext) -> String {
-        context.cacheScopeKey
-    }
-
-    static func homePortfolio(credentials: AlpacaCredentials) -> PageCacheKey {
-        PageCacheKey(scope: scope(credentials: credentials), namespace: .homePortfolio, key: "summary")
+        context.cacheScopeID
     }
 
     static func homePortfolio(context: ActiveAccountContext) -> PageCacheKey {
         PageCacheKey(scope: scope(context: context), namespace: .homePortfolio, key: "summary")
     }
 
-    static func marketOverview(credentials: AlpacaCredentials) -> PageCacheKey {
-        PageCacheKey(scope: scope(credentials: credentials), namespace: .marketOverview, key: "overview")
-    }
-
     static func marketOverview(context: ActiveAccountContext) -> PageCacheKey {
         PageCacheKey(scope: scope(context: context), namespace: .marketOverview, key: "overview")
     }
 
-    static func marketFavorites(credentials: AlpacaCredentials) -> PageCacheKey {
-        PageCacheKey(scope: scope(credentials: credentials), namespace: .marketFavorites, key: "favorites")
-    }
-
     static func marketFavorites(context: ActiveAccountContext) -> PageCacheKey {
         PageCacheKey(scope: scope(context: context), namespace: .marketFavorites, key: "favorites")
-    }
-
-    static func marketAssets(credentials: AlpacaCredentials) -> PageCacheKey {
-        PageCacheKey(scope: scope(credentials: credentials), namespace: .marketAssets, key: "us_equity_catalog")
     }
 
     static func marketAssets(context: ActiveAccountContext) -> PageCacheKey {
@@ -749,23 +727,6 @@ enum AppPageCacheKeys {
         symbol: String,
         range: AssetChartRange,
         feed: AlpacaMarketDataFeed,
-        credentials: AlpacaCredentials
-    ) -> PageCacheKey {
-        PageCacheKey(
-            scope: scope(credentials: credentials),
-            namespace: .assetDetail,
-            key: [
-                normalizedSymbol(symbol),
-                range.rawValue,
-                feed.rawValue
-            ].joined(separator: ".")
-        )
-    }
-
-    static func assetDetail(
-        symbol: String,
-        range: AssetChartRange,
-        feed: AlpacaMarketDataFeed,
         context: ActiveAccountContext
     ) -> PageCacheKey {
         PageCacheKey(
@@ -776,14 +737,6 @@ enum AppPageCacheKeys {
                 range.rawValue,
                 feed.rawValue
             ].joined(separator: ".")
-        )
-    }
-
-    static func assetPosition(symbol: String, credentials: AlpacaCredentials) -> PageCacheKey {
-        PageCacheKey(
-            scope: scope(credentials: credentials),
-            namespace: .assetPosition,
-            key: normalizedSymbol(symbol)
         )
     }
 

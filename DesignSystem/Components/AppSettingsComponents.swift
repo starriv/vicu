@@ -138,7 +138,7 @@ struct AppSettingsRow: View {
                     }
 
                     Text(detail)
-                        .font(AppTypography.rowMeta)
+                        .font(AppTypography.rowMeta.monospacedDigit())
                         .foregroundStyle(detailColor)
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)

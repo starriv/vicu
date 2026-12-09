@@ -136,14 +136,11 @@ final class MarketSearchEngineTests: XCTestCase {
     @MainActor
     func testRecentSearchSymbolsPersistDeduplicateAndClear() {
         let configStore = MemoryAppConfigurationStore()
-        let services = AppServices(
-            alpaca: AlpacaClient(),
-            credentialStore: KeychainCredentialStore(),
-            configurationStore: configStore,
-            pageCache: MemoryPageCacheStore()
+        let services = AppServices.testing(
+            configurationStore: configStore
         )
         let app = AppModel(services: services)
-        app.credentials = AlpacaCredentials(keyID: "k1", secretKey: "s1", environment: .paper)
+        app.activateTestAccount(environment: .paper)
 
         app.recordRecentSearchSymbol("nvda")
         app.recordRecentSearchSymbol("AAPL")
@@ -190,21 +187,12 @@ final class MarketSearchEngineTests: XCTestCase {
 
     @MainActor
     func testStoreColdStartCatalogFailureClearsSearchingStateAndReportsError() async {
-        struct FailingAPIClient: APIClient {
-            func send<Response: Decodable & Sendable>(_ request: APIRequest<Response>) async throws -> Response {
-                throw APIClientError.underlying("Network offline")
-            }
-        }
-
-        let services = AppServices(
-            alpaca: AlpacaClient(apiClient: FailingAPIClient()),
-            credentialStore: KeychainCredentialStore(),
-            configurationStore: MemoryAppConfigurationStore(),
-            pageCache: MemoryPageCacheStore()
+        let services = AppServices.testing(
+            vicuTrading: StubWatchlistTradingService(remoteLists: []),
+            vicuMarket: StubVicuMarket(assetsError: APIClientError.underlying("Network offline"))
         )
         let app = AppModel(services: services)
-        app.credentials = AlpacaCredentials(keyID: "k1", secretKey: "s1", environment: .paper)
-        app.hasCredentials = true
+        app.activateTestAccount(environment: .paper)
 
         let store = MarketSearchStore()
         store.updateQuery("ZZZUNKNOWN", app: app, immediate: true)
@@ -216,19 +204,16 @@ final class MarketSearchEngineTests: XCTestCase {
 
         XCTAssertFalse(store.isCatalogSyncing)
         XCTAssertFalse(store.isSearching)
-        XCTAssertNotNil(store.consumeCatalogErrorMessage())
+        let errorMessage = store.consumeCatalogErrorMessage()
+        XCTAssertNotNil(errorMessage)
+        XCTAssertTrue(errorMessage?.contains("Network offline") == true, "Expected offline stub error, got \(String(describing: errorMessage))")
     }
 
     @MainActor
     func testStoreSyncRecentSymbolsPicksUpExternalUpdates() {
-        let services = AppServices(
-            alpaca: AlpacaClient(),
-            credentialStore: KeychainCredentialStore(),
-            configurationStore: MemoryAppConfigurationStore(),
-            pageCache: MemoryPageCacheStore()
-        )
+        let services = AppServices.testing()
         let app = AppModel(services: services)
-        app.credentials = AlpacaCredentials(keyID: "k1", secretKey: "s1", environment: .paper)
+        app.activateTestAccount(environment: .paper)
 
         let store = MarketSearchStore()
         XCTAssertTrue(store.recentSymbols.isEmpty)

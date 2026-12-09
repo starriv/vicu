@@ -140,21 +140,14 @@ enum L10n {
             L10n.string("credentials.testing_description", locale: locale)
         }
 
-        static func verifiedDescription(locale: Locale = .current) -> String {
-            L10n.string("credentials.verified_description", locale: locale)
-        }
-
         static func untestedDescription(locale: Locale = .current) -> String {
             L10n.string("credentials.untested_description", locale: locale)
         }
 
-        static func apiKeyRequired(locale: Locale = .current) -> String {
-            L10n.string("credentials.api_key_required", locale: locale)
+        static func accountRequired(locale: Locale = .current) -> String {
+            L10n.string("credentials.account_required", locale: locale)
         }
 
-        static func testRequired(locale: Locale = .current) -> String {
-            L10n.string("credentials.test_required", locale: locale)
-        }
 
         static func connected(to environment: String, locale: Locale = .current) -> String {
             L10n.format("credentials.connected_format", locale: locale, environment)
@@ -170,10 +163,6 @@ enum L10n {
 
         static func untested(_ environment: String, locale: Locale = .current) -> String {
             L10n.format("credentials.untested_format", locale: locale, environment)
-        }
-
-        static func verified(_ environment: String, locale: Locale = .current) -> String {
-            L10n.format("credentials.verified_format", locale: locale, environment)
         }
     }
 
@@ -725,15 +714,6 @@ enum L10n {
         static var optionsAllExpirations: LocalizedStringKey { "asset_detail.options.all_expirations" }
         static var optionsMore: LocalizedStringKey { "asset_detail.options.more" }
 
-        static var quoteHistoryTitle: LocalizedStringKey { "asset_detail.quote_history.title" }
-        static var quoteHistoryRange: LocalizedStringKey { "asset_detail.quote_history.range" }
-        static var quoteHistoryLatestQuote: LocalizedStringKey { "asset_detail.quote_history.latest_quote" }
-        static var quoteHistorySpreadFlow: LocalizedStringKey { "asset_detail.quote_history.spread_flow" }
-        static func quoteHistoryQuotesCount(_ count: Int, locale: Locale = .current) -> String {
-            L10n.format("asset_detail.quote_history.quotes_count_format", locale: locale, count)
-        }
-        static var quoteHistoryStream: LocalizedStringKey { "asset_detail.quote_history.stream" }
-        static var quoteHistoryNoHistory: LocalizedStringKey { "asset_detail.quote_history.no_history" }
         static func bidAskSizeAccessibility(bid: String, ask: String, locale: Locale = .current) -> String {
             L10n.format("asset_detail.l1.bid_ask_size_accessibility_format", locale: locale, bid, ask)
         }
@@ -850,7 +830,6 @@ enum L10n {
                 L10n.string("broker.name.longbridge", locale: locale)
             }
         }
-        static var connectLongbridgeAccount: LocalizedStringKey { "broker.longbridge.connect_account" }
         static var connectBrokerage: LocalizedStringKey { "broker.connect_brokerage" }
         static var brokerLabel: LocalizedStringKey { "broker.label" }
         static func disclosureGrant(_ provider: BrokerProvider, locale: Locale = .current) -> String {
@@ -872,40 +851,15 @@ enum L10n {
     }
 
     enum Alpaca {
-        static var title: LocalizedStringKey { "alpaca.title" }
         static var bootstrapLoading: LocalizedStringKey { "alpaca.bootstrap_loading" }
         static var onboardingTitle: LocalizedStringKey { "alpaca.onboarding_title" }
         static var onboardingHeadline: LocalizedStringKey { "alpaca.onboarding_headline" }
-        static var loginWithAlpaca: LocalizedStringKey { "alpaca.login_with_alpaca" }
-        static var oauthContinue: LocalizedStringKey { "alpaca.oauth_continue" }
-        static var connectSubmit: LocalizedStringKey { "alpaca.connect_submit" }
         static var accountType: LocalizedStringKey { "alpaca.account_type" }
-        static var connectionMethod: LocalizedStringKey { "alpaca.connection_method" }
-        static var onboardingKeychainNote: LocalizedStringKey { "alpaca.onboarding_keychain_note" }
-        static var connectAction: LocalizedStringKey { "alpaca.connect_action" }
-        static var connectPaperAction: LocalizedStringKey { "alpaca.connect_paper_action" }
-        static var toggleSecretVisibility: LocalizedStringKey { "alpaca.toggle_secret_visibility" }
         static var connection: LocalizedStringKey { "alpaca.connection" }
         static var environment: LocalizedStringKey { "alpaca.environment" }
-        static var apiKey: LocalizedStringKey { "alpaca.api_key" }
-        static var apiKeyID: LocalizedStringKey { "alpaca.api_key_id" }
-        static var apiSecretKey: LocalizedStringKey { "alpaca.api_secret_key" }
-        static var testConnection: LocalizedStringKey { "alpaca.test_connection" }
         static var testSavedConnection: LocalizedStringKey { "alpaca.test_saved_connection" }
         static var testingConnection: LocalizedStringKey { "alpaca.testing_connection" }
         static var testConnectionHint: LocalizedStringKey { "alpaca.test_connection_hint" }
-        static var saveToKeychain: LocalizedStringKey { "alpaca.save_to_keychain" }
-        static var saveToKeychainHint: LocalizedStringKey { "alpaca.save_to_keychain_hint" }
-        static var removeCredentials: LocalizedStringKey { "alpaca.remove_credentials" }
-        static var removeCredentialsHint: LocalizedStringKey { "alpaca.remove_credentials_hint" }
-        static var removeCredentialsConfirmTitle: LocalizedStringKey { "alpaca.remove_credentials.confirm_title" }
-        static var removeCredentialsConfirmMessage: LocalizedStringKey { "alpaca.remove_credentials.confirm_message" }
-        static var apiKeyFooter: LocalizedStringKey { "alpaca.api_key_footer" }
-        static var apiKeyVerifiedFooter: LocalizedStringKey { "alpaca.api_key_verified_footer" }
-        static var savedCredentials: LocalizedStringKey { "alpaca.saved_credentials" }
-        static var savedCredentialsFooter: LocalizedStringKey { "alpaca.saved_credentials_footer" }
-        static var savedInKeychain: LocalizedStringKey { "alpaca.saved_in_keychain" }
-        static var secretSavedDescription: LocalizedStringKey { "alpaca.secret_saved_description" }
         static var networkDiagnostics: LocalizedStringKey { "alpaca.network_diagnostics" }
         static var latency: LocalizedStringKey { "alpaca.latency" }
         static var endpoint: LocalizedStringKey { "alpaca.endpoint" }
@@ -915,10 +869,9 @@ enum L10n {
         static var success: LocalizedStringKey { "alpaca.success" }
         static var failed: LocalizedStringKey { "alpaca.failed" }
         static var accountsSection: LocalizedStringKey { "alpaca.accounts_section" }
-        static var accountsFooter: LocalizedStringKey { "alpaca.accounts_footer" }
-        static func accountStatusActive(locale: Locale) -> String { L10n.string("alpaca.account_status.active", locale: locale) }
-        static func accountStatusSaved(locale: Locale) -> String { L10n.string("alpaca.account_status.saved", locale: locale) }
-        static func accountStatusNotConfigured(locale: Locale) -> String { L10n.string("alpaca.account_status.not_configured", locale: locale) }
+        static func onboardingExpiredBanner(_ accountLabel: String, locale: Locale) -> String {
+            L10n.format("alpaca.onboarding_expired_banner_format", locale: locale, accountLabel)
+        }
         static func switchConfirmTitle(_ environmentTitle: String, locale: Locale) -> String {
             L10n.format("alpaca.switch_confirm.title", locale: locale, environmentTitle)
         }
@@ -934,7 +887,6 @@ enum L10n {
         static var preferencesSection: LocalizedStringKey { "more.section.preferences" }
         static var accountDefaultTitle: LocalizedStringKey { "more.account.default_title" }
         static var accountHint: LocalizedStringKey { "more.account.hint" }
-        static var alpacaRowTitle: LocalizedStringKey { "more.alpaca.title" }
         static var notificationsRowTitle: LocalizedStringKey { "more.notifications.title" }
         static var settingsRowTitle: LocalizedStringKey { "more.settings.title" }
         static func notificationsOn(locale: Locale) -> String { L10n.string("more.notifications.on", locale: locale) }
@@ -957,17 +909,6 @@ enum L10n {
         static var trading: LocalizedStringKey { "settings.trading" }
         static var fractionalShares: LocalizedStringKey { "settings.fractional_shares" }
         static var fractionalSharesFooter: LocalizedStringKey { "settings.fractional_shares_footer" }
-        static var marketData: LocalizedStringKey { "settings.market_data" }
-        static var marketDataSource: LocalizedStringKey { "settings.market_data_source" }
-        static var marketDataAuto: LocalizedStringKey { "settings.market_data.auto" }
-        static var marketDataVicuServer: LocalizedStringKey { "settings.market_data.vicu_server" }
-        static var marketDataAlpacaDirect: LocalizedStringKey { "settings.market_data.alpaca_direct" }
-        static var marketDataFooterAuto: LocalizedStringKey { "settings.market_data.footer_auto" }
-        static var marketDataFooterVicuServer: LocalizedStringKey { "settings.market_data.footer_vicu_server" }
-        static var marketDataFooterVicuSessionRequired: LocalizedStringKey { "settings.market_data.footer_vicu_session_required" }
-        static var marketDataFooterAlpacaDirect: LocalizedStringKey { "settings.market_data.footer_alpaca_direct" }
-        static var marketDataFooterManaged: LocalizedStringKey { "settings.market_data.footer_managed" }
-        static func marketDataVicuServerText(locale: Locale) -> String { L10n.string("settings.market_data.vicu_server", locale: locale) }
         static var logoDev: LocalizedStringKey { "settings.logo_dev" }
         static var logoDevEnabled: LocalizedStringKey { "settings.logo_dev_enabled" }
         static var logoDevAPIKeyPlaceholder: LocalizedStringKey { "settings.logo_dev_api_key_placeholder" }
@@ -1153,8 +1094,8 @@ enum L10n {
         static func decodingFailed(_ message: String) -> String {
             L10n.format("api.decoding_failed_format", message)
         }
-        static func credentialsRejected(locale: Locale = .current) -> String {
-            L10n.string("api.error.credentials_rejected", locale: locale)
+        static func sessionExpired(locale: Locale = .current) -> String {
+            L10n.string("api.error.session_expired", locale: locale)
         }
         static func permissionDenied(locale: Locale = .current) -> String {
             L10n.string("api.error.permission_denied", locale: locale)
@@ -1675,25 +1616,6 @@ enum L10n {
         }
     }
 
-    enum Risk {
-        static var title: LocalizedStringKey { "risk.title" }
-        static var globalControls: LocalizedStringKey { "risk.global_controls" }
-        static var killSwitch: LocalizedStringKey { "risk.kill_switch" }
-        static var requireOrderConfirmation: LocalizedStringKey { "risk.require_order_confirmation" }
-        static var unlockLiveTrading: LocalizedStringKey { "risk.unlock_live_trading" }
-        static var limits: LocalizedStringKey { "risk.limits" }
-        static var maxOrder: LocalizedStringKey { "risk.max_order" }
-        static var maxPosition: LocalizedStringKey { "risk.max_position" }
-        static var status: LocalizedStringKey { "risk.status" }
-        static var paperTradingSelected: LocalizedStringKey { "risk.paper_trading_selected" }
-        static var liveTradingSelected: LocalizedStringKey { "risk.live_trading_selected" }
-        static func killSwitchDecision(locale: Locale) -> String { L10n.string("risk.decision.kill_switch", locale: locale) }
-        static func liveLockedDecision(locale: Locale) -> String { L10n.string("risk.decision.live_locked", locale: locale) }
-        static func maxOrderExceededDecision(locale: Locale) -> String { L10n.string("risk.decision.max_order_exceeded", locale: locale) }
-        static func accountMissingStaticDecision(locale: Locale) -> String { L10n.string("risk.decision.account_missing_static", locale: locale) }
-        static func checksPassedDecision(locale: Locale) -> String { L10n.string("risk.decision.checks_passed", locale: locale) }
-    }
-
     enum Trade {
         static func confirmEstimatedPrice(locale: Locale) -> String {
             L10n.string("trade.confirm.estimated_price", locale: locale)
@@ -2160,29 +2082,18 @@ enum L10n {
     enum VicuOAuth {
         // Onboarding & Dual Login
         static var authorizingAction: LocalizedStringKey { "vicu_oauth.onboarding.authorizing" }
-        static var dashboardRedirectHint: LocalizedStringKey { "vicu_oauth.onboarding.dashboard_redirect_hint" }
         static var dashboardRetryHint: LocalizedStringKey { "vicu_oauth.onboarding.dashboard_retry_hint" }
 
         // Mandatory Authorization Disclosure
         static func disclosureTitle(locale: Locale = .current) -> String {
             L10n.string("vicu_oauth.disclosure.title", locale: locale)
         }
-        static var disclosureGrant: LocalizedStringKey { "vicu_oauth.disclosure.grant" }
         static var disclosureScopeRead: LocalizedStringKey { "vicu_oauth.disclosure.scope_read" }
         static var disclosureScopeTrade: LocalizedStringKey { "vicu_oauth.disclosure.scope_trade" }
         static var disclosureDeny: LocalizedStringKey { "vicu_oauth.disclosure.deny" }
         static var disclosureAllow: LocalizedStringKey { "vicu_oauth.disclosure.allow" }
 
         // Mode & Route Badges
-        static func modeDirectOnly(locale: Locale = .current) -> String {
-            L10n.string("vicu_oauth.mode.direct_only", locale: locale)
-        }
-        static func modeHybrid(locale: Locale = .current) -> String {
-            L10n.string("vicu_oauth.mode.hybrid", locale: locale)
-        }
-        static func modeManaged(locale: Locale = .current) -> String {
-            L10n.string("vicu_oauth.mode.managed", locale: locale)
-        }
         static func statusAuthorized(locale: Locale = .current) -> String {
             L10n.string("vicu_oauth.status.authorized", locale: locale)
         }
@@ -2192,33 +2103,15 @@ enum L10n {
         static func statusExpired(locale: Locale = .current) -> String {
             L10n.string("vicu_oauth.status.expired", locale: locale)
         }
-        static func statusAccountMismatch(locale: Locale = .current) -> String {
-            L10n.string("vicu_oauth.status.account_mismatch", locale: locale)
-        }
 
-        // Upgrade & Reconnect Sheet
-        static func sheetAccountMatchHint(accountLabel: String, locale: Locale = .current) -> String {
-            L10n.format("vicu_oauth.sheet.account_match_hint_format", locale: locale, accountLabel)
-        }
-        static func sheetMismatchWarning(expected: String, actual: String, locale: Locale = .current) -> String {
-            L10n.format("vicu_oauth.sheet.mismatch_warning_format", locale: locale, expected, actual)
-        }
+        // Reconnect Sheet
         static func authorizedSuccessToast(locale: Locale = .current) -> String {
             L10n.string("vicu_oauth.toast.authorized_success", locale: locale)
         }
 
         // Settings & Brokerage Integration
-        static var settingsRowTitle: LocalizedStringKey { "vicu_oauth.settings.row_title" }
-        static var executionRouteLabel: LocalizedStringKey { "vicu_oauth.settings.execution_route" }
         static var oauthGrantLabel: LocalizedStringKey { "vicu_oauth.settings.oauth_grant" }
-        static var authorizeUpgradeAction: LocalizedStringKey { "vicu_oauth.settings.authorize_upgrade" }
-        static var authorizeUpgradeFooter: LocalizedStringKey { "vicu_oauth.settings.authorize_upgrade_footer" }
         static var reconnectAction: LocalizedStringKey { "vicu_oauth.settings.reconnect_action" }
-        static var linkedIdentitiesSection: LocalizedStringKey { "vicu_oauth.settings.identities_section" }
-        static var linkedIdentitiesFooter: LocalizedStringKey { "vicu_oauth.settings.identities_footer" }
-        static var unlinkIdentityAction: LocalizedStringKey { "vicu_oauth.settings.unlink_action" }
-        static var unlinkConfirmTitle: LocalizedStringKey { "vicu_oauth.settings.unlink_confirm_title" }
-        static var unlinkConfirmMessage: LocalizedStringKey { "vicu_oauth.settings.unlink_confirm_message" }
         static var sessionSection: LocalizedStringKey { "vicu_oauth.settings.session_section" }
         static var sessionFooter: LocalizedStringKey { "vicu_oauth.settings.session_footer" }
         static var logoutAction: LocalizedStringKey { "vicu_oauth.settings.logout_action" }
@@ -2228,16 +2121,6 @@ enum L10n {
         static var deleteCloudAccountConfirmTitle: LocalizedStringKey { "vicu_oauth.settings.delete_account_confirm_title" }
         static var deleteCloudAccountConfirmMessage: LocalizedStringKey { "vicu_oauth.settings.delete_account_confirm_message" }
         static var deleteCloudAccountConfirmButton: LocalizedStringKey { "vicu_oauth.settings.delete_account_confirm_button" }
-        static var connectSheetModePickerLabel: LocalizedStringKey { "vicu_oauth.connect_sheet.mode_label" }
-        static var connectSheetModeOAuth: LocalizedStringKey { "vicu_oauth.connect_sheet.mode_oauth" }
-        static var connectSheetModeAPIKey: LocalizedStringKey { "vicu_oauth.connect_sheet.mode_api_key" }
-        static var connectSheetAuthMethodLabel: LocalizedStringKey { "vicu_oauth.connect_sheet.auth_method_label" }
-        static var connectSheetSecurityLabel: LocalizedStringKey { "vicu_oauth.connect_sheet.security_label" }
-        static func connectSheetSecurityValue(locale: Locale = .current) -> String {
-            L10n.string("vicu_oauth.connect_sheet.security_value", locale: locale)
-        }
-        static var connectSheetContinueOAuthAction: LocalizedStringKey { "vicu_oauth.connect_sheet.continue_oauth" }
-        static var connectSheetVerifyConnectAction: LocalizedStringKey { "vicu_oauth.connect_sheet.verify_connect" }
 
         // Errors & Unsupported Capabilities
         static func reconnectRequiredError(environment: String, locale: Locale = .current) -> String {
@@ -2263,9 +2146,6 @@ enum L10n {
         }
         static func sessionStartFailedError(locale: Locale = .current) -> String {
             L10n.string("vicu_oauth.error.session_start_failed", locale: locale)
-        }
-        static func accountMismatchError(locale: Locale = .current) -> String {
-            L10n.string("vicu_oauth.error.account_mismatch", locale: locale)
         }
     }
 }

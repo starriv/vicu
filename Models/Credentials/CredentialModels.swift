@@ -10,7 +10,6 @@ enum CredentialsStatus: Equatable {
     case missing
     case untested(TradeEnvironment)
     case testing(TradeEnvironment)
-    case verified(TradeEnvironment)
     case connected(TradeEnvironment)
     case failed(TradeEnvironment, message: String)
 
@@ -26,8 +25,6 @@ enum CredentialsStatus: Equatable {
             L10n.Credentials.untested(environment.titleText(locale: locale), locale: locale)
         case .testing(let environment):
             L10n.Credentials.testing(environment.titleText(locale: locale), locale: locale)
-        case .verified(let environment):
-            L10n.Credentials.verified(environment.titleText(locale: locale), locale: locale)
         case .connected(let environment):
             L10n.Credentials.connected(to: environment.titleText(locale: locale), locale: locale)
         case .failed(let environment, _):
@@ -47,8 +44,6 @@ enum CredentialsStatus: Equatable {
             L10n.Credentials.untestedDescription(locale: locale)
         case .testing:
             L10n.Credentials.testingDescription(locale: locale)
-        case .verified:
-            L10n.Credentials.verifiedDescription(locale: locale)
         case .connected:
             L10n.Credentials.connectedDescription(locale: locale)
         case .failed(_, let message):
@@ -73,14 +68,6 @@ enum CredentialsStatus: Equatable {
     }
 
     var isFailure: Bool {
-        if case .failed = self {
-            return true
-        }
-
-        return false
-    }
-
-    var blocksAuthenticatedRoutes: Bool {
         if case .failed = self {
             return true
         }

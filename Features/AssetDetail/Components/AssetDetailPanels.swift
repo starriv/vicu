@@ -3,7 +3,6 @@ import SwiftUI
 struct AssetDetailMarketDataContent: View {
     let store: AssetDetailStore
     let insightRefreshToken: Int
-    let showQuoteHistory: () -> Void
     let showOptions: () -> Void
     let showInsightDetail: () -> Void
     let sharePosition: (AlpacaPosition) -> Void
@@ -28,10 +27,7 @@ struct AssetDetailMarketDataContent: View {
         } else {
             VStack(alignment: .leading, spacing: 20) {
                 AssetHeroChartInteractionSection(store: store)
-                AssetLevelOnePanel(
-                    store: store,
-                    showQuoteHistory: showQuoteHistory
-                )
+                AssetLevelOnePanel(store: store)
                 AssetPositionSection(
                     store: store,
                     sharePosition: sharePosition
@@ -96,7 +92,6 @@ private struct AssetPositionSection: View {
 
 private struct AssetLevelOnePanel: View {
     let store: AssetDetailStore
-    let showQuoteHistory: () -> Void
 
     var body: some View {
         AssetLevelOneBook(
@@ -106,8 +101,7 @@ private struct AssetLevelOnePanel: View {
             askSize: store.quote?.askSize,
             spread: store.spread,
             quoteTime: store.quote?.timestamp,
-            isLive: store.isOneDayLive,
-            showHistory: showQuoteHistory
+            isLive: store.isOneDayLive
         )
     }
 }

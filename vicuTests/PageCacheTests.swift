@@ -91,19 +91,20 @@ final class PageCacheTests: XCTestCase {
 
 extension PageCacheTests {
     @MainActor
-    private func marketApp(api: any APIClient, cache: MemoryPageCacheStore) -> AppModel {
-        let services = AppServices(alpaca: AlpacaClient(apiClient: api), credentialStore: KeychainCredentialStore(),
-                                   configurationStore: MemoryAppConfigurationStore(), pageCache: cache)
+    private func marketApp(api: MarketCacheFixture, cache: MemoryPageCacheStore) -> AppModel {
+        let services = AppServices.testing(
+            vicuTrading: api,
+            vicuMarket: MarketCacheFixtureMarket(),
+            pageCache: cache
+        )
         let app = AppModel(services: services)
-        app.environment = .paper
-        app.credentials = AlpacaCredentials(keyID: "fixture", secretKey: "fixture", environment: .paper)
-        app.hasCredentials = true
+        app.activateTestAccount(environment: .paper)
         return app
     }
 
     @MainActor
     func testSubmitRequiresConfirmationForCurrentEnvironment() async {
-        let app = marketApp(api: MarketCacheFixtureAPI(), cache: MemoryPageCacheStore())
+        let app = marketApp(api: MarketCacheFixture(), cache: MemoryPageCacheStore())
         let result = await app.submit(OrderDraft(), clientOrderID: nil, confirmedEnvironment: .live)
         guard case .failure(let message) = result else { return XCTFail("Wrong environment accepted") }
         XCTAssertEqual(message, L10n.string("trade.confirm.environment_changed", locale: app.appLanguage.locale))
@@ -113,7 +114,7 @@ extension PageCacheTests {
     @MainActor
     func testForceRefreshKeepsNewestOverviewInMemoryAndDisk() async throws {
         let firstClockStarted = expectation(description: "First overview clock is suspended")
-        let api = MarketCacheFixtureAPI(firstClockStarted: firstClockStarted)
+        let api = MarketCacheFixture(firstClockStarted: firstClockStarted)
         let cache = MemoryPageCacheStore()
         let app = marketApp(api: api, cache: cache)
         let first = Task { try await app.fetchMarketOverview(forceRefresh: true) }
@@ -137,7 +138,7 @@ extension PageCacheTests {
 
     @MainActor
     func testExpiredFavoritesReloadAndRemovalSurviveHydration() async throws {
-        let api = MarketCacheFixtureAPI()
+        let api = MarketCacheFixture()
         let app = marketApp(api: api, cache: MemoryPageCacheStore())
 
         await app.refreshFavoriteMarketSymbols()
@@ -156,7 +157,7 @@ extension PageCacheTests {
 
     @MainActor
     func testRenameInvalidatesDiskOnlyFavorites() async throws {
-        let api = MarketCacheFixtureAPI()
+        let api = MarketCacheFixture()
         let app = marketApp(api: api, cache: MemoryPageCacheStore())
         await app.refreshFavoriteMarketSymbols()
         app.resetFavoriteMarketSymbols()
@@ -187,7 +188,7 @@ extension PageCacheTests {
     }
 }
 
-private actor MarketCacheFixtureAPI: APIClient {
+private actor MarketCacheFixture: VicuTradingServicing {
     private var symbol = "AAA"
     private var firstClockStarted: XCTestExpectation?
     private var firstClock: CheckedContinuation<Void, Never>?
@@ -203,36 +204,82 @@ private actor MarketCacheFixtureAPI: APIClient {
         firstClock = nil
     }
 
-    func send<Response: Decodable & Sendable>(_ request: APIRequest<Response>) async throws -> Response {
-        let json: String
-        let favorites = #"{"id":"f","name":"favorites","assets":[{"id":"a","symbol":"\#(symbol)","name":"Fixture"}]}"#
-        switch request.path {
-        case APIPaths.AlpacaTrading.marketClock:
-            let time: String
-            if let expectation = firstClockStarted {
-                firstClockStarted = nil
-                await withCheckedContinuation { continuation in
-                    firstClock = continuation
-                    expectation.fulfill()
-                }
-                time = "2026-11-24T15:00:00Z"
-            } else {
-                time = "2026-11-25T15:00:00Z"
-            }
-            json = #"{"clocks":[{"market":{"acronym":"NYSE"},"is_market_day":true,"timestamp":"\#(time)","phase":"open"}]}"#
-        case let path where path.hasPrefix("v3/calendar/"):
-            json = #"{"calendar":[]}"#
-        case APIPaths.AlpacaTrading.watchlists:
-            json = "[\(favorites)]"
-        case APIPaths.AlpacaTrading.watchlist("f"):
-            switch request.method {
-            case .put: json = #"{"id":"f","name":"research","assets":[]}"#
-            case .delete: json = "{}"
-            default: json = favorites
-            }
-        default:
-            json = "{}"
-        }
-        return try JSONDecoder().decode(Response.self, from: Data(json.utf8))
+    private func watchlist(_ json: String) throws -> AlpacaWatchlist {
+        try JSONDecoder().decode(AlpacaWatchlist.self, from: Data(json.utf8))
     }
+
+    private func favorites() throws -> AlpacaWatchlist {
+        try watchlist(#"{"id":"f","name":"favorites","assets":[{"id":"a","symbol":"\#(symbol)","name":"Fixture"}]}"#)
+    }
+
+    func getMarketSchedule(target: VicuAccountTargetDTO, startDate: String?, endDate: String?) async throws -> BrokerMarketSchedule {
+        let time: String
+        if let expectation = firstClockStarted {
+            firstClockStarted = nil
+            await withCheckedContinuation { continuation in
+                firstClock = continuation
+                expectation.fulfill()
+            }
+            time = "2026-11-24T15:00:00Z"
+        } else {
+            time = "2026-11-25T15:00:00Z"
+        }
+        let clock = AlpacaMarketClock(timestamp: time, isMarketDay: true, isOpen: true,
+                                      nextOpen: nil, nextClose: nil, phase: "open", phaseUntil: nil)
+        return BrokerMarketSchedule(clock: clock, calendar: [], overnightCalendar: [])
+    }
+
+    func listWatchlists(target: VicuAccountTargetDTO, includeAssets: Bool) async throws -> [AlpacaWatchlist] {
+        [try favorites()]
+    }
+
+    func getWatchlist(target: VicuAccountTargetDTO, watchlistID: String) async throws -> AlpacaWatchlist {
+        try favorites()
+    }
+
+    func updateWatchlist(target: VicuAccountTargetDTO, watchlistID: String, name: String, symbols: [String]) async throws -> AlpacaWatchlist {
+        try watchlist(#"{"id":"f","name":"research","assets":[]}"#)
+    }
+
+    func deleteWatchlist(target: VicuAccountTargetDTO, watchlistID: String) async throws {}
+
+    func createWatchlist(target: VicuAccountTargetDTO, name: String, symbols: [String]) async throws -> AlpacaWatchlist { throw APIClientError.emptyResponse }
+    func addWatchlistSymbol(target: VicuAccountTargetDTO, watchlistID: String, symbol: String) async throws -> AlpacaWatchlist { throw APIClientError.emptyResponse }
+    func removeWatchlistSymbol(target: VicuAccountTargetDTO, watchlistID: String, symbol: String) async throws -> AlpacaWatchlist { throw APIClientError.emptyResponse }
+    func getAccount(target: VicuAccountTargetDTO) async throws -> AlpacaAccount { throw APIClientError.emptyResponse }
+    func getPortfolioHistory(target: VicuAccountTargetDTO, range: PortfolioHistoryRange, accountCreatedAt: String?) async throws -> [PortfolioHistoryPoint] { [] }
+    func listPositions(target: VicuAccountTargetDTO) async throws -> [AlpacaPosition] { [] }
+    func closePosition(target: VicuAccountTargetDTO, symbolOrAssetID: String) async throws -> AlpacaOrder { throw APIClientError.emptyResponse }
+    func listOrders(target: VicuAccountTargetDTO, status: String, limit: Int, symbols: [String]?, after: Date?, nested: Bool) async throws -> [AlpacaOrder] { [] }
+    func getOrder(target: VicuAccountTargetDTO, orderID: String, nested: Bool) async throws -> AlpacaOrder { throw APIClientError.emptyResponse }
+    func placeOrder(target: VicuAccountTargetDTO, draft: OrderDraft, clientOrderID: String?) async throws -> AlpacaOrder { throw APIClientError.emptyResponse }
+    func replaceOrder(target: VicuAccountTargetDTO, orderID: String, request: AlpacaReplaceOrderRequest) async throws -> AlpacaOrder { throw APIClientError.emptyResponse }
+    func cancelOrder(target: VicuAccountTargetDTO, orderID: String) async throws {}
+    func getAsset(target: VicuAccountTargetDTO, symbolOrAssetID: String) async throws -> AlpacaAsset { throw APIClientError.emptyResponse }
+}
+
+private struct MarketCacheFixtureMarket: VicuMarketServicing {
+    func fetchMarketOverviewData() async throws -> VicuMarketOverviewData {
+        VicuMarketOverviewData(
+            indexQuotes: [],
+            mostActive: [
+                MarketActiveSymbol(symbol: "AAA", companyName: "Fixture", price: 10, change: 1, percentChange: 0.1, volume: 100, tradeCount: 10)
+            ]
+        )
+    }
+    func fetchMarketIndexQuotes() async throws -> [MarketIndexQuote] { [] }
+    func fetchAssets(assetClass: String?) async throws -> [AlpacaAsset] { [] }
+    func fetchAssetMarketData(symbol: String, range: AssetChartRange) async throws -> VicuAssetMarketData { throw APIClientError.emptyResponse }
+    func fetchStockSnapshot(symbol: String) async throws -> AlpacaStockSnapshot? { nil }
+    func fetchLatestStockBar(symbol: String) async throws -> AlpacaMarketBar? { nil }
+    func fetchOptionChain(symbol: String, type: AlpacaOptionContractType?, expirationDate: String?, limit: Int, pageToken: String?) async throws -> AlpacaOptionChainPage {
+        AlpacaOptionChainPage(snapshots: [], nextPageToken: nil)
+    }
+    func fetchOptionSnapshots(symbols: [String], limit: Int) async throws -> AlpacaOptionSnapshotsPage {
+        AlpacaOptionSnapshotsPage(snapshots: [], nextPageToken: nil)
+    }
+    func fetchLatestOptionTrades(symbols: [String]) async throws -> [String: AlpacaOptionTrade] { [:] }
+    func fetchOptionExpirations(symbol: String) async throws -> [String] { [] }
+    func fetchMarketSymbols(symbols: [String]) async throws -> [MarketActiveSymbol] { [] }
+    func fetchMostActiveMarketSymbols(top: Int, sort: MarketMostActiveSort) async throws -> [MarketActiveSymbol] { [] }
 }

@@ -29,24 +29,6 @@ struct NotificationSettingsView: View {
                 .disabled(!app.notificationPreferences.isEnabled)
                 .opacity(app.notificationPreferences.isEnabled ? 1 : 0.55)
 
-                Toggle(isOn: $app.notificationPreferences.tradeOrderStatusNotificationsEnabled) {
-                    NotificationSettingsLabel(
-                        title: L10n.NotificationSettings.tradeOrderStatus,
-                        systemImage: AppIcon.Settings.orderStatusNotifications
-                    )
-                }
-                .disabled(!app.notificationPreferences.isEnabled)
-                .opacity(app.notificationPreferences.isEnabled ? 1 : 0.55)
-
-                Toggle(isOn: $app.notificationPreferences.accountActivityNotificationsEnabled) {
-                    NotificationSettingsLabel(
-                        title: L10n.NotificationSettings.accountActivity,
-                        systemImage: AppIcon.Settings.accountActivityNotifications
-                    )
-                }
-                .disabled(!app.notificationPreferences.isEnabled)
-                .opacity(app.notificationPreferences.isEnabled ? 1 : 0.55)
-
                 #if DEBUG
                 NavigationLink {
                     NotificationPreviewView()

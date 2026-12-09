@@ -6,13 +6,16 @@ extension AppModel {
             credentialsStatus = .missing
             connectionDiagnostics = nil
             portfolio.clear()
-            stopAccountEventListeners()
             return
         }
 
         let portfolioService = services.portfolio
         let ordersService = services.orders
-        let historyRange = portfolio.historyRange
+        let capabilities = services.broker.capabilities(for: activeContext)
+        let historyRange = capabilities.supportedHistoryRange(portfolio.historyRange)
+        if historyRange != portfolio.historyRange {
+            portfolio.selectHistoryRange(historyRange)
+        }
         let accountCreatedAt = portfolio.account?.createdAt
         let displayLocale = appLanguage.locale
         var didReceiveValue = false
@@ -52,7 +55,7 @@ extension AppModel {
                 }
             }
 
-            let supportsHistory = services.broker.capabilities(for: activeContext).supportsPortfolioHistory
+            let supportsHistory = capabilities.supportsPortfolioHistory
             group.addTask {
                 guard supportsHistory else {
                     return .history(range: historyRange, [])
@@ -87,9 +90,6 @@ extension AppModel {
                 case .account(let account):
                     portfolio.applyAccount(account)
                     credentialsStatus = .connected(activeContext.environment)
-                    if let directCreds = activeContext.directCredentials {
-                        startAccountEventListeners(credentials: directCreds)
-                    }
                     lastError = nil
                     didReceiveValue = true
                 case .positions(let positions):
@@ -144,7 +144,7 @@ extension AppModel {
             credentialsStatus = .missing
             connectionDiagnostics = nil
             portfolio.clear()
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         portfolio.isRefreshing = true
@@ -179,8 +179,17 @@ extension AppModel {
         }
     }
 
+    /// The chart ranges the active account's broker can serve.
+    var availablePortfolioHistoryRanges: [PortfolioHistoryRange] {
+        guard let activeContext = activeAccountContext else {
+            return PortfolioHistoryRange.allCases
+        }
+        return services.broker.capabilities(for: activeContext).portfolioHistoryRanges
+    }
+
     func selectPortfolioHistoryRange(_ range: PortfolioHistoryRange) async {
-        guard portfolio.historyRange != range else {
+        guard portfolio.historyRange != range,
+              availablePortfolioHistoryRanges.contains(range) else {
             return
         }
 
@@ -202,13 +211,18 @@ extension AppModel {
         forceRefresh: Bool = true,
         isUserInitiated: Bool = false
     ) async {
-        let requestedRange = targetRange ?? portfolio.historyRange
         guard let activeContext = activeAccountContext else {
             portfolio.history = []
             portfolio.historyLoadedRange = nil
             portfolio.hasLoadedHistory = false
             portfolio.isLoadingHistory = false
             return
+        }
+
+        let capabilities = services.broker.capabilities(for: activeContext)
+        let requestedRange = capabilities.supportedHistoryRange(targetRange ?? portfolio.historyRange)
+        if targetRange == nil, requestedRange != portfolio.historyRange {
+            portfolio.selectHistoryRange(requestedRange)
         }
 
         if !forceRefresh, portfolio.isHistoryFresh(for: requestedRange) {
@@ -219,7 +233,7 @@ extension AppModel {
             return
         }
 
-        if !services.broker.capabilities(for: activeContext).supportsPortfolioHistory {
+        if !capabilities.supportsPortfolioHistory {
             portfolio.applyHistory([], for: requestedRange)
             if portfolio.historyRange == requestedRange {
                 portfolio.isLoadingHistory = false
@@ -308,7 +322,7 @@ extension AppModel {
 
     func fetchAccountDetails() async throws -> AlpacaAccount {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         let account = try await services.home.fetchAccount(context: activeContext)
@@ -318,7 +332,7 @@ extension AppModel {
 
     func fetchAccountActivities(pageSize: Int = 100, pageToken: String? = nil) async throws -> AlpacaAccountActivitiesPage {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         return try await services.home.fetchAccountActivities(
@@ -330,7 +344,7 @@ extension AppModel {
 
     func fetchOrderDetail(orderID: String) async throws -> AlpacaOrder {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         let order = try await services.orders.fetchOrder(id: orderID, nested: true, context: activeContext)
@@ -376,7 +390,7 @@ extension AppModel {
         forceRefresh: Bool = false
     ) async throws -> [AlpacaOrder] {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         let normalizedSymbol = symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
@@ -425,7 +439,7 @@ extension AppModel {
         }
 
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         try await refreshingAfterUncertainWrite {
@@ -443,7 +457,7 @@ extension AppModel {
         }
 
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         let order = try await refreshingAfterUncertainWrite {
@@ -490,7 +504,7 @@ extension AppModel {
         }
 
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         let replacedOrder = try await refreshingAfterUncertainWrite {
@@ -616,20 +630,12 @@ extension AppModel {
         return trimmed
     }
 
-    func clearPortfolioSnapshot() {
-        portfolioHistoryTask?.cancel()
-        portfolioHistoryTask = nil
-        symbolOrdersCache = [:]
-        portfolio.clear()
-    }
-
     private func applyPortfolioRefreshFailure(
         _ failure: PortfolioRefreshFailure,
         context: ActiveAccountContext
     ) {
         if failure.isAuthenticationFailure {
             credentialsStatus = .failed(context.environment, message: failure.message)
-            stopAccountEventListeners()
         } else if !credentialsStatus.isConnected {
             credentialsStatus = .connected(context.environment)
         }

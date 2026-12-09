@@ -6,42 +6,55 @@ struct BrokerMarketSchedule: Sendable {
     let overnightCalendar: [AlpacaCalendarDay]
 }
 
-/// Capabilities exposed by the active `BrokerGateway` route.
+/// What the active account's broker supports through `vicu-server`.
 struct BrokerCapabilities: Sendable, Equatable {
     let supportsAccountActivities: Bool
     let supportsPortfolioHistory: Bool
+    /// Whether the broker serves an intraday (1D) equity curve; daily-only brokers start at 1W.
+    let supportsIntradayHistory: Bool
     let supportsRemoteWatchlists: Bool
     let supportsMarketNews: Bool
+    let supportsOptionCharts: Bool
     let supportsBracketOrders: Bool
 
-    static let directAlpaca = BrokerCapabilities(
-        supportsAccountActivities: true,
-        supportsPortfolioHistory: true,
-        supportsRemoteWatchlists: true,
-        supportsMarketNews: true,
-        supportsBracketOrders: true
-    )
-
-    static let vicuManaged = BrokerCapabilities(
+    static let alpaca = BrokerCapabilities(
         supportsAccountActivities: false,
         supportsPortfolioHistory: true,
+        supportsIntradayHistory: true,
         supportsRemoteWatchlists: true,
         supportsMarketNews: false,
+        supportsOptionCharts: false,
         supportsBracketOrders: false
     )
 
-    /// A Longbridge account: the server keeps no watchlists or equity curve history for it yet.
-    static let vicuManagedLongbridge = BrokerCapabilities(
+    /// A Longbridge account: the server keeps a daily equity curve (no intraday points) and no watchlists.
+    static let longbridge = BrokerCapabilities(
         supportsAccountActivities: false,
-        supportsPortfolioHistory: false,
+        supportsPortfolioHistory: true,
+        supportsIntradayHistory: false,
         supportsRemoteWatchlists: false,
         supportsMarketNews: false,
+        supportsOptionCharts: false,
         supportsBracketOrders: false
     )
+
+    /// The chart ranges this broker can serve, in picker order.
+    var portfolioHistoryRanges: [PortfolioHistoryRange] {
+        supportsIntradayHistory
+            ? PortfolioHistoryRange.allCases
+            : PortfolioHistoryRange.allCases.filter { $0 != .oneDay }
+    }
+
+    /// `range` if this broker serves it, else its closest supported range.
+    func supportedHistoryRange(_ range: PortfolioHistoryRange) -> PortfolioHistoryRange {
+        if portfolioHistoryRanges.contains(range) {
+            return range
+        }
+        return portfolioHistoryRanges.first ?? range
+    }
 }
 
-/// Unified brokerage execution gateway abstracting local Alpaca API Key direct access
-/// and `vicu-server` OAuth-managed access.
+/// Brokerage operations on the active account, served by `vicu-server`.
 protocol BrokerGateway: Sendable {
     func capabilities(for context: ActiveAccountContext) -> BrokerCapabilities
 
@@ -89,144 +102,7 @@ protocol BrokerGateway: Sendable {
     ) async throws -> AlpacaAccountActivitiesPage
 }
 
-// MARK: - Direct Alpaca Adapter
-
-struct DirectAlpacaBrokerAdapter: BrokerGateway {
-    private let alpaca: any AlpacaServicing
-
-    init(alpaca: any AlpacaServicing) {
-        self.alpaca = alpaca
-    }
-
-    func capabilities(for context: ActiveAccountContext) -> BrokerCapabilities {
-        .directAlpaca
-    }
-
-    func fetchAccount(context: ActiveAccountContext) async throws -> AlpacaAccount {
-        try await alpaca.fetchAccount(credentials: try requireCredentials(from: context))
-    }
-
-    func fetchAsset(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaAsset {
-        try await alpaca.fetchAsset(symbolOrAssetID: symbolOrAssetID, credentials: try requireCredentials(from: context))
-    }
-
-    func fetchMarketSchedule(
-        startDate: String?,
-        endDate: String?,
-        context: ActiveAccountContext
-    ) async throws -> BrokerMarketSchedule {
-        try await alpaca.fetchMarketSchedule(
-            startDate: startDate,
-            endDate: endDate,
-            credentials: try requireCredentials(from: context)
-        )
-    }
-
-    func fetchPortfolioHistory(
-        range: PortfolioHistoryRange,
-        accountCreatedAt: String?,
-        context: ActiveAccountContext
-    ) async throws -> [PortfolioHistoryPoint] {
-        try await alpaca.fetchPortfolioHistory(
-            range: range,
-            accountCreatedAt: accountCreatedAt,
-            credentials: try requireCredentials(from: context)
-        )
-    }
-
-    func fetchPositions(context: ActiveAccountContext) async throws -> [AlpacaPosition] {
-        try await alpaca.fetchPositions(credentials: try requireCredentials(from: context))
-    }
-
-    func fetchOpenPosition(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaPosition? {
-        try await alpaca.fetchOpenPosition(
-            symbolOrAssetID: symbolOrAssetID,
-            credentials: try requireCredentials(from: context)
-        )
-    }
-
-    func closeOpenPosition(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaOrder {
-        try await alpaca.closeOpenPosition(
-            symbolOrAssetID: symbolOrAssetID,
-            credentials: try requireCredentials(from: context)
-        )
-    }
-
-    func fetchRecentOrders(context: ActiveAccountContext) async throws -> [AlpacaOrder] {
-        try await alpaca.fetchRecentOrders(credentials: try requireCredentials(from: context))
-    }
-
-    func fetchSymbolOrders(
-        symbol: String,
-        after: Date?,
-        limit: Int,
-        context: ActiveAccountContext
-    ) async throws -> [AlpacaOrder] {
-        try await alpaca.fetchSymbolOrders(
-            symbol: symbol,
-            after: after,
-            limit: limit,
-            credentials: try requireCredentials(from: context)
-        )
-    }
-
-    func fetchOrder(id: String, nested: Bool, context: ActiveAccountContext) async throws -> AlpacaOrder {
-        try await alpaca.fetchOrder(
-            id: id,
-            nested: nested,
-            credentials: try requireCredentials(from: context)
-        )
-    }
-
-    func submitOrder(
-        _ draft: OrderDraft,
-        clientOrderID: String?,
-        context: ActiveAccountContext
-    ) async throws -> AlpacaOrder {
-        try await alpaca.submitOrder(
-            draft,
-            clientOrderID: clientOrderID,
-            credentials: try requireCredentials(from: context)
-        )
-    }
-
-    func replaceOrder(
-        id: String,
-        request: AlpacaReplaceOrderRequest,
-        context: ActiveAccountContext
-    ) async throws -> AlpacaOrder {
-        try await alpaca.replaceOrder(
-            id: id,
-            request: request,
-            credentials: try requireCredentials(from: context)
-        )
-    }
-
-    func cancelOrder(id: String, context: ActiveAccountContext) async throws {
-        try await alpaca.cancelOrder(id: id, credentials: try requireCredentials(from: context))
-    }
-
-    func fetchAccountActivities(
-        pageSize: Int,
-        pageToken: String?,
-        context: ActiveAccountContext
-    ) async throws -> AlpacaAccountActivitiesPage {
-        try await alpaca.fetchAccountActivities(
-            pageSize: pageSize,
-            pageToken: pageToken,
-            credentials: try requireCredentials(from: context)
-        )
-    }
-
-    private func requireCredentials(from context: ActiveAccountContext) throws -> AlpacaCredentials {
-        guard case .direct(let credentials) = context.route else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: AppLocale.current))
-        }
-        return credentials
-    }
-}
-
-// MARK: - Vicu Managed Broker Adapter
+// MARK: - Vicu Server Gateway
 
 struct VicuTradingBrokerAdapter: BrokerGateway {
     private let trading: any VicuTradingServicing
@@ -236,15 +112,15 @@ struct VicuTradingBrokerAdapter: BrokerGateway {
     }
 
     func capabilities(for context: ActiveAccountContext) -> BrokerCapabilities {
-        context.brokerProvider == .longbridge ? .vicuManagedLongbridge : .vicuManaged
+        context.brokerProvider == .longbridge ? .longbridge : .alpaca
     }
 
     func fetchAccount(context: ActiveAccountContext) async throws -> AlpacaAccount {
-        try await trading.getAccount(target: try makeTarget(from: context))
+        try await trading.getAccount(target: makeTarget(from: context))
     }
 
     func fetchAsset(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaAsset {
-        try await trading.getAsset(target: try makeTarget(from: context), symbolOrAssetID: symbolOrAssetID)
+        try await trading.getAsset(target: makeTarget(from: context), symbolOrAssetID: symbolOrAssetID)
     }
 
     func fetchMarketSchedule(
@@ -253,7 +129,7 @@ struct VicuTradingBrokerAdapter: BrokerGateway {
         context: ActiveAccountContext
     ) async throws -> BrokerMarketSchedule {
         try await trading.getMarketSchedule(
-            target: try makeTarget(from: context),
+            target: makeTarget(from: context),
             startDate: startDate,
             endDate: endDate
         )
@@ -265,20 +141,20 @@ struct VicuTradingBrokerAdapter: BrokerGateway {
         context: ActiveAccountContext
     ) async throws -> [PortfolioHistoryPoint] {
         try await trading.getPortfolioHistory(
-            target: try makeTarget(from: context),
+            target: makeTarget(from: context),
             range: range,
             accountCreatedAt: accountCreatedAt
         )
     }
 
     func fetchPositions(context: ActiveAccountContext) async throws -> [AlpacaPosition] {
-        try await trading.listPositions(target: try makeTarget(from: context))
+        try await trading.listPositions(target: makeTarget(from: context))
     }
 
     func fetchOpenPosition(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaPosition? {
         let query = symbolOrAssetID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return nil }
-        let positions = try await trading.listPositions(target: try makeTarget(from: context))
+        let positions = try await trading.listPositions(target: makeTarget(from: context))
         return positions.first { position in
             position.symbol.caseInsensitiveCompare(query) == .orderedSame
                 || position.assetID?.caseInsensitiveCompare(query) == .orderedSame
@@ -287,14 +163,14 @@ struct VicuTradingBrokerAdapter: BrokerGateway {
 
     func closeOpenPosition(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaOrder {
         try await trading.closePosition(
-            target: try makeTarget(from: context),
+            target: makeTarget(from: context),
             symbolOrAssetID: symbolOrAssetID
         )
     }
 
     func fetchRecentOrders(context: ActiveAccountContext) async throws -> [AlpacaOrder] {
         try await trading.listOrders(
-            target: try makeTarget(from: context),
+            target: makeTarget(from: context),
             status: "all",
             limit: 500,
             symbols: nil,
@@ -312,7 +188,7 @@ struct VicuTradingBrokerAdapter: BrokerGateway {
         let normalized = symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         guard !normalized.isEmpty else { return [] }
         return try await trading.listOrders(
-            target: try makeTarget(from: context),
+            target: makeTarget(from: context),
             status: "closed",
             limit: limit,
             symbols: [normalized],
@@ -323,7 +199,7 @@ struct VicuTradingBrokerAdapter: BrokerGateway {
 
     func fetchOrder(id: String, nested: Bool, context: ActiveAccountContext) async throws -> AlpacaOrder {
         try await trading.getOrder(
-            target: try makeTarget(from: context),
+            target: makeTarget(from: context),
             orderID: id,
             nested: nested
         )
@@ -335,7 +211,7 @@ struct VicuTradingBrokerAdapter: BrokerGateway {
         context: ActiveAccountContext
     ) async throws -> AlpacaOrder {
         try await trading.placeOrder(
-            target: try makeTarget(from: context),
+            target: makeTarget(from: context),
             draft: draft,
             clientOrderID: clientOrderID
         )
@@ -347,14 +223,14 @@ struct VicuTradingBrokerAdapter: BrokerGateway {
         context: ActiveAccountContext
     ) async throws -> AlpacaOrder {
         try await trading.replaceOrder(
-            target: try makeTarget(from: context),
+            target: makeTarget(from: context),
             orderID: id,
             request: request
         )
     }
 
     func cancelOrder(id: String, context: ActiveAccountContext) async throws {
-        try await trading.cancelOrder(target: try makeTarget(from: context), orderID: id)
+        try await trading.cancelOrder(target: makeTarget(from: context), orderID: id)
     }
 
     func fetchAccountActivities(
@@ -368,158 +244,11 @@ struct VicuTradingBrokerAdapter: BrokerGateway {
         )
     }
 
-    private func makeTarget(from context: ActiveAccountContext) throws -> VicuAccountTargetDTO {
-        switch context.route {
-        case .vicuManaged(let provider, let identityID, _):
-            return VicuAccountTargetDTO(
-                provider: provider,
-                environment: context.environment,
-                identityID: identityID
-            )
-        case .direct:
-            if let identityID = context.serverOAuthIdentityID {
-                return VicuAccountTargetDTO(
-                    provider: .alpaca,
-                    environment: context.environment,
-                    identityID: identityID
-                )
-            }
-            throw BrokerError.oauthReconnectRequired(
-                environment: context.environment,
-                identityID: nil,
-                reason: .brokerOAuthRequired
-            )
-        }
-    }
-}
-
-// MARK: - Routing Gateway
-
-struct RoutingBrokerGateway: BrokerGateway {
-    private let direct: any BrokerGateway
-    private let managed: any BrokerGateway
-
-    init(
-        direct: any BrokerGateway,
-        managed: any BrokerGateway
-    ) {
-        self.direct = direct
-        self.managed = managed
-    }
-
-    init(alpaca: any AlpacaServicing, vicuTrading: any VicuTradingServicing) {
-        self.direct = DirectAlpacaBrokerAdapter(alpaca: alpaca)
-        self.managed = VicuTradingBrokerAdapter(trading: vicuTrading)
-    }
-
-    func capabilities(for context: ActiveAccountContext) -> BrokerCapabilities {
-        adapter(for: context).capabilities(for: context)
-    }
-
-    func fetchAccount(context: ActiveAccountContext) async throws -> AlpacaAccount {
-        try await adapter(for: context).fetchAccount(context: context)
-    }
-
-    func fetchAsset(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaAsset {
-        try await adapter(for: context).fetchAsset(symbolOrAssetID: symbolOrAssetID, context: context)
-    }
-
-    func fetchMarketSchedule(
-        startDate: String?,
-        endDate: String?,
-        context: ActiveAccountContext
-    ) async throws -> BrokerMarketSchedule {
-        try await adapter(for: context).fetchMarketSchedule(
-            startDate: startDate,
-            endDate: endDate,
-            context: context
+    private func makeTarget(from context: ActiveAccountContext) -> VicuAccountTargetDTO {
+        VicuAccountTargetDTO(
+            provider: context.brokerProvider,
+            environment: context.environment,
+            identityID: context.identityID
         )
-    }
-
-    func fetchPortfolioHistory(
-        range: PortfolioHistoryRange,
-        accountCreatedAt: String?,
-        context: ActiveAccountContext
-    ) async throws -> [PortfolioHistoryPoint] {
-        try await adapter(for: context).fetchPortfolioHistory(
-            range: range,
-            accountCreatedAt: accountCreatedAt,
-            context: context
-        )
-    }
-
-    func fetchPositions(context: ActiveAccountContext) async throws -> [AlpacaPosition] {
-        try await adapter(for: context).fetchPositions(context: context)
-    }
-
-    func fetchOpenPosition(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaPosition? {
-        try await adapter(for: context).fetchOpenPosition(symbolOrAssetID: symbolOrAssetID, context: context)
-    }
-
-    func closeOpenPosition(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaOrder {
-        try await adapter(for: context).closeOpenPosition(symbolOrAssetID: symbolOrAssetID, context: context)
-    }
-
-    func fetchRecentOrders(context: ActiveAccountContext) async throws -> [AlpacaOrder] {
-        try await adapter(for: context).fetchRecentOrders(context: context)
-    }
-
-    func fetchSymbolOrders(
-        symbol: String,
-        after: Date?,
-        limit: Int,
-        context: ActiveAccountContext
-    ) async throws -> [AlpacaOrder] {
-        try await adapter(for: context).fetchSymbolOrders(
-            symbol: symbol,
-            after: after,
-            limit: limit,
-            context: context
-        )
-    }
-
-    func fetchOrder(id: String, nested: Bool, context: ActiveAccountContext) async throws -> AlpacaOrder {
-        try await adapter(for: context).fetchOrder(id: id, nested: nested, context: context)
-    }
-
-    func submitOrder(
-        _ draft: OrderDraft,
-        clientOrderID: String?,
-        context: ActiveAccountContext
-    ) async throws -> AlpacaOrder {
-        try await adapter(for: context).submitOrder(draft, clientOrderID: clientOrderID, context: context)
-    }
-
-    func replaceOrder(
-        id: String,
-        request: AlpacaReplaceOrderRequest,
-        context: ActiveAccountContext
-    ) async throws -> AlpacaOrder {
-        try await adapter(for: context).replaceOrder(id: id, request: request, context: context)
-    }
-
-    func cancelOrder(id: String, context: ActiveAccountContext) async throws {
-        try await adapter(for: context).cancelOrder(id: id, context: context)
-    }
-
-    func fetchAccountActivities(
-        pageSize: Int,
-        pageToken: String?,
-        context: ActiveAccountContext
-    ) async throws -> AlpacaAccountActivitiesPage {
-        try await adapter(for: context).fetchAccountActivities(
-            pageSize: pageSize,
-            pageToken: pageToken,
-            context: context
-        )
-    }
-
-    private func adapter(for context: ActiveAccountContext) -> any BrokerGateway {
-        switch context.route {
-        case .direct:
-            direct
-        case .vicuManaged:
-            managed
-        }
     }
 }

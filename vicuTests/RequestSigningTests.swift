@@ -252,45 +252,7 @@ final class RequestSigningTests: XCTestCase {
         XCTAssertEqual(clock.signingTimestampSeconds(), 1_700_000_000)
     }
 
-    // MARK: - Interceptor
-
-    func testInterceptorPassthroughAndStrictModes() async throws {
-        let store = InMemoryDeviceKeyStore()
-        let signer = VicuRequestSigner(keyStore: store)
-        let req = URLRequest(url: URL(string: "https://api.vicu.trading/vicu.auth.v1.AuthService/LoginWithAlpacaKey")!)
-
-        let optionalInterceptor = VicuRequestSigningInterceptor(signer: signer, requireSigningKey: false)
-        let unsigned = try await optionalInterceptor.adapt(req)
-        XCTAssertNil(unsigned.value(forHTTPHeaderField: VicuSignatureSpec.Header.signature))
-
-        let strictInterceptor = VicuRequestSigningInterceptor(signer: signer, requireSigningKey: true)
-        do {
-            _ = try await strictInterceptor.adapt(req)
-            XCTFail("Expected missingSigningKey error")
-        } catch let error as VicuRequestSigningError {
-            XCTAssertEqual(error, .missingSigningKey)
-        }
-
-        let pending = try store.generatePendingKey()
-        try pending.commit()
-
-        let firstSigned = try await optionalInterceptor.adapt(req)
-        let secondSigned = try await optionalInterceptor.adapt(req)
-
-        let firstNonce = try XCTUnwrap(firstSigned.value(forHTTPHeaderField: VicuSignatureSpec.Header.nonce))
-        let secondNonce = try XCTUnwrap(secondSigned.value(forHTTPHeaderField: VicuSignatureSpec.Header.nonce))
-        XCTAssertNotEqual(firstNonce, secondNonce)
-    }
-
-    func testOptionalInterceptorClearsCorruptKeyAndPassesThrough() async throws {
-        let store = CorruptDeviceKeyStore()
-        let signer = VicuRequestSigner(keyStore: store)
-        let req = URLRequest(url: URL(string: "https://api.vicu.trading/vicu.auth.v1.AuthService/LoginWithAlpacaKey")!)
-
-        let unsigned = try await VicuRequestSigningInterceptor(signer: signer, requireSigningKey: false).adapt(req)
-        XCTAssertNil(unsigned.value(forHTTPHeaderField: VicuSignatureSpec.Header.signature))
-        XCTAssertTrue(store.didClear)
-    }
+    // MARK: - Signer
 
     // MARK: - ErrorInfo Protobuf / Connect JSON / WebSocket Error Parsing & Coordinator
 
@@ -425,26 +387,4 @@ final class RequestSigningTests: XCTestCase {
     }
 }
 
-/// Simulates a Keychain envelope that can no longer be reconstructed (e.g. lost Secure Enclave key).
-private final class CorruptDeviceKeyStore: DeviceKeyStoring, @unchecked Sendable {
-    private let lock = NSLock()
-    private var cleared = false
 
-    var didClear: Bool { lock.withLock { cleared } }
-
-    func generatePendingKey() throws -> PendingDeviceKey {
-        let key = SoftwareDeviceSigningKey()
-        return PendingDeviceKey(key: key) {}
-    }
-
-    func loadSigningKey() throws -> (any DeviceSigningKey)? {
-        if lock.withLock({ cleared }) {
-            return nil
-        }
-        throw DeviceKeyError.invalidStoredKey
-    }
-
-    func clear() throws {
-        lock.withLock { cleared = true }
-    }
-}

@@ -1,40 +1,5 @@
 import Foundation
 
-/// `APIRequestInterceptor` that signs outgoing requests with `VICU-SIG-V1`.
-///
-/// Place this interceptor **last** in the request interceptor chain so it hashes the
-/// final HTTP method, URL target, `Authorization` header, and `httpBody` bytes.
-/// Because `URLSessionAPIClient` runs interceptors on every attempt, retries automatically
-/// receive a fresh `Vicu-Nonce`, `Vicu-Timestamp`, and `Vicu-Signature`.
-struct VicuRequestSigningInterceptor: APIRequestInterceptor {
-    let signer: VicuRequestSigner
-    /// When `false` (default), requests pass through unsigned if no device key is stored yet
-    /// (for pre-login requests). Set to `true` to fail fast when signing is strictly required.
-    let requireSigningKey: Bool
-
-    init(
-        signer: VicuRequestSigner = VicuRequestSigner(),
-        requireSigningKey: Bool = false
-    ) {
-        self.signer = signer
-        self.requireSigningKey = requireSigningKey
-    }
-
-    func adapt(_ request: URLRequest) async throws -> URLRequest {
-        if requireSigningKey {
-            return try signer.sign(request)
-        }
-        do {
-            return try signer.signIfKeyAvailable(request)
-        } catch DeviceKeyError.invalidStoredKey {
-            // An unreadable key (e.g. Secure Enclave key lost after device restore) must not block
-            // pre-login requests: drop it so the next sign-in can bind a fresh device key.
-            try? signer.keyStore.clear()
-            return request
-        }
-    }
-}
-
 /// Recommended recovery action after inspecting a `vicu-server` signing/auth error response.
 enum VicuSigningRecoveryAction: Equatable, Sendable {
     /// Clock offset was updated (for `CLOCK_SKEW`) or nonce collided (`NONCE_REPLAYED`);

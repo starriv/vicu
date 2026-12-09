@@ -44,7 +44,7 @@ struct MarketsView: View {
     }
 
     private var marketContextID: String {
-        "\(app.pageCacheScopeID ?? "none")-\(app.environment.rawValue)-\(app.hasCredentials)-\(app.activeAccountContext?.isVicuManaged ?? false)"
+        "\(app.pageCacheScopeID ?? "none")-\(app.environment.rawValue)-\(app.hasCredentials)"
     }
 
     private var portfolioExposures: [PortfolioThemeExposure] {

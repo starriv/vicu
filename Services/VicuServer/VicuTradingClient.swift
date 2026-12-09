@@ -109,16 +109,13 @@ protocol VicuTradingServicing: Sendable {
 struct VicuTradingClient: VicuTradingServicing {
     let connect: VicuConnectTransport
     let sessionCoordinator: VicuSessionCoordinator
-    let onOAuthReconnectRequired: (@Sendable (TradeEnvironment, String?) -> Void)?
 
     init(
         connect: VicuConnectTransport,
-        sessionCoordinator: VicuSessionCoordinator,
-        onOAuthReconnectRequired: (@Sendable (TradeEnvironment, String?) -> Void)? = nil
+        sessionCoordinator: VicuSessionCoordinator
     ) {
         self.connect = connect
         self.sessionCoordinator = sessionCoordinator
-        self.onOAuthReconnectRequired = onOAuthReconnectRequired
     }
 
     func getAccount(target: VicuAccountTargetDTO) async throws -> AlpacaAccount {
@@ -160,8 +157,8 @@ struct VicuTradingClient: VicuTradingServicing {
         let request = ClosePositionRequestDTO(
             target: target,
             symbolOrAssetId: symbolOrAssetID,
-            // Match direct mode (`DELETE /v2/positions/{symbol}`), which never cancels the user's
-            // other open orders on the symbol (e.g. resting take-profit / stop-loss orders).
+            // Closing a position never cancels the user's other open orders on the symbol
+            // (e.g. resting take-profit / stop-loss orders).
             cancelOrders: false
         )
         let response: OrderEnvelopeResponseDTO = try await sendTradingRPC(
@@ -425,7 +422,6 @@ struct VicuTradingClient: VicuTradingServicing {
                         environment: environment,
                         identityID: target.identityId
                     )
-                    onOAuthReconnectRequired?(environment, target.identityId)
                     throw BrokerError.oauthReconnectRequired(
                         environment: environment,
                         identityID: target.identityId,

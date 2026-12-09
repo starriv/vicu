@@ -147,15 +147,10 @@ enum BrokerOAuthTarget: Sendable, Equatable, Hashable {
 protocol VicuAuthServicing: Sendable {
     func startAlpacaOAuth(environment: TradeEnvironment) async throws -> AlpacaOAuthStartChallenge
     func loginWithAlpacaOAuth(code: String, state: String, deviceName: String) async throws -> VicuSession
-    func startLinkAlpacaOAuth(environment: TradeEnvironment) async throws -> AlpacaOAuthStartChallenge
-    func linkAlpacaOAuth(code: String, state: String) async throws -> VicuSession
     /// Starts sign-in with a broker served by the generic broker OAuth RPCs (every broker except Alpaca).
     func startBrokerOAuth(provider: BrokerProvider) async throws -> AlpacaOAuthStartChallenge
     func loginWithBrokerOAuth(provider: BrokerProvider, code: String, state: String, deviceName: String) async throws -> VicuSession
-    func startLinkBrokerOAuth(provider: BrokerProvider) async throws -> AlpacaOAuthStartChallenge
-    func linkBrokerOAuth(provider: BrokerProvider, code: String, state: String) async throws -> VicuSession
     func fetchCurrentUser() async throws -> VicuSession
-    func unlinkIdentity(identityID: String) async throws -> VicuSession
     func deleteAccount() async throws
     func logout() async
 }
@@ -184,11 +179,6 @@ struct VicuAuthClient: VicuAuthServicing {
         let created: Bool?
     }
 
-    private struct LinkAlpacaOAuthRequest: Encodable, Sendable {
-        let code: String
-        let state: String
-    }
-
     private struct StartBrokerOAuthRequest: Encodable, Sendable {
         let broker: String
     }
@@ -201,18 +191,8 @@ struct VicuAuthClient: VicuAuthServicing {
         let devicePublicKey: String
     }
 
-    private struct LinkBrokerOAuthRequest: Encodable, Sendable {
-        let broker: String
-        let code: String
-        let state: String
-    }
-
     private struct UserEnvelopeResponse: Decodable, Sendable {
         let user: VicuUserDTO?
-    }
-
-    private struct UnlinkIdentityRequest: Encodable, Sendable {
-        let identityId: String
     }
 
     private struct DeleteAccountRequest: Encodable, Sendable {
@@ -271,19 +251,7 @@ struct VicuAuthClient: VicuAuthServicing {
             throw APIClientError.invalidResponse
         }
 
-        try pendingKey.commit()
-        let now = connect.signer.clock.serverNow()
-        let session = VicuSession(
-            accessToken: tokens.accessToken,
-            accessExpiresAt: tokens.resolvedAccessExpiresAt(fallbackNow: now),
-            refreshToken: tokens.refreshToken,
-            refreshExpiresAt: tokens.resolvedRefreshExpiresAt(fallbackNow: now),
-            userID: user.id,
-            displayName: user.displayName,
-            identities: user.toLinkedIdentities()
-        )
-        try await sessionCoordinator.saveSession(session)
-        return session
+        return try await persistAuthenticatedSession(tokens: tokens, user: user, pendingKey: pendingKey)
     }
 
     func startBrokerOAuth(provider: BrokerProvider) async throws -> AlpacaOAuthStartChallenge {
@@ -323,6 +291,15 @@ struct VicuAuthClient: VicuAuthServicing {
             throw APIClientError.invalidResponse
         }
 
+        return try await persistAuthenticatedSession(tokens: tokens, user: user, pendingKey: pendingKey)
+    }
+
+    private func persistAuthenticatedSession(
+        tokens: VicuTokenPairDTO,
+        user: VicuUserDTO,
+        pendingKey: PendingDeviceKey
+    ) async throws -> VicuSession {
+        let previousRefreshToken = await sessionCoordinator.currentSession()?.refreshToken
         try pendingKey.commit()
         let now = connect.signer.clock.serverNow()
         let session = VicuSession(
@@ -335,73 +312,24 @@ struct VicuAuthClient: VicuAuthServicing {
             identities: user.toLinkedIdentities()
         )
         try await sessionCoordinator.saveSession(session)
+        if let oldRefresh = VicuProtoJSON.nonEmptyString(previousRefreshToken),
+           oldRefresh != session.refreshToken {
+            let connect = self.connect
+            Task {
+                let _: EmptyAPIResponse? = try? await connect.post(
+                    path: APIPaths.VicuServer.Auth.logout,
+                    body: LogoutRequest(refreshToken: oldRefresh),
+                    auth: .publicUnsigned
+                )
+            }
+        }
         return session
-    }
-
-    func startLinkBrokerOAuth(provider: BrokerProvider) async throws -> AlpacaOAuthStartChallenge {
-        let response: StartOAuthResponse = try await connect.post(
-            path: APIPaths.VicuServer.Auth.startLinkBrokerOAuth,
-            body: StartBrokerOAuthRequest(broker: try Self.protoBrokerKind(for: provider)),
-            auth: .requiredAppSession
-        )
-        return try Self.makeChallenge(from: response)
-    }
-
-    func linkBrokerOAuth(provider: BrokerProvider, code: String, state: String) async throws -> VicuSession {
-        let response: UserEnvelopeResponse = try await connect.post(
-            path: APIPaths.VicuServer.Auth.linkBrokerOAuth,
-            body: LinkBrokerOAuthRequest(broker: try Self.protoBrokerKind(for: provider), code: code, state: state),
-            auth: .requiredAppSession
-        )
-        guard let user = response.user,
-              let updated = try await sessionCoordinator.updateSessionUser(user)
-        else {
-            throw APIClientError.invalidResponse
-        }
-        return updated
-    }
-
-    func startLinkAlpacaOAuth(environment: TradeEnvironment) async throws -> AlpacaOAuthStartChallenge {
-        let response: StartOAuthResponse = try await connect.post(
-            path: APIPaths.VicuServer.Auth.startLinkAlpacaOAuth,
-            body: StartOAuthRequest(env: Self.protoAlpacaEnv(for: environment)),
-            auth: .requiredAppSession
-        )
-        return try Self.makeChallenge(from: response)
-    }
-
-    func linkAlpacaOAuth(code: String, state: String) async throws -> VicuSession {
-        let response: UserEnvelopeResponse = try await connect.post(
-            path: APIPaths.VicuServer.Auth.linkAlpacaOAuth,
-            body: LinkAlpacaOAuthRequest(code: code, state: state),
-            auth: .requiredAppSession
-        )
-        guard let user = response.user,
-              let updated = try await sessionCoordinator.updateSessionUser(user)
-        else {
-            throw APIClientError.invalidResponse
-        }
-        return updated
     }
 
     func fetchCurrentUser() async throws -> VicuSession {
         let response: UserEnvelopeResponse = try await connect.post(
             path: APIPaths.VicuServer.Auth.getMe,
             body: EmptyRequest(),
-            auth: .requiredAppSession
-        )
-        guard let user = response.user,
-              let updated = try await sessionCoordinator.updateSessionUser(user)
-        else {
-            throw APIClientError.invalidResponse
-        }
-        return updated
-    }
-
-    func unlinkIdentity(identityID: String) async throws -> VicuSession {
-        let response: UserEnvelopeResponse = try await connect.post(
-            path: APIPaths.VicuServer.Auth.unlinkIdentity,
-            body: UnlinkIdentityRequest(identityId: identityID),
             auth: .requiredAppSession
         )
         guard let user = response.user,

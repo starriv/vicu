@@ -601,7 +601,7 @@ private struct PortfolioRangePicker: View {
 
     var body: some View {
         AppRangePicker(
-            options: PortfolioHistoryRange.allCases,
+            options: app.availablePortfolioHistoryRanges,
             selection: app.portfolio.historyRange,
             layout: .compact,
             isDisabled: false,

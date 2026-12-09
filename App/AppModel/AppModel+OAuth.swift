@@ -3,23 +3,19 @@ import UIKit
 
 extension AppModel {
     func recomputeActiveAccountContext() {
-        let previousRoute = activeAccountContext?.route
+        let previousContext = activeAccountContext
         let rawPreferred = services.configurationStore.value(
             for: AppConfigurationKeys.Auth.preferredIdentityID(for: environment)
         ).trimmingCharacters(in: .whitespacesAndNewlines)
 
         let resolution = AccountContextResolver.resolve(
             environment: environment,
-            directCredentials: credentials,
-            localAlpacaAccountID: nil,
             session: vicuSession,
-            preferredIdentityID: rawPreferred.isEmpty ? nil : rawPreferred,
-            allowsImplicitIdentityFallback: true,
-            marketDataSourcePreference: marketDataSourcePreference
+            preferredIdentityID: rawPreferred.isEmpty ? nil : rawPreferred
         )
 
         activeAccountContext = resolution.context
-        expiredOAuthIdentity = resolution.expiredServerIdentity
+        expiredOAuthIdentity = resolution.expiredIdentity
         hasCredentials = resolution.context != nil
 
         let newScope = resolution.context?.cacheScopeID
@@ -27,9 +23,10 @@ extension AppModel {
             pageCacheScopeID = newScope
         }
 
-        if previousRoute != resolution.context?.route {
+        if previousContext?.identityID != resolution.context?.identityID
+            || previousContext?.environment != resolution.context?.environment {
             watchlistsStore.reset()
-            if previousRoute != nil {
+            if previousContext != nil {
                 resetMarketSearchCaches()
                 resetMarketOverviewCache()
                 resetFavoriteMarketSymbols()
@@ -47,7 +44,7 @@ extension AppModel {
 
     /// Active linked identity matching the currently active server-managed route.
     var activeLinkedIdentity: VicuLinkedIdentity? {
-        guard let activeID = activeAccountContext?.serverOAuthIdentityID else {
+        guard let activeID = activeAccountContext?.identityID else {
             return nil
         }
         return vicuSession?.identities.first(where: { $0.id == activeID })
@@ -93,12 +90,9 @@ extension AppModel {
             identityID,
             for: AppConfigurationKeys.Auth.preferredIdentityID(for: targetEnvironment)
         )
-        services.configurationStore.removeValue(
-            for: AppConfigurationKeys.Auth.requiresExplicitIdentitySelection(for: targetEnvironment)
-        )
     }
 
-    // MARK: - Primary OAuth Sign-In & Link Flows
+    // MARK: - OAuth Sign-In
 
     func connectedAccountDisplayID(
         for targetEnvironment: TradeEnvironment,
@@ -135,14 +129,8 @@ extension AppModel {
         return L10n.Credentials.connected(to: targetLabel, locale: locale)
     }
 
-    @discardableResult
-    func signInWithAlpacaOAuth(environment targetEnvironment: TradeEnvironment) async -> CredentialConnectResult {
-        await signInWithBrokerOAuth(.alpaca(targetEnvironment))
-    }
-
     /// Signs in with a broker over OAuth and makes the authorized account the active one.
     func signInWithBrokerOAuth(_ target: BrokerOAuthTarget) async -> CredentialConnectResult {
-        let targetEnvironment = target.environment
         guard !isOAuthAuthorizing else { return .cancelled }
         isOAuthAuthorizing = true
         defer { isOAuthAuthorizing = false }
@@ -150,45 +138,10 @@ extension AppModel {
         clearCredentialMessage()
 
         do {
-            let previousIDs = Set(
-                vicuSession?.brokerIdentities(of: target.provider, for: targetEnvironment).map(\.id) ?? []
-            )
-            let updatedSession = try await executeOAuthHandshake(target: target, intent: .link)
-
-            let connectedInEnv = updatedSession.brokerIdentities(of: target.provider, for: targetEnvironment)
-                .filter(\.oauthConnected)
-            if let newlyLinked = connectedInEnv.first(where: { !previousIDs.contains($0.id) }) ?? connectedInEnv.first {
-                setPreferredIdentity(newlyLinked.id, for: targetEnvironment)
-            }
-
-            let generation = nextCredentialOperationGeneration()
-            let previousCredentials = credentials
-            vicuSession = updatedSession
-
-            if environment != targetEnvironment || credentials == nil {
-                await resetActiveSessionState(clearingStockStreamFor: previousCredentials)
-                environment = targetEnvironment
-                isCredentialBootstrapComplete = true
-                selectedTab = .home
-                portfolio.prepareForRefresh()
-                // Verify whichever route now applies (stored direct key or managed identity)
-                // instead of reporting `.connected` before anything was checked.
-                Task { @MainActor [weak self] in
-                    await self?.loadAccountState(for: targetEnvironment, generation: generation)
-                }
-            } else {
-                recomputeActiveAccountContext()
-                isCredentialBootstrapComplete = true
-                selectedTab = .home
-                Task { @MainActor [weak self] in
-                    guard let self, self.isCurrentCredentialOperation(generation, environment: targetEnvironment) else {
-                        return
-                    }
-                    await self.refresh()
-                }
-            }
-
-            return .success(targetEnvironment)
+            let previousSession = vicuSession
+            let updatedSession = try await loginWithOAuth(target: target)
+            await applyAuthenticatedSession(updatedSession, target: target, previousSession: previousSession)
+            return .success(target.environment)
         } catch OAuthFlowCancellationError.userCancelled {
             return .cancelled
         } catch where error.isRequestCancellation {
@@ -200,84 +153,19 @@ extension AppModel {
         }
     }
 
-    /// Links an Alpaca OAuth identity from Settings without changing the active environment or tab.
-    /// Only when the linked environment is the current one and it had no usable account does the app load it.
+    /// Re-authorizes an expired brokerage OAuth connection from `OAuthReconnectSheet`.
     @discardableResult
-    func linkAlpacaOAuthIdentity(environment targetEnvironment: TradeEnvironment) async -> CredentialConnectResult {
-        await linkBrokerOAuthIdentity(.alpaca(targetEnvironment))
-    }
-
-    /// Links a brokerage account from Settings without changing the active environment or tab.
-    @discardableResult
-    func linkBrokerOAuthIdentity(_ target: BrokerOAuthTarget) async -> CredentialConnectResult {
-        let targetEnvironment = target.environment
+    func reconnectOAuth(_ prompt: OAuthReconnectPrompt) async -> CredentialConnectResult {
         guard !isOAuthAuthorizing else { return .cancelled }
         isOAuthAuthorizing = true
         defer { isOAuthAuthorizing = false }
 
         do {
-            let previousIDs = Set(
-                vicuSession?.brokerIdentities(of: target.provider, for: targetEnvironment).map(\.id) ?? []
-            )
-            let updatedSession = try await executeOAuthHandshake(target: target, intent: .link)
-            vicuSession = updatedSession
-
-            let connectedInEnv = updatedSession.brokerIdentities(of: target.provider, for: targetEnvironment)
-                .filter(\.oauthConnected)
-            let hadActiveContext = activeAccountContext != nil
-            // Keep the current managed account selected; only pick the new identity when none is active.
-            if targetEnvironment != environment || !hadActiveContext,
-               let newlyLinked = connectedInEnv.first(where: { !previousIDs.contains($0.id) }) ?? connectedInEnv.first {
-                setPreferredIdentity(newlyLinked.id, for: targetEnvironment)
-            }
-
-            if targetEnvironment == environment {
-                if hadActiveContext {
-                    recomputeActiveAccountContext()
-                } else {
-                    let generation = nextCredentialOperationGeneration()
-                    await loadAccountState(for: environment, generation: generation)
-                }
-            }
-            return .success(targetEnvironment)
-        } catch OAuthFlowCancellationError.userCancelled {
-            return .cancelled
-        } catch where error.isRequestCancellation {
-            return .cancelled
-        } catch {
-            return .failure(credentialErrorMessage(for: error))
-        }
-    }
-
-    /// Re-authorizes an expired brokerage OAuth connection from `VicuOAuthUpgradeSheet`.
-    @discardableResult
-    func authorizeOAuthForUpgradePrompt(_ prompt: OAuthUpgradePromptRequest) async -> CredentialConnectResult {
-        guard !isOAuthAuthorizing else { return .cancelled }
-        isOAuthAuthorizing = true
-        defer { isOAuthAuthorizing = false }
-
-        do {
-            let previousIDs = Set(vicuSession?.brokerIdentities(of: prompt.provider, for: prompt.environment).map(\.id) ?? [])
+            let previousSession = vicuSession
             let target = BrokerOAuthTarget(provider: prompt.provider, environment: prompt.environment)
-            let updatedSession = try await executeOAuthHandshake(target: target, intent: .signIn)
-            vicuSession = updatedSession
-
-            let connectedInEnv = updatedSession.brokerIdentities(of: prompt.provider, for: prompt.environment)
-                .filter(\.oauthConnected)
-            if let latest = connectedInEnv.first(where: { !previousIDs.contains($0.id) }) ?? connectedInEnv.first {
-                setPreferredIdentity(latest.id, for: prompt.environment)
-            }
-
-            recomputeActiveAccountContext()
-            if prompt.environment == environment, activeAccountContext != nil {
-                credentialsStatus = .connected(prompt.environment)
-                clearCredentialMessage()
-                Task { @MainActor [weak self] in
-                    await self?.refresh()
-                }
-            }
-
-            dismissOAuthUpgradeSheet(authorized: true)
+            let updatedSession = try await loginWithOAuth(target: target)
+            await applyAuthenticatedSession(updatedSession, target: target, previousSession: previousSession)
+            dismissOAuthReconnectSheet()
             return .success(prompt.environment)
         } catch OAuthFlowCancellationError.userCancelled {
             return .cancelled
@@ -291,8 +179,7 @@ extension AppModel {
 
     // MARK: - Reconnect Prompt Presentation
 
-    func presentOAuthUpgradeSheet(
-        reason: OAuthUpgradeReason,
+    func presentOAuthReconnectSheet(
         provider: BrokerProvider? = nil,
         targetEnvironment: TradeEnvironment? = nil
     ) {
@@ -308,25 +195,15 @@ extension AppModel {
             nil
         }
 
-        if let replacedID = oauthUpgradePrompt?.id,
-           let continuation = oauthUpgradeContinuations.removeValue(forKey: replacedID) {
-            continuation.resume(returning: false)
-        }
-
-        oauthUpgradePrompt = OAuthUpgradePromptRequest(
+        oauthReconnectPrompt = OAuthReconnectPrompt(
             provider: resolvedProvider,
             environment: resolvedEnv,
-            reason: reason,
             currentAccountLabel: currentLabel
         )
     }
 
-    func dismissOAuthUpgradeSheet(authorized: Bool = false) {
-        let dismissedID = oauthUpgradePrompt?.id
-        oauthUpgradePrompt = nil
-        if let dismissedID, let continuation = oauthUpgradeContinuations.removeValue(forKey: dismissedID) {
-            continuation.resume(returning: authorized)
-        }
+    func dismissOAuthReconnectSheet() {
+        oauthReconnectPrompt = nil
     }
 
     // MARK: - Settings & Session Lifecycle Management
@@ -358,89 +235,103 @@ extension AppModel {
 
         if targetEnvironment == environment {
             let generation = nextCredentialOperationGeneration()
-            await resetActiveSessionState(clearingStockStreamFor: credentials)
+            await resetActiveSessionState()
             recomputeActiveAccountContext()
-            if let context = activeAccountContext, context.isVicuManaged {
+            if let context = activeAccountContext {
                 await verifyManagedAccountContext(context, generation: generation)
-            } else {
-                await refresh()
             }
-        }
-    }
-
-    func unlinkOAuthIdentity(_ identity: VicuLinkedIdentity) async throws {
-        let updated = try await services.vicuAuth.unlinkIdentity(identityID: identity.id)
-        vicuSession = updated
-
-        if let identityEnv = identity.tradeEnvironment {
-            let preferredKey = AppConfigurationKeys.Auth.preferredIdentityID(for: identityEnv)
-            if services.configurationStore.value(for: preferredKey) == identity.id {
-                services.configurationStore.removeValue(for: preferredKey)
-            }
-        }
-
-        let wasActiveManagedIdentity: Bool = if case .vicuManaged(_, let activeID, _) = activeAccountContext?.route {
-            activeID == identity.id
-        } else {
-            false
-        }
-
-        recomputeActiveAccountContext()
-
-        if wasActiveManagedIdentity {
-            let generation = nextCredentialOperationGeneration()
-            await resetActiveSessionState(clearingStockStreamFor: nil)
-            await loadAccountState(for: environment, generation: generation)
         }
     }
 
     func logoutVicuSession() async {
-        let wasUsingManaged = activeAccountContext?.isVicuManaged == true
         await services.vicuAuth.logout()
-        vicuSession = nil
-        services.vicuMarketStream.reset()
-        resetInvestmentThemesState()
-        recomputeActiveAccountContext()
-
-        if wasUsingManaged {
-            let generation = nextCredentialOperationGeneration()
-            await resetActiveSessionState(clearingStockStreamFor: nil)
-            await loadAccountState(for: environment, generation: generation)
-        }
+        await clearLocalSessionState(credentialMessage: nil)
     }
 
     func deleteVicuAccount() async throws {
-        let wasUsingManaged = activeAccountContext?.isVicuManaged == true
         try await services.vicuAuth.deleteAccount()
-        vicuSession = nil
-        services.vicuMarketStream.reset()
-        resetInvestmentThemesState()
-        for env in TradeEnvironment.allCases {
-            services.configurationStore.removeValue(for: AppConfigurationKeys.Auth.preferredIdentityID(for: env))
-        }
-        recomputeActiveAccountContext()
-
-        if wasUsingManaged {
-            let generation = nextCredentialOperationGeneration()
-            await resetActiveSessionState(clearingStockStreamFor: nil)
-            await loadAccountState(for: environment, generation: generation)
-        }
+        await clearLocalSessionState(credentialMessage: nil)
     }
 
     // MARK: - Server Callback Handlers
 
     func handleServerSessionInvalidated() async {
-        let wasManaged = activeAccountContext?.isVicuManaged == true
+        let hadSession = vicuSession != nil || activeAccountContext != nil
+        await clearLocalSessionState(
+            credentialMessage: hadSession ? L10n.API.sessionExpired(locale: appLanguage.locale) : nil
+        )
+    }
+
+    private func applyAuthenticatedSession(
+        _ updatedSession: VicuSession,
+        target: BrokerOAuthTarget,
+        previousSession: VicuSession?
+    ) async {
+        let targetEnvironment = target.environment
+        let previousIDs = Set(
+            previousSession?.brokerIdentities(of: target.provider, for: targetEnvironment).map(\.id) ?? []
+        )
+
+        if previousSession?.userID != updatedSession.userID {
+            for env in TradeEnvironment.allCases {
+                services.configurationStore.removeValue(for: AppConfigurationKeys.Auth.preferredIdentityID(for: env))
+            }
+        }
+
+        let connectedInEnv = updatedSession
+            .brokerIdentities(of: target.provider, for: targetEnvironment)
+            .filter(\.oauthConnected)
+        if let selectedIdentity = connectedInEnv.first(where: { !previousIDs.contains($0.id) }) ?? connectedInEnv.first {
+            setPreferredIdentity(selectedIdentity.id, for: targetEnvironment)
+        }
+
+        let generation = nextCredentialOperationGeneration()
+        await resetActiveSessionState()
+        resetInvestmentThemesState()
+        environment = targetEnvironment
+        vicuSession = updatedSession
+        recomputeActiveAccountContext()
+        isCredentialBootstrapComplete = true
+        // Reconnecting the same user keeps them where they were; a new user starts at Home.
+        if previousSession?.userID != updatedSession.userID {
+            selectedTab = .home
+        }
+
+        guard let activeContext = activeAccountContext else {
+            credentialsStatus = .missing
+            return
+        }
+
+        credentialsStatus = .testing(targetEnvironment)
+        portfolio.prepareForRefresh()
+        Task { @MainActor [weak self] in
+            guard let self,
+                  self.isCurrentCredentialOperation(generation, environment: targetEnvironment)
+            else {
+                return
+            }
+            await self.hydrateCachedMarketsFromDisk()
+            guard self.isCurrentCredentialOperation(generation, environment: targetEnvironment) else {
+                return
+            }
+            await self.verifyManagedAccountContext(activeContext, generation: generation)
+        }
+    }
+
+    private func clearLocalSessionState(credentialMessage message: String?) async {
+        dismissOAuthReconnectSheet()
+        _ = nextCredentialOperationGeneration()
         vicuSession = nil
+        for env in TradeEnvironment.allCases {
+            services.configurationStore.removeValue(for: AppConfigurationKeys.Auth.preferredIdentityID(for: env))
+        }
         services.vicuMarketStream.reset()
         resetInvestmentThemesState()
         recomputeActiveAccountContext()
-        if wasManaged {
-            await resetActiveSessionState(clearingStockStreamFor: nil)
-            if activeAccountContext == nil {
-                credentialsStatus = .missing
-                setCredentialMessage(L10n.API.credentialsRejected(locale: appLanguage.locale))
-            }
+        await resetActiveSessionState()
+        credentialsStatus = .missing
+        if let message {
+            setCredentialMessage(message)
         }
     }
 
@@ -451,75 +342,18 @@ extension AppModel {
         vicuSession = try? services.vicuSessionStore.load()
         recomputeActiveAccountContext()
         guard targetEnvironment == environment else { return }
-        if oauthUpgradePrompt == nil {
-            presentOAuthUpgradeSheet(
-                reason: .reconnectExpired,
+        if oauthReconnectPrompt == nil {
+            presentOAuthReconnectSheet(
                 provider: matchedProvider ?? .alpaca,
                 targetEnvironment: targetEnvironment
             )
         }
     }
 
-    // MARK: - Private Handshake Helper
+    // MARK: - Private Sign-In Helper
 
     private enum OAuthFlowCancellationError: Error {
         case userCancelled
-    }
-
-    private enum OAuthHandshakeIntent {
-        case signIn
-        case link
-    }
-
-    private func executeOAuthHandshake(
-        target: BrokerOAuthTarget,
-        intent: OAuthHandshakeIntent = .signIn
-    ) async throws -> VicuSession {
-        guard let existingSession = vicuSession else {
-            if intent == .link {
-                throw VicuServerError.unauthenticatedSession
-            }
-            return try await loginWithOAuth(target: target)
-        }
-
-        // A 401 *before* the browser opens means the session is already gone. After the user has
-        // approved, a 401 is reported as an error instead of a second consent screen.
-        let linkChallenge: AlpacaOAuthStartChallenge?
-        do {
-            linkChallenge = try await startLinkOAuth(target: target)
-        } catch VicuServerError.unauthenticatedSession {
-            vicuSession = nil
-            services.vicuMarketStream.reset()
-            resetInvestmentThemesState()
-            recomputeActiveAccountContext()
-            linkChallenge = nil
-        }
-        if let linkChallenge {
-            return try await authorizeAndLinkOAuth(target: target, challenge: linkChallenge)
-        }
-
-        // Signing in fresh with an account this user never linked would create a second Vicu
-        // user and split their accounts. Sign back in with an account the lost session already
-        // held (which returns the same user), then link the new one to it. For `.link` flows,
-        // refuse to fall through to a standalone sign-in that could create an unrelated account.
-        let knownTargets = existingSession.identities.compactMap { identity -> BrokerOAuthTarget? in
-            guard let provider = identity.brokerProvider, let environment = identity.tradeEnvironment else {
-                return nil
-            }
-            return BrokerOAuthTarget(provider: provider, environment: environment)
-        }
-        if !knownTargets.contains(target), let restoreTarget = knownTargets.first {
-            let restoredSession = try await loginWithOAuth(target: restoreTarget)
-            vicuSession = restoredSession
-            recomputeActiveAccountContext()
-            let linkChallenge = try await startLinkOAuth(target: target)
-            return try await authorizeAndLinkOAuth(target: target, challenge: linkChallenge)
-        }
-        if intent == .link && !knownTargets.contains(target) {
-            throw VicuServerError.unauthenticatedSession
-        }
-
-        return try await loginWithOAuth(target: target)
     }
 
     private func startOAuth(target: BrokerOAuthTarget) async throws -> AlpacaOAuthStartChallenge {
@@ -528,48 +362,6 @@ extension AppModel {
             try await services.vicuAuth.startAlpacaOAuth(environment: environment)
         case .longbridge:
             try await services.vicuAuth.startBrokerOAuth(provider: target.provider)
-        }
-    }
-
-    private func startLinkOAuth(target: BrokerOAuthTarget) async throws -> AlpacaOAuthStartChallenge {
-        switch target {
-        case .alpaca(let environment):
-            try await services.vicuAuth.startLinkAlpacaOAuth(environment: environment)
-        case .longbridge:
-            try await services.vicuAuth.startLinkBrokerOAuth(provider: target.provider)
-        }
-    }
-
-    private func authorizeAndLinkOAuth(
-        target: BrokerOAuthTarget,
-        challenge: AlpacaOAuthStartChallenge
-    ) async throws -> VicuSession {
-        let result = try await services.oauthCoordinator.authenticate(
-            authorizeURL: challenge.authorizeURL,
-            expectedState: challenge.state
-        )
-        switch result {
-        case .cancelled:
-            throw OAuthFlowCancellationError.userCancelled
-        case .authorized(let code, let state):
-            do {
-                switch target {
-                case .alpaca:
-                    return try await services.vicuAuth.linkAlpacaOAuth(code: code, state: state)
-                case .longbridge:
-                    return try await services.vicuAuth.linkBrokerOAuth(
-                        provider: target.provider,
-                        code: code,
-                        state: state
-                    )
-                }
-            } catch VicuServerError.unauthenticatedSession {
-                vicuSession = nil
-                services.vicuMarketStream.reset()
-                resetInvestmentThemesState()
-                recomputeActiveAccountContext()
-                throw VicuServerError.unauthenticatedSession
-            }
         }
     }
 

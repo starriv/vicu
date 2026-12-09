@@ -82,21 +82,19 @@ enum AppIcon {
         static let credential = "key.fill"
         static let credentialMissing = "key.slash"
         static let testConnection = "checkmark.shield"
-        static let removeCredentials = "trash"
         static let connected = "checkmark.seal.fill"
         static let failed = "xmark.octagon.fill"
         static let testing = "hourglass"
         static let missing = "exclamationmark.triangle.fill"
         static let oauth = "person.badge.key.fill"
         static let shield = "lock.shield.fill"
-        static let upgrade = "arrow.triangle.2.circlepath.circle.fill"
+        static let reconnect = "arrow.triangle.2.circlepath.circle.fill"
         static let cloud = "icloud.fill"
     }
 
     enum Settings {
         static let appearance = "circle.lefthalf.filled"
         static let language = "globe"
-        static let marketData = "waveform.path.ecg"
         static let fractionalShares = "divide.circle.fill"
         static let tradeMarkers = "arrow.up.arrow.down.circle.fill"
         static let logoDev = "photo.on.rectangle.angled"
@@ -114,11 +112,9 @@ enum AppIcon {
 
     enum VicuOAuth {
         static let shield = "checkmark.shield.fill"
-        static let link = "link.badge.plus"
         static let pie = "chart.pie.fill"
         static let ai = "sparkles"
         static let secureEnclave = "lock.shield.fill"
-        static let directKey = "key.fill"
         static let warning = "exclamationmark.triangle.fill"
         static let refresh = "arrow.clockwise"
         static let logout = "rectangle.portrait.and.arrow.right"

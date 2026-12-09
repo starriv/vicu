@@ -3,7 +3,7 @@ import Foundation
 extension AppModel {
     func fetchWatchlists() async throws -> [AlpacaWatchlist] {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         let summaries = try await services.watchlists.fetchWatchlists(context: activeContext)
@@ -11,31 +11,12 @@ extension AppModel {
             return []
         }
 
-        if activeContext.isVicuManaged {
-            return summaries
-        }
-
-        let watchlists = services.watchlists
-        return try await withThrowingTaskGroup(of: (Int, AlpacaWatchlist).self) { group in
-            for (index, summary) in summaries.enumerated() {
-                group.addTask {
-                    let detail = try await watchlists.fetchWatchlist(id: summary.id, context: activeContext)
-                    return (index, detail)
-                }
-            }
-
-            var detailedWatchlists = Array<AlpacaWatchlist?>(repeating: nil, count: summaries.count)
-            for try await (index, watchlist) in group {
-                detailedWatchlists[index] = watchlist
-            }
-
-            return detailedWatchlists.compactMap(\.self)
-        }
+        return summaries
     }
 
     func createWatchlist(name: String, symbols: [String]) async throws -> AlpacaWatchlist {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         let resolvedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -54,7 +35,7 @@ extension AppModel {
 
     func updateWatchlist(id: String, name: String, symbols: [String], previousName: String? = nil) async throws -> AlpacaWatchlist {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         let resolvedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -79,7 +60,7 @@ extension AppModel {
 
     func deleteWatchlist(_ watchlist: AlpacaWatchlist) async throws {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         try await services.watchlists.deleteWatchlist(id: watchlist.id, context: activeContext)
@@ -90,7 +71,7 @@ extension AppModel {
 
     func addSymbol(_ symbol: String, to watchlist: AlpacaWatchlist) async throws -> AlpacaWatchlist {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         let normalizedSymbol = Self.normalizedWatchlistSymbol(symbol)
@@ -109,7 +90,7 @@ extension AppModel {
 
     func removeSymbol(_ symbol: String, from watchlist: AlpacaWatchlist) async throws -> AlpacaWatchlist {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         let normalizedSymbol = Self.normalizedWatchlistSymbol(symbol)
@@ -128,7 +109,7 @@ extension AppModel {
 
     func searchWatchlistAssets(query: String, limit: Int = 16) async throws -> [AlpacaAsset] {
         guard let activeContext = activeAccountContext else {
-            throw APIClientError.underlying(L10n.Credentials.apiKeyRequired(locale: appLanguage.locale))
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)

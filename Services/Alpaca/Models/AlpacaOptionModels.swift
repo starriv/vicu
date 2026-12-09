@@ -23,35 +23,9 @@ enum AlpacaOptionContractType: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-struct AlpacaOptionChainResponse: Decodable, Sendable {
-    let snapshots: [String: AlpacaOptionSnapshotPayload]
-    let nextPageToken: String?
-
-    enum CodingKeys: String, CodingKey {
-        case snapshots
-        case nextPageToken = "next_page_token"
-    }
-}
-
 struct AlpacaOptionChainPage: Sendable {
     let snapshots: [AlpacaOptionSnapshot]
     let nextPageToken: String?
-}
-
-struct AlpacaOptionSnapshotsResponse: Decodable, Sendable {
-    let snapshots: [String: AlpacaOptionSnapshotPayload]
-    let nextPageToken: String?
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        snapshots = try container.decodeIfPresent([String: AlpacaOptionSnapshotPayload].self, forKey: .snapshots) ?? [:]
-        nextPageToken = try container.decodeIfPresent(String.self, forKey: .nextPageToken)
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case snapshots
-        case nextPageToken = "next_page_token"
-    }
 }
 
 struct AlpacaOptionSnapshotsPage: Sendable {
@@ -59,57 +33,14 @@ struct AlpacaOptionSnapshotsPage: Sendable {
     let nextPageToken: String?
 }
 
-struct AlpacaOptionBarsResponse: Decodable, Sendable {
-    let bars: [String: [AlpacaMarketBar]]
-    let nextPageToken: String?
-
-    enum CodingKeys: String, CodingKey {
-        case bars
-        case nextPageToken = "next_page_token"
-    }
-}
-
 struct AlpacaOptionBarsPage: Sendable {
     let bars: [AlpacaMarketBar]
     let nextPageToken: String?
 }
 
-struct AlpacaOptionTradesResponse: Decodable, Sendable {
-    let trades: [String: [AlpacaOptionTrade]]
-    let nextPageToken: String?
-
-    enum CodingKeys: String, CodingKey {
-        case trades
-        case nextPageToken = "next_page_token"
-    }
-}
-
 struct AlpacaOptionTradesPage: Sendable {
     let trades: [AlpacaOptionTrade]
     let nextPageToken: String?
-}
-
-struct AlpacaLatestOptionTradesResponse: Decodable, Sendable {
-    let trades: [String: AlpacaOptionTrade]
-}
-
-struct AlpacaOptionContractsResponse: Decodable, Sendable {
-    let contracts: [AlpacaOptionContract]
-    let nextPageToken: String?
-
-    enum CodingKeys: String, CodingKey {
-        case optionContracts = "option_contracts"
-        case contracts
-        case nextPageToken = "next_page_token"
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        contracts = try container.decodeIfPresent([AlpacaOptionContract].self, forKey: .optionContracts)
-            ?? container.decodeIfPresent([AlpacaOptionContract].self, forKey: .contracts)
-            ?? []
-        nextPageToken = try container.decodeIfPresent(String.self, forKey: .nextPageToken)
-    }
 }
 
 struct AlpacaOptionContractsPage: Sendable {

@@ -46,9 +46,7 @@ struct WatchlistsView: View {
     }
 
     private var contextID: String {
-        let managed = app.activeAccountContext?.isVicuManaged ?? false
-        let vicuMarket = app.activeAccountContext?.usesVicuMarketData ?? false
-        return "\(app.pageCacheScopeID ?? "none")-\(app.environment.rawValue)-\(app.hasCredentials)-\(managed)-\(vicuMarket)"
+        "\(app.pageCacheScopeID ?? "none")-\(app.environment.rawValue)-\(app.hasCredentials)"
     }
 
     private var heldSymbols: Set<String> {

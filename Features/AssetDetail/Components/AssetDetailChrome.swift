@@ -358,6 +358,7 @@ private struct AssetRealtimeStatusPill: View {
 struct AssetDetailTradeBarContainer: View {
     let store: AssetDetailStore
     let scrollChrome: AssetDetailScrollChromeState
+    let supportsNews: Bool
     let showOrders: () -> Void
     let showNews: () -> Void
     let showOptions: () -> Void
@@ -370,6 +371,7 @@ struct AssetDetailTradeBarContainer: View {
             if store.canShowTradeActions {
                 AssetDetailTradeBar(
                     symbol: store.symbol,
+                    supportsNews: supportsNews,
                     supportsOptions: store.supportsOptions,
                     showOrders: showOrders,
                     showNews: showNews,
@@ -397,6 +399,7 @@ struct AssetDetailTradeBarContainer: View {
 
 private struct AssetDetailTradeBar: View {
     let symbol: String
+    let supportsNews: Bool
     let supportsOptions: Bool
     let showOrders: () -> Void
     let showNews: () -> Void
@@ -425,6 +428,7 @@ private struct AssetDetailTradeBar: View {
     private func content(usesGlass: Bool) -> some View {
         HStack(spacing: 12) {
             AssetTradeMoreButton(
+                supportsNews: supportsNews,
                 supportsOptions: supportsOptions,
                 usesGlass: usesGlass,
                 showOrders: showOrders,
@@ -504,6 +508,7 @@ private struct AssetTradeSideButtonGlassModifier: ViewModifier {
 private struct AssetTradeMoreButton: View {
     @Environment(\.locale) private var locale
 
+    let supportsNews: Bool
     let supportsOptions: Bool
     let usesGlass: Bool
     let showOrders: () -> Void
@@ -512,8 +517,10 @@ private struct AssetTradeMoreButton: View {
 
     var body: some View {
         Menu {
-            Button(action: showNews) {
-                Label(L10n.AssetDetailMore.news(locale: locale), systemImage: "newspaper")
+            if supportsNews {
+                Button(action: showNews) {
+                    Label(L10n.AssetDetailMore.news(locale: locale), systemImage: "newspaper")
+                }
             }
 
             Button(action: showOrders) {

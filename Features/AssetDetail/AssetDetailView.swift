@@ -6,7 +6,6 @@ struct AssetDetailView: View {
 
     @State private var store: AssetDetailStore
     @State private var scrollChrome = AssetDetailScrollChromeState()
-    @State private var showsQuoteHistory = false
     @State private var showsNews = false
     @State private var showsOptions = false
     @State private var newsSheetDetent: PresentationDetent = .fraction(Self.newsSheetCompactFraction)
@@ -30,7 +29,6 @@ struct AssetDetailView: View {
                 AssetDetailMarketDataContent(
                     store: store,
                     insightRefreshToken: insightRefreshToken,
-                    showQuoteHistory: { showsQuoteHistory = true },
                     showOptions: { showsOptions = true },
                     showInsightDetail: { showsStockInsightDetail = true },
                     sharePosition: { position in
@@ -85,6 +83,7 @@ struct AssetDetailView: View {
             AssetDetailTradeBarContainer(
                 store: store,
                 scrollChrome: scrollChrome,
+                supportsNews: app.currentBrokerCapabilities.supportsMarketNews,
                 showOrders: {
                     app.openOrdersList(symbol: store.symbol, reason: .assetDetail)
                 },
@@ -136,11 +135,6 @@ struct AssetDetailView: View {
             assetSharePreparationTask?.cancel()
             assetSharePreparationTask = nil
             store.stop()
-        }
-        .sheet(isPresented: $showsQuoteHistory) {
-            AssetQuoteHistorySheetContainer(store: store)
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showsNews) {
             AssetNewsSheet(
@@ -245,20 +239,6 @@ private struct AssetDetailTradeBarBottomSpacer: View {
     var body: some View {
         Color.clear
             .frame(height: store.canShowTradeActions ? 68 : 0)
-    }
-}
-
-/// Isolates observation of `store.quote` and `store.feed` inside the sheet presentation
-/// so live ticks never invalidate `AssetDetailView.body`.
-private struct AssetQuoteHistorySheetContainer: View {
-    let store: AssetDetailStore
-
-    var body: some View {
-        AssetQuoteHistorySheet(
-            symbol: store.symbol,
-            feed: store.feed,
-            latestQuote: store.quote
-        )
     }
 }
 

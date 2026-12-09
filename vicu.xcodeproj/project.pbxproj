@@ -12,7 +12,6 @@
 		0A0000000000000000000103 /* Models/Navigation/AppTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000203 /* Models/Navigation/AppTab.swift */; };
 		0A0000000000000000000104 /* Models/LoadState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000204 /* Models/LoadState.swift */; };
 		0A0000000000000000000105 /* Models/TradeEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000205 /* Models/TradeEnvironment.swift */; };
-		0A0000000000000000000106 /* Models/Credentials/AlpacaCredentials.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000206 /* Models/Credentials/AlpacaCredentials.swift */; };
 		0A0F30000000000000000101 /* Services/Alpaca/Models/AlpacaAccountModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0F30000000000000000102 /* Services/Alpaca/Models/AlpacaAccountModels.swift */; };
 		0A0F30000000000000000201 /* Services/Alpaca/Models/AlpacaPositionModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0F30000000000000000202 /* Services/Alpaca/Models/AlpacaPositionModels.swift */; };
 		0A0F30000000000000000301 /* Services/Alpaca/Models/AlpacaOrderModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0F30000000000000000302 /* Services/Alpaca/Models/AlpacaOrderModels.swift */; };
@@ -23,8 +22,6 @@
 		0A0F30000000000000000801 /* Services/Alpaca/Models/AlpacaNewsModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0F30000000000000000802 /* Services/Alpaca/Models/AlpacaNewsModels.swift */; };
 		0A0F30000000000000000901 /* Services/Alpaca/Models/AlpacaPortfolioModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0F30000000000000000902 /* Services/Alpaca/Models/AlpacaPortfolioModels.swift */; };
 		0A0000000000000000000108 /* Models/OrderDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000208 /* Models/OrderDraft.swift */; };
-		0A0000000000000000000110 /* Services/Alpaca/AlpacaClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000210 /* Services/Alpaca/AlpacaClient.swift */; };
-		0A0000000000000000000111 /* Services/Credentials/CredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000211 /* Services/Credentials/CredentialStore.swift */; };
 		0A0000000000000000000113 /* Features/Home/HomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000213 /* Features/Home/HomeView.swift */; };
 		0A0F90000000000000000101 /* Models/Portfolio/PortfolioIntelligence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0F90000000000000000201 /* Models/Portfolio/PortfolioIntelligence.swift */; };
 		0A0F90000000000000000102 /* Services/Intelligence/PortfolioIntelligenceService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0F90000000000000000202 /* Services/Intelligence/PortfolioIntelligenceService.swift */; };
@@ -85,7 +82,6 @@
 		0A0F70000000000000000102 /* Models/Caching/SearchDataCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0F70000000000000000202 /* Models/Caching/SearchDataCache.swift */; };
 		0A0F70000000000000000103 /* Models/Caching/MarketAssetCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0F70000000000000000203 /* Models/Caching/MarketAssetCache.swift */; };
 		0A0F70000000000000000104 /* Models/Caching/NewsDataCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0F70000000000000000204 /* Models/Caching/NewsDataCache.swift */; };
-		0A0F70000000000000000105 /* Services/Realtime/RealtimeEventCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0F70000000000000000205 /* Services/Realtime/RealtimeEventCoordinator.swift */; };
 		0A0000000000000000000122 /* DesignSystem/AppTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000222 /* DesignSystem/AppTheme.swift */; };
 		0A0000000000000000000123 /* DesignSystem/Components/AppSectionHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000223 /* DesignSystem/Components/AppSectionHeader.swift */; };
 		0A0000000000000000000124 /* DesignSystem/Components/AppMetricRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000224 /* DesignSystem/Components/AppMetricRow.swift */; };
@@ -96,20 +92,14 @@
 		0A0000000000000000000129 /* Services/API/APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000229 /* Services/API/APIClient.swift */; };
 		0A0000000000000000000130 /* Services/App/AppServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000230 /* Services/App/AppServices.swift */; };
 		0AF100000000000000000101 /* Services/API/APIPaths.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AF100000000000000000201 /* Services/API/APIPaths.swift */; };
-		0AF300000000000000000101 /* Services/API/APIServiceMiddleware.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AF300000000000000000201 /* Services/API/APIServiceMiddleware.swift */; };
-		0AF300000000000000000102 /* Services/API/APIServiceRx.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AF300000000000000000202 /* Services/API/APIServiceRx.swift */; };
 		0AF400000000000000000101 /* Services/Configuration/AppConfigurationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AF400000000000000000201 /* Services/Configuration/AppConfigurationStore.swift */; };
 		0AF400000000000000000103 /* Services/Persistence/SQLiteDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AF400000000000000000203 /* Services/Persistence/SQLiteDatabase.swift */; };
-		0AF100000000000000000102 /* Services/Alpaca/AlpacaEndpoints.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AF100000000000000000202 /* Services/Alpaca/AlpacaEndpoints.swift */; };
-		0AF100000000000000000103 /* Services/Alpaca/AlpacaInterceptors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AF100000000000000000203 /* Services/Alpaca/AlpacaInterceptors.swift */; };
-		0AF100000000000000000104 /* Services/Alpaca/AlpacaRequestClients.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AF100000000000000000204 /* Services/Alpaca/AlpacaRequestClients.swift */; };
 		0AF200000000000000000101 /* Services/PageServices/HomeService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AF200000000000000000201 /* Services/PageServices/HomeService.swift */; };
 		0AF200000000000000000102 /* Services/PageServices/PortfolioService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AF200000000000000000202 /* Services/PageServices/PortfolioService.swift */; };
 		0AF200000000000000000103 /* Services/PageServices/OrdersService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AF200000000000000000203 /* Services/PageServices/OrdersService.swift */; };
 		0AF200000000000000000104 /* Services/PageServices/TradeService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AF200000000000000000204 /* Services/PageServices/TradeService.swift */; };
 		0AF200000000000000000105 /* Services/PageServices/MarketsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AF200000000000000000205 /* Services/PageServices/MarketsService.swift */; };
 		0AF200000000000000000106 /* Services/PageServices/WatchlistsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AF200000000000000000206 /* Services/PageServices/WatchlistsService.swift */; };
-		0AF200000000000000000107 /* Services/PageServices/CredentialConnectionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AF200000000000000000207 /* Services/PageServices/CredentialConnectionService.swift */; };
 		0A0000000000000000000132 /* Features/Home/HomeHeroView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000232 /* Features/Home/HomeHeroView.swift */; };
 		0A0000000000000000000133 /* Features/Home/AccountMetricsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000233 /* Features/Home/AccountMetricsView.swift */; };
 		0A0000000000000000000135 /* Models/Portfolio/PortfolioState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000235 /* Models/Portfolio/PortfolioState.swift */; };
@@ -138,7 +128,6 @@
 		0A0F40000000000000000171 /* Nuke in Frameworks */ = {isa = PBXBuildFile; productRef = 0A0F40000000000000000271 /* Nuke */; };
 		0A0F40000000000000000172 /* NukeUI in Frameworks */ = {isa = PBXBuildFile; productRef = 0A0F40000000000000000272 /* NukeUI */; };
 		0A0000000000000000000181 /* Services/Alpaca/AlpacaRealtimeModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000281 /* Services/Alpaca/AlpacaRealtimeModels.swift */; };
-		0A0000000000000000000182 /* Services/Alpaca/AlpacaStockStreamClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000282 /* Services/Alpaca/AlpacaStockStreamClient.swift */; };
 		0A0000000000000000000183 /* Features/AssetDetail/AssetDetailStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000283 /* Features/AssetDetail/AssetDetailStore.swift */; };
 		0A0F60000000000000000102 /* Features/AssetDetail/AssetDetailServicing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0F60000000000000000202 /* Features/AssetDetail/AssetDetailServicing.swift */; };
 		0A0000000000000000000184 /* Features/AssetDetail/AssetDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000284 /* Features/AssetDetail/AssetDetailView.swift */; };
@@ -153,7 +142,6 @@
 		0A0000000000000000000195 /* DesignSystem/Components/AppRangePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000295 /* DesignSystem/Components/AppRangePicker.swift */; };
 		0A0000000000000000000196 /* DesignSystem/Components/AppToast.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000296 /* DesignSystem/Components/AppToast.swift */; };
 		0A0000000000000000000197 /* DesignSystem/Components/AppEmptyStateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000297 /* DesignSystem/Components/AppEmptyStateView.swift */; };
-		0A0000000000000000000198 /* Features/AssetDetail/AssetQuoteHistorySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000298 /* Features/AssetDetail/AssetQuoteHistorySheet.swift */; };
 		0A0000000000000000000199 /* Features/AssetDetail/AssetLevelOneBook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000299 /* Features/AssetDetail/AssetLevelOneBook.swift */; };
 		0A00000000000000000001A0 /* Features/AssetDetail/AssetPositionShareSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000002A0 /* Features/AssetDetail/AssetPositionShareSheet.swift */; };
 		0A00000000000000000001A1 /* Features/AssetDetail/AssetShareSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000002A1 /* Features/AssetDetail/AssetShareSheet.swift */; };
@@ -182,16 +170,6 @@
 		0A00000000000000000001E5 /* Features/OptionDetail/OptionDetailStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000002E5 /* Features/OptionDetail/OptionDetailStore.swift */; };
 		0A00000000000000000001E6 /* Features/OptionDetail/OptionDetailModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000002E6 /* Features/OptionDetail/OptionDetailModels.swift */; };
 		0A00000000000000000001E7 /* Features/OptionDetail/OptionTradeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000002E7 /* Features/OptionDetail/OptionTradeView.swift */; };
-		0A00000000000000000001F1 /* Services/Alpaca/AlpacaActivityStreamClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000002F1 /* Services/Alpaca/AlpacaActivityStreamClient.swift */; };
-		0A0F5000000000000000001 /* Services/Alpaca/Models/AlpacaAccountModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0F5000000000000001001 /* Services/Alpaca/Models/AlpacaAccountModels.swift */; };
-		0A0F5000000000000000002 /* Services/Alpaca/Models/AlpacaPositionModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0F5000000000000001002 /* Services/Alpaca/Models/AlpacaPositionModels.swift */; };
-		0A0F5000000000000000003 /* Services/Alpaca/Models/AlpacaOrderModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0F5000000000000001003 /* Services/Alpaca/Models/AlpacaOrderModels.swift */; };
-		0A0F5000000000000000004 /* Services/Alpaca/Models/AlpacaAssetModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0F5000000000000001004 /* Services/Alpaca/Models/AlpacaAssetModels.swift */; };
-		0A0F5000000000000000005 /* Services/Alpaca/Models/AlpacaMarketModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0F5000000000000001005 /* Services/Alpaca/Models/AlpacaMarketModels.swift */; };
-		0A0F5000000000000000006 /* Services/Alpaca/Models/AlpacaStockDataModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0F5000000000000001006 /* Services/Alpaca/Models/AlpacaStockDataModels.swift */; };
-		0A0F5000000000000000007 /* Services/Alpaca/Models/AlpacaOptionModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0F5000000000000001007 /* Services/Alpaca/Models/AlpacaOptionModels.swift */; };
-		0A0F5000000000000000008 /* Services/Alpaca/Models/AlpacaNewsModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0F5000000000000001008 /* Services/Alpaca/Models/AlpacaNewsModels.swift */; };
-		0A0F5000000000000000009 /* Services/Alpaca/Models/AlpacaPortfolioModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0F5000000000000001009 /* Services/Alpaca/Models/AlpacaPortfolioModels.swift */; };
 		0B7A00000000000000000001 /* Services/Notifications/NotificationSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B6A00000000000000000001 /* Services/Notifications/NotificationSettings.swift */; };
 		0B7A00000000000000000002 /* Services/Notifications/NotificationPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B6A00000000000000000002 /* Services/Notifications/NotificationPolicy.swift */; };
 		0B7A00000000000000000003 /* Services/Notifications/NotificationPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B6A00000000000000000003 /* Services/Notifications/NotificationPresentation.swift */; };
@@ -276,7 +254,7 @@
 		0BA000000000000000000108 /* Services/Broker/BrokerGateway.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA000000000000000000208 /* Services/Broker/BrokerGateway.swift */; };
 		0BA000000000000000000109 /* Services/Auth/AlpacaOAuthCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA000000000000000000209 /* Services/Auth/AlpacaOAuthCoordinator.swift */; };
 		0BA00000000000000000010A /* AppModel+OAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA00000000000000000020A /* AppModel+OAuth.swift */; };
-		0BA00000000000000000010B /* Features/Alpaca/VicuOAuthUpgradeSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA00000000000000000020B /* Features/Alpaca/VicuOAuthUpgradeSheet.swift */; };
+		0BA00000000000000000010B /* Features/Alpaca/OAuthReconnectSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA00000000000000000020B /* Features/Alpaca/OAuthReconnectSheet.swift */; };
 		0BA00000000000000000010D /* vicuTests/BrokerAbstractionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BA00000000000000000020D /* vicuTests/BrokerAbstractionTests.swift */; };
 /* End PBXBuildFile section */
 
@@ -317,7 +295,6 @@
 		0A0000000000000000000203 /* Models/Navigation/AppTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/Navigation/AppTab.swift; sourceTree = "<group>"; };
 		0A0000000000000000000204 /* Models/LoadState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/LoadState.swift; sourceTree = "<group>"; };
 		0A0000000000000000000205 /* Models/TradeEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/TradeEnvironment.swift; sourceTree = "<group>"; };
-		0A0000000000000000000206 /* Models/Credentials/AlpacaCredentials.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/Credentials/AlpacaCredentials.swift; sourceTree = "<group>"; };
 		0A0F30000000000000000102 /* Services/Alpaca/Models/AlpacaAccountModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Alpaca/Models/AlpacaAccountModels.swift; sourceTree = "<group>"; };
 		0A0F30000000000000000202 /* Services/Alpaca/Models/AlpacaPositionModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Alpaca/Models/AlpacaPositionModels.swift; sourceTree = "<group>"; };
 		0A0F30000000000000000302 /* Services/Alpaca/Models/AlpacaOrderModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Alpaca/Models/AlpacaOrderModels.swift; sourceTree = "<group>"; };
@@ -328,8 +305,6 @@
 		0A0F30000000000000000802 /* Services/Alpaca/Models/AlpacaNewsModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Alpaca/Models/AlpacaNewsModels.swift; sourceTree = "<group>"; };
 		0A0F30000000000000000902 /* Services/Alpaca/Models/AlpacaPortfolioModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Alpaca/Models/AlpacaPortfolioModels.swift; sourceTree = "<group>"; };
 		0A0000000000000000000208 /* Models/OrderDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/OrderDraft.swift; sourceTree = "<group>"; };
-		0A0000000000000000000210 /* Services/Alpaca/AlpacaClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Alpaca/AlpacaClient.swift; sourceTree = "<group>"; };
-		0A0000000000000000000211 /* Services/Credentials/CredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Credentials/CredentialStore.swift; sourceTree = "<group>"; };
 		0A0000000000000000000213 /* Features/Home/HomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Home/HomeView.swift; sourceTree = "<group>"; };
 		0A0F90000000000000000201 /* Models/Portfolio/PortfolioIntelligence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/Portfolio/PortfolioIntelligence.swift; sourceTree = "<group>"; };
 		0A0F90000000000000000202 /* Services/Intelligence/PortfolioIntelligenceService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Intelligence/PortfolioIntelligenceService.swift; sourceTree = "<group>"; };
@@ -389,7 +364,6 @@
 		0A0F70000000000000000202 /* Models/Caching/SearchDataCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/Caching/SearchDataCache.swift; sourceTree = "<group>"; };
 		0A0F70000000000000000203 /* Models/Caching/MarketAssetCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/Caching/MarketAssetCache.swift; sourceTree = "<group>"; };
 		0A0F70000000000000000204 /* Models/Caching/NewsDataCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/Caching/NewsDataCache.swift; sourceTree = "<group>"; };
-		0A0F70000000000000000205 /* Services/Realtime/RealtimeEventCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Realtime/RealtimeEventCoordinator.swift; sourceTree = "<group>"; };
 		0A0000000000000000000222 /* DesignSystem/AppTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/AppTheme.swift; sourceTree = "<group>"; };
 		0A0000000000000000000223 /* DesignSystem/Components/AppSectionHeader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/Components/AppSectionHeader.swift; sourceTree = "<group>"; };
 		0A0000000000000000000224 /* DesignSystem/Components/AppMetricRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/Components/AppMetricRow.swift; sourceTree = "<group>"; };
@@ -400,20 +374,14 @@
 		0A0000000000000000000229 /* Services/API/APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/API/APIClient.swift; sourceTree = "<group>"; };
 		0A0000000000000000000230 /* Services/App/AppServices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/App/AppServices.swift; sourceTree = "<group>"; };
 		0AF100000000000000000201 /* Services/API/APIPaths.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/API/APIPaths.swift; sourceTree = "<group>"; };
-		0AF300000000000000000201 /* Services/API/APIServiceMiddleware.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/API/APIServiceMiddleware.swift; sourceTree = "<group>"; };
-		0AF300000000000000000202 /* Services/API/APIServiceRx.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/API/APIServiceRx.swift; sourceTree = "<group>"; };
 		0AF400000000000000000201 /* Services/Configuration/AppConfigurationStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Configuration/AppConfigurationStore.swift; sourceTree = "<group>"; };
 		0AF400000000000000000203 /* Services/Persistence/SQLiteDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Persistence/SQLiteDatabase.swift; sourceTree = "<group>"; };
-		0AF100000000000000000202 /* Services/Alpaca/AlpacaEndpoints.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Alpaca/AlpacaEndpoints.swift; sourceTree = "<group>"; };
-		0AF100000000000000000203 /* Services/Alpaca/AlpacaInterceptors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Alpaca/AlpacaInterceptors.swift; sourceTree = "<group>"; };
-		0AF100000000000000000204 /* Services/Alpaca/AlpacaRequestClients.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Alpaca/AlpacaRequestClients.swift; sourceTree = "<group>"; };
 		0AF200000000000000000201 /* Services/PageServices/HomeService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/PageServices/HomeService.swift; sourceTree = "<group>"; };
 		0AF200000000000000000202 /* Services/PageServices/PortfolioService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/PageServices/PortfolioService.swift; sourceTree = "<group>"; };
 		0AF200000000000000000203 /* Services/PageServices/OrdersService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/PageServices/OrdersService.swift; sourceTree = "<group>"; };
 		0AF200000000000000000204 /* Services/PageServices/TradeService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/PageServices/TradeService.swift; sourceTree = "<group>"; };
 		0AF200000000000000000205 /* Services/PageServices/MarketsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/PageServices/MarketsService.swift; sourceTree = "<group>"; };
 		0AF200000000000000000206 /* Services/PageServices/WatchlistsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/PageServices/WatchlistsService.swift; sourceTree = "<group>"; };
-		0AF200000000000000000207 /* Services/PageServices/CredentialConnectionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/PageServices/CredentialConnectionService.swift; sourceTree = "<group>"; };
 		0A0000000000000000000232 /* Features/Home/HomeHeroView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Home/HomeHeroView.swift; sourceTree = "<group>"; };
 		0A0000000000000000000233 /* Features/Home/AccountMetricsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Home/AccountMetricsView.swift; sourceTree = "<group>"; };
 		0A0000000000000000000235 /* Models/Portfolio/PortfolioState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/Portfolio/PortfolioState.swift; sourceTree = "<group>"; };
@@ -439,7 +407,6 @@
 		0A0000000000000000000267 /* Features/Orders/OrdersFilterSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Orders/OrdersFilterSheet.swift; sourceTree = "<group>"; };
 		0A0000000000000000000268 /* Features/Home/AccountActivityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Home/AccountActivityView.swift; sourceTree = "<group>"; };
 		0A0000000000000000000281 /* Services/Alpaca/AlpacaRealtimeModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Alpaca/AlpacaRealtimeModels.swift; sourceTree = "<group>"; };
-		0A0000000000000000000282 /* Services/Alpaca/AlpacaStockStreamClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Alpaca/AlpacaStockStreamClient.swift; sourceTree = "<group>"; };
 		0A0000000000000000000283 /* Features/AssetDetail/AssetDetailStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/AssetDetail/AssetDetailStore.swift; sourceTree = "<group>"; };
 		0A0F60000000000000000202 /* Features/AssetDetail/AssetDetailServicing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/AssetDetail/AssetDetailServicing.swift; sourceTree = "<group>"; };
 		0A0000000000000000000284 /* Features/AssetDetail/AssetDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/AssetDetail/AssetDetailView.swift; sourceTree = "<group>"; };
@@ -454,7 +421,6 @@
 		0A0000000000000000000295 /* DesignSystem/Components/AppRangePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/Components/AppRangePicker.swift; sourceTree = "<group>"; };
 		0A0000000000000000000296 /* DesignSystem/Components/AppToast.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/Components/AppToast.swift; sourceTree = "<group>"; };
 		0A0000000000000000000297 /* DesignSystem/Components/AppEmptyStateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem/Components/AppEmptyStateView.swift; sourceTree = "<group>"; };
-		0A0000000000000000000298 /* Features/AssetDetail/AssetQuoteHistorySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/AssetDetail/AssetQuoteHistorySheet.swift; sourceTree = "<group>"; };
 		0A0000000000000000000299 /* Features/AssetDetail/AssetLevelOneBook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/AssetDetail/AssetLevelOneBook.swift; sourceTree = "<group>"; };
 		0A00000000000000000002A0 /* Features/AssetDetail/AssetPositionShareSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/AssetDetail/AssetPositionShareSheet.swift; sourceTree = "<group>"; };
 		0A00000000000000000002A1 /* Features/AssetDetail/AssetShareSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/AssetDetail/AssetShareSheet.swift; sourceTree = "<group>"; };
@@ -483,16 +449,6 @@
 		0A00000000000000000002E5 /* Features/OptionDetail/OptionDetailStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/OptionDetail/OptionDetailStore.swift; sourceTree = "<group>"; };
 		0A00000000000000000002E6 /* Features/OptionDetail/OptionDetailModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/OptionDetail/OptionDetailModels.swift; sourceTree = "<group>"; };
 		0A00000000000000000002E7 /* Features/OptionDetail/OptionTradeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/OptionDetail/OptionTradeView.swift; sourceTree = "<group>"; };
-		0A00000000000000000002F1 /* Services/Alpaca/AlpacaActivityStreamClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Alpaca/AlpacaActivityStreamClient.swift; sourceTree = "<group>"; };
-		0A0F5000000000000001001 /* Services/Alpaca/Models/AlpacaAccountModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Alpaca/Models/AlpacaAccountModels.swift; sourceTree = "<group>"; };
-		0A0F5000000000000001002 /* Services/Alpaca/Models/AlpacaPositionModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Alpaca/Models/AlpacaPositionModels.swift; sourceTree = "<group>"; };
-		0A0F5000000000000001003 /* Services/Alpaca/Models/AlpacaOrderModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Alpaca/Models/AlpacaOrderModels.swift; sourceTree = "<group>"; };
-		0A0F5000000000000001004 /* Services/Alpaca/Models/AlpacaAssetModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Alpaca/Models/AlpacaAssetModels.swift; sourceTree = "<group>"; };
-		0A0F5000000000000001005 /* Services/Alpaca/Models/AlpacaMarketModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Alpaca/Models/AlpacaMarketModels.swift; sourceTree = "<group>"; };
-		0A0F5000000000000001006 /* Services/Alpaca/Models/AlpacaStockDataModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Alpaca/Models/AlpacaStockDataModels.swift; sourceTree = "<group>"; };
-		0A0F5000000000000001007 /* Services/Alpaca/Models/AlpacaOptionModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Alpaca/Models/AlpacaOptionModels.swift; sourceTree = "<group>"; };
-		0A0F5000000000000001008 /* Services/Alpaca/Models/AlpacaNewsModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Alpaca/Models/AlpacaNewsModels.swift; sourceTree = "<group>"; };
-		0A0F5000000000000001009 /* Services/Alpaca/Models/AlpacaPortfolioModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Alpaca/Models/AlpacaPortfolioModels.swift; sourceTree = "<group>"; };
 		0B6A00000000000000000001 /* Services/Notifications/NotificationSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Notifications/NotificationSettings.swift; sourceTree = "<group>"; };
 		0B6A00000000000000000002 /* Services/Notifications/NotificationPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Notifications/NotificationPolicy.swift; sourceTree = "<group>"; };
 		0B6A00000000000000000003 /* Services/Notifications/NotificationPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Notifications/NotificationPresentation.swift; sourceTree = "<group>"; };
@@ -575,7 +531,7 @@
 		0BA000000000000000000208 /* Services/Broker/BrokerGateway.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Broker/BrokerGateway.swift; sourceTree = "<group>"; };
 		0BA000000000000000000209 /* Services/Auth/AlpacaOAuthCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Services/Auth/AlpacaOAuthCoordinator.swift; sourceTree = "<group>"; };
 		0BA00000000000000000020A /* AppModel+OAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppModel+OAuth.swift"; sourceTree = "<group>"; };
-		0BA00000000000000000020B /* Features/Alpaca/VicuOAuthUpgradeSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Alpaca/VicuOAuthUpgradeSheet.swift; sourceTree = "<group>"; };
+		0BA00000000000000000020B /* Features/Alpaca/OAuthReconnectSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Alpaca/OAuthReconnectSheet.swift; sourceTree = "<group>"; };
 		0BA00000000000000000020D /* vicuTests/BrokerAbstractionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = vicuTests/BrokerAbstractionTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -628,7 +584,6 @@
 				0A0000000000000000000235 /* Models/Portfolio/PortfolioState.swift */,
 				0A0000000000000000000204 /* Models/LoadState.swift */,
 				0A0000000000000000000205 /* Models/TradeEnvironment.swift */,
-				0A0000000000000000000206 /* Models/Credentials/AlpacaCredentials.swift */,
 				0A0000000000000000000251 /* Models/AppLanguage.swift */,
 				0A0000000000000000000248 /* Models/AppearanceMode.swift */,
 				0A0000000000000000000208 /* Models/OrderDraft.swift */,
@@ -641,23 +596,7 @@
 				0A0F30000000000000000702 /* Services/Alpaca/Models/AlpacaOptionModels.swift */,
 				0A0F30000000000000000802 /* Services/Alpaca/Models/AlpacaNewsModels.swift */,
 				0A0F30000000000000000902 /* Services/Alpaca/Models/AlpacaPortfolioModels.swift */,
-				0A0000000000000000000210 /* Services/Alpaca/AlpacaClient.swift */,
-				0AF100000000000000000202 /* Services/Alpaca/AlpacaEndpoints.swift */,
-				0AF100000000000000000203 /* Services/Alpaca/AlpacaInterceptors.swift */,
-				0AF100000000000000000204 /* Services/Alpaca/AlpacaRequestClients.swift */,
 				0A0000000000000000000281 /* Services/Alpaca/AlpacaRealtimeModels.swift */,
-				0A0000000000000000000282 /* Services/Alpaca/AlpacaStockStreamClient.swift */,
-				0A00000000000000000002F1 /* Services/Alpaca/AlpacaActivityStreamClient.swift */,
-				0A0F5000000000000001001 /* Services/Alpaca/Models/AlpacaAccountModels.swift */,
-				0A0F5000000000000001002 /* Services/Alpaca/Models/AlpacaPositionModels.swift */,
-				0A0F5000000000000001003 /* Services/Alpaca/Models/AlpacaOrderModels.swift */,
-				0A0F5000000000000001004 /* Services/Alpaca/Models/AlpacaAssetModels.swift */,
-				0A0F5000000000000001005 /* Services/Alpaca/Models/AlpacaMarketModels.swift */,
-				0A0F5000000000000001006 /* Services/Alpaca/Models/AlpacaStockDataModels.swift */,
-				0A0F5000000000000001007 /* Services/Alpaca/Models/AlpacaOptionModels.swift */,
-				0A0F5000000000000001008 /* Services/Alpaca/Models/AlpacaNewsModels.swift */,
-				0A0F5000000000000001009 /* Services/Alpaca/Models/AlpacaPortfolioModels.swift */,
-				0A0000000000000000000211 /* Services/Credentials/CredentialStore.swift */,
 				0A0000000000000000000213 /* Features/Home/HomeView.swift */,
 				0A0F90000000000000000201 /* Models/Portfolio/PortfolioIntelligence.swift */,
 				0A0F90000000000000000202 /* Services/Intelligence/PortfolioIntelligenceService.swift */,
@@ -684,7 +623,6 @@
 				0A0FB0000000000000000206 /* Features/AssetDetail/Components/AssetDetailPanels.swift */,
 				0A0FB0000000000000000207 /* Features/AssetDetail/Navigation/InteractivePopGestureRestorer.swift */,
 				0A0000000000000000000286 /* Features/AssetDetail/AssetDetailChart.swift */,
-				0A0000000000000000000298 /* Features/AssetDetail/AssetQuoteHistorySheet.swift */,
 				0A00000000000000000002E0 /* Features/AssetDetail/AssetNewsSheet.swift */,
 				0A00000000000000000002E1 /* Features/AssetDetail/AssetOptionsSheet.swift */,
 				0A00000000000000000002E2 /* Features/AssetDetail/AssetOptionsStore.swift */,
@@ -774,7 +712,6 @@
 				0A0F70000000000000000202 /* Models/Caching/SearchDataCache.swift */,
 				0A0F70000000000000000203 /* Models/Caching/MarketAssetCache.swift */,
 				0A0F70000000000000000204 /* Models/Caching/NewsDataCache.swift */,
-				0A0F70000000000000000205 /* Services/Realtime/RealtimeEventCoordinator.swift */,
 				0A0000000000000000000222 /* DesignSystem/AppTheme.swift */,
 				0A0000000000000000000250 /* DesignSystem/AppIcon.swift */,
 				0A0F60000000000000000201 /* DesignSystem/AppImagePipeline.swift */,
@@ -830,8 +767,6 @@
 				0A0000000000000000000229 /* Services/API/APIClient.swift */,
 				0A0000000000000000000236 /* Services/API/APIInterceptors.swift */,
 				0AF100000000000000000201 /* Services/API/APIPaths.swift */,
-				0AF300000000000000000201 /* Services/API/APIServiceMiddleware.swift */,
-				0AF300000000000000000202 /* Services/API/APIServiceRx.swift */,
 				0A0000000000000000000230 /* Services/App/AppServices.swift */,
 				0AF400000000000000000201 /* Services/Configuration/AppConfigurationStore.swift */,
 				0AF400000000000000000203 /* Services/Persistence/SQLiteDatabase.swift */,
@@ -841,7 +776,6 @@
 				0AF200000000000000000204 /* Services/PageServices/TradeService.swift */,
 				0AF200000000000000000205 /* Services/PageServices/MarketsService.swift */,
 				0AF200000000000000000206 /* Services/PageServices/WatchlistsService.swift */,
-				0AF200000000000000000207 /* Services/PageServices/CredentialConnectionService.swift */,
 				0B6A00000000000000000001 /* Services/Notifications/NotificationSettings.swift */,
 				0B6A00000000000000000002 /* Services/Notifications/NotificationPolicy.swift */,
 				0B6A00000000000000000003 /* Services/Notifications/NotificationPresentation.swift */,
@@ -862,7 +796,7 @@
 				0BA000000000000000000207 /* Services/VicuServer/VicuMarketStreamClient.swift */,
 				0BA000000000000000000208 /* Services/Broker/BrokerGateway.swift */,
 				0BA000000000000000000209 /* Services/Auth/AlpacaOAuthCoordinator.swift */,
-				0BA00000000000000000020B /* Features/Alpaca/VicuOAuthUpgradeSheet.swift */,
+				0BA00000000000000000020B /* Features/Alpaca/OAuthReconnectSheet.swift */,
 				0BA00000000000000000020D /* vicuTests/BrokerAbstractionTests.swift */,
 				0A0000000000000000000232 /* Features/Home/HomeHeroView.swift */,
 				0A0000000000000000000233 /* Features/Home/AccountMetricsView.swift */,
@@ -955,25 +889,6 @@
 			productName = VicuLiveActivities;
 			productReference = 0B0000000000000000000301 /* VicuLiveActivities.appex */;
 			productType = "com.apple.product-type.app-extension";
-		};
-		0C0F60000000000000000501 /* vicuTests */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = 0C0F60000000000000000701 /* Build configuration list for PBXNativeTarget "vicuTests" */;
-			buildPhases = (
-				0C0F60000000000000000401 /* Sources */,
-				0C0F60000000000000000402 /* Frameworks */,
-				0C0F60000000000000000403 /* Resources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			name = vicuTests;
-			packageProductDependencies = (
-			);
-			productName = vicuTests;
-			productReference = 0C0F60000000000000000301 /* vicuTests.xctest */;
-			productType = "com.apple.product-type.bundle.unit-test";
 		};
 		0C0FA0000000000000000501 /* vicuTests */ = {
 			isa = PBXNativeTarget;
@@ -1089,7 +1004,6 @@
 				0A0000000000000000000103 /* Models/Navigation/AppTab.swift in Sources */,
 				0A0000000000000000000104 /* Models/LoadState.swift in Sources */,
 				0A0000000000000000000105 /* Models/TradeEnvironment.swift in Sources */,
-				0A0000000000000000000106 /* Models/Credentials/AlpacaCredentials.swift in Sources */,
 				0A0000000000000000000151 /* Models/AppLanguage.swift in Sources */,
 				0A0000000000000000000148 /* Models/AppearanceMode.swift in Sources */,
 				0A0F30000000000000000101 /* Services/Alpaca/Models/AlpacaAccountModels.swift in Sources */,
@@ -1102,23 +1016,7 @@
 				0A0F30000000000000000801 /* Services/Alpaca/Models/AlpacaNewsModels.swift in Sources */,
 				0A0F30000000000000000901 /* Services/Alpaca/Models/AlpacaPortfolioModels.swift in Sources */,
 				0A0000000000000000000108 /* Models/OrderDraft.swift in Sources */,
-				0A0000000000000000000110 /* Services/Alpaca/AlpacaClient.swift in Sources */,
-				0AF100000000000000000102 /* Services/Alpaca/AlpacaEndpoints.swift in Sources */,
-				0AF100000000000000000103 /* Services/Alpaca/AlpacaInterceptors.swift in Sources */,
-				0AF100000000000000000104 /* Services/Alpaca/AlpacaRequestClients.swift in Sources */,
 				0A0000000000000000000181 /* Services/Alpaca/AlpacaRealtimeModels.swift in Sources */,
-				0A0000000000000000000182 /* Services/Alpaca/AlpacaStockStreamClient.swift in Sources */,
-				0A00000000000000000001F1 /* Services/Alpaca/AlpacaActivityStreamClient.swift in Sources */,
-				0A0F5000000000000000001 /* Services/Alpaca/Models/AlpacaAccountModels.swift in Sources */,
-				0A0F5000000000000000002 /* Services/Alpaca/Models/AlpacaPositionModels.swift in Sources */,
-				0A0F5000000000000000003 /* Services/Alpaca/Models/AlpacaOrderModels.swift in Sources */,
-				0A0F5000000000000000004 /* Services/Alpaca/Models/AlpacaAssetModels.swift in Sources */,
-				0A0F5000000000000000005 /* Services/Alpaca/Models/AlpacaMarketModels.swift in Sources */,
-				0A0F5000000000000000006 /* Services/Alpaca/Models/AlpacaStockDataModels.swift in Sources */,
-				0A0F5000000000000000007 /* Services/Alpaca/Models/AlpacaOptionModels.swift in Sources */,
-				0A0F5000000000000000008 /* Services/Alpaca/Models/AlpacaNewsModels.swift in Sources */,
-				0A0F5000000000000000009 /* Services/Alpaca/Models/AlpacaPortfolioModels.swift in Sources */,
-				0A0000000000000000000111 /* Services/Credentials/CredentialStore.swift in Sources */,
 				0A0000000000000000000113 /* Features/Home/HomeView.swift in Sources */,
 				0A0F90000000000000000101 /* Models/Portfolio/PortfolioIntelligence.swift in Sources */,
 				0A0F90000000000000000102 /* Services/Intelligence/PortfolioIntelligenceService.swift in Sources */,
@@ -1137,7 +1035,6 @@
 				0A0FB0000000000000000106 /* Features/AssetDetail/Components/AssetDetailPanels.swift in Sources */,
 				0A0FB0000000000000000107 /* Features/AssetDetail/Navigation/InteractivePopGestureRestorer.swift in Sources */,
 				0A0000000000000000000186 /* Features/AssetDetail/AssetDetailChart.swift in Sources */,
-				0A0000000000000000000198 /* Features/AssetDetail/AssetQuoteHistorySheet.swift in Sources */,
 				0A00000000000000000001E0 /* Features/AssetDetail/AssetNewsSheet.swift in Sources */,
 				0A00000000000000000001E1 /* Features/AssetDetail/AssetOptionsSheet.swift in Sources */,
 				0A00000000000000000001E2 /* Features/AssetDetail/AssetOptionsStore.swift in Sources */,
@@ -1208,7 +1105,6 @@
 				0A0F70000000000000000102 /* Models/Caching/SearchDataCache.swift in Sources */,
 				0A0F70000000000000000103 /* Models/Caching/MarketAssetCache.swift in Sources */,
 				0A0F70000000000000000104 /* Models/Caching/NewsDataCache.swift in Sources */,
-				0A0F70000000000000000105 /* Services/Realtime/RealtimeEventCoordinator.swift in Sources */,
 				0A0000000000000000000122 /* DesignSystem/AppTheme.swift in Sources */,
 				0A0000000000000000000150 /* DesignSystem/AppIcon.swift in Sources */,
 				0A0F60000000000000000101 /* DesignSystem/AppImagePipeline.swift in Sources */,
@@ -1258,8 +1154,6 @@
 				0A0000000000000000000129 /* Services/API/APIClient.swift in Sources */,
 				0A0000000000000000000136 /* Services/API/APIInterceptors.swift in Sources */,
 				0AF100000000000000000101 /* Services/API/APIPaths.swift in Sources */,
-				0AF300000000000000000101 /* Services/API/APIServiceMiddleware.swift in Sources */,
-				0AF300000000000000000102 /* Services/API/APIServiceRx.swift in Sources */,
 				0A0000000000000000000130 /* Services/App/AppServices.swift in Sources */,
 				0AF400000000000000000101 /* Services/Configuration/AppConfigurationStore.swift in Sources */,
 				0AF400000000000000000103 /* Services/Persistence/SQLiteDatabase.swift in Sources */,
@@ -1269,7 +1163,6 @@
 				0AF200000000000000000104 /* Services/PageServices/TradeService.swift in Sources */,
 				0AF200000000000000000105 /* Services/PageServices/MarketsService.swift in Sources */,
 				0AF200000000000000000106 /* Services/PageServices/WatchlistsService.swift in Sources */,
-				0AF200000000000000000107 /* Services/PageServices/CredentialConnectionService.swift in Sources */,
 				0B7A00000000000000000001 /* Services/Notifications/NotificationSettings.swift in Sources */,
 				0B7A00000000000000000002 /* Services/Notifications/NotificationPolicy.swift in Sources */,
 				0B7A00000000000000000003 /* Services/Notifications/NotificationPresentation.swift in Sources */,
@@ -1307,7 +1200,7 @@
 				0BA000000000000000000108 /* Services/Broker/BrokerGateway.swift in Sources */,
 				0BA000000000000000000109 /* Services/Auth/AlpacaOAuthCoordinator.swift in Sources */,
 				0BA00000000000000000010A /* AppModel+OAuth.swift in Sources */,
-				0BA00000000000000000010B /* Features/Alpaca/VicuOAuthUpgradeSheet.swift in Sources */,
+				0BA00000000000000000010B /* Features/Alpaca/OAuthReconnectSheet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

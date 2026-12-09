@@ -94,7 +94,7 @@ struct AccountView: View {
 
     private func loadAccount() async {
         guard app.hasCredentials else {
-            toastCenter.showErrorMessage(L10n.Credentials.apiKeyRequired(locale: locale))
+            toastCenter.showErrorMessage(L10n.Credentials.accountRequired(locale: locale))
             return
         }
 

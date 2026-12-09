@@ -1,11 +1,11 @@
 import SwiftUI
 
-struct VicuOAuthUpgradeSheet: View {
+struct OAuthReconnectSheet: View {
     @Environment(AppModel.self) private var app
     @Environment(AppToastCenter.self) private var toastCenter
     @Environment(\.locale) private var locale
 
-    let prompt: OAuthUpgradePromptRequest
+    let prompt: OAuthReconnectPrompt
 
     @State private var errorMessage: String?
     @State private var successTrigger = 0
@@ -20,7 +20,7 @@ struct VicuOAuthUpgradeSheet: View {
             retryHint: (showDashboardRetryHint && prompt.provider == .alpaca) ? L10n.VicuOAuth.dashboardRetryHint : nil,
             dismissesOnAction: false,
             onDeny: {
-                app.dismissOAuthUpgradeSheet(authorized: false)
+                app.dismissOAuthReconnectSheet()
             },
             onAllow: {
                 Task {
@@ -34,7 +34,7 @@ struct VicuOAuthUpgradeSheet: View {
     private func authorize() async {
         errorMessage = nil
         showDashboardRetryHint = false
-        let result = await app.authorizeOAuthForUpgradePrompt(prompt)
+        let result = await app.reconnectOAuth(prompt)
         switch result {
         case .success:
             successTrigger += 1
@@ -50,13 +50,13 @@ struct VicuOAuthUpgradeSheet: View {
 }
 
 /// Unified pre-connection Alpaca OAuth authorization disclosure sheet (Alpaca OAuth DDQ v.3).
-/// Used for both standalone OAuth sign-in and contextual upgrade/reconnect/mismatch prompts.
+/// Used for both first sign-in and reconnecting an expired grant.
 struct AlpacaAuthorizationDisclosureSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
 
     let provider: BrokerProvider
-    let prompt: OAuthUpgradePromptRequest?
+    let prompt: OAuthReconnectPrompt?
     let isSubmitting: Bool
     let errorMessage: String?
     let retryHint: LocalizedStringKey?
@@ -66,7 +66,7 @@ struct AlpacaAuthorizationDisclosureSheet: View {
 
     init(
         provider: BrokerProvider = .alpaca,
-        prompt: OAuthUpgradePromptRequest? = nil,
+        prompt: OAuthReconnectPrompt? = nil,
         isSubmitting: Bool = false,
         errorMessage: String? = nil,
         retryHint: LocalizedStringKey? = nil,

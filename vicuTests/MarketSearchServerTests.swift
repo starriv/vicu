@@ -4,12 +4,6 @@ import XCTest
 /// Server-backed company search: decoding, how the store merges it with the local index,
 /// and what the search screen shows for a hit.
 final class MarketSearchServerTests: XCTestCase {
-    private struct FailingAPIClient: APIClient {
-        func send<Response: Decodable & Sendable>(_ request: APIRequest<Response>) async throws -> Response {
-            throw APIClientError.underlying("Network offline")
-        }
-    }
-
     private actor CallLog {
         private(set) var queries: [String] = []
         private(set) var scopes: [CompanySearchScope] = []
@@ -56,16 +50,13 @@ final class MarketSearchServerTests: XCTestCase {
 
     @MainActor
     private func makeApp(company: any VicuCompanyServicing) -> AppModel {
-        let services = AppServices(
-            alpaca: AlpacaClient(apiClient: FailingAPIClient()),
-            vicuCompany: company,
-            credentialStore: KeychainCredentialStore(),
-            configurationStore: MemoryAppConfigurationStore(),
-            pageCache: MemoryPageCacheStore()
+        let services = AppServices.testing(
+            vicuTrading: StubWatchlistTradingService(remoteLists: []),
+            vicuMarket: StubVicuMarket(),
+            vicuCompany: company
         )
         let app = AppModel(services: services)
-        app.credentials = AlpacaCredentials(keyID: "k1", secretKey: "s1", environment: .paper)
-        app.hasCredentials = true
+        app.activateTestAccount(environment: .paper)
         return app
     }
 

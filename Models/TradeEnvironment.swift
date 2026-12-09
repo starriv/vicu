@@ -26,17 +26,4 @@ enum TradeEnvironment: String, CaseIterable, Codable, Identifiable, Sendable {
             L10n.Environment.liveText(locale: locale)
         }
     }
-
-    var baseURL: URL {
-        switch self {
-        case .paper:
-            APIPaths.AlpacaTrading.paperBaseURL
-        case .live:
-            APIPaths.AlpacaTrading.liveBaseURL
-        }
-    }
-
-    var accountEndpoint: String {
-        baseURL.appendingPathComponent(APIPaths.AlpacaTrading.account).absoluteString
-    }
 }

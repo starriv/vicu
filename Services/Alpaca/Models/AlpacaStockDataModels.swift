@@ -143,10 +143,6 @@ enum AlpacaMarketDataFeed: String, Codable, CaseIterable, Identifiable, Sendable
     case vicuServer = "vicu_server"
 
     var id: String { rawValue }
-
-    var streamPath: String {
-        APIPaths.AlpacaStreams.marketDataStreamPath(feed: self)
-    }
 }
 
 enum AssetChartRange: String, Codable, CaseIterable, Identifiable, Hashable, Sendable {
@@ -271,58 +267,9 @@ struct AlpacaResolvedStockSnapshot: Sendable {
     let latestBar: AlpacaMarketBar?
 }
 
-struct AlpacaStockSnapshotsResponse: Decodable, Sendable {
-    let snapshots: [String: AlpacaStockSnapshot]
-
-    init(snapshots: [String: AlpacaStockSnapshot]) {
-        self.snapshots = snapshots
-    }
-
-    init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        if container.contains(.snapshots) {
-            snapshots = try container.decode([String: AlpacaStockSnapshot].self, forKey: .snapshots)
-        } else {
-            snapshots = try [String: AlpacaStockSnapshot](from: decoder)
-        }
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case snapshots
-    }
-}
-
-struct AlpacaLatestStockTradeResponse: Decodable, Sendable {
-    let symbol: String?
-    let trade: AlpacaStockTrade?
-}
-
-struct AlpacaLatestStockQuotesResponse: Decodable, Sendable {
-    let quotes: [String: AlpacaStockQuote]
-}
-
-struct AlpacaStockQuotesResponse: Decodable, Sendable {
-    let quotes: [String: [AlpacaStockQuote]]
-    let nextPageToken: String?
-
-    enum CodingKeys: String, CodingKey {
-        case quotes
-        case nextPageToken = "next_page_token"
-    }
-}
-
-struct AlpacaStockQuotesPage: Sendable {
-    let quotes: [AlpacaStockQuote]
-    let nextPageToken: String?
-}
-
 enum AlpacaSortDirection: String, Sendable {
     case asc
     case desc
-}
-
-struct AlpacaLatestStockBarsResponse: Decodable, Sendable {
-    let bars: [String: AlpacaMarketBar]
 }
 
 struct AlpacaStockSnapshot: Codable, Sendable {
@@ -484,26 +431,3 @@ extension AlpacaMarketBar {
     }
 }
 #endif
-
-struct AlpacaStockBarsResponse: Decodable, Sendable {
-    let bars: [String: [AlpacaMarketBar]]
-    let nextPageToken: String?
-
-    enum CodingKeys: String, CodingKey {
-        case bars
-        case nextPageToken = "next_page_token"
-    }
-}
-
-struct AlpacaMarketMoversResponse: Decodable, Sendable {
-    let gainers: [MarketMover]
-    let losers: [MarketMover]
-}
-
-struct AlpacaMostActivesResponse: Decodable, Sendable {
-    let mostActives: [MarketActiveSymbol]
-
-    enum CodingKeys: String, CodingKey {
-        case mostActives = "most_actives"
-    }
-}

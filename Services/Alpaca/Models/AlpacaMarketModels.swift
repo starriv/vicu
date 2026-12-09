@@ -37,10 +37,6 @@ struct MarketOverview: Codable, Sendable {
     }
 }
 
-struct AlpacaMarketCalendarResponse: Decodable, Sendable {
-    let calendar: [AlpacaCalendarDay]
-}
-
 struct AlpacaCalendarDay: Codable, Identifiable, Sendable {
     let date: String
     let coreStart: String
@@ -340,64 +336,6 @@ enum MarketSessionSchedule {
             )
         )
     }
-}
-
-struct AlpacaMarketClockResponse: Decodable, Sendable {
-    private let clocks: [AlpacaMarketClockPayload]
-
-    enum CodingKeys: String, CodingKey {
-        case clocks
-    }
-
-    func clock(market: String) throws -> AlpacaMarketClock {
-        guard let marketClock = clocks.first(where: { $0.market.acronym == market }) else {
-            throw APIClientError.decodingFailed(
-                type: String(describing: Self.self),
-                message: "Missing \(market) clock in v3 clock response."
-            )
-        }
-
-        return marketClock.clock()
-    }
-}
-
-private struct AlpacaMarketClockPayload: Decodable, Sendable {
-    let isMarketDay: Bool
-    let market: AlpacaClockMarket
-    let timestamp: String?
-    let nextOpen: String?
-    let nextClose: String?
-    let phase: String?
-    let phaseUntil: String?
-
-    enum CodingKeys: String, CodingKey {
-        case isMarketDay = "is_market_day"
-        case market
-        case timestamp
-        case nextOpen = "next_market_open"
-        case nextClose = "next_market_close"
-        case phase
-        case phaseUntil = "phase_until"
-    }
-
-    func clock() -> AlpacaMarketClock {
-        AlpacaMarketClock(
-            timestamp: timestamp,
-            isMarketDay: isMarketDay,
-            isOpen: phase == "open",
-            nextOpen: nextOpen,
-            nextClose: nextClose,
-            phase: phase,
-            phaseUntil: phaseUntil
-        )
-    }
-}
-
-private struct AlpacaClockMarket: Decodable, Sendable {
-    let acronym: String
-    let mic: String?
-    let name: String?
-    let timezone: String?
 }
 
 struct AlpacaMarketClock: Codable, Sendable {

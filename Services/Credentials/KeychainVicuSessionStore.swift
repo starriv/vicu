@@ -149,3 +149,45 @@ final class InMemoryVicuSessionStore: VicuSessionStoring, @unchecked Sendable {
         lock.withLock { $0 = nil }
     }
 }
+
+enum KeychainError: LocalizedError {
+    case invalidData
+    case unhandledStatus(OSStatus)
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidData:
+            "Keychain item is not valid credential data."
+        case .unhandledStatus(let status):
+            "Keychain operation failed with status \(status)."
+        }
+    }
+}
+
+/// Earlier versions stored Alpaca API keys in the Keychain. The app no longer reads them, so
+/// they are removed instead of being left on the device.
+enum RetiredAPIKeyCleanup {
+    static let retiredService = "com.starriv.vicu.alpaca"
+
+    @discardableResult
+    static func removeStoredKeys(
+        service: String = retiredService,
+        configurationStore: (any AppConfigurationStoring)? = nil
+    ) -> OSStatus {
+        if let configurationStore,
+           configurationStore.value(for: AppConfigurationKeys.Auth.didCleanupRetiredAPIKeys) {
+            return errSecItemNotFound
+        }
+
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service
+        ]
+        let status = SecItemDelete(query as CFDictionary)
+        if let configurationStore,
+           status == errSecSuccess || status == errSecItemNotFound {
+            configurationStore.setValue(true, for: AppConfigurationKeys.Auth.didCleanupRetiredAPIKeys)
+        }
+        return status
+    }
+}
