@@ -4,9 +4,9 @@
 ![Swift](https://img.shields.io/badge/Swift-6.0-orange)
 ![UI](https://img.shields.io/badge/SwiftUI-Liquid%20Glass-7d4bff)
 
-A radically simple, private, full-featured, AI-native iOS client for Alpaca.
+A radically simple, private, full-featured, AI-native iOS client for your brokerage account, supporting Alpaca and Long Bridge.
 
-极致简洁、安全隐私、功能齐全的 AI 原生 Alpaca iOS 客户端。
+投资，化繁为简。极致简洁、安全隐私、功能齐全的 AI 原生券商账户 iOS 客户端，支持 Alpaca 与长桥证券。
 
 > Vicu is named after the vicuña, a close relative of the alpaca.
 >
@@ -33,7 +33,7 @@ A radically simple, private, full-featured, AI-native iOS client for Alpaca.
   <img src="assets/appstore/marketing/en/iphone-6.9/10.png" width="19%" alt="No ads, no tracking: Vicu's privacy commitments">
 </p>
 
-Vicu is a native iOS client for your existing Alpaca account, built on four principles: simplicity, privacy, complete functionality and AI at its core.
+Vicu is a native iOS client for your existing brokerage account at Alpaca or Long Bridge, built on four principles: simplicity, privacy, complete functionality and AI at its core.
 
 ### Simple. Clear and focused.
 
@@ -43,7 +43,7 @@ Vicu contains no advertising, no promotional prompts and no content feed. The in
 
 Vicu does not integrate advertising SDKs, third-party analytics or trackers.
 
-You can log in with Alpaca or connect directly with your own API keys. Saved keys are stored in the iOS Keychain on your device. Vicu does not sell personal information. The client source code is public in this repository.
+You sign in on your broker's own authorization page; Vicu never receives your brokerage password and no API key is required. Vicu does not sell personal information. The client source code is public in this repository.
 
 [Read the privacy policy](https://vicu.trading/privacy/)
 
@@ -70,7 +70,7 @@ Every statement is grounded in data shown on the same screen. Where no news expl
 
 - iOS 18 or later. Liquid Glass requires iOS 26.
 - Interface languages: English and Simplified Chinese.
-- Your own Alpaca account.
+- Your own brokerage account at Alpaca (paper or live) or Long Bridge (live).
 
 ### Affiliation
 
@@ -78,14 +78,18 @@ The Vicu client in this repository is open source. Vicu Server is a separate, pr
 
 Vicu Server is the value-added service provider for the Vicu app. It currently delivers the AI features described above and will deliver further value-added services over time, all intended to enhance the app experience.
 
-How the app connects determines the role Vicu Server plays:
+When you sign in with a brokerage account, authorization is granted to Vicu Server, which holds the resulting OAuth credentials in encrypted form and relays account and trading requests to your broker on your behalf.
 
-- **Log in with Alpaca.** Authorization is granted to Vicu Server, which holds the resulting OAuth credentials and relays account and trading requests to Alpaca on your behalf.
-- **Direct Connect.** Account and trading requests go from your device directly to Alpaca using your own API keys, which remain in the iOS Keychain on your device.
+### Supported brokers
+
+| Broker | Accounts | Trading |
+| --- | --- | --- |
+| Alpaca | Paper and live | US stocks, ETFs and options |
+| Long Bridge | Live | US stocks, ETFs and options; holdings and orders in other markets are shown for reference only |
 
 ### Disclaimer
 
-Screenshots use a Paper Trading account. Vicu is an independent third-party client, not affiliated with or endorsed by Alpaca. It does not open brokerage accounts, hold customer funds or provide investment advice. AI content is informational only. Trading involves risk, including loss of principal.
+Screenshots use an Alpaca paper trading account. Vicu is an independent third-party client, not affiliated with or endorsed by Alpaca, Long Bridge or any other brokerage. It does not open brokerage accounts, hold customer funds or provide investment advice; brokerage services are provided by your broker. AI content is informational only. Trading involves risk, including loss of principal.
 
 ---
 
@@ -106,7 +110,7 @@ Screenshots use a Paper Trading account. Vicu is an independent third-party clie
   <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/10.png" width="19%" alt="无广告，无追踪：Vicu 的隐私承诺">
 </p>
 
-Vicu 是一款原生 iOS 客户端，用于管理你已有的 Alpaca 账户。它围绕四点构建：极致简洁、安全隐私、功能齐全、AI 原生。
+Vicu 是一款原生 iOS 客户端，用于管理你在 Alpaca 或长桥证券已开立的证券账户。它围绕四点构建：极致简洁、安全隐私、功能齐全、AI 原生。
 
 ### 极致简洁。清晰，专注。
 
@@ -116,7 +120,7 @@ Vicu 不含广告、推销提示或信息流。界面完全使用 SwiftUI 构建
 
 Vicu 不接入广告 SDK、第三方统计或追踪工具。
 
-你可以通过 Alpaca 登录，也可以使用自己的 API 密钥直接连接。保存的密钥存储在本机的 iOS 钥匙串中。Vicu 不出售个人信息。客户端源代码在本仓库公开。
+在券商官方授权页面登录即可完成连接，Vicu 不会获取你的券商登录密码，也无需提供 API 密钥。Vicu 不出售个人信息。客户端源代码在本仓库公开。
 
 [阅读隐私政策](https://vicu.trading/privacy/)
 
@@ -143,7 +147,7 @@ Vicu 的 AI 从市场、公司、行业三个层面生成简报，帮助你快�
 
 - iOS 18 或更高版本。Liquid Glass 需要 iOS 26。
 - 界面语言：英文和简体中文。
-- 你自己的 Alpaca 账户。
+- 你本人的券商账户：Alpaca 模拟账户或真实账户，或长桥证券真实账户。
 
 ### 关联关系
 
@@ -151,11 +155,15 @@ Vicu 的 AI 从市场、公司、行业三个层面生成简报，帮助你快�
 
 Vicu Server 是 Vicu App 的增值服务提供方，目前提供上文所述的 AI 功能，未来将陆续提供更多增值服务，用于增强 App 的使用体验。
 
-App 的连接方式决定了 Vicu Server 所承担的角色：
+使用券商账户登录时，授权授予 Vicu Server，由其加密保管相应的 OAuth 凭据，并代你向券商转发账户与交易请求。
 
-- **通过 Alpaca 登录。** 授权授予 Vicu Server，由其保管相应的 OAuth 凭据，并代你向 Alpaca 转发账户与交易请求。
-- **直接连接。** 账户与交易请求由你的设备使用你自己的 API 密钥直接发送至 Alpaca，密钥始终保存在本机的 iOS 钥匙串中。
+### 支持券商
+
+| 券商 | 账户类型 | 交易范围 |
+| --- | --- | --- |
+| Alpaca | 模拟账户与真实账户 | 美股、ETF 与期权 |
+| 长桥证券 | 真实账户 | 美股、ETF 与期权；其他市场的持仓与订单仅供查看 |
 
 ### 免责声明
 
-截图来自 Paper Trading 模拟账户。Vicu 是独立第三方客户端，与 Alpaca 无隶属或背书关系。Vicu 不开立证券账户，不持有客户资金，不提供投资建议。AI 内容仅供参考。交易有风险，可能损失本金。
+截图来自 Alpaca 模拟账户。Vicu 是独立第三方客户端，与 Alpaca、长桥证券及其他任何券商均无隶属或背书关系。Vicu 不开立证券账户，不持有客户资金，不提供投资建议；证券经纪服务由你的券商提供。AI 内容仅供参考。交易有风险，可能损失本金。
