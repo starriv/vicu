@@ -581,6 +581,8 @@
 		0BA00000000000000000020B /* Features/Brokerage/OAuthReconnectSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Brokerage/OAuthReconnectSheet.swift; sourceTree = "<group>"; };
 		0BA00000000000000000020D /* vicuTests/BrokerAbstractionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = vicuTests/BrokerAbstractionTests.swift; sourceTree = "<group>"; };
 		0AF5A00000000000000002A4 /* vicuTests/OptionStrategyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = vicuTests/OptionStrategyTests.swift; sourceTree = "<group>"; };
+		0A0F99000000000000000001 /* Config/Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Config/Debug.xcconfig"; sourceTree = "<group>"; };
+		0A0F99000000000000000002 /* Config/Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = "Config/Release.xcconfig"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -615,6 +617,8 @@
 			isa = PBXGroup;
 			children = (
 				0A0000000000000000000502,
+				0A0F99000000000000000001 /* Config/Debug.xcconfig */,
+				0A0F99000000000000000002 /* Config/Release.xcconfig */,
 				0A0000000000000000000503 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -1452,6 +1456,7 @@
 		};
 		0A0000000000000000000A03 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 0A0F99000000000000000001 /* Config/Debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
@@ -1492,6 +1497,7 @@
 		};
 		0A0000000000000000000A04 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 0A0F99000000000000000002 /* Config/Release.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;

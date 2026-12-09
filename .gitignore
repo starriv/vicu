@@ -52,3 +52,6 @@ playground.xcworkspace
 
 # Local agent rules
 CLAUDE.local.md
+
+# Local build configuration overrides
+Config/Local.xcconfig

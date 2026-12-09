@@ -15,5 +15,7 @@
 			</array>
 		</dict>
 	</array>
+	<key>VicuServerBaseURL</key>
+	<string>$(VICU_SERVER_BASE_URL)</string>
 </dict>
 </plist>

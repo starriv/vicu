@@ -1,0 +1,2 @@
+VICU_SERVER_BASE_URL = https:/$()/api.vicu.trading
+#include? "Local.xcconfig"
