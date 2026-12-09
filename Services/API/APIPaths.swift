@@ -23,6 +23,17 @@ enum APIPaths {
             return defaultBaseURL
         }
 
+        static var resolvedEndpointDisplay: String {
+            let url = resolvedBaseURL
+            guard let host = url.host(), !host.isEmpty else {
+                return url.absoluteString
+            }
+            if let port = url.port {
+                return "\(host):\(port)"
+            }
+            return host
+        }
+
         static func webSocketBaseURL(from httpBaseURL: URL) -> URL {
             guard var components = URLComponents(url: httpBaseURL, resolvingAgainstBaseURL: false) else {
                 return URL(string: "wss://api.vicu.trading")!

@@ -939,7 +939,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "继续即表示同意[使用条款](https://vicu.trading/terms/)和[隐私政策](https://vicu.trading/privacy/)"
+            "value": "继续即表示同意[服务条款](https://vicu.trading/terms/)和[隐私政策](https://vicu.trading/privacy/)"
           }
         }
       }
@@ -3504,7 +3504,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "长桥证券不对 Vicu 是否按宣传或预期运行作出任何保证或担保。授权前，请先阅读[使用条款](https://vicu.trading/terms/)与[隐私政策](https://vicu.trading/privacy/)。"
+            "value": "长桥证券不对 Vicu 是否按宣传或预期运行作出任何保证或担保。授权前，请先阅读[服务条款](https://vicu.trading/terms/)与[隐私政策](https://vicu.trading/privacy/)。"
           }
         }
       }
@@ -15008,6 +15008,23 @@
         }
       }
     },
+    "settings.endpoint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Endpoint"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接入点"
+          }
+        }
+      }
+    },
     "settings.fractional_shares": {
       "extractionState": "manual",
       "localizations": {
@@ -15246,7 +15263,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用条款"
+            "value": "服务条款"
           }
         }
       }
@@ -17479,7 +17496,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alpaca Securities 不对 Vicu 是否按宣传或预期运行作出任何保证或担保。授权前，请先阅读[使用条款](https://vicu.trading/terms/)与[隐私政策](https://vicu.trading/privacy/)。"
+            "value": "Alpaca Securities 不对 Vicu 是否按宣传或预期运行作出任何保证或担保。授权前，请先阅读[服务条款](https://vicu.trading/terms/)与[隐私政策](https://vicu.trading/privacy/)。"
           }
         }
       }

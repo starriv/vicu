@@ -91,6 +91,7 @@ enum AppIcon {
         static let termsOfUse = "doc.text.fill"
         static let support = "questionmark.circle.fill"
         static let version = "info.circle.fill"
+        static let endpoint = "server.rack"
         static let notifications = "bell.badge.fill"
         static let tradeNotifications = "paperplane.fill"
         static let orderStatusNotifications = "checklist"

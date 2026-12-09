@@ -936,6 +936,7 @@ enum L10n {
         static var privacyAndSupport: LocalizedStringKey { "settings.privacy_and_support" }
         static var about: LocalizedStringKey { "settings.about" }
         static var version: LocalizedStringKey { "settings.version" }
+        static var endpoint: LocalizedStringKey { "settings.endpoint" }
         static var title: LocalizedStringKey { "settings.title" }
         static var appearance: LocalizedStringKey { "settings.appearance" }
         static var themeModeFooter: LocalizedStringKey { "settings.theme_mode_footer" }

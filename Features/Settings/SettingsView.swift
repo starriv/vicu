@@ -4,6 +4,11 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var app
     @FocusState private var isLogoDevKeyFocused: Bool
 
+    private var supportURL: URL {
+        let isChinese = app.appLanguage.locale.language.languageCode?.identifier == "zh"
+        return URL(string: isChinese ? "https://vicu.trading/zh/support/" : "https://vicu.trading/support/")!
+    }
+
     var body: some View {
         @Bindable var app = app
 
@@ -137,7 +142,7 @@ struct SettingsView: View {
 
                 AppSettingsLinkRow(
                     title: L10n.Settings.support,
-                    destination: URL(string: "https://vicu.trading/feedback/")!,
+                    destination: supportURL,
                     systemImage: AppIcon.Settings.support,
                     badgeColor: .orange
                 )
@@ -152,6 +157,14 @@ struct SettingsView: View {
                     systemImage: AppIcon.Settings.version,
                     badgeColor: .gray
                 )
+
+                AppSettingsRow(
+                    title: L10n.Settings.endpoint,
+                    detail: APIPaths.VicuServer.resolvedEndpointDisplay,
+                    systemImage: AppIcon.Settings.endpoint,
+                    badgeColor: .teal
+                )
+                .accessibilityIdentifier("settings.endpoint")
             } header: {
                 Text(L10n.Settings.about)
             }
