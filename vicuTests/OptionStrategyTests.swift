@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import vicu
 
@@ -733,5 +734,190 @@ final class OptionStrategyTests: XCTestCase {
             option("NVDA270219C00140000", qty: "1", price: "3.00")
         ])
         XCTAssertNil(state.optionStrategy(id: spread.id))
+    }
+
+    // MARK: - Share posters
+
+    func testPositionsSharePayloadSortsAllocationByValueAndKeepsLeftoverSingleLegPositive() throws {
+        func makeHolding(
+            symbol: String,
+            assetClass: String,
+            qty: String,
+            side: String,
+            avgEntry: String,
+            price: String,
+            marketValue: String,
+            unrealizedPL: String,
+            currency: String? = "USD"
+        ) -> Holding {
+            Holding(
+                assetID: symbol,
+                symbol: symbol,
+                exchange: nil,
+                assetClass: assetClass,
+                assetMarginable: nil,
+                quantity: qty,
+                quantityAvailable: qty,
+                averageEntryPrice: avgEntry,
+                side: side,
+                marketValue: marketValue,
+                costBasis: nil,
+                unrealizedPL: unrealizedPL,
+                unrealizedPLPC: nil,
+                unrealizedIntradayPL: nil,
+                unrealizedIntradayPLPC: nil,
+                currentPrice: price,
+                lastDayPrice: nil,
+                changeToday: nil,
+                currency: currency
+            )
+        }
+
+        let account = try JSONDecoder().decode(
+            AlpacaAccount.self,
+            from: Data(#"{"id":"acct-1","currency":"usd"}"#.utf8)
+        )
+
+        // Large low-P&L stock + 4 smaller high-P&L positions + 1 HKD holding.
+        let positions: [Holding] = [
+            makeHolding(
+                symbol: "BOXX", assetClass: "us_equity", qty: "1000", side: "long",
+                avgEntry: "100.00", price: "100.05", marketValue: "100050", unrealizedPL: "50", currency: nil
+            ),
+            makeHolding(
+                symbol: "AAPL", assetClass: "us_equity", qty: "5", side: "long",
+                avgEntry: "180.00", price: "220.00", marketValue: "1100", unrealizedPL: "200"
+            ),
+            makeHolding(
+                symbol: "MSFT", assetClass: "us_equity", qty: "2", side: "long",
+                avgEntry: "400.00", price: "550.00", marketValue: "1100", unrealizedPL: "300"
+            ),
+            // Bull put spread (2 units) + leftover 1 short put on NVDA
+            makeHolding(
+                symbol: "NVDA270115P00120000", assetClass: "us_option", qty: "2", side: "long",
+                avgEntry: "2.00", price: "1.00", marketValue: "200", unrealizedPL: "-200"
+            ),
+            makeHolding(
+                symbol: "NVDA270115P00130000", assetClass: "us_option", qty: "-3", side: "short",
+                avgEntry: "5.00", price: "3.00", marketValue: "-900", unrealizedPL: "600"
+            ),
+            // Single contract for singular unit text check
+            makeHolding(
+                symbol: "TSLA270115C00300000", assetClass: "us_option", qty: "1", side: "long",
+                avgEntry: "10.00", price: "14.00", marketValue: "1400", unrealizedPL: "400"
+            ),
+            // Foreign currency should be excluded from USD allocation & countedHoldings
+            makeHolding(
+                symbol: "0700.HK", assetClass: "us_equity", qty: "100", side: "long",
+                avgEntry: "300.00", price: "350.00", marketValue: "35000", unrealizedPL: "5000", currency: "HKD"
+            )
+        ]
+
+        let payload = PositionsSharePayload(positions: positions, account: account)
+        let en = Locale(identifier: "en")
+
+        // Case-insensitive currency match excludes 0700.HK (6 USD items: BOXX, AAPL, MSFT, NVDA spread, NVDA leftover put, TSLA call).
+        XCTAssertEqual(payload.countedHoldings.count, 6)
+
+        // Allocation slices must be ordered by market value descending, so BOXX is first instead of "Others".
+        let slices = payload.allocationSlices(limit: 4, locale: en)
+        XCTAssertEqual(slices.count, 4)
+        XCTAssertEqual(slices.first?.title, "BOXX")
+        XCTAssertEqual(slices.last?.id, "others")
+
+        // Visible rows are ordered by |unrealizedPL| descending (HKD 0700.HK is top, then NVDA leftover/spread/TSLA).
+        let rows = payload.visibleRows(limit: 5)
+        XCTAssertEqual(rows.count, 5)
+
+        // Multi-leg credit spread quotes net credit as negative per share; leftover short single leg stays positive.
+        let spread = try XCTUnwrap(payload.holdings.first { $0.title(locale: en) == "NVDA Bull put spread" })
+        XCTAssertEqual(spread.entryPriceText, "-$3.00")
+        XCTAssertEqual(spread.latestPriceText, "-$2.00")
+
+        let leftoverShort = try XCTUnwrap(payload.holdings.first { $0.title(locale: en) == "NVDA Put 130" })
+        XCTAssertEqual(leftoverShort.entryPriceText, "$5.00")
+        XCTAssertEqual(leftoverShort.latestPriceText, "$3.00")
+        XCTAssertEqual(leftoverShort.subtitle(locale: en), "1/15 · -1 contract")
+
+        let singleContract = try XCTUnwrap(payload.holdings.first { $0.title(locale: en) == "TSLA Call 300" })
+        XCTAssertEqual(singleContract.subtitle(locale: en), "1/15 · +1 contract")
+    }
+
+    @MainActor
+    func testSharePostersRenderAcrossLocalesColorSchemesAndEdgeStrategies() throws {
+        let single = OptionStrategyMatcher.groups(for: [
+            leg(.call, 340, on: "MSFT", exp: 20270115, qty: 1, cost: Decimal(string: "5.25")!, price: Decimal(string: "7.80")!)
+        ]).first!
+
+        let ironButterfly = OptionStrategyMatcher.groups(for: [
+            leg(.put, 190, on: "AAPL", exp: 20270115, qty: 2, cost: 1, price: Decimal(string: "0.80")!),
+            leg(.put, 200, on: "AAPL", exp: 20270115, qty: -2, cost: 4, price: Decimal(string: "3.20")!),
+            leg(.call, 200, on: "AAPL", exp: 20270115, qty: -2, cost: 4, price: Decimal(string: "3.30")!),
+            leg(.call, 210, on: "AAPL", exp: 20270115, qty: 2, cost: 1, price: Decimal(string: "0.90")!)
+        ]).first!
+
+        // Calendar spread with near/far ratio that previously overlapped labels (21d/30d).
+        let cal = Calendar(identifier: .gregorian)
+        let today = cal.startOfDay(for: Date())
+        func yyyymmdd(daysFromToday: Int) -> Int {
+            let d = cal.date(byAdding: .day, value: daysFromToday, to: today)!
+            let c = cal.dateComponents([.year, .month, .day], from: d)
+            return c.year! * 10_000 + c.month! * 100 + c.day!
+        }
+        let calendarSpread = OptionStrategyMatcher.groups(for: [
+            leg(.call, 200, on: "NVDA", exp: yyyymmdd(daysFromToday: 21), qty: -10, cost: Decimal(string: "4.125")!, price: Decimal(string: "3.800")!),
+            leg(.call, 200, on: "NVDA", exp: yyyymmdd(daysFromToday: 30), qty: 10, cost: Decimal(string: "5.250")!, price: Decimal(string: "5.100")!)
+        ]).first!
+
+        let coveredCallMissingCost = OptionStrategyMatcher.groups(
+            for: [leg(.call, 220, on: "AAPL", exp: 20270115, qty: -1, cost: nil, price: 2)],
+            stocks: [OptionStrategyStockInput(underlying: "AAPL", quantity: 100, averageCost: 190, price: 210)]
+        ).first!
+
+        for group in [single, ironButterfly, calendarSpread, coveredCallMissingCost] {
+            let payload = OptionStrategySharePayload(group: group, underlyingPrice: 200)
+            for localeID in ["en", "zh-Hans"] {
+                for scheme in [ColorScheme.light, ColorScheme.dark] {
+                    XCTAssertNotNil(
+                        OptionStrategyShareSheet.makeRenderedImage(
+                            payload: payload,
+                            locale: Locale(identifier: localeID),
+                            colorScheme: scheme
+                        )
+                    )
+                }
+            }
+        }
+
+        // Render PositionsShareSheet with 5 option/strategy rows in zh-Hans & en.
+        func optHolding(_ symbol: String, qty: String, side: String, mv: String, pl: String) -> Holding {
+            Holding(
+                assetID: symbol, symbol: symbol, exchange: nil, assetClass: "us_option",
+                assetMarginable: nil, quantity: qty, quantityAvailable: qty,
+                averageEntryPrice: "3.00", side: side, marketValue: mv, costBasis: nil,
+                unrealizedPL: pl, unrealizedPLPC: nil, unrealizedIntradayPL: nil,
+                unrealizedIntradayPLPC: nil, currentPrice: "4.00", lastDayPrice: nil, changeToday: nil
+            )
+        }
+        let portfolioPayload = PositionsSharePayload(
+            positions: [
+                optHolding("AAPL270115C00200000", qty: "2", side: "long", mv: "800", pl: "200"),
+                optHolding("AAPL270115C00210000", qty: "-2", side: "short", mv: "-400", pl: "150"),
+                optHolding("MSFT270115P00470000", qty: "1", side: "long", mv: "400", pl: "100"),
+                optHolding("NVDA270115C00140000", qty: "3", side: "long", mv: "1200", pl: "300"),
+                optHolding("GOOGL270115C00200000", qty: "-1", side: "short", mv: "-400", pl: "-80"),
+                optHolding("AMZN270115P00200000", qty: "2", side: "long", mv: "800", pl: "120")
+            ],
+            account: nil
+        )
+        for localeID in ["en", "zh-Hans"] {
+            XCTAssertNotNil(
+                PositionsShareSheet.makeRenderedImage(
+                    payload: portfolioPayload,
+                    locale: Locale(identifier: localeID),
+                    colorScheme: .dark
+                )
+            )
+        }
     }
 }

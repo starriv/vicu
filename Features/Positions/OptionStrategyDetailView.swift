@@ -8,6 +8,7 @@ struct OptionStrategyDetailView: View {
 
     private let initialGroup: OptionStrategyGroup
     @State private var underlyingPrice: Double?
+    @State private var sharePayload: OptionStrategySharePayload?
 
     init(group: OptionStrategyGroup) {
         initialGroup = group
@@ -96,6 +97,21 @@ struct OptionStrategyDetailView: View {
                 }
                 .accessibilityElement(children: .combine)
             }
+
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    sharePayload = OptionStrategySharePayload(group: group, underlyingPrice: underlyingPrice)
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                }
+                .disabled(isUnavailable)
+                .accessibilityLabel(L10n.PositionDetail.share)
+            }
+        }
+        .sheet(item: $sharePayload) { payload in
+            OptionStrategyShareSheet(payload: payload)
+                .presentationDetents([.height(700)])
+                .presentationDragIndicator(.visible)
         }
         .refreshable {
             await refresh()

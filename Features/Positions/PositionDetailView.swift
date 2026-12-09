@@ -7,6 +7,9 @@ struct PositionDetailView: View {
     @State private var position: Holding?
     @State private var isLoading = false
     @State private var positionSharePayload: AssetPositionSharePayload?
+    @State private var optionSharePayload: OptionStrategySharePayload?
+    /// The underlying's price, for an option's share poster.
+    @State private var underlyingPrice: Double?
     @State private var closeConfirmation: PositionCloseConfirmationSnapshot?
 
     private let symbol: String
@@ -32,7 +35,13 @@ struct PositionDetailView: View {
             if !displaySymbol.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
-                        if let position {
+                        guard let position else {
+                            return
+                        }
+                        // An option gets the option poster, the one its strategy screen shares.
+                        if let group = optionGroup(for: position) {
+                            optionSharePayload = OptionStrategySharePayload(group: group, underlyingPrice: underlyingPrice)
+                        } else {
                             positionSharePayload = sharePayload(for: position)
                         }
                     } label: {
@@ -54,12 +63,19 @@ struct PositionDetailView: View {
         }
         .refreshable {
             await loadPosition()
+            await loadUnderlyingPrice()
         }
         .task(id: symbol) {
             await loadPosition()
+            await loadUnderlyingPrice()
         }
         .sheet(item: $positionSharePayload) { payload in
             AssetPositionShareSheet(payload: payload)
+                .presentationDetents([.height(700)])
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(item: $optionSharePayload) { payload in
+            OptionStrategyShareSheet(payload: payload)
                 .presentationDetents([.height(700)])
                 .presentationDragIndicator(.visible)
         }
@@ -117,6 +133,34 @@ struct PositionDetailView: View {
             exchange: exchange,
             position: position
         )
+    }
+
+    /// The position as a one-leg strategy, when it is an option contract the matcher can read.
+    private func optionGroup(for position: Holding) -> OptionStrategyGroup? {
+        guard position.assetCategory == .option,
+              let input = OptionStrategyLegInput(position: position) else {
+            return nil
+        }
+        return OptionStrategyMatcher.groups(for: [input]).first
+    }
+
+    private func loadUnderlyingPrice() async {
+        guard let position, position.assetCategory == .option,
+              let contract = OCCOptionSymbol(position.symbol),
+              let resolved = try? await app.fetchTradeSnapshot(symbol: OCCOptionSymbol.baseUnderlying(from: contract.underlying)) else {
+            return
+        }
+
+        let snapshot = resolved.snapshot
+        let candidates = [
+            snapshot?.latestTrade?.price,
+            snapshot?.minuteBar?.close,
+            snapshot?.dailyBar?.close,
+            snapshot?.previousDailyBar?.close
+        ]
+        if let price = candidates.compactMap({ $0 }).first(where: { $0.isFinite && $0 > 0 }) {
+            underlyingPrice = price
+        }
     }
 
     private func presentCloseConfirmation(for position: Holding) {

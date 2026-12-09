@@ -151,6 +151,7 @@
 		0AF5A00000000000000001A1 /* Models/Options/OptionStrategy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AF5A00000000000000002A1 /* Models/Options/OptionStrategy.swift */; };
 		0AF5A00000000000000001A2 /* Features/Positions/OptionStrategySupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AF5A00000000000000002A2 /* Features/Positions/OptionStrategySupport.swift */; };
 		0AF5A00000000000000001A3 /* Features/Positions/OptionStrategyDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AF5A00000000000000002A3 /* Features/Positions/OptionStrategyDetailView.swift */; };
+		0AF5A0000000000000000AB1 /* Features/Positions/OptionStrategyShareSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AF5A0000000000000000AB2 /* Features/Positions/OptionStrategyShareSheet.swift */; };
 		0A00000000000000000001B2 /* Features/Positions/PositionCategorySupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000002B2 /* Features/Positions/PositionCategorySupport.swift */; };
 		0A00000000000000000001B3 /* Features/Positions/PositionsShareSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000002B3 /* Features/Positions/PositionsShareSheet.swift */; };
 		0A00000000000000000001C1 /* Shared/Utilities/ErrorCancellation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000002C1 /* Shared/Utilities/ErrorCancellation.swift */; };
@@ -453,6 +454,7 @@
 		0AF5A00000000000000002A1 /* Models/Options/OptionStrategy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/Options/OptionStrategy.swift; sourceTree = "<group>"; };
 		0AF5A00000000000000002A2 /* Features/Positions/OptionStrategySupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Positions/OptionStrategySupport.swift; sourceTree = "<group>"; };
 		0AF5A00000000000000002A3 /* Features/Positions/OptionStrategyDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Positions/OptionStrategyDetailView.swift; sourceTree = "<group>"; };
+		0AF5A0000000000000000AB2 /* Features/Positions/OptionStrategyShareSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Positions/OptionStrategyShareSheet.swift; sourceTree = "<group>"; };
 		0A00000000000000000002B2 /* Features/Positions/PositionCategorySupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Positions/PositionCategorySupport.swift; sourceTree = "<group>"; };
 		0A00000000000000000002B3 /* Features/Positions/PositionsShareSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Positions/PositionsShareSheet.swift; sourceTree = "<group>"; };
 		0A00000000000000000002C1 /* Shared/Utilities/ErrorCancellation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Utilities/ErrorCancellation.swift; sourceTree = "<group>"; };
@@ -686,6 +688,7 @@
 				0AF5A00000000000000002A1 /* Models/Options/OptionStrategy.swift */,
 				0AF5A00000000000000002A2 /* Features/Positions/OptionStrategySupport.swift */,
 				0AF5A00000000000000002A3 /* Features/Positions/OptionStrategyDetailView.swift */,
+				0AF5A0000000000000000AB2 /* Features/Positions/OptionStrategyShareSheet.swift */,
 				0A00000000000000000002B2 /* Features/Positions/PositionCategorySupport.swift */,
 				0A00000000000000000002B3 /* Features/Positions/PositionsShareSheet.swift */,
 				0A7777777777777777777802 /* Features/Watchlists/WatchlistsStore.swift */,
@@ -1121,6 +1124,7 @@
 				0AF5A00000000000000001A1 /* Models/Options/OptionStrategy.swift in Sources */,
 				0AF5A00000000000000001A2 /* Features/Positions/OptionStrategySupport.swift in Sources */,
 				0AF5A00000000000000001A3 /* Features/Positions/OptionStrategyDetailView.swift in Sources */,
+				0AF5A0000000000000000AB1 /* Features/Positions/OptionStrategyShareSheet.swift in Sources */,
 				0A00000000000000000001B2 /* Features/Positions/PositionCategorySupport.swift in Sources */,
 				0A00000000000000000001B3 /* Features/Positions/PositionsShareSheet.swift in Sources */,
 				0A7777777777777777777702 /* Features/Watchlists/WatchlistsStore.swift in Sources */,
