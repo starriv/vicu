@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// Watchlist segment of the Markets tab: one row of list chips, a one-line summary
-/// with the sort menu, and rows with live price and daily change.
 struct WatchlistsView: View {
     let store: WatchlistsStore
     @Binding var isEditingBinding: Bool
@@ -239,11 +237,8 @@ struct WatchlistsView: View {
         }
     }
 
-    // MARK: Rows
-
     private func assetsList(_ watchlist: AlpacaWatchlist) -> some View {
         let assets = watchlist.assets ?? []
-        // Edit mode always shows the custom order so drag handles move what the user sees.
         let displayedAssets = isEditing ? assets : store.sortedAssets(assets, by: sortOrder)
         let otherWatchlists = store.watchlists.filter { $0.id != watchlist.id }
         let held = heldSymbols
@@ -522,8 +517,6 @@ struct WatchlistsView: View {
         return easternTimeFormatter.string(from: date)
     }
 
-    // MARK: Actions
-
     private func pollQuotes() async {
         let symbols = selectedSymbols
         guard isPollingActive, app.hasCredentials, !symbols.isEmpty else {
@@ -773,7 +766,6 @@ private struct WatchlistsMenuButton: View {
     }
 }
 
-/// One row of list chips. A tap switches lists; press and hold for the list's own actions.
 private struct WatchlistChipBar: View {
     let watchlists: [AlpacaWatchlist]
     let selectedWatchlistID: String?
@@ -1096,7 +1088,6 @@ private struct WatchlistQuoteRow: View {
     }
 }
 
-/// Floating bar for the selection in edit mode.
 private struct WatchlistEditBar: View {
     let selectionCount: Int
     let otherWatchlists: [AlpacaWatchlist]

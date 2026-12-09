@@ -151,8 +151,6 @@ struct OptionTradeView: View {
     }
 }
 
-// MARK: - Option Trade Store
-
 @MainActor
 @Observable
 final class OptionTradeStore {
@@ -321,7 +319,6 @@ final class OptionTradeStore {
         account?.optionsApprovedLevel ?? 0
     }
 
-    /// Cash-backed options buying power for opening orders (never borrows on margin).
     var cashOptionsBuyingPower: Decimal? {
         guard let account else {
             return nil
@@ -343,7 +340,6 @@ final class OptionTradeStore {
         return totalBP.map { max($0, 0) }
     }
 
-    /// Closing buying power for `buyToClose` (never blocks risk-reducing short cover due to negative stock margin cash).
     var closingOptionsBuyingPower: Decimal? {
         if let optionsBP = NumberParser.decimal(from: account?.optionsBuyingPower) {
             return max(optionsBP, 0)
@@ -481,7 +477,6 @@ final class OptionTradeStore {
             firstError = firstError ?? error
         }
 
-        // A call can be covered by shares, so it needs the underlying's position too; one request finds both.
         let symbols = descriptor.type == .call ? [contractSymbol, descriptor.underlyingSymbol] : [contractSymbol]
         do {
             let positions = try await app.fetchOpenPositions(symbols: symbols)
@@ -543,7 +538,6 @@ final class OptionTradeStore {
         }
     }
 
-    /// Option limits are whole-cent prices; the price card and the store must share this exact rule.
     nonisolated static func sanitizeLimitPriceText(_ rawText: String) -> String {
         OrderPricePrecision.option.sanitize(rawText)
     }
@@ -994,8 +988,6 @@ struct OptionTradeConfirmationSnapshot: Identifiable {
         self.environment = environment
     }
 }
-
-// MARK: - Option Trade Top Bar & Input Cards
 
 private enum OptionTradeFocusedField: Hashable {
     case contracts
@@ -1452,8 +1444,6 @@ private struct OptionTradeActionSection: View {
     }
 }
 
-// MARK: - Option Trade Confirmation Sheet (Apple-Pay Style)
-
 private struct OptionTradeConfirmationSheet: View {
     @Environment(AppToastCenter.self) private var toastCenter
     @Environment(\.dismiss) private var dismiss
@@ -1615,8 +1605,6 @@ private enum OptionTradeConfirmationFeedback {
     case success(String)
     case error(String)
 }
-
-// MARK: - Formatting
 
 private enum OptionTradeFormat {
     static func optionPrice(_ value: Decimal?) -> String {

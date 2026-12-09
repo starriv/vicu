@@ -53,7 +53,6 @@ extension AppModel {
         }
     }
 
-    /// Active linked identity matching the currently active server-managed route.
     var activeLinkedIdentity: VicuLinkedIdentity? {
         guard let activeID = activeAccountContext?.identityID else {
             return nil
@@ -61,7 +60,6 @@ extension AppModel {
         return vicuSession?.identities.first(where: { $0.id == activeID })
     }
 
-    /// Localized broker display name for the active connection (e.g. `"长桥证券"` / `"Long Bridge"` or `"Alpaca"`).
     func activeBrokerDisplayName(locale: Locale) -> String? {
         guard let context = activeAccountContext else {
             return nil
@@ -69,7 +67,6 @@ extension AppModel {
         return L10n.Broker.name(context.brokerProvider, locale: locale)
     }
 
-    /// Localized broker-specific username / account label for the active connection.
     func activeBrokerAccountLabel(locale: Locale) -> String? {
         if let activeLinkedIdentity {
             return activeLinkedIdentity.localizedDisplayLabel(locale: locale)
@@ -80,8 +77,6 @@ extension AppModel {
         }
         return nil
     }
-
-    // MARK: - OAuth Sign-In
 
     func connectedAccountDisplayID(
         for targetEnvironment: TradeEnvironment,
@@ -118,7 +113,6 @@ extension AppModel {
         return L10n.Credentials.connected(to: targetLabel, locale: locale)
     }
 
-    /// Signs in with a broker over OAuth and makes the authorized account the active one.
     func signInWithBrokerOAuth(_ target: BrokerOAuthTarget) async -> CredentialConnectResult {
         guard !isOAuthAuthorizing else { return .cancelled }
         isOAuthAuthorizing = true
@@ -142,7 +136,6 @@ extension AppModel {
         }
     }
 
-    /// Re-authorizes an expired brokerage OAuth connection from `OAuthReconnectSheet`.
     @discardableResult
     func reconnectOAuth(_ prompt: OAuthReconnectPrompt) async -> CredentialConnectResult {
         guard !isOAuthAuthorizing else { return .cancelled }
@@ -165,8 +158,6 @@ extension AppModel {
             return .failure(message)
         }
     }
-
-    // MARK: - Reconnect Prompt Presentation
 
     func presentOAuthReconnectSheet(
         provider: BrokerProvider? = nil,
@@ -200,8 +191,6 @@ extension AppModel {
         oauthReconnectPrompt = nil
     }
 
-    // MARK: - Settings & Session Lifecycle Management
-
     func refreshVicuUserSession() async throws {
         let updated = try await services.vicuAuth.fetchCurrentUser()
         vicuSession = updated
@@ -226,8 +215,6 @@ extension AppModel {
         await clearLocalSessionState(credentialMessage: nil)
     }
 
-    // MARK: - Server Callback Handlers
-
     func handleServerSessionInvalidated() async {
         let hadSession = vicuSession != nil || activeAccountContext != nil
         await clearLocalSessionState(
@@ -248,7 +235,6 @@ extension AppModel {
         vicuSession = updatedSession
         recomputeActiveAccountContext()
         isCredentialBootstrapComplete = true
-        // Reconnecting the same user keeps them where they were; a new user starts at Home.
         if previousSession?.userID != updatedSession.userID {
             selectedTab = .home
         }
@@ -316,8 +302,6 @@ extension AppModel {
             )
         }
     }
-
-    // MARK: - Private Sign-In Helper
 
     private enum OAuthFlowCancellationError: Error {
         case userCancelled

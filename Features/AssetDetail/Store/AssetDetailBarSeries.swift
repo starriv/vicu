@@ -1,8 +1,5 @@
 import Foundation
 
-/// Pre-parsed bar storage that caches each bar's parsed ISO-8601 `Date` and minute bucket key.
-/// Eliminates repeated main-thread `ISO8601DateFormatter` lock acquisitions during realtime ticks,
-/// binary search insertions, overnight merges, and chart render dispatch.
 struct AssetDetailBarSeries: Sendable {
     private(set) var entries: [AssetParsedMarketBar] = []
     private(set) var untimedBars: [AlpacaMarketBar] = []
@@ -18,9 +15,6 @@ struct AssetDetailBarSeries: Sendable {
         entries.last?.bar.close ?? untimedBars.last?.close
     }
 
-    /// Close of the most recent bar strictly inside US regular trading hours (09:30–16:00 ET).
-    /// Prevents pre-market, after-hours, and overnight bars from overwriting the regular close
-    /// used as the extended-hours P&L baseline.
     var latestRegularSessionClose: Double? {
         for entry in entries.reversed() {
             guard let close = entry.bar.close,
@@ -102,8 +96,6 @@ struct AssetDetailBarSeries: Sendable {
         untimedBars = untimed
     }
 
-    /// Merges a single realtime or latest bar in chronological order using cached `Date`s.
-    /// Returns `true` if the underlying bar series changed.
     @discardableResult
     mutating func merge(
         _ bar: AlpacaMarketBar,
@@ -115,7 +107,6 @@ struct AssetDetailBarSeries: Sendable {
             return true
         }
 
-        // Fast path 1: update the latest bar in place (most common realtime case)
         if let last = entries.last {
             if last.bar.timestamp == candidate.bar.timestamp {
                 guard last.bar != candidate.bar else {
@@ -125,7 +116,6 @@ struct AssetDetailBarSeries: Sendable {
                 return true
             }
 
-            // Fast path 2: strictly newer bar -> O(1) append
             if candidate.date > last.date {
                 entries.append(candidate)
                 trim(maxCount: maxCount)
@@ -137,7 +127,6 @@ struct AssetDetailBarSeries: Sendable {
             return true
         }
 
-        // Fast path 3: binary search by cached `Date` (zero DateFormatter calls)
         let lowerIndex = lowerBoundIndex(for: candidate.date)
         var scanIndex = lowerIndex
         while scanIndex < entries.count && entries[scanIndex].date == candidate.date {
@@ -190,7 +179,6 @@ struct AssetDetailBarSeries: Sendable {
             return true
         }
 
-        // Binary search by minuteKey
         var low = 0
         var high = overnightSupplementEntries.count
         while low < high {

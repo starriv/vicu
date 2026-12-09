@@ -1,8 +1,6 @@
 import Observation
 import SwiftUI
 
-/// Scoped observable state for scroll-driven chrome visibility so toggling header title or
-/// bottom trade bar never invalidates the parent `AssetDetailView`, `ScrollView`, or chart.
 @MainActor
 @Observable
 final class AssetDetailScrollChromeState {
@@ -181,8 +179,6 @@ final class AssetDetailTradeBarScrollTracker {
     }
 }
 
-/// Isolates observation of `store.headerConnectionStatus` and `scrollChrome.showsHeaderTitle`
-/// inside the native navigation bar `.principal` slot so live updates never invalidate `AssetDetailView`.
 struct AssetDetailNavPrincipalView: View {
     let store: AssetDetailStore
     let scrollChrome: AssetDetailScrollChromeState
@@ -230,9 +226,6 @@ struct AssetDetailShareToolbarButton: View {
     }
 }
 
-/// Isolates observation of `app.isFavoriteMarketSymbol` inside the native toolbar
-/// so toggling favorites never invalidates `AssetDetailView` or its chart.
-/// A tap toggles Favorites; press and hold to add the symbol to any watchlist.
 struct AssetDetailFavoriteToolbarButton: View {
     @Environment(AppModel.self) private var app
     @Environment(AppToastCenter.self) private var toastCenter
@@ -353,8 +346,6 @@ private struct AssetRealtimeStatusPill: View {
     }
 }
 
-/// Isolates observation of `store.canShowTradeActions`, `store.supportsOptions`,
-/// and `scrollChrome.isTradeBarVisible` away from the root `AssetDetailView`.
 struct AssetDetailTradeBarContainer: View {
     let store: AssetDetailStore
     let scrollChrome: AssetDetailScrollChromeState

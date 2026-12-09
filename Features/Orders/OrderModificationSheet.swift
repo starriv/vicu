@@ -90,7 +90,6 @@ struct OrderModificationDraft: Identifiable, Sendable {
         return .equity
     }
 
-    /// Bracket / OCO / OTO legs share one size with their siblings, so only the price is editable.
     var isMultiLegOrder: Bool {
         let orderClass = order.orderClass?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
         return ["bracket", "oco", "oto"].contains(orderClass)
@@ -139,7 +138,6 @@ struct OrderModificationDraft: Identifiable, Sendable {
     }
 
     var supportsTimeInForceEditing: Bool {
-        // Options are DAY-only and crypto accepts only GTC/IOC, so neither may switch TIF.
         initialTimeInForce != nil && !isOption && !isCrypto && order.extendedHours != true
     }
 

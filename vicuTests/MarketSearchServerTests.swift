@@ -1,8 +1,6 @@
 import XCTest
 @testable import vicu
 
-/// Server-backed company search: decoding, how the store merges it with the local index,
-/// and what the search screen shows for a hit.
 final class MarketSearchServerTests: XCTestCase {
     private actor CallLog {
         private(set) var queries: [String] = []
@@ -78,8 +76,6 @@ final class MarketSearchServerTests: XCTestCase {
         marketCap: 3.6e12
     )
 
-    // MARK: - Decoding
-
     func testResponseDecodingToleratesOmittedProtoDefaults() throws {
         let json = Data("""
         {"hits":[
@@ -140,7 +136,6 @@ final class MarketSearchServerTests: XCTestCase {
         let connect = VicuConnectTransport(transport: transport, signer: signer, sessionCoordinator: coordinator)
         let client = VicuCompanyClient(connect: connect)
 
-        // Invalid-only symbols must short-circuit without hitting the network.
         let skipped = try await client.searchCompanies(
             query: "AAPL",
             scope: .all,
@@ -152,7 +147,6 @@ final class MarketSearchServerTests: XCTestCase {
         let countAfterSkip = await transport.requests.count
         XCTAssertEqual(countAfterSkip, 0)
 
-        // Overlong query is clamped to 64 characters and valid symbols are normalized.
         let longQuery = String(repeating: "A", count: 90)
         _ = try await client.searchCompanies(
             query: longQuery,
@@ -168,8 +162,6 @@ final class MarketSearchServerTests: XCTestCase {
         XCTAssertEqual((jsonObject["query"] as? String)?.count, VicuCompanyClient.maxQueryLength)
         XCTAssertEqual(jsonObject["symbols"] as? [String], ["BRK.B"])
     }
-
-    // MARK: - Row display
 
     func testRowShowsChineseNameOnlyForChineseLocales() {
         let row = MarketSearchRowModel.make(from: apple, queryUpper: "苹果", owned: ["AAPL"], quote: nil)
@@ -188,8 +180,6 @@ final class MarketSearchServerTests: XCTestCase {
         XCTAssertEqual(fallback.displayName(locale: Locale(identifier: "zh-Hans")), "Zed Corp")
         XCTAssertTrue(fallback.isExactMatch)
     }
-
-    // MARK: - Store
 
     @MainActor
     func testChineseQueryIsAnsweredByTheServer() async {
@@ -282,13 +272,11 @@ final class MarketSearchServerTests: XCTestCase {
         let app = makeApp(company: emptyService)
         let store = MarketSearchStore()
 
-        // Cold-start CJK query with empty server result must clear `isSearching` so the skeleton stops.
         store.updateQuery("不存在的股票", app: app, immediate: true)
         await waitForServer(store)
         XCTAssertFalse(store.isSearching)
         XCTAssertFalse(store.shouldShowResultsSkeleton)
 
-        // When the local index has a match, an empty server response must not wipe it.
         let index = MarketSearchIndex(records: [
             SearchableAssetRecord(id: "1", symbol: "NEWCO", name: "New Listing Corp", exchange: "NASDAQ")
         ])
@@ -337,7 +325,6 @@ final class MarketSearchServerTests: XCTestCase {
         await waitForServer(store)
         XCTAssertTrue(store.results.isEmpty)
 
-        // Explicit retry clears the unavailable cooldown and recovers immediately.
         store.updateQuery("苹果", app: app, immediate: true, retry: true)
         await waitForServer(store)
         XCTAssertEqual(store.results.map(\.symbol), ["AAPL"])
@@ -365,8 +352,6 @@ final class MarketSearchServerTests: XCTestCase {
         ))
         XCTAssertFalse(MarketSearchStore.isServerSearchUnavailable(URLError(.timedOut)))
     }
-
-    // MARK: - Local index and themes
 
     func testShortQueriesDoNotMatchInsideWords() {
         let index = MarketSearchIndex(records: [

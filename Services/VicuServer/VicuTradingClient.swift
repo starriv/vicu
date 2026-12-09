@@ -1,10 +1,8 @@
 import Foundation
 
-/// Machine-readable broker errors surfaced by `BrokerGateway`.
 enum BrokerError: LocalizedError, Equatable, Sendable {
     case oauthReconnectRequired(environment: TradeEnvironment, identityID: String?, reason: VicuTradingErrorReason)
     case brokerRejected(message: String)
-    /// The broker may have applied the write; callers must refresh orders/positions before any retry.
     case outcomeUnknown
     case unsupportedCapability(String)
 
@@ -104,7 +102,6 @@ protocol VicuTradingServicing: Sendable {
     ) async throws -> AlpacaWatchlist
 }
 
-/// Client for `vicu.app.v1.TradingService`. Positions come from `BrokerageService` instead.
 struct VicuTradingClient: VicuTradingServicing {
     let connect: VicuConnectTransport
     let sessionCoordinator: VicuSessionCoordinator
@@ -147,8 +144,6 @@ struct VicuTradingClient: VicuTradingServicing {
         let request = ClosePositionRequestDTO(
             target: target,
             symbolOrAssetId: symbolOrAssetID,
-            // Closing a position never cancels the user's other open orders on the symbol
-            // (e.g. resting take-profit / stop-loss orders).
             cancelOrders: false
         )
         let response: OrderEnvelopeResponseDTO = try await sendTradingRPC(
@@ -394,8 +389,6 @@ struct VicuTradingClient: VicuTradingServicing {
         return watchlist.toAlpacaWatchlist()
     }
 
-    // MARK: - Error Mapping (`BROKER_OAUTH_*` vs `BROKER_REJECTED`)
-
     private func sendTradingRPC<Request: Encodable & Sendable, Response: Decodable & Sendable>(
         path: String,
         body: Request,
@@ -450,8 +443,6 @@ struct VicuTradingClient: VicuTradingServicing {
         }
     }
 }
-
-// MARK: - Connect-JSON Request & Response DTOs
 
 struct TargetOnlyRequestDTO: Encodable, Sendable {
     let target: VicuAccountTargetDTO
@@ -533,7 +524,6 @@ private struct WatchlistSymbolRequestDTO: Encodable, Sendable {
     let symbol: String
 }
 
-/// Encodes `PlaceOrderRequest` strictly respecting Protobuf `oneof size` (never emitting both `qty` and `notional`).
 struct PlaceOrderRequestDTO: Encodable, Sendable, Equatable {
     let target: VicuAccountTargetDTO
     let symbol: String
@@ -551,8 +541,6 @@ struct PlaceOrderRequestDTO: Encodable, Sendable, Equatable {
     let positionIntent: String?
 
     init(target: VicuAccountTargetDTO, payload: AlpacaOrderRequest) throws {
-        // `PlaceOrderRequest` has no bracket / OTO / OCO legs. Refuse instead of placing a bare
-        // entry order that silently lost its take-profit or stop-loss.
         let orderClass = payload.order_class?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if (orderClass != nil && orderClass != "" && orderClass != "simple")
             || payload.take_profit != nil
@@ -568,7 +556,6 @@ struct PlaceOrderRequestDTO: Encodable, Sendable, Equatable {
             throw OrderDraftError.conflictingSize
         }
 
-        // Fail closed: an unrecognized side, type or time-in-force must never be sent as a different order.
         guard let side = Self.protoSide(payload.side),
               let orderType = Self.protoOrderType(payload.type),
               let timeInForce = Self.protoTimeInForce(payload.time_in_force)
@@ -671,7 +658,6 @@ private struct ReplaceOrderRequestDTO: Encodable, Sendable {
     let clientOrderId: String?
 
     init(target: VicuAccountTargetDTO, orderID: String, payload: AlpacaReplaceOrderRequest) throws {
-        // `ReplaceOrderRequest` has no notional field: refuse rather than drop the requested change.
         if VicuProtoJSON.nonEmptyString(payload.notional) != nil {
             throw APIClientError.underlying(L10n.API.unexpected(locale: AppLocale.current))
         }
@@ -772,7 +758,6 @@ struct VicuTradingAccountDTO: Decodable, Sendable {
         transfersBlocked = try c.decodeIfPresent(Bool.self, forKey: .transfersBlocked) ?? false
         accountBlocked = try c.decodeIfPresent(Bool.self, forKey: .accountBlocked) ?? false
         createdAt = VicuProtoJSON.nonEmptyString(try c.decodeIfPresent(String.self, forKey: .createdAt))
-        // Proto JSON omits false, so a missing key means shorting is not enabled.
         shortingEnabled = try c.decodeIfPresent(Bool.self, forKey: .shortingEnabled) ?? false
         multiplier = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .multiplier))
         nonMarginableBuyingPower = VicuProtoJSON.canonicalDecimalString(try c.decodeIfPresent(String.self, forKey: .nonMarginableBuyingPower))

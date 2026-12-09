@@ -1,8 +1,6 @@
 import SwiftUI
 
 extension OptionStrategyLegInput {
-    /// Reads an open option position as the active broker reports it. Returns `nil` for anything
-    /// that is not a well-formed OCC contract with a quantity.
     init?(position: Holding) {
         guard let magnitude = NumberParser.decimal(from: position.quantity).map({ abs($0) }), magnitude > 0 else {
             return nil
@@ -24,7 +22,6 @@ extension OptionStrategyLegInput {
 }
 
 extension OptionStrategyStockInput {
-    /// Reads a long US equity/ETF share position that options may be written against.
     init?(position: Holding) {
         guard (position.assetCategory == .stock || position.assetCategory == .etf),
               position.isUSMarketTradable,
@@ -42,12 +39,8 @@ extension OptionStrategyStockInput {
     }
 }
 
-/// One row of the option positions list: a recognised strategy, or a position shown as it was
-/// before strategies existed.
 enum OptionPositionListItem: Identifiable {
-    /// A whole position that stands alone, or one the matcher could not read.
     case position(Holding)
-    /// A strategy. `positions` holds the broker positions behind its legs, by contract symbol.
     case strategy(OptionStrategyGroup, positions: [String: Holding])
 
     var id: String {
@@ -59,8 +52,6 @@ enum OptionPositionListItem: Identifiable {
         }
     }
 
-    /// - Parameter stocks: the account's share positions, which covered calls, protective puts
-    ///   and collars draw on. They are not listed here; they stay in their own category.
     static func items(
         for positions: [Holding],
         stocks: [Holding] = [],
@@ -101,7 +92,6 @@ enum OptionPositionListItem: Identifiable {
         return grouped + unreadable.map { .position($0) }
     }
 
-    /// The strategies formed by option positions, including lone contracts.
     static func strategies(for positions: [Holding], stocks: [Holding] = []) -> [OptionStrategyGroup] {
         let inputs = positions.compactMap { OptionStrategyLegInput(position: $0) }
         return OptionStrategyMatcher.groups(
@@ -110,7 +100,6 @@ enum OptionPositionListItem: Identifiable {
         )
     }
 
-    /// Finds a strategy again in fresh positions, so a detail screen follows live updates.
     static func strategy(id: String, in positions: [Holding]) -> OptionStrategyGroup? {
         let targetUnderlying = id.split(separator: "|", maxSplits: 1).first.map(String.init)
         let scopedPositions: [Holding] = if let targetUnderlying, !targetUnderlying.isEmpty {
@@ -131,13 +120,11 @@ enum OptionPositionListItem: Identifiable {
     }
 }
 
-/// Display text and derived figures for a strategy.
 enum OptionStrategyDisplay {
     static func title(_ group: OptionStrategyGroup, locale: Locale) -> String {
         "\(group.underlying) \(L10n.OptionStrategy.kind(group.kind, locale: locale))"
     }
 
-    /// "Put 190", with the expiration optionally appended on single-line labels.
     static func contractText(_ leg: OptionStrategyLeg, showsExpiration: Bool) -> String {
         let right = leg.input.right == .call ? "Call" : "Put"
         let strike = NSDecimalNumber(decimal: leg.input.strike).stringValue
@@ -172,8 +159,6 @@ enum OptionStrategyDisplay {
         return leg.isLong ? "+\(text)" : "-\(text)"
     }
 
-    /// "Jan 15, 2027 · 37d · 2×" for one expiration, "12/18 – 1/15 · 1×" for several.
-    /// `compact` drops the year, for rows that share their width with a logo and a total.
     static func summaryText(
         _ group: OptionStrategyGroup,
         locale: Locale,
@@ -200,7 +185,6 @@ enum OptionStrategyDisplay {
     }
 
     static func netPremiumTitle(_ group: OptionStrategyGroup, locale: Locale) -> String {
-        // With shares in it (or when cost is unknown) the figure is net cost, not a premium direction.
         if group.stock != nil || group.netCost == nil {
             return L10n.OptionStrategy.netCost(locale: locale)
         }
@@ -237,8 +221,6 @@ enum OptionStrategyDisplay {
         NSDecimalNumber(decimal: value).doubleValue
     }
 
-    /// The expiration payoff of the strategy, when it has one: every leg must expire together
-    /// and carry a cost. Calendars and diagonals have no exact expiration payoff.
     static func payoffSpec(_ group: OptionStrategyGroup, underlyingPrice: Double?) -> OptionPayoffSpec? {
         guard group.hasSingleExpiration, group.units > 0, !group.legs.isEmpty else {
             return nil
@@ -331,8 +313,6 @@ enum OptionStrategyDisplay {
         return .primary
     }
 
-    // MARK: - Expirations
-
     private static func components(_ expiration: Int) -> (year: Int, month: Int, day: Int) {
         (expiration / 10_000, (expiration % 10_000) / 100, expiration % 100)
     }
@@ -349,7 +329,6 @@ enum OptionStrategyDisplay {
         return date.formatted(style)
     }
 
-    /// "Jan 15" / "1月15日".
     static func monthDayExpiration(_ expiration: Int, locale: Locale) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
@@ -379,7 +358,6 @@ enum OptionStrategyDisplay {
     }
 }
 
-/// A strategy in the positions list: what it is, what it has made, and its legs.
 struct OptionStrategyCard: View {
     let group: OptionStrategyGroup
     let locale: Locale
@@ -425,11 +403,8 @@ struct OptionStrategyCard: View {
 
     private var header: some View {
         HStack(alignment: .top, spacing: 12) {
-            // The underlying's company logo when logos are on, its generated badge otherwise.
             SymbolLogoView(symbol: OCCOptionSymbol.baseUnderlying(from: group.underlying), size: 38, assetCategory: .stock)
 
-            // Two rows rather than two columns: the name competes for width only with the
-            // total, and the summary only with the percentage.
             VStack(spacing: 7) {
                 HStack(alignment: .center, spacing: 8) {
                     Text(group.underlying)
@@ -549,7 +524,6 @@ struct OptionStrategyCard: View {
                 .minimumScaleFactor(0.75)
                 .frame(minWidth: 68, alignment: .trailing)
         }
-        // A leg that carries its expiration on a second line needs air between rows.
         .padding(.vertical, expiration == nil ? 0 : 5)
         .frame(minHeight: 36)
     }
@@ -575,7 +549,6 @@ struct OptionStrategyCard: View {
                     valueTint: OptionStrategyDisplay.boundTint(metrics.maxLossDecimal, isMaxProfit: false)
                 )
             } else {
-                // Without one shared expiration there is no exact bound to state.
                 metric(
                     title: L10n.string("position_detail.market_value", locale: locale),
                     value: AppFormatter.money(group.marketValue)
@@ -604,10 +577,8 @@ struct OptionStrategyCard: View {
     }
 }
 
-/// The option positions list, one card per strategy.
 struct OptionStrategyPositionList: View {
     let positions: [Holding]
-    /// The account's share positions, for the strategies that include shares.
     var stocks: [Holding] = []
     var precomputedGroups: [OptionStrategyGroup]? = nil
     let locale: Locale

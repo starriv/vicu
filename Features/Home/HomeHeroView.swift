@@ -13,8 +13,6 @@ struct HomeHeroView: View {
         app.portfolio.isLoadingHistory || (!app.portfolio.hasLoadedHistory && app.portfolio.isRefreshing)
     }
 
-    /// Stable timestamp anchor per range fetch so 120Hz scrubbing never invalidates
-    /// `FinancialChartView`'s O(1) render cache or triggers spurious right-edge haptics.
     private var chartReferenceNow: Date {
         if let updatedAt = app.portfolio.historyUpdatedAtByRange[app.portfolio.historyRange] {
             return updatedAt
@@ -240,8 +238,6 @@ enum PortfolioChartMode: String, CaseIterable, Identifiable {
 
 enum PortfolioPerformanceSeries {
     static func ratio(for point: NormalizedPortfolioHistoryPoint) -> Double? {
-        // The broker rounds a very small move to a zero percent, which would
-        // read "+0.00%" beside a loss; derive it from the amount instead.
         let roundedAway = point.profitLossPercent == 0 && (point.profitLoss ?? 0) != 0
         if let pct = point.profitLossPercent, pct.isFinite, !roundedAway {
             return pct
@@ -284,7 +280,6 @@ private struct PortfolioChartView: View {
         Group {
             if points.count < 2 && !isLoadingPortfolioChart {
                 unavailableContent(range: range, hasSinglePoint: points.count == 1)
-                    // Same footprint as the chart; grows only if Dynamic Type needs more room.
                     .frame(maxWidth: .infinity, minHeight: Self.chartHeight)
             } else {
                 chart(prepared: prepared, range: range, isLoading: isLoadingPortfolioChart)
@@ -321,8 +316,6 @@ private struct PortfolioChartView: View {
 
     private static let chartHeight: CGFloat = 216
 
-    /// HIG empty/error state: system `ContentUnavailableView` placed directly where the chart
-    /// would be (no extra card), with a description of what happened and the next step.
     @ViewBuilder
     private func unavailableContent(range: PortfolioHistoryRange, hasSinglePoint: Bool) -> some View {
         if let historyError = app.portfolio.historyError(for: range) {
@@ -421,8 +414,6 @@ private struct PortfolioChartPreparedData {
     let tint: Color
 }
 
-/// Caches the prepared `FinancialChartSeries` and point array across 120Hz scrub updates
-/// so scrubbing never re-maps or re-hashes the portfolio series.
 @MainActor
 private final class PortfolioChartSeriesCache {
     private struct CacheKey: Equatable {
@@ -569,7 +560,6 @@ private enum PortfolioChartDateLabelFormatter {
     }
 }
 
-// @unchecked Sendable: DateFormatter dictionary guarded by NSLock
 private final class LockedPortfolioChartDateFormatterCache: @unchecked Sendable {
     private struct Key: Hashable {
         let range: PortfolioHistoryRange
@@ -593,7 +583,6 @@ private final class LockedPortfolioChartDateFormatterCache: @unchecked Sendable 
         case .oneDay:
             .current
         case .oneWeek:
-            // Daily-only brokers serve NY close dates; hourly 1W keeps local time matching axis ticks.
             effectiveDaily1W ? PortfolioHistoryRange.newYorkTimeZone : .current
         case .oneMonth, .threeMonths, .oneYear, .yearToDate:
             PortfolioHistoryRange.newYorkTimeZone

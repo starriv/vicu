@@ -71,7 +71,6 @@ enum PortfolioHistoryRange: String, Codable, CaseIterable, Identifiable, Sendabl
         }
     }
 
-    /// Returns the authoritative calendar window `[start ... end]` in `America/New_York` time.
     func calendarWindow(now: Date = Date()) -> ClosedRange<Date> {
         let calendar = Self.newYorkCalendar
         let safeEnd = now
@@ -129,12 +128,10 @@ enum PortfolioHistoryRange: String, Codable, CaseIterable, Identifiable, Sendabl
 }
 
 extension PortfolioHistoryRange {
-    /// The ranges a broker can serve, in picker order; daily-only brokers start at 1W.
     static func supported(intraday: Bool) -> [PortfolioHistoryRange] {
         intraday ? allCases : allCases.filter { $0 != .oneDay }
     }
 
-    /// This range if the broker serves it, else its closest supported range.
     func supported(intraday: Bool) -> PortfolioHistoryRange {
         let ranges = Self.supported(intraday: intraday)
         return ranges.contains(self) ? self : (ranges.first ?? self)

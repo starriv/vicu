@@ -53,12 +53,9 @@ final class WatchlistsStoreTests: XCTestCase {
             "INTC": makeQuote("INTC", percent: -0.041),
             "CAT": makeQuote("CAT", percent: 0.004)
         ]
-        // ANET has no quote; it must stay after every quoted symbol.
         let assets = ["MU", "ANET", "INTC", "CAT"].map { makeAsset($0) }
         return (store, assets)
     }
-
-    // MARK: - Sorting & Lookup
 
     func testCustomOrderKeepsWatchlistOrder() {
         let (store, assets) = makeStore()
@@ -87,8 +84,6 @@ final class WatchlistsStoreTests: XCTestCase {
         XCTAssertEqual(store.quote(for: "brk-b")?.price, 460)
     }
 
-    // MARK: - Symbol Filtering & Batch Quote Fetching
-
     func testQuotableEquitySymbolsFiltersCryptoOptionsAndNormalizesDash() {
         let raw = [
             " aapl ",
@@ -107,13 +102,11 @@ final class WatchlistsStoreTests: XCTestCase {
         let marketsStub = RecordingMarketsService()
         let app = makeManagedApp(markets: marketsStub)
 
-        // Crypto-only list should not call fetchMarketSymbols at all.
         let cryptoOnly = try await app.fetchWatchlistQuotes(symbols: ["BTC/USD", "ETH/USD"])
         XCTAssertTrue(cryptoOnly.isEmpty)
         let zeroBatches = await marketsStub.recordedBatches
         XCTAssertTrue(zeroBatches.isEmpty)
 
-        // Mixed list with 105 equities + crypto + option filters non-equities and chunks at 100.
         let equities = (1...105).map { "SYM\($0)" }
         let mixed = equities + ["BTC/USD", "AAPL260618C00200000", "BRK-B"]
         let result = try await app.fetchWatchlistQuotes(symbols: mixed)
@@ -125,8 +118,6 @@ final class WatchlistsStoreTests: XCTestCase {
         XCTAssertEqual(result["BRK.B"]?.price, 100)
     }
 
-    // MARK: - Quotes Race, Error Preservation, and Reset
-
     func testLoadQuotesPreservesExistingQuotesOnFailureAndIgnoresStaleResponses() async {
         let gate = AsyncGate()
         let marketsStub = RecordingMarketsService()
@@ -135,7 +126,6 @@ final class WatchlistsStoreTests: XCTestCase {
         let store = WatchlistsStore()
         store.quotes = ["AAPL": makeQuote("AAPL", percent: 0.01, price: 210)]
 
-        // Start a slow request for OLD, then start a newer fast request for NEW.
         let slowTask = Task {
             await store.loadQuotes(for: ["OLD"], app: app)
         }
@@ -147,13 +137,11 @@ final class WatchlistsStoreTests: XCTestCase {
         XCTAssertEqual(store.quotes["NEW"]?.price, 100)
         XCTAssertNil(store.quotes["OLD"], "Stale quote response must not overwrite newer request")
 
-        // Failing refresh keeps existing quotes and flags quotesFailed.
         await marketsStub.setFailure(APIClientError.underlying("Network down"))
         await store.loadQuotes(for: ["AAPL"], app: app)
         XCTAssertTrue(store.quotesFailed)
         XCTAssertEqual(store.quotes["AAPL"]?.price, 210)
 
-        // Reset clears everything cleanly.
         store.resetQuotes()
         XCTAssertTrue(store.quotes.isEmpty)
         XCTAssertFalse(store.quotesFailed)
@@ -178,8 +166,6 @@ final class WatchlistsStoreTests: XCTestCase {
         XCTAssertFalse(store.hasLoadedOnce)
     }
 
-    // MARK: - Mutations, Atomic Single-Add, and Rollback
-
     func testAddSymbolsRoutesSingleAdditionAtomicallyAndSkipsDuplicates() async throws {
         let initial = makeWatchlist(id: "wl-1", name: "Core", symbols: ["AAPL"])
         let watchlistsStub = StubWatchlistsService(initial: [initial])
@@ -187,21 +173,18 @@ final class WatchlistsStoreTests: XCTestCase {
         let store = WatchlistsStore()
         store.watchlists = [initial]
 
-        // Duplicate-only returns false and makes no network call.
         let didAddDup = try await store.addSymbols(["aapl"], to: initial, app: app)
         XCTAssertFalse(didAddDup)
         let counts0 = await watchlistsStub.callCounts
         XCTAssertEqual(counts0.addSymbol, 0)
         XCTAssertEqual(counts0.update, 0)
 
-        // Single new symbol uses atomic addSymbol instead of full PUT update.
         let didAddSingle = try await store.addSymbols(["NVDA"], to: initial, app: app)
         XCTAssertTrue(didAddSingle)
         let counts1 = await watchlistsStub.callCounts
         XCTAssertEqual(counts1.addSymbol, 1)
         XCTAssertEqual(counts1.update, 0)
 
-        // Multiple new symbols uses update.
         let didAddMulti = try await store.addSymbols(["MSFT", "GOOGL"], to: initial, app: app)
         XCTAssertTrue(didAddMulti)
         let counts2 = await watchlistsStub.callCounts
@@ -225,17 +208,13 @@ final class WatchlistsStoreTests: XCTestCase {
             _ = try await store.persistReorderedAssets(try XCTUnwrap(reorder), app: app)
             XCTFail("Expected persistReorderedAssets to throw")
         } catch {
-            // Expected
         }
 
         XCTAssertEqual(store.selectedWatchlist?.symbols, ["AAPL", "MSFT", "NVDA"])
         XCTAssertFalse(store.isMutating(initial))
     }
 
-    // MARK: - Extended-Hours Previous Close Inference
-
     func testVicuStockQuoteDTOResolvesEffectivePrevCloseAndFallback() throws {
-        // 1. Server-supplied effectivePrevClose wins directly.
         let withServerField = """
         {
           "symbol": "AAPL",
@@ -251,7 +230,6 @@ final class WatchlistsStoreTests: XCTestCase {
         XCTAssertEqual(dto1.resolvedDisplayPrice, 214.0)
         XCTAssertEqual(dto1.resolvedPreviousClose, 210.0)
 
-        // 2. Legacy server without effectivePrevClose falls back to preMarket.prevClose (or lastDone).
         let preMarketFallback = """
         {
           "symbol": "NVDA",
@@ -270,8 +248,6 @@ final class WatchlistsStoreTests: XCTestCase {
         XCTAssertEqual(dto2.resolvedDisplayPrice, 143.5)
         XCTAssertEqual(dto2.resolvedPreviousClose, 140.0)
     }
-
-    // MARK: - Managed Watchlists Remote Routing & Local Fallback
 
     func testWatchlistsServiceRoutesManagedToTradingRPCAndFallsBackOnUnimplemented() async throws {
         let config = MemoryAppConfigurationStore()
@@ -298,15 +274,12 @@ final class WatchlistsStoreTests: XCTestCase {
         let remote = try await service.fetchWatchlists(context: context)
         XCTAssertEqual(remote.map(\.name), ["Cloud"])
 
-        // When server returns unimplemented (e.g. older deployment), fall back cleanly to local store.
         await tradingStub.setUnimplemented(true)
         let createdLocal = try await service.createWatchlist(name: "LocalFallback", symbols: ["AAPL"], context: context)
         let localLists = try await service.fetchWatchlists(context: context)
         XCTAssertEqual(localLists.map(\.id), [createdLocal.id])
         XCTAssertEqual(localLists.first?.symbols, ["AAPL"])
     }
-
-    // MARK: - Server-Backed Company Search & Briefs
 
     func testSearchWatchlistAssetsUsesCompanyServiceForSignedInUsers() async throws {
         let companyStub = StubCompanyService(
@@ -354,8 +327,6 @@ final class WatchlistsStoreTests: XCTestCase {
         XCTAssertNil(names["BTC/USD"])
     }
 
-    // MARK: - Helpers & Stubs
-
     private func makeManagedApp(
         markets: (any MarketsServicing)? = nil,
         watchlists: (any WatchlistsServicing)? = nil,
@@ -379,8 +350,6 @@ final class WatchlistsStoreTests: XCTestCase {
         return app
     }
 }
-
-// MARK: - Test Doubles
 
 private actor AsyncGate {
     private var entered = false
@@ -612,7 +581,6 @@ private struct StubCompanyService: VicuCompanyServicing {
     }
 }
 
-/// A market data source that answers every request with nothing, or fails the asset catalog.
 struct StubVicuMarket: VicuMarketServicing {
     var assetsError: (any Error)?
 

@@ -24,8 +24,6 @@ private struct RootView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
-    /// Tab whose icon is drawn as selected. Lags `app.selectedTab` briefly (see `tabIconSwapDelay`);
-    /// nil until the first sync so the restored tab never flashes the home icon.
     @State private var displayedSelectedTab: AppTab?
     @State private var ordersNavigationPath: [OrdersRoute] = []
     @State private var marketsNavigationPath: [MarketsRoute] = []
@@ -136,21 +134,16 @@ private struct RootView: View {
                 .tint(.accentColor)
             }
         }
-        // Monochrome tab bar only; each tab's content re-applies the app accent
-        // so buttons, links and pickers keep the brand color.
         .tint(.primary)
         .task(id: app.selectedTab) {
             let targetTab = app.selectedTab
             guard let currentTab = displayedSelectedTab, !reduceMotion else {
-                // First sync, or no glass morph to wait for.
                 displayedSelectedTab = targetTab
                 return
             }
             guard currentTab != targetTab else {
                 return
             }
-            // Wait for the Liquid Glass tab-selection morph to settle before swapping
-            // custom UITab images so the glass lens doesn't get interrupted mid-stretch.
             try? await Task.sleep(for: Self.tabIconSwapDelay)
             guard !Task.isCancelled else {
                 return
@@ -173,7 +166,6 @@ private struct RootView: View {
         }
     }
 
-    /// Tuned by eye against the iOS 26.0 tab bar selection morph; revisit if the system animation changes.
     private static let tabIconSwapDelay: Duration = .milliseconds(260)
 
     private func openPendingOrderDetail(_ request: OrderDetailNavigationRequest?) {

@@ -1,10 +1,6 @@
 import Charts
 import SwiftUI
 
-/// The score, its level, the change from the previous close and the five-step
-/// scale. Shared by the card on the Markets tab and the detail screen, so the
-/// two read the same. Monochrome throughout: a temperature is not a gain or a
-/// loss.
 struct MarketTemperatureReadout: View {
     @Environment(\.locale) private var locale
 
@@ -63,8 +59,6 @@ struct MarketTemperatureReadout: View {
     }
 }
 
-/// The five levels of the scale, coldest first, with the current one filled.
-/// The level is spoken by the readout next to it.
 private struct MarketTemperatureLevelScale: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -95,7 +89,6 @@ private struct MarketTemperatureLevelScale: View {
     }
 }
 
-/// A 0 to 100 bar. The value is spoken by whoever shows the number next to it.
 private struct MarketTemperatureScale: View {
     let score: Int
     var height: CGFloat = 4
@@ -119,9 +112,6 @@ private struct MarketTemperatureScale: View {
     }
 }
 
-/// What is behind the temperature: the server's short read, each dimension
-/// with the figure behind its score, and the daily history. The temperature
-/// segment of the market dynamics screen.
 struct MarketTemperatureBreakdown: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -160,7 +150,6 @@ struct MarketTemperatureBreakdown: View {
                 }
             }
 
-            // A line needs a few sessions to say anything.
             let historySeries = MarketTemperatureHistoryChart.resolvedSeries(from: temperature.history)
             if historySeries.count >= 5 {
                 section(L10n.Markets.temperatureSectionHistory) {
@@ -185,8 +174,6 @@ struct MarketTemperatureBreakdown: View {
         }
     }
 
-    /// The name, the score on a bar, and the figure on a line of its own so a
-    /// long one never changes the row's shape.
     private func componentRow(_ component: MarketTemperatureComponent) -> some View {
         VStack(alignment: .leading, spacing: dynamicTypeSize.isAccessibilitySize ? 8 : 4) {
             if dynamicTypeSize.isAccessibilitySize {
@@ -242,15 +229,11 @@ struct MarketTemperatureBreakdown: View {
     }
 }
 
-/// Closing temperature per trading day. Not interactive, so it never
-/// competes with the scroll view or the back swipe.
 struct MarketTemperatureHistoryChart: View {
     @Environment(\.locale) private var locale
 
     let series: [(date: Date, score: Int)]
 
-    /// Parses a trading calendar date (`YYYY-MM-DD`) at noon in the given time
-    /// zone so axis formatting in that time zone always lands on the same day.
     nonisolated static func parseTradingDay(
         _ dateISO: String,
         timeZone: TimeZone = .autoupdatingCurrent
@@ -331,8 +314,6 @@ struct MarketTemperatureHistoryChart: View {
     }
 }
 
-// MARK: - Wording
-
 private extension MarketTemperatureLevel {
     var title: LocalizedStringKey {
         switch self {
@@ -359,7 +340,6 @@ private extension MarketTemperatureKind {
 }
 
 extension MarketTemperatureComponent {
-    /// The figure behind the score, in words. Nil when the server sent none.
     func figure(locale: Locale) -> String? {
         guard let rawValue = value, rawValue.isFinite else { return nil }
         let rounded2 = abs(rawValue) < 0.005 ? 0 : rawValue

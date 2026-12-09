@@ -2,8 +2,6 @@ import XCTest
 @testable import vicu
 
 final class LiveActivityTests: XCTestCase {
-    // MARK: - Phase mapping
-
     func testPhaseMappingCoversAlpacaStatuses() {
         let expectations: [String: OrderActivityPhase] = [
             "new": .submitted,
@@ -43,8 +41,6 @@ final class LiveActivityTests: XCTestCase {
         XCTAssertFalse(OrderActivityPhase.cancelRequested.isTerminal)
     }
 
-    // MARK: - Representative order
-
     func testRepresentativeOrderPrefersMostRecentlyChangedWorkingOrder() {
         let now = Date()
         let stale = makeOrder(id: "a", status: "accepted", updatedAt: isoString(now.addingTimeInterval(-600)))
@@ -73,8 +69,6 @@ final class LiveActivityTests: XCTestCase {
         XCTAssertNil(LiveActivityPolicy.representativeOrder(in: [old], now: now))
     }
 
-    // MARK: - Progress
-
     func testFillProgressClampsAndHandlesMissingData() {
         let partial = makeOrder(id: "a", status: "partially_filled", quantity: "10", filled: "6")
         XCTAssertEqual(LiveActivityPolicy.fillProgress(for: partial), 0.6, accuracy: 0.0001)
@@ -100,8 +94,6 @@ final class LiveActivityTests: XCTestCase {
         XCTAssertNotNil(LiveActivityPolicy.dismissalDate(for: .filled, now: now))
     }
 
-    // MARK: - Deep links
-
     func testDeepLinkRoundTrip() throws {
         let url = try XCTUnwrap(VicuDeepLink.order(orderID: "order-1", symbol: "AAPL", armsCancellation: true))
         XCTAssertEqual(
@@ -117,8 +109,6 @@ final class LiveActivityTests: XCTestCase {
 
         XCTAssertNil(VicuDeepLink.destination(for: URL(string: "https://example.com/order/1")!))
     }
-
-    // MARK: - Session presentation
 
     func testSessionContentBuildsProportionalSegments() throws {
         let day = AlpacaCalendarDay(
@@ -156,8 +146,6 @@ final class LiveActivityTests: XCTestCase {
         XCTAssertNil(content.summaryText)
         XCTAssertFalse(content.trailingText?.isEmpty ?? true)
     }
-
-    // MARK: - Fixtures
 
     private func makeOrder(
         id: String,

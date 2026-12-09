@@ -1,17 +1,9 @@
 import Foundation
 
-/// Timing and selection rules for Vicu's Live Activities. Everything here is a pure
-/// function so the decisions can be unit tested without ActivityKit or a device.
 enum LiveActivityPolicy {
-    /// How long a finished order keeps its card before the system may drop it.
     static let terminalLinger: TimeInterval = 15 * 60
-    /// A working card turns stale quickly: the app cannot refresh it in the background,
-    /// so the card must admit that the numbers are a snapshot.
     static let workingStaleInterval: TimeInterval = 5 * 60
-    /// Keep the session card for a few minutes after the last session of the day closes.
     static let sessionLinger: TimeInterval = 5 * 60
-
-    // MARK: - Order phase
 
     static func phase(forStatus status: String?) -> OrderActivityPhase {
         switch normalized(status) {
@@ -42,10 +34,6 @@ enum LiveActivityPolicy {
         phase(forStatus: order.status).isTerminal
     }
 
-    // MARK: - Timestamps
-
-    /// Most recent moment something happened to the order, used both for "as of" text
-    /// and for choosing the representative card.
     static func lastActivityDate(for order: AlpacaOrder) -> Date {
         [
             order.updatedAt,
@@ -67,7 +55,6 @@ enum LiveActivityPolicy {
             : now.addingTimeInterval(workingStaleInterval)
     }
 
-    /// Absolute date at which the card may disappear on its own.
     static func dismissalDate(for phase: OrderActivityPhase, now: Date = Date()) -> Date? {
         guard phase.isTerminal else {
             return nil
@@ -76,10 +63,6 @@ enum LiveActivityPolicy {
         return now.addingTimeInterval(terminalLinger)
     }
 
-    // MARK: - Representative order
-
-    /// One card at a time: the order that changed most recently among the working ones,
-    /// falling back to an order that just finished so the outcome is still visible.
     static func representativeOrder(in orders: [AlpacaOrder], now: Date = Date()) -> AlpacaOrder? {
         let working = orders.filter { !isTerminal($0) }
         if let newestWorking = working.max(by: { lastActivityDate(for: $0) < lastActivityDate(for: $1) }) {
@@ -95,8 +78,6 @@ enum LiveActivityPolicy {
     static func workingOrderCount(in orders: [AlpacaOrder]) -> Int {
         orders.filter { !isTerminal($0) }.count
     }
-
-    // MARK: - Fill progress
 
     static func fillProgress(for order: AlpacaOrder) -> Double {
         guard let total = totalUnits(for: order), total > 0,

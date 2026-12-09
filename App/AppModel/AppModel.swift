@@ -46,8 +46,6 @@ final class AppModel: AssetDetailServicing {
             }
         }
     }
-    /// Set by a Live Activity deep link (`vicu://order/<id>?action=cancel`); the
-    /// orders list resolves it into the cancel confirmation sheet.
     var pendingCancellationOrderID: String?
     var logoDevAPIKey: String = "" {
         didSet {
@@ -83,15 +81,12 @@ final class AppModel: AssetDetailServicing {
     var favoriteMarketQuotesBySymbol: [String: MarketActiveSymbol] = [:]
     var cachedMarketOverview: MarketOverview?
     var isMarketOverviewFromStaleCache = false
-    /// Published themes in display order, catalog fields only (`quote` is nil); summaries are in `themeQuotes`.
     var themeCatalog: [InvestmentTheme] = []
-    /// The only place theme summaries are held, by slug, each with the server version it was computed at.
     var themeQuotes: [String: VersionedThemeQuote] = [:]
     var investmentThemesUpdatedAt: Date?
     var isLoadingInvestmentThemes = false
     var hasLoadedInvestmentThemes = false
     var investmentThemesError: String?
-    /// Loaded theme details by slug: catalog entry and member quotes.
     var themeDetailRecords: [String: ThemeDetailRecord] = [:]
     var cloudMarketPulse: CloudMarketPulse?
     var cloudMarketPulseUpdatedAt: Date?
@@ -114,7 +109,6 @@ final class AppModel: AssetDetailServicing {
 
     @ObservationIgnored static let favoritesWatchlistName = "favorites"
     @ObservationIgnored let services: AppServices
-    /// The active account's broker module; activated by `recomputeActiveAccountContext()`.
     @ObservationIgnored let brokerRuntime: BrokerRuntime
     @ObservationIgnored var favoritesWatchlist: AlpacaWatchlist?
     @ObservationIgnored let marketCacheQueue = DispatchQueue(label: "vicu.market-page-cache", qos: .utility)
@@ -123,13 +117,10 @@ final class AppModel: AssetDetailServicing {
     @ObservationIgnored var favoriteMarketSymbolsUpdatedAt: Date?
     @ObservationIgnored var inFlightMarketOverviewTask: Task<MarketOverview, Error>?
     @ObservationIgnored var inFlightThemesTask: Task<InvestmentThemeList, Error>?
-    /// Server topics on the market WebSocket that are delivering frames.
     var liveTopics: Set<String> = []
     @ObservationIgnored var topicFollows: [String: TopicFollow] = [:]
     @ObservationIgnored var lastTopicFollowSessionUserID: String?
-    /// Theme order of the last full `themes` frame that triggered a catalog refresh, so one mismatch asks once.
     @ObservationIgnored var themeCatalogRefreshRequestedFor: [String]?
-    /// Member order of the last full `theme:<slug>` frame that triggered a detail refresh, per slug.
     @ObservationIgnored var themeDetailRefreshRequestedFor: [String: [String]] = [:]
     @ObservationIgnored var themeDetailFetchedAtBySlug: [String: Date] = [:]
     @ObservationIgnored var inFlightThemeDetailTasks: [String: Task<InvestmentThemeDetail, Error>] = [:]
@@ -139,8 +130,6 @@ final class AppModel: AssetDetailServicing {
     @ObservationIgnored var marketIntelGeneration = 0
     @ObservationIgnored var inFlightFavoriteSymbolsTask: Task<Void, Never>?
     @ObservationIgnored var inFlightFavoritesWatchlistTask: Task<AlpacaWatchlist, Error>?
-    /// Bumped whenever the user mutates favorites so an overlapping refresh
-    /// does not overwrite the newer optimistic or server-confirmed state.
     @ObservationIgnored var favoriteMutationGeneration = 0
     @ObservationIgnored var portfolioHistoryTask: Task<Void, Never>?
     @ObservationIgnored let assetCache = MarketAssetCache()
@@ -149,7 +138,6 @@ final class AppModel: AssetDetailServicing {
     @ObservationIgnored let optionCache = OptionDataCache()
     @ObservationIgnored var symbolOrdersCache: [String: TimedCacheEntry<[AlpacaOrder]>] = [:]
     @ObservationIgnored let symbolOrdersCacheTTL: TimeInterval = 60
-    /// Page size for per-symbol order history; a full page means older orders were cut off.
     static let symbolOrdersFetchLimit = 500
     @ObservationIgnored var resolvedCompanyNameCache: [String: String] = [:]
     @ObservationIgnored var credentialOperationGeneration = 0
@@ -199,7 +187,6 @@ final class AppModel: AssetDetailServicing {
         activeAccountContext != nil
     }
 
-    /// Whether the active account's broker supports `feature` and our flag for it is on.
     func isBrokerFeatureEnabled(_ feature: BrokerFeature) -> Bool {
         brokerRuntime.isEnabled(feature)
     }

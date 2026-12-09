@@ -200,9 +200,6 @@ struct OrdersView: View {
         pendingCancellationOrder = nil
     }
 
-    /// A Live Activity can arm the cancel confirmation from the Lock Screen
-    /// (`vicu://order/<id>?action=cancel`). The order list is the only place that
-    /// owns that sheet, so it resolves the request once the order is available.
     private func presentPendingCancellationIfNeeded() async {
         guard let orderID = app.pendingCancellationOrderID else {
             return
@@ -841,7 +838,6 @@ private struct OrderListRow: View {
             return nil
         }
 
-        // Match the order detail page, which shows every timestamp in US Eastern time.
         if Self.easternCalendar.isDateInToday(date) {
             return Self.todayTimeFormatter.string(from: date)
         }

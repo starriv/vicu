@@ -1,7 +1,5 @@
 import SwiftUI
 
-// MARK: - Recent Searches Strip
-
 struct SearchRecentStrip: View {
     let symbols: [String]
     let onSelect: (String) -> Void
@@ -63,8 +61,6 @@ struct SearchRecentStrip: View {
         }
     }
 }
-
-// MARK: - Compact Trending Section
 
 struct SearchTrendingSection: View {
     let symbols: [MarketActiveSymbol]
@@ -276,8 +272,6 @@ private struct SearchTrendingRow: View, @MainActor Equatable {
                     .font(.caption.weight(.semibold).monospacedDigit())
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                // Caption follows the metric actually shown, which can differ from `sort`
-                // when the preferred metric is missing.
                 Text(activityMetric.isTrades ? L10n.Markets.sortTrades : L10n.Markets.sortVolume)
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
@@ -301,8 +295,6 @@ private struct SearchTrendingRow: View, @MainActor Equatable {
         }
     }
 }
-
-// MARK: - Search Scope Filter Strip
 
 struct SearchScopeFilterStrip: View {
     let selection: MarketSearchScope
@@ -353,11 +345,8 @@ extension MarketSearchScope {
     }
 }
 
-// MARK: - Compact Search Result Row
-
 struct SearchResultRow: View, @MainActor Equatable {
     let row: MarketSearchRowModel
-    /// The company name in the user's language, resolved by the caller from the row.
     let displayName: String?
     let isFavorite: Bool
     let onSelect: () -> Void
@@ -442,8 +431,6 @@ struct SearchResultRow: View, @MainActor Equatable {
     }
 }
 
-// MARK: - Direct Ticker Jump Row
-
 struct SearchDirectJumpRow: View {
     let symbol: String
     let action: () -> Void
@@ -489,8 +476,6 @@ struct SearchDirectJumpRow: View {
         .buttonStyle(.plain)
     }
 }
-
-// MARK: - Shared Micro Components
 
 struct SearchMicroTag: View {
     let text: LocalizedStringKey

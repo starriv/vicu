@@ -182,7 +182,6 @@ extension AppModel {
             records.append(record)
         }
 
-        // Option contracts aren't searchable equities; their detail page can't load them.
         for position in portfolio.positions where position.assetCategory != .option {
             let symbol = normalizedMarketSymbol(position.symbol)
             let name = favoriteMarketAssetBySymbol[symbol]?.name
@@ -1183,7 +1182,6 @@ extension AppModel {
         )
     }
 
-    /// The open positions among `symbols`, keyed by normalized symbol, from one portfolio request.
     func fetchOpenPositions(symbols: [String]) async throws -> [String: Holding] {
         guard let activeContext = activeAccountContext else {
             throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
@@ -1562,7 +1560,6 @@ extension AppModel {
         } catch where error.isRequestCancellation {
             return
         } catch {
-            // Keep stale quotes when market data is temporarily unavailable.
         }
     }
 

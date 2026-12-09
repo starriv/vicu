@@ -1,14 +1,5 @@
 import SwiftUI
 
-/// High-performance pure-vector trade marker renderer using batched `GraphicsContext` `Path`s
-/// and single-resolved `"B"` / `"S"` glyphs.
-///
-/// Performance & compatibility guarantees:
-/// - Zero `UIImage` / `UIGraphicsImageRenderer` allocations or texture switches: safe and infinitely crisp
-///   inside both 120Hz interactive `Canvas` views and synchronous offscreen `ImageRenderer` share posters.
-/// - All stems, anchor dots, candle pointers, halos, cutout rings, badge circles, and cluster pips
-///   are batched into 4-6 vector `Path` draws total, with at most 2 `ctx.resolve(Text)` calls per pass.
-/// - Rendered inside `FinancialChartBaseCanvas` (`Equatable`), so 120Hz scrubbing triggers zero redraws.
 @MainActor
 enum FinancialChartTradeMarkerRenderer {
     static func draw(
@@ -57,7 +48,6 @@ enum FinancialChartTradeMarkerRenderer {
                         }
                     }
 
-                    // If an endpoint halo dot already sits at this exact vertex, skip the duplicate anchor dot.
                     if let excluded = excludedAnchorPoint,
                        hypot(marker.anchorPoint.x - excluded.x, marker.anchorPoint.y - excluded.y) <= skipDistance {
                         continue
@@ -138,7 +128,6 @@ enum FinancialChartTradeMarkerRenderer {
                 }
             }
 
-            // Batched vector circular badges + single-resolved "B" / "S" glyphs
             var buyHalos = Path()
             var sellHalos = Path()
             var lightShadows = Path()

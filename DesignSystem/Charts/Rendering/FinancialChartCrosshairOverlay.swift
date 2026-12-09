@@ -1,8 +1,5 @@
 import SwiftUI
 
-/// High-frequency interactive overlay layer rendered independently above `FinancialChartBaseCanvas`.
-/// Handles OKX-style dashed crosshair, ringed white-core anchor dot, clamped timestamp label,
-/// and live endpoint pulse.
 struct FinancialChartCrosshairOverlay: View {
     @Environment(\.colorScheme) private var colorScheme
     let kind: FinancialChartKind
@@ -111,7 +108,6 @@ struct FinancialChartCrosshairOverlay: View {
     }
 }
 
-/// Evenly distributed X-axis timestamp strip shown smoothly in place of the range picker while scrubbing.
 struct FinancialChartTimeAxisStrip: View {
     let labels: [String]
     let height: CGFloat

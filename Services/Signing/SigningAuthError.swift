@@ -1,8 +1,5 @@
 import Foundation
 
-/// Authentication and request-signing error reasons returned by `vicu-server`
-/// in `google.rpc.ErrorInfo` (`domain = "vicu.trading"`) and WebSocket JSON error bodies
-/// (`vicu-server/docs/request-signing.md` section 6.2).
 enum VicuAuthErrorReason: String, CaseIterable, Equatable, Sendable {
     case signatureMissing = "SIGNATURE_MISSING"
     case signatureInvalid = "SIGNATURE_INVALID"
@@ -13,14 +10,10 @@ enum VicuAuthErrorReason: String, CaseIterable, Equatable, Sendable {
     case signatureCheckUnavailable = "SIGNATURE_CHECK_UNAVAILABLE"
 }
 
-/// Trading / broker OAuth error reasons returned by `vicu.app.v1.TradingService`
-/// on `FailedPrecondition` (`HTTP 400`) in `google.rpc.ErrorInfo` (`domain = "vicu.trading"`).
 enum VicuTradingErrorReason: String, CaseIterable, Equatable, Sendable {
     case brokerOAuthRequired = "BROKER_OAUTH_REQUIRED"
     case brokerOAuthExpired = "BROKER_OAUTH_EXPIRED"
     case brokerRejected = "BROKER_REJECTED"
-    /// `CodeUnknown`: a write (PlaceOrder / ReplaceOrder / ClosePosition / CancelOrder) may have been
-    /// applied by the broker. Refresh orders and positions; retry PlaceOrder only with the same client_order_id.
     case brokerOutcomeUnknown = "BROKER_OUTCOME_UNKNOWN"
 
     var requiresOAuthReconnect: Bool {
@@ -33,16 +26,12 @@ enum VicuTradingErrorReason: String, CaseIterable, Equatable, Sendable {
     }
 }
 
-/// Generic `google.rpc.ErrorInfo` parsed from a `vicu-server` error response.
 struct VicuErrorInfo: Equatable, Sendable {
     static let errorDomain = "vicu.trading"
     static let errorInfoType = "google.rpc.ErrorInfo"
     static let serverTimeMetadataKey = "server_time"
-    /// Domain of `vicu.app.v1.AssistantService` errors.
     static let assistantDomain = "vicu.assistant"
 
-    /// `vicu-server` scopes its reasons by domain (`vicu.trading`, `vicu.assistant`); details from any
-    /// other issuer are ignored.
     static func isVicuDomain(_ domain: String) -> Bool {
         domain == errorDomain || domain == assistantDomain
     }
@@ -62,14 +51,12 @@ struct VicuErrorInfo: Equatable, Sendable {
     }
 }
 
-/// Parsed ConnectRPC JSON error envelope (`code`, `message`, and optional `vicu.trading` `ErrorInfo`).
 struct VicuConnectErrorEnvelope: Equatable, Sendable {
     let code: String?
     let message: String?
     let errorInfo: VicuErrorInfo?
 }
 
-/// Parsed `vicu.trading` authentication error detail.
 struct VicuAuthErrorInfo: Equatable, Sendable {
     static let errorDomain = VicuErrorInfo.errorDomain
     static let errorInfoType = VicuErrorInfo.errorInfoType
@@ -78,13 +65,11 @@ struct VicuAuthErrorInfo: Equatable, Sendable {
     let reason: VicuAuthErrorReason
     let metadata: [String: String]
 
-    /// Server Unix timestamp in seconds when `reason == .clockSkew`.
     var serverTime: Int64? {
         guard let raw = metadata[Self.serverTimeMetadataKey] else { return nil }
         return Int64(raw)
     }
 
-    /// `true` when the client must delete the local device key and prompt re-authentication.
     var requiresReauthentication: Bool {
         switch reason {
         case .deviceBindingRequired, .sessionEnded:
@@ -94,7 +79,6 @@ struct VicuAuthErrorInfo: Equatable, Sendable {
         }
     }
 
-    /// `true` when re-signing with a fresh timestamp/nonce can recover the request.
     var canRetryWithFreshSignature: Bool {
         switch reason {
         case .clockSkew, .nonceReplayed:
@@ -105,8 +89,6 @@ struct VicuAuthErrorInfo: Equatable, Sendable {
     }
 }
 
-/// Parses `google.rpc.ErrorInfo` details from ConnectRPC JSON error responses,
-/// raw protobuf `ErrorInfo` bytes, or WebSocket upgrade JSON error payloads.
 enum VicuAuthErrorParser {
     private struct ConnectErrorResponse: Decodable {
         struct Detail: Decodable {
@@ -132,7 +114,6 @@ enum VicuAuthErrorParser {
         let metadata: [String: String]?
     }
 
-    /// Parses a ConnectRPC or WebSocket JSON error body into its `code`, `message`, and `VicuErrorInfo`.
     static func parseConnectErrorEnvelope(_ data: Data) -> VicuConnectErrorEnvelope? {
         guard !data.isEmpty else { return nil }
 
@@ -192,7 +173,6 @@ enum VicuAuthErrorParser {
         return nil
     }
 
-    /// Parses either a ConnectRPC JSON error response or a WebSocket upgrade JSON error body for auth/signing reasons.
     static func parseHTTPResponseBody(_ data: Data) -> VicuAuthErrorInfo? {
         guard let envelope = parseConnectErrorEnvelope(data),
               let info = envelope.errorInfo,
@@ -203,7 +183,6 @@ enum VicuAuthErrorParser {
         return VicuAuthErrorInfo(reason: reason, metadata: info.metadata)
     }
 
-    /// Parses a `vicu.trading` broker/OAuth reason (`BROKER_OAUTH_REQUIRED`, `BROKER_OAUTH_EXPIRED`, `BROKER_REJECTED`).
     static func parseTradingErrorBody(_ data: Data) -> (reason: VicuTradingErrorReason, message: String?, metadata: [String: String])? {
         guard let envelope = parseConnectErrorEnvelope(data),
               let info = envelope.errorInfo,
@@ -214,7 +193,6 @@ enum VicuAuthErrorParser {
         return (reason, envelope.message, info.metadata)
     }
 
-    /// Decodes a raw `google.rpc.ErrorInfo` protobuf message into `VicuAuthErrorInfo`.
     static func decodeProtobufErrorInfo(_ data: Data) -> VicuAuthErrorInfo? {
         guard let info = decodeRawProtobufErrorInfo(data),
               let reason = info.authReason
@@ -224,10 +202,6 @@ enum VicuAuthErrorParser {
         return VicuAuthErrorInfo(reason: reason, metadata: info.metadata)
     }
 
-    /// Decodes a raw `google.rpc.ErrorInfo` protobuf message:
-    /// - field 1 (length-delimited): `reason` (string)
-    /// - field 2 (length-delimited): `domain` (string)
-    /// - field 3 (length-delimited): `metadata` (`map<string, string>` entries with key=1, value=2)
     static func decodeRawProtobufErrorInfo(_ data: Data) -> VicuErrorInfo? {
         var reader = ProtobufWireReader(data: data)
         var rawReason = ""
@@ -296,8 +270,6 @@ enum VicuAuthErrorParser {
     }
 }
 
-// MARK: - Minimal Protobuf Wire Reader
-
 private struct ProtobufWireReader {
     private let bytes: [UInt8]
     private var offset: Int = 0
@@ -353,15 +325,15 @@ private struct ProtobufWireReader {
 
     mutating func skip(wireType: UInt64) -> Bool {
         switch wireType {
-        case 0: // Varint
+        case 0:
             return readVarint() != nil
-        case 1: // 64-bit
+        case 1:
             guard offset + 8 <= bytes.count else { return false }
             offset += 8
             return true
-        case 2: // Length-delimited
+        case 2:
             return readBytes() != nil
-        case 5: // 32-bit
+        case 5:
             guard offset + 4 <= bytes.count else { return false }
             offset += 4
             return true

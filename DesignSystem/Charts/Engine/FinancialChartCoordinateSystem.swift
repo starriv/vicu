@@ -99,7 +99,6 @@ struct FinancialChartCoordinateSystem: Equatable, Sendable {
         return yDomain.lowerBound + progress * ySpan
     }
 
-    /// Computes dynamic candle body width from plot width and visible bar count.
     func candleWidth(visibleCount: Int) -> CGFloat {
         guard visibleCount > 0 else {
             return 4
@@ -113,8 +112,6 @@ struct FinancialChartCoordinateSystem: Equatable, Sendable {
         min(max(candleWidth * 0.18, 1.0), 1.5)
     }
 
-    /// Computes candle body rectangle strictly in pixel space so doji bars (`open == close`)
-    /// always render as crisp thin horizontal bars without distorting price data.
     func candleBodyRect(
         for point: FinancialChartPoint,
         width: CGFloat,

@@ -7,9 +7,6 @@ extension BrokerFeature {
 struct AlpacaModule: BrokerModule {
     let provider = BrokerProvider.alpaca
 
-    /// Alpaca's guidelines set a minimum height of 30 and allow the symbol alone in charcoal on a
-    /// light background and in cloud on a dark one (yellow only on Alpaca's own charcoal), so the
-    /// asset switches between those two and is never tinted.
     let brand = BrokerBrand(imageName: "BrokerAlpaca", roundsCorners: false)
 
     let features: Set<BrokerFeature> = [

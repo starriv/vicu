@@ -8,13 +8,6 @@ struct FinancialChartYAxisSolution: Equatable, Sendable {
 }
 
 enum FinancialChartYAxisSolver {
-    /// Solves a balanced Y-axis domain for the visible slice of points.
-    ///
-    /// Key guarantees:
-    /// 1. `.line` and `.area` compute extrema strictly from `close` (never distorted by OHLC wicks).
-    /// 2. `.candles` computes extrema strictly from `low` / `high` of visible bars.
-    /// 3. `.softInclude` baseline only expands the domain when it won't squash the main series.
-    /// 4. A price-proportional minimum visual span prevents flat noise from stretching 100% vertically.
     static func solve(
         points: ArraySlice<FinancialChartPoint>,
         kind: FinancialChartKind,
@@ -59,8 +52,6 @@ enum FinancialChartYAxisSolver {
         var workingMax = dataMax
         var baselinePlacement: FinancialChartBaselinePlacement = .hidden
 
-        // Evaluate baseline inclusion before applying minimum visual span & breathing padding.
-        // Domain inclusion is decoupled from whether the dashed reference line is visually rendered.
         if let reference = baselinePolicy.referenceValue {
             let showsLine = baselinePolicy.showsReferenceLine
             switch baselinePolicy {
@@ -106,7 +97,6 @@ enum FinancialChartYAxisSolver {
             }
         }
 
-        // Re-check baseline placement against the final padded domain.
         if case .abovePlot(let reference) = baselinePlacement, reference <= upper {
             baselinePlacement = .inPlot(value: reference)
         } else if case .belowPlot(let reference) = baselinePlacement, reference >= lower {
@@ -141,8 +131,6 @@ enum FinancialChartYAxisSolver {
             return max(relativeFloor, explicitFloor, 1e-6)
         }
 
-        // Price-magnitude-aware tick floor so low-priced options ($0.05) and high-priced equities ($700)
-        // both maintain realistic vertical proportions.
         let tickFloor: Double
         switch absMid {
         case ..<0.25:

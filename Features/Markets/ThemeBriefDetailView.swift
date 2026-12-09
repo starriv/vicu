@@ -1,9 +1,5 @@
 import SwiftUI
 
-/// The full server brief for one theme: headline, analysis, supporting
-/// points, what to watch and the news it relied on. Pushed from the summary
-/// card on the theme screen; reads the brief from the app model so a rewrite
-/// that lands while the screen is open shows up in place.
 struct ThemeBriefDetailView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.locale) private var locale
@@ -176,8 +172,6 @@ struct ThemeBriefDetailView: View {
     }
 }
 
-/// "Intraday  Updated 3 minutes ago": which part of the trading day a brief
-/// was written for and how old it is.
 struct ThemeBriefMetaLine: View {
     @Environment(\.locale) private var locale
 
@@ -222,7 +216,6 @@ struct ThemeBriefMetaLine: View {
     }
 }
 
-/// One news article a brief relied on. Opens the article when it has a link.
 struct ThemeBriefSourceRow: View {
     @Environment(\.locale) private var locale
     let source: ThemeBriefSource

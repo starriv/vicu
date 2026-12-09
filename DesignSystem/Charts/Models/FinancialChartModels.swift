@@ -11,16 +11,13 @@ enum FinancialChartKind: String, CaseIterable, Hashable, Identifiable, Sendable 
 }
 
 enum FinancialChartInterpolation: Hashable, Sendable {
-    /// True price segments without spline overshoot.
     case linear
-    /// Fritsch-Carlson monotone cubic spline (smooth yet strictly overshoot-free).
     case monotone
 }
 
 enum FinancialChartAreaFillStyle: Hashable, Sendable {
     case none
     case gradient
-    /// OKX-inspired dot-matrix halftone gradient fill with soft ambient glow beneath the curve.
     case dotMatrix(spacing: CGFloat = 5.5, dotDiameter: CGFloat = 1.65)
 }
 
@@ -90,10 +87,7 @@ struct FinancialChartPoint: Identifiable, Equatable, Sendable {
 
 enum FinancialChartBaselinePolicy: Hashable, Sendable {
     case none
-    /// Includes the reference baseline in the Y-axis domain only if doing so does not
-    /// expand the data span beyond `maxExpansionRatio`, preventing gap moves from squashing the series.
     case softInclude(value: Double, maxExpansionRatio: Double = 0.55, showsReferenceLine: Bool = true)
-    /// Always includes the reference baseline in the Y-axis domain.
     case alwaysInclude(value: Double, showsReferenceLine: Bool = true)
 
     var referenceValue: Double? {
@@ -123,15 +117,10 @@ enum FinancialChartBaselinePlacement: Equatable, Sendable {
 }
 
 struct FinancialChartYScaleConfig: Hashable, Sendable {
-    /// Minimum relative span compared to the midpoint price (e.g. 0.0025 = 0.25%)
-    /// so near-flat sessions do not amplify 1-cent noise across the full chart height.
     let minRelativeSpan: Double
-    /// Minimum absolute span floor for very low-priced assets (adaptive when nil).
     let minAbsoluteSpan: Double?
-    /// Symmetric breathing padding fraction inside the already inset plot rect.
     let topPaddingFraction: Double
     let bottomPaddingFraction: Double
-    /// Optional hard lower clamp (e.g., 0 for non-negative metrics like bid-ask spread).
     let hardLowerBound: Double?
 
     static let financialPrice = FinancialChartYScaleConfig(
@@ -197,8 +186,6 @@ struct FinancialChartInsets: Equatable, Sendable {
 }
 
 enum FinancialChartLayoutMetrics {
-    /// Computes a balanced financial aspect ratio (~1.62:1 for price plot) instead of
-    /// square-ish hardcoded heights that vertically stretch modest price moves.
     static func recommendedHeight(
         forWidth width: CGFloat,
         showsVolume: Bool = false,
@@ -287,7 +274,6 @@ enum FinancialChartTradeSide: String, Equatable, Hashable, Sendable {
     case sell
 }
 
-/// Aggregated buy or sell execution summary anchored to a single bar on a chart series.
 struct FinancialChartTradeMarker: Identifiable, Equatable, Hashable, Sendable {
     let id: String
     let side: FinancialChartTradeSide
@@ -301,7 +287,6 @@ struct FinancialChartTradeMarker: Identifiable, Equatable, Hashable, Sendable {
     let barLow: Double
 }
 
-/// Pre-resolved screen-space marker geometry computed once per snapshot (never during 120Hz scrubbing).
 struct FinancialChartPlacedTradeMarker: Equatable, Sendable {
     let side: FinancialChartTradeSide
     let anchorPoint: CGPoint

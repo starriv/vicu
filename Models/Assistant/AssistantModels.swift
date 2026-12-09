@@ -1,13 +1,11 @@
 import Foundation
 
-/// What a Vicu Assistant answer is about. It decides which data the server reads.
 enum AssistantScope: Hashable, Sendable {
     case market
     case theme(slug: String, name: String)
     case stock(symbol: String)
     case portfolio
 
-    /// Whether two scopes name the same thing, ignoring display names.
     func isSameSubject(as other: AssistantScope) -> Bool {
         switch (self, other) {
         case (.market, .market), (.portfolio, .portfolio):
@@ -22,11 +20,9 @@ enum AssistantScope: Hashable, Sendable {
     }
 }
 
-/// How the assistant is opened: on a scope, optionally running one of its preset tasks at once.
 struct AssistantLaunch: Identifiable, Hashable, Sendable {
     let id = UUID()
     let scope: AssistantScope
-    /// Wire name of an `AssistantTask` to run on open, such as `ASSISTANT_TASK_MARKET_ROTATION`.
     let task: String?
 
     init(scope: AssistantScope, task: String? = nil) {
@@ -37,16 +33,13 @@ struct AssistantLaunch: Identifiable, Hashable, Sendable {
     static let marketRotationTask = "ASSISTANT_TASK_MARKET_ROTATION"
 }
 
-/// A preset task the server offers for a scope, with its title in the requested language.
 struct AssistantTaskOption: Identifiable, Hashable, Sendable {
-    /// Wire name of the `AssistantTask`.
     let task: String
     let title: String
 
     var id: String { task }
 }
 
-/// What the assistant offers the user now.
 struct AssistantConfig: Equatable, Sendable {
     let isEnabled: Bool
     let isFreeQuestionAllowed: Bool
@@ -56,7 +49,6 @@ struct AssistantConfig: Equatable, Sendable {
     let tasks: [AssistantTaskOption]
 }
 
-/// One request for an answer.
 struct AssistantAnswerRequest: Sendable {
     enum Input: Equatable, Sendable {
         case task(String)
@@ -67,7 +59,6 @@ struct AssistantAnswerRequest: Sendable {
     let scope: AssistantScope
     let input: Input
     let conversationID: String?
-    /// The brokerage account whose positions the answer may use; `nil` leaves the answer unpersonalized.
     let account: VicuAccountTargetDTO?
     let locale: Locale
 }
@@ -87,7 +78,6 @@ struct AssistantContext: Equatable, Sendable {
     let conversationID: String
 }
 
-/// A short table of figures placed in the answer. The server computes every figure.
 struct AssistantBlock: Identifiable, Equatable, Sendable {
     let id: String
     let rows: [AssistantRow]
@@ -101,7 +91,6 @@ struct AssistantRow: Identifiable, Equatable, Sendable {
     }
 
     enum Value: Equatable, Sendable {
-        /// Percent as the server sends it: `1.5` means 1.5%.
         case changePercent(Double)
         case netInflow(Double)
         case weightPercent(Double)
@@ -134,7 +123,6 @@ struct AssistantDone: Equatable, Sendable {
     let isFreeQuestionAllowed: Bool
 }
 
-/// One event of a streamed answer, in arrival order.
 enum AssistantEvent: Equatable, Sendable {
     case context(AssistantContext)
     case delta(String)
@@ -143,7 +131,6 @@ enum AssistantEvent: Equatable, Sendable {
     case done(AssistantDone)
 }
 
-/// `google.rpc.ErrorInfo` reasons of `vicu.app.v1.AssistantService` (`domain = "vicu.assistant"`).
 enum AssistantErrorReason: String, Sendable {
     case paused = "ASSISTANT_PAUSED"
     case blocked = "ASSISTANT_BLOCKED"
@@ -163,7 +150,6 @@ extension VicuServerError {
     }
 }
 
-/// One piece of an answer as shown: a heading, a paragraph, or a table of figures.
 enum AssistantAnswerPart: Identifiable, Equatable, Sendable {
     case heading(id: Int, text: String)
     case paragraph(id: Int, text: String)
@@ -177,7 +163,6 @@ enum AssistantAnswerPart: Identifiable, Equatable, Sendable {
     }
 }
 
-/// An answer as it accumulates from the stream: runs of text with blocks placed between them.
 struct AssistantAnswer: Equatable, Sendable {
     enum Segment: Equatable, Sendable {
         case text(String)
@@ -202,7 +187,6 @@ struct AssistantAnswer: Equatable, Sendable {
         segments.append(.block(block))
     }
 
-    /// The answer's text without its tables, for copying.
     var plainText: String {
         segments.compactMap { segment -> String? in
             if case .text(let text) = segment {
@@ -215,8 +199,6 @@ struct AssistantAnswer: Equatable, Sendable {
         .replacingOccurrences(of: "## ", with: "")
     }
 
-    /// Splits the text into headings (`## `) and paragraphs. Ids are positions, so a part keeps its
-    /// identity while later text streams in.
     var parts: [AssistantAnswerPart] {
         var parts: [AssistantAnswerPart] = []
         var nextID = 0

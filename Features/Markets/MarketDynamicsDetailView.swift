@@ -1,10 +1,5 @@
 import SwiftUI
 
-/// The full market dynamics: the one-sentence read and the temperature on
-/// top, then two segments. Insights holds what moves the market (takeaways,
-/// indices, themes, flows, news, what comes next); Temperature holds what the
-/// score is made of. Pushed from the card on the Markets tab; reads from the
-/// app model so a rewrite shows up in place.
 struct MarketDynamicsDetailView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.locale) private var locale
@@ -24,7 +19,6 @@ struct MarketDynamicsDetailView: View {
 
     private var hasInsights: Bool { pulse?.hasDetail == true }
 
-    /// The picker only shows when there are two segments to pick from.
     private var segment: Segment {
         if !hasInsights { return .temperature }
         if temperature == nil { return .insights }
@@ -123,8 +117,6 @@ struct MarketDynamicsDetailView: View {
             await refresh(forceRefresh: true)
         }
         .task {
-            // The Markets tab stops polling while this screen covers it, so
-            // keep both readings current from here.
             while !Task.isCancelled {
                 await refresh(forceRefresh: false)
                 let delay = min(
@@ -146,8 +138,6 @@ struct MarketDynamicsDetailView: View {
         _ = await (pulse, temperature)
     }
 
-    /// The same read as the card on the Markets tab, so opening the screen
-    /// changes nothing the reader was looking at.
     @ViewBuilder
     private var header: some View {
         let summary = pulse?.localizedSummary(locale: locale) ?? ""
@@ -176,8 +166,6 @@ struct MarketDynamicsDetailView: View {
             )
         }
     }
-
-    // MARK: - Insights
 
     @ViewBuilder
     private func insights(_ pulse: CloudMarketPulse) -> some View {
@@ -247,8 +235,6 @@ struct MarketDynamicsDetailView: View {
         themesBySlug[slug] ?? InvestmentTheme(id: slug, slug: slug, name: slug)
     }
 
-    /// A leading or lagging theme with the reason from its own brief; the
-    /// sign and color of the change say which.
     private func themeNoteRow(_ note: MarketPulseThemeNote) -> some View {
         NavigationLink {
             ThemeDetailView(theme: theme(note.slug))
@@ -262,8 +248,6 @@ struct MarketDynamicsDetailView: View {
 
                     Spacer(minLength: 8)
 
-                    // The live change when the theme is loaded; what the
-                    // pulse was written against otherwise.
                     let change = themesBySlug[note.slug]?.quote?.changeFraction ?? note.changePercent / 100
                     Text(AppFormatter.signedPercent(change))
                         .font(.callout.weight(.semibold).monospacedDigit())
@@ -289,8 +273,6 @@ struct MarketDynamicsDetailView: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// A theme's net capital flow. Monochrome: a flow is not a gain or a
-    /// loss; the sign says which way the money went.
     private func themeFlowRow(_ flow: MarketPulseThemeFlow) -> some View {
         NavigationLink {
             ThemeDetailView(theme: theme(flow.slug))
@@ -352,8 +334,6 @@ struct MarketDynamicsDetailView: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: - Sections
-
     private func section(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: AppTheme.Spacing.group) {
             AppSectionHeader(title)
@@ -382,9 +362,6 @@ struct MarketDynamicsDetailView: View {
     }
 }
 
-/// The broad indices in one table: the change, where each stands against its
-/// 20-day average and the session's net capital flow. Only the change is
-/// tinted; a flow is not a gain or a loss.
 private struct MarketPulseIndexTable: View {
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -512,8 +489,6 @@ private struct MarketPulseIndexTable: View {
     }
 }
 
-/// One market-moving article with why it matters. Opens the article when it
-/// has a link.
 private struct MarketPulseNewsRow: View {
     @Environment(\.locale) private var locale
 

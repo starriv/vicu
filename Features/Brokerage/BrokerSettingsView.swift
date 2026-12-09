@@ -137,12 +137,7 @@ struct BrokerOnboardingView: View {
     }
 }
 
-/// The brand V drawn oversized behind the onboarding copy and cropped by the trailing edge.
-/// Coordinates are in a 390pt-wide design space measured from the top of the screen (status bar
-/// included); `unit` scales that space to the device. The red bar drops, then the green bar
-/// rises, once on appear.
 private struct OnboardingHeroMark: View {
-    /// Lowest painted point of the mark in design space (bar end plus half the stroke).
     static let visualBottom: CGFloat = 489
 
     private static let designWidth: CGFloat = 390
@@ -151,7 +146,6 @@ private struct OnboardingHeroMark: View {
     private static let topRight = CGPoint(x: 414, y: 120)
     private static let lineWidth: CGFloat = 137.5
 
-    /// Full size on regular phones; shrinks on short screens so the copy and button still fit.
     static func unit(width: CGFloat, fullHeight: CGFloat) -> CGFloat {
         max(0.6, min(width / designWidth, (fullHeight - 330) / 500))
     }
@@ -209,8 +203,6 @@ private struct OnboardingHeroMark: View {
         return path
     }
 
-    /// The rising bar. On iOS 26 it is Liquid Glass tinted emerald, so the red bar refracts
-    /// through the overlap the way the layered app icon does; earlier systems get the gradient.
     @ViewBuilder
     private var rallyBar: some View {
         let shape = OnboardingMarkBar(
@@ -249,8 +241,6 @@ private struct OnboardingHeroMark: View {
     }
 }
 
-/// A round-capped bar from `start` toward `end` as a filled outline, so it can be the shape of a
-/// glass effect; `progress` grows it from the start point.
 private struct OnboardingMarkBar: Shape {
     let start: CGPoint
     let end: CGPoint
@@ -274,16 +264,12 @@ private struct OnboardingMarkBar: Shape {
     }
 }
 
-/// Connects a brokerage account from the onboarding screen in two steps inside one sheet:
-/// choose the broker, then review what Vicu is allowed to do and authorize with that broker.
-/// A broker added later is a new row in the first step.
 private struct BrokerConnectSheet: View {
     @Environment(AppModel.self) private var app
     @Environment(AppToastCenter.self) private var toastCenter
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
 
-    /// `nil` while the user is still choosing a broker.
     @State private var provider: BrokerProvider?
     @State private var selectedEnvironment: TradeEnvironment?
     @State private var errorMessage: String?
@@ -346,8 +332,6 @@ private struct BrokerConnectSheet: View {
         .sensoryFeedback(.success, trigger: successTrigger)
     }
 
-    // MARK: - Step 1: broker
-
     private var chooseStep: some View {
         VStack(spacing: 0) {
             ForEach(Array(BrokerProvider.allCases.enumerated()), id: \.element) { index, broker in
@@ -388,8 +372,6 @@ private struct BrokerConnectSheet: View {
             in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
         )
     }
-
-    // MARK: - Step 2: authorize
 
     private func authorizeStep(_ provider: BrokerProvider) -> some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -553,7 +535,6 @@ private struct BrokerConnectSheet: View {
                 toastCenter.show(app.connectedAccountToastMessage(for: environment, provider: provider, locale: locale))
                 dismiss()
             case .failure(let message):
-                // The reason stays next to the button the user would press again.
                 errorMessage = message
             case .cancelled:
                 showsRetryHint = true
@@ -562,9 +543,6 @@ private struct BrokerConnectSheet: View {
     }
 }
 
-/// The signed-in brokerage account: who it is, whether Vicu can reach it, and the Vicu session.
-/// Only an authorized account reaches this screen; an expired grant sends the app back to
-/// onboarding or the global reconnect sheet instead.
 private struct BrokerAccountSettingsView: View {
     @Environment(AppModel.self) private var app
     @Environment(AppToastCenter.self) private var toastCenter
@@ -661,8 +639,6 @@ private struct BrokerAccountSettingsView: View {
         }
     }
 
-    // MARK: - Sections
-
     private func accountSection(_ context: ActiveAccountContext) -> some View {
         Section {
             BrokerInfoRow(L10n.Broker.brokerLabel, systemImage: "building.columns") {
@@ -699,7 +675,6 @@ private struct BrokerAccountSettingsView: View {
         .accessibilityIdentifier("broker.connection")
     }
 
-    /// Follows the last finished check, so the row stays put while the next check runs.
     private var connectionNeedsRecheck: Bool {
         if let diagnostics = app.connectionDiagnostics {
             return !diagnostics.succeeded
@@ -767,8 +742,6 @@ private struct BrokerAccountSettingsView: View {
         }
     }
 
-    // MARK: - Actions
-
     private func recheckConnection() {
         Task {
             await app.testSavedConnection()
@@ -794,8 +767,6 @@ private struct BrokerAccountSettingsView: View {
     }
 }
 
-/// The account this Vicu user signed in with: the broker's mark, broker and account type, and
-/// the broker's account id.
 private struct BrokerAccountHeader: View {
     let provider: BrokerProvider
     let environment: TradeEnvironment
@@ -830,8 +801,6 @@ private struct BrokerAccountHeader: View {
     }
 }
 
-/// The last connection check in one line: neutral when it worked, red only when it failed.
-/// While a new check runs the previous result stays, dimmed, so nothing changes size.
 private struct ConnectionSummary: View {
     @Environment(\.locale) private var locale
 
@@ -881,8 +850,6 @@ private struct ConnectionSummary: View {
     }
 }
 
-/// The last connection check in full. The rows never change: a new check dims the old values
-/// and then replaces them in place.
 private struct ConnectionDetailsView: View {
     @Environment(AppModel.self) private var app
 
@@ -966,7 +933,6 @@ private struct ConnectionDetailsView: View {
     }
 }
 
-/// A title and a value in the system row height, with an optional gray symbol like the account page's rows.
 private struct BrokerInfoRow<Value: View>: View {
     let title: LocalizedStringKey
     let systemImage: String?

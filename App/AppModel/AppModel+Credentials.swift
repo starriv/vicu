@@ -125,7 +125,6 @@ extension AppModel {
         guard isCurrentCredentialOperation(generation, environment: context.environment) else {
             return
         }
-        // The last result stays on screen until this check replaces it.
         credentialsStatus = .testing(context.environment)
         clearCredentialMessage()
 
@@ -182,7 +181,6 @@ extension AppModel {
         }
     }
 
-    /// The request a connection check makes: fetching the active account through `vicu-server`.
     static var connectionCheckEndpoint: String {
         APIPaths.VicuServer.resolvedBaseURL
             .appendingPathComponent(APIPaths.VicuServer.Trading.getAccount)

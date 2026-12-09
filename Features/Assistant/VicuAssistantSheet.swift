@@ -1,13 +1,10 @@
 import SwiftUI
 
-/// Where a row of an answer leads inside the app.
 enum AssistantDestination: Hashable, Sendable {
     case theme(slug: String)
     case asset(symbol: String)
 }
 
-/// Vicu Assistant: preset tasks for the scope it was opened on, answers streamed as they are written,
-/// and follow-ups. Every entry point presents this one sheet.
 struct VicuAssistantSheet: View {
     @Environment(AppModel.self) private var app
     @Environment(\.openURL) private var openURL
@@ -56,7 +53,6 @@ struct VicuAssistantSheet: View {
         }
     }
 
-    /// The brokerage account whose positions the server can read: one with a server-held OAuth grant.
     static func accountTarget(_ context: ActiveAccountContext?) -> VicuAccountTargetDTO? {
         guard let context else { return nil }
         let provider = context.brokerProvider
@@ -94,8 +90,6 @@ struct VicuAssistantSheet: View {
         }
     }
 
-    // MARK: - Unavailable
-
     private func unavailableView(_ reason: AssistantUnavailability, store: AssistantStore) -> some View {
         ContentUnavailableView {
             Label {
@@ -123,8 +117,6 @@ struct VicuAssistantSheet: View {
             }
         }
     }
-
-    // MARK: - Launch: scope and tasks
 
     private var scopeOptions: [AssistantScope] {
         var options: [AssistantScope] = []
@@ -239,8 +231,6 @@ struct VicuAssistantSheet: View {
         )
     }
 
-    // MARK: - Transcript
-
     private func scopeBar(_ store: AssistantStore) -> some View {
         HStack(spacing: 8) {
             Text(scopeName(store.scope))
@@ -346,8 +336,6 @@ struct VicuAssistantSheet: View {
             openURL(url)
         }
     }
-
-    // MARK: - Composer
 
     @ViewBuilder
     private func noticeView(_ store: AssistantStore) -> some View {
@@ -501,8 +489,6 @@ struct VicuAssistantSheet: View {
         }
     }
 }
-
-// MARK: - One turn
 
 private struct AssistantTurnView: View {
     let turn: AssistantTurn
@@ -689,8 +675,6 @@ private extension AssistantContextSource {
     }
 }
 
-// MARK: - Figures
-
 private struct AssistantBlockCard: View {
     let block: AssistantBlock
     let onSelect: (AssistantRow.Target) -> Void
@@ -787,8 +771,6 @@ private struct AssistantBlockCard: View {
         }
     }
 
-    /// Gains and losses take the trade colors. A capital flow is neither, so it stays monochrome, as
-    /// everywhere else in the app.
     static func tint(for value: AssistantRow.Value) -> Color {
         switch value {
         case .changePercent(let percent):

@@ -1,7 +1,5 @@
 import Foundation
 
-// Page services wrap BrokerGateway + MarketsServicing into domain-focused protocols
-// so each feature can be tested in isolation with a narrow mock.
 struct AppServices: Sendable {
     let broker: any BrokerGateway
     let brokers: BrokerCatalog
@@ -58,13 +56,9 @@ struct AppServices: Sendable {
         watchlists: (any WatchlistsServicing)? = nil,
         trade: (any TradeServicing)? = nil,
         appNotifier: any AppNotifying = AppNotificationCenter.shared,
-        // Default evaluates at call site — opens SQLite and runs migration.
-        // Tests should pass MemoryAppConfigurationStore() explicitly to avoid disk I/O.
         configurationStore: any AppConfigurationStoring = AppConfigurationStoreFactory.live(),
         pageCache: any PageCacheStoring = PageCacheStoreFactory.live()
     ) {
-        // One signer (and therefore one `VicuSigningClock`) must be shared by Refresh, unary RPCs and the
-        // quote WebSocket so a `CLOCK_SKEW` correction learned on any path applies to all of them.
         let resolvedSigner = signer ?? sessionCoordinator?.signer ?? VicuRequestSigner(keyStore: deviceKeyStore)
         let resolvedSessionCoordinator = sessionCoordinator ?? VicuSessionCoordinator(
             sessionStore: vicuSessionStore,

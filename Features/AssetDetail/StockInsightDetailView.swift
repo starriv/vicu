@@ -1,9 +1,5 @@
 import SwiftUI
 
-/// The full AI insight for one stock: the read itself, the figures it was
-/// written from, and the news it cited. Pushed from the insight card on the
-/// asset screen; reads the insight from the app model so one that is rewritten
-/// while the screen is open shows up in place.
 struct StockInsightDetailView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.locale) private var locale
@@ -91,8 +87,6 @@ struct StockInsightDetailView: View {
             }
         }
         .sheet(item: $assistantLaunch) { launch in
-            // This screen is already the stock the answer is about, so a row that names it only
-            // closes the sheet.
             VicuAssistantSheet(launch: launch) { _ in
                 assistantLaunch = nil
             }
@@ -122,8 +116,6 @@ struct StockInsightDetailView: View {
             ThemeBriefMetaLine(slot: insight.slot, generatedAt: insight.generatedAt)
         }
     }
-
-    // MARK: - Figures
 
     private struct Figure: Identifiable {
         let id: String
@@ -170,7 +162,6 @@ struct StockInsightDetailView: View {
         return "\(AppFormatter.money(low)) – \(AppFormatter.money(high))"
     }
 
-    /// The server sends percentages as points (1.5 means 1.5%).
     private func percentPoints(_ value: Double?) -> String? {
         value.map { AppFormatter.signedPercent($0 / 100) }
     }
@@ -178,8 +169,6 @@ struct StockInsightDetailView: View {
     private func ratio(_ value: Double) -> String {
         value.formatted(.number.precision(.fractionLength(0...2)).locale(locale))
     }
-
-    // MARK: - Sections
 
     @ViewBuilder
     private func textSection(_ title: LocalizedStringKey, _ text: String?) -> some View {

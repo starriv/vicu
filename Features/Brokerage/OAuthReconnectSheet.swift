@@ -49,8 +49,6 @@ struct OAuthReconnectSheet: View {
     }
 }
 
-/// The disclosure shown before authorizing with any broker over OAuth (it also meets Alpaca OAuth DDQ v.3).
-/// Used for both first sign-in and reconnecting an expired grant.
 struct BrokerAuthorizationDisclosureSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale

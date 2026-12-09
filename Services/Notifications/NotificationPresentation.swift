@@ -1,8 +1,5 @@
 import Foundation
 
-/// Presentational payload for a single local notification. Produced by
-/// `NotificationPresentation`, delivered by `NotificationCoordinator`, and
-/// rendered directly by `NotificationPreviewView`.
 struct NotificationPayload: Equatable, Sendable {
     let requestIdentifier: String
     let title: String
@@ -14,14 +11,7 @@ struct NotificationPayload: Equatable, Sendable {
     let userInfo: [String: String]
 }
 
-/// Turns domain events into concise, scannable iOS notifications following the
-/// same 3-tier hierarchy as Vicu's Live Activities:
-/// - `title`: Ticker/kind + crisp status (`AAPL · 已成交`, `股息 · AAPL`)
-/// - `subtitle`: Key structured context (`买入 10 股 · 限价单`, `+$12.40`)
-/// - `body`: Supporting execution detail (`均价 $230.98`, `6/10 · 均价 $230.98`)
 enum NotificationPresentation {
-    // MARK: - Order submitted
-
     static func orderSubmitted(
         order: AlpacaOrder,
         locale: Locale
@@ -47,8 +37,6 @@ enum NotificationPresentation {
             ]
         )
     }
-
-    // MARK: - Trade event
 
     static func tradeEvent(
         _ event: AlpacaTradeEvent,
@@ -77,8 +65,6 @@ enum NotificationPresentation {
             ]
         )
     }
-
-    // MARK: - Account activity
 
     static func accountActivity(
         _ event: AlpacaActivityEvent,
@@ -125,8 +111,6 @@ enum NotificationPresentation {
             userInfo: userInfo
         )
     }
-
-    // MARK: - Formatting helpers
 
     private static func orderSubtitle(for order: AlpacaOrder, locale: Locale) -> String {
         let side = sideLabel(order.side, locale: locale)
@@ -281,8 +265,6 @@ enum NotificationPresentation {
         return ""
     }
 
-    /// Uses 2 decimal places for normal prices (>= $1) and up to 4 decimals for
-    /// sub-dollar prices, avoiding noisy `$230.9800` formatting.
     static func formattedPrice(_ raw: String?, currencyCode: String = "USD") -> String? {
         guard let raw, let value = NumberParser.double(from: raw), value > 0 else {
             return nil

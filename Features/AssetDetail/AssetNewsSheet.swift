@@ -260,8 +260,6 @@ private struct AssetNewsRowModel: Identifiable, Equatable, Sendable {
 
         var normalized = value.replacingOccurrences(of: "\n", with: " ")
         if normalized.contains("<") {
-            // Strip markup before decoding entities, so encoded text like `&lt;` survives
-            // as a literal character instead of being removed as a tag.
             normalized = normalized
                 .replacingOccurrences(of: "<[^<>]+>", with: " ", options: .regularExpression)
                 .replacingOccurrences(of: " {2,}", with: " ", options: .regularExpression)
@@ -300,7 +298,6 @@ private struct AssetNewsRowModel: Identifiable, Equatable, Sendable {
     }
 }
 
-/// Fast pure-Swift HTML entity decoder that avoids spinning up WebKit's `NSAttributedString(.html)` parser.
 enum AssetNewsHTMLDecoder {
     private static let namedEntities: [Substring: Character] = [
         "amp": "&",
@@ -366,7 +363,6 @@ enum AssetNewsHTMLDecoder {
     }
 }
 
-// @unchecked Sendable: RelativeDateTimeFormatter access guarded by NSLock
 private final class AssetNewsRelativeTimeFormatter: @unchecked Sendable {
     static let shared = AssetNewsRelativeTimeFormatter()
 

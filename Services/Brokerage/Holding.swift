@@ -1,9 +1,5 @@
 import Foundation
 
-/// One position in the active account, the same for every broker.
-///
-/// It comes from `BrokerageService.GetPortfolio`, valued by the server. The coding keys keep the
-/// shape older page caches were written in.
 struct Holding: Codable, Hashable, Identifiable, Sendable {
     let assetID: String?
     let symbol: String
@@ -23,7 +19,6 @@ struct Holding: Codable, Hashable, Identifiable, Sendable {
     let currentPrice: String?
     let lastDayPrice: String?
     let changeToday: String?
-    /// The currency of every amount above; `nil` in caches written before it was kept, which were USD.
     var currency: String? = nil
 
     var id: String { assetID ?? symbol }
@@ -32,8 +27,6 @@ struct Holding: Codable, Hashable, Identifiable, Sendable {
         PositionAssetCategory(position: self)
     }
 
-    /// Only US equities and US options can be closed or traded through Vicu; non-US
-    /// holdings (`.HK`, `.SG`, `.SH`, `.SZ`) are displayed read-only.
     var isUSMarketTradable: Bool {
         guard !symbol.isNonUSMarketSymbol else {
             return false
@@ -69,8 +62,6 @@ struct Holding: Codable, Hashable, Identifiable, Sendable {
 }
 
 extension Array where Element == Holding {
-    /// The holdings whose amounts are in `currencyCode`. Totals add up only these: with no exchange
-    /// rate on hand, a holding in another currency cannot be counted without a made-up conversion.
     func inCurrency(_ currencyCode: String) -> [Holding] {
         filter { $0.currencyCode.caseInsensitiveCompare(currencyCode) == .orderedSame }
     }
@@ -172,7 +163,6 @@ enum PositionAssetCategory: String, CaseIterable, Identifiable, Sendable {
             && strike.allSatisfy(\.isNumber)
     }
 
-    // Alpaca positions can report ETFs as us_equity, so use a conservative ticker fallback until asset enrichment is added.
     private static let knownETFSymbols: Set<String> = [
         "ARKK", "BIL", "BOXX", "DIA", "EEM", "EFA", "GLD", "HYG", "IAU", "ICLN",
         "IEF", "IJH", "IWM", "IYR", "KWEB", "LQD", "MBB", "QQQ", "SCHD", "SHV",
@@ -183,8 +173,6 @@ enum PositionAssetCategory: String, CaseIterable, Identifiable, Sendable {
 }
 
 extension String {
-    /// Reports whether a ticker carries a non-US market region suffix (`.HK`, `.SG`, `.SH`, `.SZ`).
-    /// Share-class US symbols like `"BRK.B"` return `false`.
     var isNonUSMarketSymbol: Bool {
         let normalized = trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         return [".HK", ".SG", ".SH", ".SZ"].contains { normalized.hasSuffix($0) }

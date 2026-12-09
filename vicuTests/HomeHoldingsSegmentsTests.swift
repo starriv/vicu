@@ -50,7 +50,6 @@ final class HomeHoldingsSegmentsTests: XCTestCase {
     }
 
     func testOptionLegsNetIntoOneSegmentPerUnderlying() throws {
-        // A call spread worth 9,000 long against 7,500 short is a 1,500 holding, not 16,500.
         let segments = HomeHoldingsSegments.byHolding(
             positions: [
                 position("BOXX", marketValue: "8500", unrealizedPL: "20"),
@@ -84,7 +83,6 @@ final class HomeHoldingsSegmentsTests: XCTestCase {
             marketValue: shares.marketValue, costBasis: nil, unrealizedPL: shares.unrealizedPL, unrealizedPLPC: nil,
             unrealizedIntradayPL: nil, unrealizedIntradayPLPC: nil, currentPrice: nil, lastDayPrice: nil, changeToday: nil
         )
-        // The broker may report a short option's value without a sign; it is still a liability.
         let segments = HomeHoldingsSegments.byHolding(
             positions: [
                 shares,
@@ -103,7 +101,6 @@ final class HomeHoldingsSegmentsTests: XCTestCase {
         }
         XCTAssertEqual(holding.stock?.symbol, "AAPL")
         XCTAssertNil(holding.soleStrategy)
-        // The shares cover the call; nothing covers the put.
         XCTAssertEqual(Set(holding.strategies.map(\.kind)), [.coveredCall, .shortPut])
         XCTAssertEqual(
             HomeHoldingsRingCard.subtitle(for: holding, locale: Locale(identifier: "en")),
@@ -331,7 +328,6 @@ final class HomeHoldingsSegmentsTests: XCTestCase {
     }
 
     func testDisplayWeightsLiftSegmentsPushedBelowTheMinimumByTheRescale() {
-        // 0.0255 is above the minimum on its own but falls under it once the larger segments give up sweep.
         let weights = HomeHoldingsSegments.displayWeights(for: [0.9, 0.0545, 0.0255, 0.01, 0.01], minimum: 0.025)
 
         XCTAssertEqual(weights.reduce(0, +), 1, accuracy: 1e-9)
@@ -400,7 +396,6 @@ final class HomeHoldingsSegmentsTests: XCTestCase {
             cashBalance: 0
         )
 
-        // The shares still weigh what they are worth; the total is unknown without the call.
         XCTAssertEqual(titles(segments), ["underlying-AAPL", "BOXX"])
         XCTAssertEqual(segments[0].value, 20000, accuracy: 1e-9)
         XCTAssertNil(segments[0].unrealizedPL)

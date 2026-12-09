@@ -35,7 +35,19 @@ Every change that affects the iOS app (Swift code, SwiftUI views, resources, loc
 
 ---
 
-## 2. iOS Design System & Apple HIG Rules (iOS 26+)
+## 2. No Code Comments
+
+Code comments are forbidden in this repository by default. This covers `//`, `///`, `/* */`, `// MARK:`, file headers, and commented-out code in Swift and every other source file.
+
+- **Allowed only when strictly necessary**: a tool directive the build depends on (e.g. a linter or formatter switch), or a non-obvious external constraint the code cannot express and that would cause a real bug if someone "cleaned it up" (e.g. a server or OS quirk). Keep it to one line and say why, not what.
+- **Code is the only source of truth**: when analyzing behavior, read the current code itself. Do not rely on comments, old notes, or commit messages to describe what the code does.
+- **Explain with code instead**: use clear names, small functions, types and tests rather than comments.
+- **Write-ups go elsewhere**: anything worth recording is written as documentation only when the user asks for it. Never add explanatory comments, TODOs, or change notes to code on your own.
+- When editing a file that still has comments, remove those you touch rather than updating them.
+
+---
+
+## 3. iOS Design System & Apple HIG Rules (iOS 26+)
 
 > **Full Specification & Pre-Ship Checklist**: Always consult [`.claude/rules/ios-design-guidelines.md`](.claude/rules/ios-design-guidelines.md) before designing or implementing any new screen, sheet, module, or UI refactor.
 

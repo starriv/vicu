@@ -2,14 +2,11 @@ import SwiftUI
 
 enum AppTheme {
     enum ColorToken {
-        /// Vicu brand emerald (`#10B981`), matching the ascending bar of the layered App Icon.
         static let brand = Color(red: 0.063, green: 0.725, blue: 0.506)
-        /// WCAG-compliant adaptive brand foreground (deep emerald `#059669` in Light Mode, luminous mint `#34D399` in Dark Mode).
         static let brandText = Color.accentColor
         static let brandForeground = Color.white
         static let brandAlt = Color(red: 0.020, green: 0.588, blue: 0.412)
         static let brandDark = Color(red: 0.204, green: 0.827, blue: 0.600)
-        /// Solid high-contrast monochrome CTA fill (immune to iOS 26 Liquid Glass sheet vibrancy dimming).
         static let actionPrimary = Color(
             uiColor: UIColor { $0.userInterfaceStyle == .dark ? .white : .black }
         )

@@ -2,8 +2,6 @@ import XCTest
 @testable import vicu
 
 final class NotificationTests: XCTestCase {
-    // MARK: - Policy
-
     func testPolicySuppressesNoisyIntermediateTradeEvents() {
         let prefs = AppNotificationPreferences.default
         let noisyEvents = [
@@ -63,8 +61,6 @@ final class NotificationTests: XCTestCase {
         XCTAssertEqual(NotificationPolicy.orderThreadIdentifier(symbol: " aapl "), "vicu.order.AAPL")
     }
 
-    // MARK: - Presentation
-
     func testTradeEventFillUsesThreeTierHierarchyAndCleanPrice() {
         let event = makeTradeEvent(
             event: "fill",
@@ -117,8 +113,6 @@ final class NotificationTests: XCTestCase {
         XCTAssertEqual(payload.threadIdentifier, NotificationPolicy.accountThreadIdentifier)
     }
 
-    // MARK: - Routing
-
     func testNotificationRouteResolvesOrderDetail() {
         let route = AppNotificationRoute.route(
             categoryIdentifier: NotificationPolicy.Category.orderStatus,
@@ -132,8 +126,6 @@ final class NotificationTests: XCTestCase {
         )
         XCTAssertNil(nonTradeActivity)
     }
-
-    // MARK: - Fixtures
 
     private func makeOrder(
         id: String = "order-1",

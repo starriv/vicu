@@ -91,8 +91,6 @@ final class WatchlistsStore {
         }
     }
 
-    /// Fetches prices for `symbols`, keeping the previous quotes on screen while the
-    /// request runs and after it fails, so a refresh never blanks the list.
     func loadQuotes(for symbols: [String], app: AppModel) async {
         guard !symbols.isEmpty else {
             quotesFailed = false
@@ -185,7 +183,6 @@ final class WatchlistsStore {
         case .symbol:
             return assets.sorted { $0.symbol.localizedStandardCompare($1.symbol) == .orderedAscending }
         case .gainers, .losers:
-            // Symbols without a quote keep their custom order at the end.
             let indexed = assets.enumerated().map { ($0.offset, $0.element, quote(for: $0.element.symbol)?.percentChange) }
             return indexed.sorted { lhs, rhs in
                 switch (lhs.2, rhs.2) {
@@ -510,9 +507,6 @@ enum WatchlistSymbolParser {
         text.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
     }
 
-    /// Normalizes a watchlist entry into a quotable US equity symbol (`BRK-B` -> `BRK.B`),
-    /// returning `nil` for crypto pairs (`BTC/USD`), OCC option contracts, or invalid symbols
-    /// so non-equity entries never cause batch quote endpoints to fail.
     static func canonicalEquitySymbol(from raw: String) -> String? {
         let trimmed = symbol(from: raw)
         guard !trimmed.isEmpty, !trimmed.contains("/") else {

@@ -5,7 +5,6 @@ struct MarketSearchRowModel: Identifiable, Equatable, Sendable {
     let symbol: String
     let assetClass: String?
     let companyName: String?
-    /// Simplified and Traditional Chinese names; only server search results carry them.
     let nameZh: String?
     let nameHk: String?
     let exchange: String?
@@ -79,8 +78,6 @@ struct MarketSearchRowModel: Identifiable, Equatable, Sendable {
         )
     }
 
-    /// The company name to show under the symbol: Chinese for Chinese locales when the
-    /// server supplied one, English otherwise.
     nonisolated func displayName(locale: Locale) -> String? {
         guard locale.language.languageCode?.identifier == "zh" else {
             return companyName
@@ -127,10 +124,7 @@ final class MarketSearchStore {
     var hasLoadedPopularOnce = false
     var isCatalogSyncing = false
     var isSearching = false
-    /// True while the server search for the active query is still in flight.
     var isAwaitingServerResults = false
-    /// The server search for the active query failed for a reason worth retrying (not a
-    /// missing session). Only shown when the local index found nothing either.
     var didServerSearchFail = false
     var lastCatalogErrorMessage: String?
 
@@ -138,7 +132,6 @@ final class MarketSearchStore {
         popularSymbols.isEmpty && (isLoadingPopular || !hasLoadedPopularOnce)
     }
 
-    /// Results are still on their way from the local index or the server and nothing is shown yet.
     var shouldShowResultsSkeleton: Bool {
         results.isEmpty && (isSearching || isAwaitingServerResults)
     }
@@ -152,9 +145,7 @@ final class MarketSearchStore {
     @ObservationIgnored private var quoteEnrichmentTask: Task<Void, Never>?
     @ObservationIgnored private var directLookupTask: Task<Void, Never>?
     @ObservationIgnored private var serverSearchTask: Task<Void, Never>?
-    /// The search generation whose results came from the server; local results for it are ignored.
     @ObservationIgnored private var serverAppliedGeneration: Int?
-    /// Server search is skipped until this date after the server said it cannot serve this session.
     @ObservationIgnored private var serverSearchUnavailableUntil: Date?
     @ObservationIgnored private var popularTask: Task<Void, Never>?
     @ObservationIgnored private var activeSearchGeneration = 0
@@ -327,11 +318,8 @@ final class MarketSearchStore {
         activeSearchGeneration += 1
         let generation = activeSearchGeneration
 
-        // The local index answers at once for symbols and English names; the server search
-        // follows with Chinese names and market-cap ranking and replaces those results.
         scheduleServerSearch(query: normalized, app: app, generation: generation, immediate: immediate)
 
-        // Immediate fast-path if index is already in memory
         if let index = app.searchIndexSnapshot(), !index.isEmpty {
             executeIndexedSearch(
                 query: normalized,
@@ -344,7 +332,6 @@ final class MarketSearchStore {
             return
         }
 
-        // Cold-start path: immediately surface matches from local known universe (positions, favorites, popular)
         let queryUpper = MarketSearchIndex.normalizedTickerQuery(normalized)
         let fallbackRecords = app.localFallbackSearchRecords()
         if !fallbackRecords.isEmpty {
@@ -374,7 +361,6 @@ final class MarketSearchStore {
         isSearching = true
         startCatalogWarmupIfNeeded(app: app)
 
-        // Fire a fast direct single-ticker lookup if the user typed a ticker and we don't have an exact match yet
         if MarketSearchIndex.looksLikeTicker(normalized),
            !results.contains(where: { $0.symbol == queryUpper }) {
             directLookupTask = Task { @MainActor [weak self] in
@@ -491,8 +477,6 @@ final class MarketSearchStore {
     var canExpandPopularSymbols: Bool {
         !showsAllPopular && popularSymbols.count > 6
     }
-
-    // MARK: - Private
 
     private func refreshPopularSymbolsNow(app: AppModel) async {
         let sort = popularSort
@@ -720,7 +704,6 @@ final class MarketSearchStore {
                 guard !Task.isCancelled, self.activeSearchGeneration == generation else { return }
                 self.isAwaitingServerResults = false
 
-                // An empty answer never wipes local matches (for example a ticker listed today).
                 guard !hits.isEmpty else {
                     if query.unicodeScalars.contains(where: { !$0.isASCII }) {
                         self.isSearching = false
@@ -768,8 +751,6 @@ final class MarketSearchStore {
     private static let serverSearchLimit = 20
     private static let serverSearchRetryInterval: TimeInterval = 600
 
-    /// No Vicu session, or a server that does not know the RPC yet: retrying on every
-    /// keystroke would only add load, so local search carries on alone for a while.
     nonisolated static func isServerSearchUnavailable(_ error: Error) -> Bool {
         guard let serverError = error as? VicuServerError else {
             return false

@@ -129,7 +129,6 @@ final class TradeStore {
         didSet { refreshDerivedState() }
     }
     var sizingMode: TradeSizingMode
-    /// Optional user-controlled margin/shorting switch. Always defaults to `false` (cash & spot only).
     private(set) var isMarginEnabled = false {
         didSet {
             if isMarginEnabled != oldValue {
@@ -137,8 +136,6 @@ final class TradeStore {
             }
         }
     }
-    /// The broker's own estimate of the largest order, for the symbol and side in `orderLimitsRequestServed`.
-    /// Only brokers declaring `.orderLimits` provide one; otherwise orders are sized from buying power.
     private(set) var orderLimits: BrokerOrderLimits? {
         didSet {
             if orderLimits != oldValue {
@@ -147,12 +144,10 @@ final class TradeStore {
         }
     }
     private var orderLimitsRequestServed: TradeOrderLimitsRequest?
-    /// Account the current limits were estimated for; limits never carry over to another account.
     private var orderLimitsAccountID: String?
     private var activeAccountID: String?
     @ObservationIgnored private var orderLimitsGeneration: UInt64 = 0
     private(set) var orderLimitsRefreshToken: UInt64 = 0
-    /// User-level preference from Settings controlling whether fractional shares / notional sizing are enabled.
     private(set) var allowsFractionalShares = true {
         didSet {
             if allowsFractionalShares != oldValue {
@@ -160,7 +155,6 @@ final class TradeStore {
             }
         }
     }
-    /// Whether the active broker execution route supports multi-leg bracket TP/SL orders.
     private(set) var supportsBracketOrders = true {
         didSet {
             if supportsBracketOrders != oldValue {
@@ -222,7 +216,6 @@ final class TradeStore {
         }
         draft.side = side
         draft.orderType = orderType
-        // Extended hours is opt-in; the user turns it on with the toggle in the order card.
         draft.extendedHours = extendedHours ?? false
         feed = seed?.feed ?? .iex
         optimisticAccount = seed?.account
@@ -320,8 +313,6 @@ final class TradeStore {
         currentAccount?.currency ?? "USD"
     }
 
-    /// Cash buying power available without borrowing on margin.
-    /// Uses the conservative floor across `nonMarginableBuyingPower`, `cash`, and total `buyingPower`.
     var cashBuyingPower: Decimal? {
         guard let account = currentAccount else {
             return nil
@@ -342,7 +333,6 @@ final class TradeStore {
         return totalBP.map { max($0, 0) }
     }
 
-    /// Maximum buying power allowed by the brokerage account (may include margin for marginable assets).
     var accountBuyingPower: Decimal? {
         if currentAsset?.marginable == false,
            let nonMarginable = NumberParser.decimal(from: currentAccount?.nonMarginableBuyingPower) {
@@ -354,7 +344,6 @@ final class TradeStore {
         return max(raw, 0)
     }
 
-    /// Whether the account has margin leverage beyond cash.
     var accountSupportsMargin: Bool {
         if let multiplier = NumberParser.decimal(from: currentAccount?.multiplier), multiplier > 1 {
             return true
@@ -365,7 +354,6 @@ final class TradeStore {
         return false
     }
 
-    /// Whether the optional margin/shorting toggle is relevant and usable for the current side and asset.
     var canToggleMarginMode: Bool {
         switch draft.side {
         case .buy:
@@ -381,17 +369,14 @@ final class TradeStore {
         }
     }
 
-    /// Whether short-selling via margin mode is currently active on the Sell side.
     var isShortSellModeActive: Bool {
         draft.side == .sell && isMarginEnabled && availableSellQuantity <= 0 && canOpenShortPosition
     }
 
-    /// Active buying power based on whether the user opted into margin mode.
     var effectiveBuyingPower: Decimal? {
         isMarginEnabled ? (accountBuyingPower ?? cashBuyingPower) : cashBuyingPower
     }
 
-    /// Default buying power used for display and quick-fill (cash-only unless user enables margin mode).
     var buyingPower: Decimal? {
         effectiveBuyingPower
     }
@@ -432,8 +417,6 @@ final class TradeStore {
         NumberParser.decimal(from: currentPosition?.quantity) ?? 0
     }
 
-    /// A buy that only reduces an existing short; it may use account buying power
-    /// without being a margin purchase.
     var isClosingShortPosition: Bool {
         draft.side == .buy
             && positionQuantity < 0
@@ -485,8 +468,6 @@ final class TradeStore {
         allowsFractionalShares && assetSupportsExtendedHoursFractionalShares
     }
 
-    /// Allows full liquidation on Sell Max when the user already holds fractional dust,
-    /// even when the global fractional-shares preference is turned off.
     var canLiquidateFractionalPositionOnSellMax: Bool {
         guard draft.side == .sell,
               availableSellQuantity > 0,
@@ -526,13 +507,10 @@ final class TradeStore {
         allowsFractionalShares ? orderShareInputScale : 0
     }
 
-    /// Share precision for manually typed quantities. Typing a decimal point opts into fractional shares,
-    /// so this ignores the preference and only honors what the asset and current order accept.
     var manualShareInputScale: Int {
         orderShareInputScale
     }
 
-    /// Whether a hand-typed decimal point should turn the fractional-shares preference on.
     var canEnableFractionalSharesByInput: Bool {
         !allowsFractionalShares && orderShareInputScale > 0
     }
@@ -587,7 +565,6 @@ final class TradeStore {
         NumberParser.decimal(from: NumberText.trimTrailingZeros(draft.stopLossPriceText)).flatMap { $0 > 0 ? $0 : nil }
     }
 
-    /// Signed expected return fraction at the Take-Profit price relative to the limit entry price.
     var takeProfitReturnFraction: Double? {
         guard let limit = limitPriceDecimal, limit > 0,
               let tp = takeProfitPriceDecimal else {
@@ -597,7 +574,6 @@ final class TradeStore {
         return NSDecimalNumber(decimal: delta / limit).doubleValue
     }
 
-    /// Signed expected return fraction at the Stop-Loss price relative to the limit entry price.
     var stopLossReturnFraction: Double? {
         guard let limit = limitPriceDecimal, limit > 0,
               let sl = stopLossPriceDecimal else {
@@ -625,7 +601,6 @@ final class TradeStore {
         return (draft.side == .buy ? (sl - limit) : (limit - sl)) * qty
     }
 
-    /// Reward-to-risk ratio when both TP and SL are on valid sides of the limit entry price.
     var takeProfitStopLossRiskRewardRatio: Decimal? {
         guard let limit = limitPriceDecimal, limit > 0,
               let tp = takeProfitPriceDecimal,
@@ -640,13 +615,10 @@ final class TradeStore {
         return reward / risk
     }
 
-    /// Whether the current Market order routes as a marketable extended-hours limit order (±3% protective collar)
-    /// so it can execute immediately during Pre-Market, Regular Hours, and After-Hours on Alpaca.
     var usesMarketExtendedHoursExecution: Bool {
         draft.orderType == .market && draft.extendedHours
     }
 
-    /// Alpaca-compliant protective limit price used when executing a Market order with extended hours enabled.
     var marketExtendedHoursLimitPrice: Decimal? {
         guard usesMarketExtendedHoursExecution else {
             return nil
@@ -657,18 +629,12 @@ final class TradeStore {
         )
     }
 
-    /// Whether a notional (USD amount) input converts into whole shares because fractional shares are disabled.
     var usesWholeShareNotionalConversion: Bool {
         !allowsFractionalShares
             && draft.orderType == .market
             && Self.positiveSizeDecimal(from: draft.notionalText) != nil
     }
 
-    /// Builds the exact Alpaca-compliant wire draft for submission.
-    /// - Regular market orders pass through unchanged when fractional shares are enabled.
-    /// - Market orders in USD amount mode with `allowsFractionalShares == false` convert to whole-share `qty`.
-    /// - Market orders with `extendedHours == true` convert to a DAY marketable limit order with ±3% price protection
-    ///   (Alpaca rejects `type == "market"` or `notional` combined with `extended_hours == true`).
     func resolvedSubmissionDraft(for orderDraft: OrderDraft) -> OrderDraft {
         if orderDraft.orderType == .market, orderDraft.extendedHours {
             var wire = orderDraft
@@ -686,7 +652,6 @@ final class TradeStore {
 
             wire.limitPriceText = Self.apiPriceNumber(limitPrice)
 
-            // Alpaca does not accept `notional` on limit / extended-hours orders; convert cleanly to `qty`.
             if let notional = Self.positiveSizeDecimal(from: orderDraft.notionalText) {
                 let scale = (allowsFractionalShares && assetSupportsExtendedHoursFractionalShares) ? 6 : 0
                 let conversionPrice = orderDraft.side == .buy ? limitPrice : (estimatedExecutionPrice ?? limitPrice)
@@ -755,9 +720,6 @@ final class TradeStore {
         currentAccount?.shortingEnabled == true && currentAsset?.shortable == true
     }
 
-    /// Execution price used for Buy share quick-fill.
-    /// - Limit orders require an explicit positive limit price (never silently fall back to market ask).
-    /// - Market orders apply a 3% protective collar (matching the exact rounded extended-hours protective limit price when enabled).
     var buyQuickFillSharePrice: Decimal? {
         if draft.orderType.requiresLimitPrice {
             guard let limitPrice = NumberParser.decimal(from: draft.limitPriceText), limitPrice > 0 else {
@@ -803,10 +765,6 @@ final class TradeStore {
         return buyingPower / price
     }
 
-    // MARK: - Broker order limits
-
-    /// What to ask the broker for the current order, or `nil` when no estimate applies.
-    /// The price is rounded up to three significant digits so live quote ticks do not trigger a request each.
     var orderLimitsRequest: TradeOrderLimitsRequest? {
         guard !normalizedSymbol.isEmpty else { return nil }
         let price: Decimal?
@@ -826,7 +784,6 @@ final class TradeStore {
         )
     }
 
-    /// Limits that still describe the current account, symbol, side, and price (never reused after price increases).
     var activeOrderLimits: BrokerOrderLimits? {
         guard let served = orderLimitsRequestServed,
               orderLimitsAccountID == activeAccountID,
@@ -844,7 +801,6 @@ final class TradeStore {
         return isMarginEnabled ? limits.maxMarginBuyQuantity : limits.maxCashBuyQuantity
     }
 
-    /// Largest buy the broker estimated for the current funding mode, when it gave one.
     var maxBuyQuantityFromLimits: Decimal? {
         guard !isClosingShortPosition else { return nil }
         return rawMaxBuyQuantityFromLimits
@@ -886,7 +842,6 @@ final class TradeStore {
         }
     }
 
-    /// Asks the broker for its order limits when the active account offers them; otherwise clears them.
     func loadOrderLimits(for request: TradeOrderLimitsRequest?, app: AppModel) async {
         await loadOrderLimits(
             for: request,
@@ -923,7 +878,6 @@ final class TradeStore {
             orderLimits = nil
             orderLimitsAccountID = accountID
         }
-        // Let typing and quote ticks settle before asking; a newer request cancels this one.
         if debounce > .zero {
             try? await Task.sleep(for: debounce)
         }
@@ -939,13 +893,11 @@ final class TradeStore {
             orderLimits = limits
         } catch {
             guard !Task.isCancelled, orderLimitsGeneration == generation else { return }
-            // Without an estimate the screen falls back to buying power; the broker still checks on submit.
             orderLimitsRequestServed = nil
             orderLimits = nil
         }
     }
 
-    /// Sets limits directly; for previews and tests.
     func setOrderLimits(_ limits: BrokerOrderLimits?, for request: TradeOrderLimitsRequest?) {
         orderLimitsGeneration &+= 1
         orderLimitsAccountID = activeAccountID
@@ -953,7 +905,6 @@ final class TradeStore {
         orderLimits = limits
     }
 
-    /// `value` rounded up to `digits` significant digits (357.46 -> 358, 25.137 -> 25.2).
     static func significantDigits(_ value: Decimal, _ digits: Int) -> Decimal {
         guard value > 0 else { return value }
         var exponent = 0
@@ -1116,8 +1067,6 @@ final class TradeStore {
 
         let scale = allowsFractionalShares ? 6 : 0
         let conversionPrice: Decimal
-        // Whole-share market buys size against the +3% protective price in every session so the fill
-        // cannot exceed the entered USD amount (and cash-only buying power) when the price ticks up.
         if !allowsFractionalShares,
            draft.orderType == .market,
            draft.side == .buy,
@@ -1277,8 +1226,6 @@ final class TradeStore {
                 ))
             }
         } else if let requestedQuantity, requestedQuantity > availableSellQuantity {
-            // Never allow selling more than an existing long position in a single order (Alpaca rejects long->short flips),
-            // and never allow short selling unless the user explicitly enabled margin mode.
             if positionQuantity > 0 || !isMarginEnabled {
                 issues.append(TradeValidationIssue(
                     kind: .sellExceedsPosition,
@@ -1681,7 +1628,6 @@ final class TradeStore {
         var nextDraft = draft
         nextDraft.orderType = .market
         nextDraft.timeInForce = .day
-        // Keep the user's extended-hours choice across order type switches.
         nextDraft.limitPriceText = ""
         nextDraft.takeProfitStopLossEnabled = false
         if draft != nextDraft {
@@ -2160,7 +2106,6 @@ final class TradeStore {
 
         let clampedPercent = min(max(percent, 0), 1)
         if draft.side == .sell, clampedPercent >= 1 {
-            // Sell Max always liquidates the exact available share holding to avoid tick drift, dust, or oversell.
             return fillQuantity(percent: 1)
         }
 
@@ -2271,7 +2216,6 @@ final class TradeStore {
     private func isReasonableQuote(_ quotePrice: Decimal, relativeTo reference: Decimal?) -> Bool {
         guard quotePrice > 0 else { return false }
         guard let reference, reference > 0 else { return true }
-        // A coherent two-sided book can move well beyond the last print after a gap.
         let quoteTime = AlpacaDateParser.date(realtimeQuote?.timestamp ?? context?.snapshot?.latestQuote?.timestamp)
         let tradeTime = AlpacaDateParser.date(realtimeTrade?.timestamp ?? context?.snapshot?.latestTrade?.timestamp)
         let quotePredatesTrade = quoteTime.flatMap { quote in tradeTime.map { quote < $0 } } ?? false
@@ -2461,7 +2405,6 @@ private extension String {
     }
 }
 
-/// One question to the broker about order size: symbol, side and the price it would trade at.
 struct TradeOrderLimitsRequest: Hashable, Sendable {
     let symbol: String
     let side: OrderSide

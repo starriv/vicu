@@ -15,8 +15,6 @@ protocol WatchlistsServicing: Sendable {
     func removeSymbol(_ symbol: String, fromWatchlist id: String, context: ActiveAccountContext) async throws -> AlpacaWatchlist
 }
 
-/// Keeps watchlists on `vicu-server`, falling back to account-scoped local persistence for a
-/// broker the server keeps no watchlists for.
 struct WatchlistsService: WatchlistsServicing {
     private static let localMutationLock = NSLock()
 
@@ -258,8 +256,6 @@ struct WatchlistsService: WatchlistsServicing {
             return try await localFallback()
         }
     }
-
-    // MARK: - Local Watchlist Persistence
 
     private func loadLocalWatchlists(context: ActiveAccountContext) -> [AlpacaWatchlist] {
         let key = AppConfigurationKeys.Watchlists.localWatchlists(scope: context.cacheScopeID)

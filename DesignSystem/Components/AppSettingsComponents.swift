@@ -199,11 +199,7 @@ enum AppVersionInfo {
     }
 }
 
-// MARK: - In-App Safari Half-Sheet
-
 extension View {
-    /// Intercepts `http`/`https` links within this view hierarchy and presents them
-    /// in an in-app `SFSafariViewController` sheet instead of leaving the app.
     func inAppWebSheet() -> some View {
         modifier(InAppWebSheetModifier())
     }

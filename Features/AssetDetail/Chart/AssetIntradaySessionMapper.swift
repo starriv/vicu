@@ -35,8 +35,6 @@ struct AssetIntradaySessionContext: Sendable {
     let overnightSupplementEntries: [AssetParsedMarketBar]
 }
 
-/// Pure, testable mapper that translates raw Alpaca bars + intraday session schedules
-/// into normalized, pre-parsed chart inputs without bloating `AssetDetailStore`.
 enum AssetIntradaySessionMapper {
     static let oneDayChartSlotDuration: TimeInterval = 5 * 60
     static let maxRetainedBars = 900
@@ -141,7 +139,6 @@ enum AssetIntradaySessionMapper {
     }
 
     static func normalizedBars(_ bars: [AlpacaMarketBar], maxCount: Int = maxRetainedBars) -> [AlpacaMarketBar] {
-        // Parse timestamps once before sorting (O(N) parses instead of O(N log N) locked DateFormatter calls).
         let keyed = bars.map { bar in
             (bar: bar, timestamp: AlpacaDateParser.date(bar.timestamp)?.timeIntervalSince1970 ?? -Double.greatestFiniteMagnitude)
         }
@@ -204,8 +201,6 @@ enum AssetIntradaySessionMapper {
 
         return applyingLatestRealtimePrice(to: baseBar, context: context)
     }
-
-    // MARK: - Private Helpers
 
     private static func preParseBars(_ bars: [AlpacaMarketBar]) -> [AssetParsedMarketBar] {
         bars.compactMap(AssetParsedMarketBar.init(bar:))

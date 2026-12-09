@@ -110,7 +110,6 @@ struct AlpacaOAuthStartChallenge: Sendable, Equatable {
     let state: String
 }
 
-/// An account a user can connect over OAuth: a broker and, where the broker has more than one, the environment.
 enum BrokerOAuthTarget: Sendable, Equatable, Hashable {
     case alpaca(TradeEnvironment)
     case longbridge
@@ -124,7 +123,6 @@ enum BrokerOAuthTarget: Sendable, Equatable, Hashable {
         }
     }
 
-    /// Longbridge OAuth only reaches real accounts.
     var environment: TradeEnvironment {
         switch self {
         case .alpaca(let environment):
@@ -147,7 +145,6 @@ enum BrokerOAuthTarget: Sendable, Equatable, Hashable {
 protocol VicuAuthServicing: Sendable {
     func startAlpacaOAuth(environment: TradeEnvironment) async throws -> AlpacaOAuthStartChallenge
     func loginWithAlpacaOAuth(code: String, state: String, deviceName: String) async throws -> VicuSession
-    /// Starts sign-in with a broker served by the generic broker OAuth RPCs (every broker except Alpaca).
     func startBrokerOAuth(provider: BrokerProvider) async throws -> AlpacaOAuthStartChallenge
     func loginWithBrokerOAuth(provider: BrokerProvider, code: String, state: String, deviceName: String) async throws -> VicuSession
     func fetchCurrentUser() async throws -> VicuSession
@@ -155,7 +152,6 @@ protocol VicuAuthServicing: Sendable {
     func logout() async
 }
 
-/// Client for `vicu.auth.v1.AuthService`.
 struct VicuAuthClient: VicuAuthServicing {
     private struct StartOAuthRequest: Encodable, Sendable {
         let env: String
@@ -229,7 +225,6 @@ struct VicuAuthClient: VicuAuthServicing {
     }
 
     func loginWithAlpacaOAuth(code: String, state: String, deviceName: String) async throws -> VicuSession {
-        // Every sign-in MUST generate a brand-new P-256 device key and commit it only after server acceptance.
         let pendingKey = try keyStore.generatePendingKey()
         let request = LoginWithAlpacaOAuthRequest(
             code: code,
@@ -270,7 +265,6 @@ struct VicuAuthClient: VicuAuthServicing {
         deviceName: String
     ) async throws -> VicuSession {
         let broker = try Self.protoBrokerKind(for: provider)
-        // Every sign-in MUST generate a brand-new P-256 device key and commit it only after server acceptance.
         let pendingKey = try keyStore.generatePendingKey()
         let response: LoginWithAlpacaOAuthResponse = try await connect.post(
             path: APIPaths.VicuServer.Auth.loginWithBrokerOAuth,
@@ -368,7 +362,6 @@ struct VicuAuthClient: VicuAuthServicing {
         }
     }
 
-    /// The generic broker OAuth RPCs serve every broker except Alpaca, which keeps its own RPCs.
     private static func protoBrokerKind(for provider: BrokerProvider) throws -> String {
         switch provider {
         case .longbridge:

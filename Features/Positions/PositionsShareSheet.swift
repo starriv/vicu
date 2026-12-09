@@ -7,8 +7,6 @@ struct PositionsSharePayload: Identifiable {
     let positions: [Holding]
     let account: AlpacaAccount?
 
-    /// What the poster lists: share positions as they are, option positions grouped into the
-    /// strategies they form, largest unrealized profit or loss first.
     let holdings: [PositionsShareHolding]
 
     init(positions: [Holding], account: AlpacaAccount?) {
@@ -23,8 +21,6 @@ struct PositionsSharePayload: Identifiable {
             .filter { $0.assetCategory != .option }
             .map(PositionsShareHolding.init(position:))
 
-        // Deliberately no `stocks:`: shares stay in their own row, so a covered call or a collar
-        // lists its shares and its options apart rather than counting the shares twice.
         for item in OptionPositionListItem.items(for: options) {
             switch item {
             case .position(let position):
@@ -36,8 +32,6 @@ struct PositionsSharePayload: Identifiable {
             }
         }
 
-        // Biggest movers first, gains and losses alike, so a strategy whose net value is small
-        // still makes the list when its result is large.
         return result.sorted { lhs, rhs in
             let lhsResult = abs(lhs.unrealizedPL ?? 0)
             let rhsResult = abs(rhs.unrealizedPL ?? 0)
@@ -57,7 +51,6 @@ struct PositionsSharePayload: Identifiable {
         account?.currency ?? "USD"
     }
 
-    /// The holdings the totals and the allocation can add up: those in the account's currency.
     private var countedPositions: [Holding] {
         positions.inCurrency(currencyCode)
     }
@@ -76,7 +69,6 @@ struct PositionsSharePayload: Identifiable {
         return NSDecimalNumber(decimal: totalUnrealizedPL / totalCostBasis).doubleValue
     }
 
-    /// The holdings that are valued in the account's currency.
     var countedHoldings: [PositionsShareHolding] {
         holdings.filter { $0.currencyCode.caseInsensitiveCompare(currencyCode) == .orderedSame }
     }
@@ -107,7 +99,6 @@ struct PositionsSharePayload: Identifiable {
             return lhs.id < rhs.id
         }
 
-        // Without market values every holding weighs the same.
         let entries = valued.isEmpty
             ? counted.map { PositionsShareAllocationEntry(id: $0.id, title: $0.title(locale: locale), value: 1) }
             : valued
@@ -624,7 +615,6 @@ private struct PositionsShareTableRow: View {
     }
 }
 
-/// One line of the poster: a share position, a lone option contract, or an option strategy.
 struct PositionsShareHolding: Identifiable {
     fileprivate enum Kind {
         case position(Holding)
@@ -658,7 +648,6 @@ struct PositionsShareHolding: Identifiable {
         kind = .strategy(group)
     }
 
-    /// "BOXX", "MSFT Call 470", "AAPL Iron condor".
     func title(locale: Locale) -> String {
         switch kind {
         case .position(let position):
@@ -674,7 +663,6 @@ struct PositionsShareHolding: Identifiable {
         }
     }
 
-    /// "12/11 · +10 contracts" for a contract, "12/9 · 10×" for a strategy; none for shares.
     func subtitle(locale: Locale) -> String? {
         switch kind {
         case .position:
@@ -716,8 +704,6 @@ struct PositionsShareHolding: Identifiable {
         }
     }
 
-    /// A strategy's price the way a combination order quotes it: per share of one unit,
-    /// negative for a credit.
     private static func perShare(_ total: Decimal?, group: OptionStrategyGroup) -> Decimal? {
         guard let total, group.units > 0, let multiplier = group.legs.first?.input.multiplier, multiplier > 0 else {
             return nil

@@ -1,7 +1,6 @@
 import Foundation
 import OSLog
 
-/// Domain errors returned by `vicu-server` ConnectRPC services.
 enum VicuServerError: LocalizedError, Equatable, Sendable {
     case unauthenticatedSession
     case connectError(statusCode: Int, code: String?, message: String, reason: String?, metadata: [String: String])
@@ -39,8 +38,6 @@ enum VicuServerError: LocalizedError, Equatable, Sendable {
     }
 }
 
-/// Coordinates single-flight token refresh (`Refresh` RPC) and synchronized lifecycle cleanup
-/// of `VicuSessionStore` + `DeviceKeyStoring`.
 actor VicuSessionCoordinator {
     private struct RefreshPayload: Encodable {
         let refreshToken: String
@@ -133,7 +130,6 @@ actor VicuSessionCoordinator {
         return current
     }
 
-    /// Synchronously clears both `VicuSession` and `DeviceSigningKey` (`VICU-SIG-V1` §3.3).
     func clearSessionAndDeviceKey(expectedGeneration: UInt64? = nil, notifyInvalidation: Bool = false) {
         if let expectedGeneration, expectedGeneration != sessionGeneration {
             return
@@ -148,7 +144,6 @@ actor VicuSessionCoordinator {
         }
     }
 
-    /// Returns a valid `accessToken`, coalescing concurrent near-expiry refreshes into a single `Refresh` RPC.
     func validAccessToken(forceRefresh: Bool = false) async throws -> String {
         guard let session = try sessionStore.load() else {
             throw VicuServerError.unauthenticatedSession
@@ -240,7 +235,6 @@ actor VicuSessionCoordinator {
                     throw APIClientError.cancelled
                 }
 
-                // Re-load latest identities in case they were updated concurrently.
                 var updated = latest
                 updated.accessToken = tokens.accessToken
                 updated.accessExpiresAt = tokens.resolvedAccessExpiresAt(fallbackNow: signer.clock.serverNow())
@@ -263,8 +257,6 @@ actor VicuSessionCoordinator {
                 clearSessionAndDeviceKey(expectedGeneration: expectedGeneration, notifyInvalidation: true)
                 throw VicuServerError.unauthenticatedSession
             case .retryWithFreshSignature, .retryLater:
-                // A repeated CLOCK_SKEW / NONCE_REPLAYED or a temporarily unavailable signature
-                // check is not a rejected session: keep the session so the next call can retry.
                 throw VicuConnectTransport.makeConnectError(statusCode: httpResponse.statusCode, data: data)
             default:
                 if httpResponse.statusCode == 401 {
@@ -282,10 +274,6 @@ actor VicuSessionCoordinator {
     }
 }
 
-/// Unary Connect-JSON RPC client enforcing interceptor ordering:
-/// 1. Default & Connect headers (`Content-Type: application/json`, `Connect-Protocol-Version: 1`)
-/// 2. `Authorization: Bearer <accessToken>` (via `VicuSessionCoordinator` single-flight refresh)
-/// 3. `VICU-SIG-V1` signature LAST (`VicuRequestSigner`)
 struct VicuConnectTransport: Sendable {
     private static let logger = Logger(subsystem: "com.starriv.vicu", category: "VicuConnect")
 
@@ -307,11 +295,8 @@ struct VicuConnectTransport: Sendable {
     }
 
     enum AuthMode: Sendable {
-        /// Public pre-login RPC (e.g. `StartAlpacaOAuth`, `LoginWithAlpacaOAuth`).
         case publicUnsigned
-        /// Public RPC that attaches Bearer + signature if available, or passes through unsigned (`Logout`).
         case optionalSession
-        /// Protected `AUDIENCE_APP` RPC requiring Bearer token + `VICU-SIG-V1` signature.
         case requiredAppSession
     }
 
@@ -346,13 +331,11 @@ struct VicuConnectTransport: Sendable {
             urlRequest.httpMethod = HTTPMethod.post.rawValue
             urlRequest.httpBody = bodyData
 
-            // Step 1: Default + Connect headers
             urlRequest.setValue("application/json", forHTTPHeaderField: "Content-Type")
             urlRequest.setValue("application/json", forHTTPHeaderField: "Accept")
             urlRequest.setValue("1", forHTTPHeaderField: "Connect-Protocol-Version")
             urlRequest.setValue(AppLocale.acceptLanguageHeader(), forHTTPHeaderField: "Accept-Language")
 
-            // Step 2: Bearer token injection + Step 3: VICU-SIG-V1 signing LAST
             switch auth {
             case .publicUnsigned:
                 break
@@ -413,7 +396,6 @@ struct VicuConnectTransport: Sendable {
                 }
             }
 
-            // Inspect signing/auth recovery actions on 401 / 503
             let recovery = errorCoordinator.handleErrorResponse(statusCode: httpResponse.statusCode, body: data)
             switch recovery {
             case .retryWithFreshSignature where !didAttemptSignatureRecovery:
@@ -431,14 +413,10 @@ struct VicuConnectTransport: Sendable {
                 break
             }
 
-            // If an authenticated RPC hit 401 without a fatal reason, try refreshing accessToken once.
             if auth == .requiredAppSession,
                httpResponse.statusCode == 401,
                !didAttemptTokenRefreshAfter401 {
                 didAttemptTokenRefreshAfter401 = true
-                // `performRefresh` already clears the session for genuine auth rejections and throws
-                // `unauthenticatedSession`; transient failures (offline, 5xx, Keychain locked) are
-                // re-thrown as-is so the user is not signed out by a flaky network.
                 _ = try await sessionCoordinator.refreshSessionSingleFlight()
                 continue
             }
@@ -447,13 +425,6 @@ struct VicuConnectTransport: Sendable {
         }
     }
 
-    /// Calls a Connect server-streaming RPC (`application/connect+json`) and yields each message's JSON
-    /// payload in order. The stream finishes after the server's end-of-stream frame and throws when that
-    /// frame carries an error or the connection drops first.
-    ///
-    /// A streaming RPC answers `200` even when it fails, with the error in the end-of-stream frame, so
-    /// signing and token recovery is decided from that frame. A request is retried only while nothing has
-    /// been yielded, which keeps a consumer from seeing the start of an answer twice.
     func serverStream<Request: Encodable & Sendable>(
         path: String,
         body: Request,
@@ -481,8 +452,6 @@ struct VicuConnectTransport: Sendable {
         }
     }
 
-    /// Streams stay open while an answer is written; the request timeout only bounds silence, which the
-    /// server breaks with keepalive frames.
     static let streamSession: URLSession = {
         let configuration = URLSessionConfiguration.default
         configuration.waitsForConnectivity = false
@@ -560,7 +529,6 @@ struct VicuConnectTransport: Sendable {
                     return
                 }
             } else {
-                // A proxy or the server's pre-handler checks answered with a plain error body.
                 var body = Data()
                 for try await byte in bytes {
                     body.append(byte)
@@ -594,7 +562,6 @@ struct VicuConnectTransport: Sendable {
         }
     }
 
-    /// Builds a signed WebSocket `URLRequest` (`GET /ws/v1/market/quotes`) with a fresh Bearer token and `VICU-SIG-V1` headers.
     func signedWebSocketUpgradeRequest() async throws -> URLRequest {
         guard let wsURL = APIPaths.VicuServer.webSocketQuotesURL(from: baseURL) else {
             throw APIClientError.invalidURL
@@ -639,14 +606,9 @@ struct VicuConnectTransport: Sendable {
     }
 }
 
-// MARK: - Connect Streaming Wire Format
-
-/// The enveloped message framing of Connect streaming RPCs: each frame is one flags byte, a four-byte
-/// big-endian payload length, and the payload.
 enum ConnectStreamCodec {
     private static let endOfStreamFlag: UInt8 = 0b0000_0010
     private static let compressedFlag: UInt8 = 0b0000_0001
-    /// An answer's frames are a few kilobytes; anything near this size is a corrupt length prefix.
     private static let maxFrameLength = 4 * 1024 * 1024
 
     struct Frame: Equatable, Sendable {
@@ -661,7 +623,6 @@ enum ConnectStreamCodec {
         case compressedFrame
     }
 
-    /// Wraps one request message for a streaming RPC.
     static func envelope(_ payload: Data) -> Data {
         var data = Data(capacity: payload.count + 5)
         data.append(0)
@@ -674,13 +635,11 @@ enum ConnectStreamCodec {
         return data
     }
 
-    /// Reassembles frames from a byte stream that may split them anywhere.
     struct Decoder {
         private var header: [UInt8] = []
         private var payload = Data()
         private var expectedLength = 0
 
-        /// Takes the next byte and returns a frame when that byte completes one.
         mutating func push(_ byte: UInt8) throws -> Frame? {
             if header.count < 5 {
                 header.append(byte)
@@ -709,8 +668,6 @@ enum ConnectStreamCodec {
         }
     }
 
-    /// Returns the error of an end-of-stream frame as a unary-style Connect error body
-    /// (`{"code":…,"message":…,"details":[…]}`), or `nil` when the stream ended cleanly.
     static func endOfStreamError(_ payload: Data) -> Data? {
         guard let object = try? JSONSerialization.jsonObject(with: payload) as? [String: Any],
               let error = object["error"] as? [String: Any],
@@ -721,7 +678,6 @@ enum ConnectStreamCodec {
         return try? JSONSerialization.data(withJSONObject: error)
     }
 
-    /// The HTTP status a unary call would have carried for the same Connect error code.
     static func httpStatus(forErrorBody body: Data) -> Int {
         let code = (try? JSONSerialization.jsonObject(with: body) as? [String: Any])?["code"] as? String
         switch code {
@@ -737,8 +693,6 @@ enum ConnectStreamCodec {
         }
     }
 }
-
-// MARK: - Shared Connect-JSON Wire Helpers
 
 enum VicuProtoJSON {
     static func parseTimestamp(_ text: String?) -> Date? {
@@ -757,8 +711,6 @@ enum VicuProtoJSON {
         return formatter.string(from: date)
     }
 
-    /// Validates and normalizes a base-10 decimal string strictly via `Decimal(string:locale:POSIX)`
-    /// without ever touching `Double`.
     static func canonicalDecimalString(_ raw: String?) -> String? {
         guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
               !trimmed.isEmpty
@@ -771,8 +723,6 @@ enum VicuProtoJSON {
         return trimmed
     }
 
-    /// Strict validator for decimal strings the app *sends*: nil/blank means "not set", anything else must be
-    /// a plain base-10 number (`-?digits[.digits]`) or the request is refused instead of dropping the field.
     static func requestDecimalString(_ raw: String?) throws -> String? {
         guard let trimmed = nonEmptyString(raw) else {
             return nil

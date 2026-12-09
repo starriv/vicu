@@ -9,7 +9,6 @@ final class AssetDetailStore {
     private static let supplementalSnapshotRefreshInterval: UInt64 = 30_000_000_000
     private static let supplementalSnapshotQuietThreshold: TimeInterval = 20
     private static let latestBarRefreshInterval: UInt64 = 5_000_000_000
-    /// Returning to a 1D chart after this long refetches bars so the time away isn't a gap.
     private static let oneDayResumeReloadThreshold: TimeInterval = 60
     private static let optimisticConnectionFreshnessThreshold: TimeInterval = 5 * 60
     private static let easternCalendar: Calendar = {
@@ -50,7 +49,6 @@ final class AssetDetailStore {
     var errorMessage: String?
     var lastUpdatedAt: Date?
 
-    // Cached derived properties to avoid repeated parsing/allocations during SwiftUI body passes & 120Hz scrubbing
     private(set) var displayName: String = AppFormatter.placeholder
     private(set) var exchangeText: String = AppFormatter.placeholder
     private(set) var assetClassText: String = AppFormatter.placeholder
@@ -79,13 +77,9 @@ final class AssetDetailStore {
     @ObservationIgnored private var chartRenderRevision = 0
     @ObservationIgnored private var snapshotContentRevision = 0
     @ObservationIgnored private var shouldResyncOnLive = false
-    /// Range whose freshly fetched snapshot bars are still being rendered off-main.
-    /// Realtime updates during that window are deferred instead of cancelling the render,
-    /// otherwise the downloaded bars would be dropped.
     @ObservationIgnored private var pendingSnapshotRenderRange: AssetChartRange?
     @ObservationIgnored private var deferredRealtimeBars: [AlpacaMarketBar] = []
     @ObservationIgnored private var hasDeferredRealtimeChartUpdate = false
-    /// Set by `stop()` when a range load or render was cut off, so `start()` redoes it.
     @ObservationIgnored private var needsSnapshotReloadOnResume = false
     @ObservationIgnored private var stoppedAt: Date?
     @ObservationIgnored private var barSeries = AssetDetailBarSeries()
@@ -98,8 +92,6 @@ final class AssetDetailStore {
     init(symbol: String) {
         self.symbol = symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
     }
-
-    // MARK: - Derived Price & Session State
 
     var currentPrice: Double? {
         if cachedHasActiveSessionProgress || hasRecentMarketData,
@@ -376,16 +368,12 @@ final class AssetDetailStore {
         selectedRange == .oneDay ? .line : chartMode
     }
 
-    // MARK: - Lifecycle
-
     func start(service: any AssetDetailServicing) {
         self.service = service
         startSupplementalRefreshLoop(service: service)
         startLatestBarRefreshLoop(service: service)
 
         if asset != nil {
-            // Re-appearing after push navigation (e.g. returning from TradeView):
-            // resume live stream and refresh position + supplemental quote without resetting UI.
             if boundStreamFeed != feed {
                 bindStream(service: service)
             }
@@ -463,7 +451,6 @@ final class AssetDetailStore {
         }
     }
 
-    /// Async pull-to-refresh entry point so SwiftUI `.refreshable` stays active until refresh completes.
     func refresh(service: (any AssetDetailServicing)? = nil) async {
         let resolvedService = service ?? self.service
         guard let resolvedService else {
@@ -491,8 +478,6 @@ final class AssetDetailStore {
             await positionLoadTask.value
         }
     }
-
-    // MARK: - Trade Markers
 
     func setShowsTradeMarkers(_ enabled: Bool) {
         guard showsTradeMarkers != enabled else {
@@ -604,7 +589,6 @@ final class AssetDetailStore {
                     return
                 }
 
-                // Parse up to 400 days of orders (plus nested legs) off the main actor.
                 let parsed = await Task.detached(priority: .userInitiated) {
                     AssetTradeMarkerMapper.executions(from: orders, symbol: requestedSymbol)
                 }.value
@@ -618,7 +602,6 @@ final class AssetDetailStore {
             } catch where error.isRequestCancellation {
                 return
             } catch {
-                // Non-blocking: trade markers are optional overlays and must never disrupt the price chart.
                 return
             }
         }
@@ -650,8 +633,6 @@ final class AssetDetailStore {
         }
     }
 
-    // MARK: - User Interactions
-
     func selectRange(_ range: AssetChartRange) {
         guard selectedRange != range else {
             return
@@ -663,7 +644,6 @@ final class AssetDetailStore {
         }
 
         if applyCachedChart(for: range) {
-            // Cancel any in-flight range fetch so a slower previous request cannot overwrite this cached range.
             snapshotLoadTask?.cancel()
             snapshotLoadTask = nil
             snapshotRequestID += 1
@@ -691,8 +671,6 @@ final class AssetDetailStore {
             return
         }
 
-        // O(1) instant mode toggle: `chartRenderModels` already holds both `.line` and `.candles`
-        // sharing the exact same precomputed point arrays & digest.
         chartMode = mode
     }
 
@@ -728,8 +706,6 @@ final class AssetDetailStore {
         return hasShareableChartData
     }
 
-    /// Ensures in-flight trade executions finish loading (bounded by `timeoutNanoseconds`) before
-    /// snapshotting `AssetSharePayload` when `showsTradeMarkers` is enabled.
     func waitForTradeMarkersIfNeeded(timeoutNanoseconds: UInt64 = 5_000_000_000) async {
         guard showsTradeMarkers else {
             return
@@ -742,8 +718,6 @@ final class AssetDetailStore {
             }
         }
 
-        // Poll on the main actor with a hard deadline. Awaiting `loadTask.value` inside a task group would
-        // not honor the timeout: the group waits for every child, and `Task.value` ignores cancellation.
         let clock = ContinuousClock()
         let deadline = clock.now.advanced(by: .nanoseconds(Int64(clamping: timeoutNanoseconds)))
         while !hasLoadedTradeExecutions,
@@ -755,8 +729,6 @@ final class AssetDetailStore {
 
         recomputeChartTradeMarkers()
     }
-
-    // MARK: - Cached Metadata Helpers
 
     private func updateCachedAssetMetadata() {
         displayName = AppFormatter.displayText(asset?.name?.displayAssetName)
@@ -785,8 +757,6 @@ final class AssetDetailStore {
         return lineModel.points.isEmpty ? fallbackModel : lineModel
     }
 
-    // MARK: - Snapshot & Position Loading
-
     private func startSnapshotLoad(
         service: any AssetDetailServicing,
         range: AssetChartRange,
@@ -808,7 +778,6 @@ final class AssetDetailStore {
                 return
             }
 
-            // On cold start, fire an early lightweight snapshot in parallel to populate price/L1 immediately.
             let earlySnapshotTask: Task<Void, Never>? = showsBlockingLoading
                 ? Task { @MainActor [weak self, weak service] in
                     guard let self, let service else { return }
@@ -883,7 +852,6 @@ final class AssetDetailStore {
             }
 
             do {
-                // `fetchOpenPosition` returns `nil` when there is no open position.
                 let loadedPosition = try await service.fetchOpenPosition(symbol: requestedSymbol)
                 guard !Task.isCancelled, self.symbol == requestedSymbol else {
                     return
@@ -893,13 +861,10 @@ final class AssetDetailStore {
             } catch where error.isRequestCancellation {
                 return
             } catch {
-                // Keep any previously loaded position on transient network failure instead of wiping UI.
                 return
             }
         }
     }
-
-    // MARK: - Supplemental & Latest Bar Polling
 
     private func startSupplementalRefreshLoop(service: any AssetDetailServicing) {
         supplementalRefreshLoopTask?.cancel()
@@ -925,7 +890,6 @@ final class AssetDetailStore {
             return
         }
 
-        // Coalesce like `flatMapFirst`: skip if a supplemental refresh is already running.
         guard supplementalFetchTask == nil else {
             return
         }
@@ -949,7 +913,6 @@ final class AssetDetailStore {
 
         supplementalFetchTask = Task { @MainActor [weak self, weak service] in
             defer {
-                // A cancelled task finishing late must not clear its replacement.
                 if !Task.isCancelled {
                     self?.supplementalFetchTask = nil
                 }
@@ -1042,8 +1005,6 @@ final class AssetDetailStore {
         selectedRange == .oneDay && cachedHasActiveSessionProgress
     }
 
-    // MARK: - Realtime WebSocket Stream
-
     private func bindStream(service: any AssetDetailServicing) {
         streamDisposeBag = DisposeBag()
         boundStreamFeed = nil
@@ -1077,8 +1038,6 @@ final class AssetDetailStore {
             connectionStatus = .failed(error.localizedDescription)
         }
     }
-
-    // MARK: - State Application
 
     private func apply(_ snapshot: AssetDetailSnapshot) {
         snapshotContentRevision += 1
@@ -1217,8 +1176,6 @@ final class AssetDetailStore {
         }
     }
 
-    /// Avoids triggering expensive 1D chart rebuilds when only bid/ask size flickers
-    /// or when a newer trade already anchors the chart price.
     private func quoteAffectsChart(previousMid: Double?, nextMid: Double?) -> Bool {
         guard previousMid != nextMid else {
             return false
@@ -1342,10 +1299,6 @@ final class AssetDetailStore {
         APIErrorDisplayMessage.message(for: error, locale: service?.preferredLocale ?? AppLocale.current)
     }
 
-    // MARK: - Off-Main-Thread Chart Rendering & Caching
-
-    /// Normalizes raw snapshot bars, merges supplemental/overnight bars, maps intraday session slots,
-    /// and builds chart render models completely off `@MainActor`.
     private func scheduleSnapshotBarRender(
         rawBars: [AlpacaMarketBar],
         range: AssetChartRange,
@@ -1451,7 +1404,6 @@ final class AssetDetailStore {
                     self.latestCoreSessionClose = coreClose
                 }
                 self.chartRenderModels = output.models
-                // Coalesce marker projection in the same frame; recompute only if executions changed while detached.
                 let finalMarkers = (self.showsTradeMarkers ? self.tradeExecutions : []) == executionsSnapshot
                     ? output.markers
                     : (self.showsTradeMarkers
@@ -1463,7 +1415,6 @@ final class AssetDetailStore {
                 self.isLoadingChart = false
 
                 if hadDeferredUpdate, range == .oneDay {
-                    // Replay realtime updates that arrived while the snapshot was rendering.
                     for bar in deferredBars {
                         self.barSeries.merge(bar)
                     }
@@ -1489,7 +1440,6 @@ final class AssetDetailStore {
 
     private func updateChartRenderModels(showsLoading: Bool = false) {
         if isSnapshotRenderPendingForSelectedRange {
-            // Don't cancel the in-flight snapshot render; it replays this update when it lands.
             hasDeferredRealtimeChartUpdate = true
             return
         }

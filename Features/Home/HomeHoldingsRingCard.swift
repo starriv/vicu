@@ -8,15 +8,12 @@ enum HomeHoldingsGrouping: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-/// Everything held on one underlying: its shares and the option strategies written on it.
 struct HomeUnderlyingHolding: Equatable {
     let symbol: String
     let positions: [Holding]
-    /// The share position, when there is one.
     let stock: Holding?
     let strategies: [OptionStrategyGroup]
 
-    /// The one multi-leg strategy that makes up the whole holding, when that is all there is.
     var soleStrategy: OptionStrategyGroup? {
         guard stock == nil,
               strategies.count == 1,
@@ -34,9 +31,7 @@ struct HomeUnderlyingHolding: Equatable {
 
 struct HomeHoldingsSegment: Identifiable, Equatable {
     enum Kind: Equatable {
-        /// A holding that is a single share position.
         case position(Holding)
-        /// A holding that includes options, netted across its legs.
         case underlying(HomeUnderlyingHolding)
         case category(PortfolioAllocationCategory)
         case others(count: Int)
@@ -45,24 +40,16 @@ struct HomeHoldingsSegment: Identifiable, Equatable {
 
     let id: String
     let kind: Kind
-    /// Absolute net market value, or the cash balance.
     let value: Double
-    /// Share of the ring, `0...1`.
     let weight: Double
     let unrealizedPL: Double?
-    /// Share of the ring's sweep. Equals `weight` unless small segments were lifted to the visible minimum;
-    /// only the drawing and hit-testing use it, every label shows `weight`.
     var displayWeight: Double = 0
 }
 
 enum HomeHoldingsSegments {
-    /// Position segments shown individually before the remainder is merged into one "others" segment.
     static let maximumPositionSegments = 7
-    /// Smallest sweep a segment is drawn with (9°), so that it stays visible and tappable past the gaps.
     static let minimumDisplayWeight = 0.025
 
-    /// Sweep shares with every segment lifted to at least `minimum`. The lift is taken from the segments
-    /// above the minimum in proportion to their size, so their order and relative sizes are unchanged.
     static func displayWeights(for weights: [Double], minimum: Double = minimumDisplayWeight) -> [Double] {
         let clamped = weights.map { $0.isFinite && $0 > 0 ? $0 : 0 }
         let total = clamped.reduce(0, +)
@@ -94,12 +81,10 @@ enum HomeHoldingsSegments {
         }
     }
 
-    /// The symbol a position is held on: the underlying of an option, the ticker of anything else.
     static func underlyingSymbol(for position: Holding) -> String {
         OCCOptionSymbol.underlyingSymbol(for: position.symbol, isOption: position.assetCategory == .option)
     }
 
-    /// Market value with the sign of the position: a short position is a liability.
     private static func signedMarketValue(of position: Holding) -> Decimal? {
         guard let marketValue = NumberParser.decimal(from: position.marketValue) else {
             return nil
@@ -115,8 +100,6 @@ enum HomeHoldingsSegments {
         }
     }
 
-    /// One segment per underlying. Option legs are netted, long against short, so that a spread
-    /// weighs what it is worth rather than the sum of its legs.
     static func byHolding(
         positions: [Holding],
         cashBalance: Double,
@@ -134,9 +117,6 @@ enum HomeHoldingsSegments {
 
         let parsed = byUnderlying
             .compactMap { symbol, members -> ParsedItem? in
-                // Option legs are netted only when every one of them is priced: an unpriced leg
-                // would inflate or invert the net value of a spread. The shares are still worth
-                // what they are worth, so a holding keeps its place on the ring through them.
                 let isFullyPriced = members.allSatisfy { signedMarketValue(of: $0) != nil }
                 let counted = isFullyPriced
                     ? members
@@ -146,7 +126,6 @@ enum HomeHoldingsSegments {
                 }
                 let values = counted.compactMap(signedMarketValue(of:))
 
-                // A total that leaves out some legs would misstate the holding.
                 let profitLosses = members.compactMap { NumberParser.decimal(from: $0.unrealizedPL) }
                 let completePL = isFullyPriced && profitLosses.count == members.count
                     ? profitLosses.reduce(Decimal.zero, +)
@@ -262,7 +241,6 @@ enum HomeHoldingsSegments {
         })
     }
 
-    /// The segment under a point on the ring. `fraction` runs clockwise from 12 o'clock, `0..<1`.
     static func index(atFraction fraction: Double, in segments: [HomeHoldingsSegment]) -> Int? {
         guard !segments.isEmpty, fraction >= 0, fraction < 1 else { return nil }
         var cumulative = 0.0
@@ -275,7 +253,6 @@ enum HomeHoldingsSegments {
         return segments.count - 1
     }
 
-    /// Clockwise fraction of a tap around the ring centre, or `nil` outside the ring band.
     static func fraction(at location: CGPoint, in size: CGSize) -> Double? {
         let radius = min(size.width, size.height) / 2
         let dx = location.x - size.width / 2
@@ -325,7 +302,6 @@ struct HomeHoldingsRingCard: View {
             let selectedIndex = segments.firstIndex { $0.id == selectedID } ?? 0
 
             VStack(alignment: .leading, spacing: AppTheme.Spacing.group) {
-                // Counted the way the list below shows them: one per underlying.
                 header(positionCount: Set(positions.map(HomeHoldingsSegments.underlyingSymbol(for:))).count)
 
                 if positions.isEmpty {
@@ -364,8 +340,6 @@ struct HomeHoldingsRingCard: View {
         }
     }
 
-    // MARK: - Header
-
     private func header(positionCount: Int) -> some View {
         NavigationLink {
             PositionsView()
@@ -390,8 +364,6 @@ struct HomeHoldingsRingCard: View {
         .buttonStyle(.plain)
         .accessibilityLabel(L10n.Positions.viewAllAccessibility(count: positionCount, locale: locale))
     }
-
-    // MARK: - Ring
 
     private func ring(segments: [HomeHoldingsSegment], colors: [Color], selectedIndex: Int) -> some View {
         let selected = segments[selectedIndex]
@@ -460,8 +432,6 @@ struct HomeHoldingsRingCard: View {
         }
         .minimumScaleFactor(0.8)
     }
-
-    // MARK: - Rows
 
     private func rows(segments: [HomeHoldingsSegment], colors: [Color]) -> some View {
         VStack(spacing: 0) {
@@ -633,12 +603,9 @@ struct HomeHoldingsRingCard: View {
         }
     }
 
-    // MARK: - Content
-
     private func segments(for positions: [Holding]) -> [HomeHoldingsSegment] {
         switch grouping {
         case .holding:
-            // The ring's values share the allocation's currency; other holdings would need a conversion.
             HomeHoldingsSegments.byHolding(
                 positions: positions.inCurrency(allocation.currencyCode),
                 cashBalance: allocation.cashBalance,
@@ -677,7 +644,6 @@ struct HomeHoldingsRingCard: View {
         }
     }
 
-    /// Options take the colour of their underlying. OCC symbols end with a 15-character contract suffix.
     static func brandSymbol(for position: Holding) -> String {
         let cleaned = position.symbol
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -741,7 +707,6 @@ struct HomeHoldingsRingCard: View {
         )
     }
 
-    /// "400 shares · 2 option strategies", or the one strategy by name when that is all there is.
     static func subtitle(for holding: HomeUnderlyingHolding, locale: Locale) -> String {
         var parts: [String] = []
         if let stock = holding.stock {

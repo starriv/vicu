@@ -10,14 +10,6 @@ protocol AppNotifying: Sendable {
     func deliver(_ payload: NotificationPayload, locale: Locale) async
 }
 
-/// Single writer for every Vicu local notification.
-///
-/// Mirrors `LiveActivityCoordinator`:
-/// - owns `UNUserNotificationCenter` delegate & category registration;
-/// - delegates filtering/priority decisions to `NotificationPolicy`;
-/// - delegates localized formatting to `NotificationPresentation`;
-/// - routes notification taps and actions back to `AppModel`.
-// @unchecked Sendable: mutable state (hasPrepared, lastPreparedLocaleIdentifier, responseHandler) mutated only on MainActor
 final class AppNotificationCenter: NSObject, AppNotifying, UNUserNotificationCenterDelegate, @unchecked Sendable {
     static let shared = AppNotificationCenter()
 
@@ -146,8 +138,6 @@ final class AppNotificationCenter: NSObject, AppNotifying, UNUserNotificationCen
         try? await add(request)
     }
 
-    // MARK: - UNUserNotificationCenterDelegate
-
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification,
@@ -178,8 +168,6 @@ final class AppNotificationCenter: NSObject, AppNotifying, UNUserNotificationCen
         }
         completionHandler()
     }
-
-    // MARK: - Authorization & delivery
 
     private func canPresentNotifications() async -> Bool {
         let status = await authorizationStatus()

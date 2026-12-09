@@ -127,8 +127,6 @@ struct AlpacaRealtimeTradingStatus: Sendable, Equatable {
     let tape: String?
 }
 
-// MARK: - Account Events
-
 struct AlpacaActivityEvent: Decodable, Identifiable, Equatable, Sendable {
     let accountID: String
     let at: String?

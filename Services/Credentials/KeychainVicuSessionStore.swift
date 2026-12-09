@@ -8,7 +8,6 @@ protocol VicuSessionStoring: Sendable {
     func clear() throws
 }
 
-/// Keychain store for `VicuSession` isolated under `com.starriv.vicu.session`.
 final class KeychainVicuSessionStore: VicuSessionStoring, @unchecked Sendable {
     private let service: String
     private let account: String
@@ -129,7 +128,6 @@ final class KeychainVicuSessionStore: VicuSessionStoring, @unchecked Sendable {
     }
 }
 
-/// Thread-safe in-memory `VicuSessionStoring` for unit tests and SwiftUI previews.
 final class InMemoryVicuSessionStore: VicuSessionStoring, @unchecked Sendable {
     private let lock = OSAllocatedUnfairLock<VicuSession?>(initialState: nil)
 
@@ -164,8 +162,6 @@ enum KeychainError: LocalizedError {
     }
 }
 
-/// Earlier versions stored Alpaca API keys in the Keychain. The app no longer reads them, so
-/// they are removed instead of being left on the device.
 enum RetiredAPIKeyCleanup {
     static let retiredService = "com.starriv.vicu.alpaca"
 

@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// One option strategy: its profit and loss, its payoff at expiration, and the contracts in it.
 struct OptionStrategyDetailView: View {
     @Environment(AppModel.self) private var app
     @Environment(AppToastCenter.self) private var toastCenter
@@ -22,7 +21,6 @@ struct OptionStrategyDetailView: View {
         app.portfolio.hasLoadedPositions && liveGroup == nil
     }
 
-    /// The strategy as the latest positions describe it, so prices follow live updates.
     private var group: OptionStrategyGroup {
         liveGroup ?? initialGroup
     }
@@ -86,7 +84,6 @@ struct OptionStrategyDetailView: View {
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
 
-                    // Reserved even before the quote arrives, so the title never shifts.
                     Text(underlyingPrice.map { "\(baseUnderlying) \(AppFormatter.money($0))" } ?? " ")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
@@ -129,7 +126,6 @@ struct OptionStrategyDetailView: View {
         do {
             try await app.refreshPositions()
         } catch where error.isRequestCancellation {
-            // A cancelled refresh is not a failure.
         } catch {
             toastCenter.showError(error, locale: locale)
         }
@@ -242,7 +238,6 @@ private struct OptionStrategySummaryCard: View {
 
 private struct OptionStrategyLegsSection: View {
     let group: OptionStrategyGroup
-    /// The share position behind the strategy's shares, when the account still holds it.
     let stockPosition: Holding?
     let locale: Locale
 
@@ -284,7 +279,6 @@ private struct OptionStrategyLegsSection: View {
         }
     }
 
-    /// The shares in the strategy, leading to the share position when it is still held.
     @ViewBuilder
     private func stockLink(_ stock: OptionStrategyStockLeg) -> some View {
         let averageCost = AppFormatter.money(stock.input.averageCost)

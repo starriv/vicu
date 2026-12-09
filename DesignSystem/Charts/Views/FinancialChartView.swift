@@ -1,14 +1,6 @@
 import SwiftUI
 import UIKit
 
-/// High-performance, modular native financial chart supporting Line, Area, and Candlestick modes.
-///
-/// Key architectural traits:
-/// - Layered rendering: `FinancialChartBaseCanvas` (Equatable) is decoupled from high-frequency crosshair scrubbing.
-/// - Liquid period-switch transitions: 120fps geometric curve morphing (`FinancialChartMorphingCanvas`),
-///   flowing dot-matrix wave on cold load, and subtle light-sweep shimmer while fetching—no harsh skeleton boxes.
-/// - Zero-redraw GPU split-highlight mask during scrubbing.
-/// - Pixel-accurate vertical proportions via `FinancialChartYAxisSolver` + `FinancialChartCoordinateSystem`.
 struct FinancialChartView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -27,7 +19,6 @@ struct FinancialChartView: View {
     @State private var trailingDimOpacity: Double = 1.0
     @State private var scrubAxisDates: [Date?] = []
 
-    // Liquid transition, morphing & O(1) scrub snapshot cache
     @State private var heldSnapshot: FinancialChartRenderSnapshot?
     @State private var cachedSnapshotKey: SnapshotCacheKey?
     @State private var lastSettledKey: String = ""
@@ -89,7 +80,6 @@ struct FinancialChartView: View {
                 isDarkMode: colorScheme == .dark,
                 styleFingerprint: styleFingerprint
             )
-            // O(1) cache hit during 120Hz scrubbing: skips LTTB downsampling & Y-axis solving completely.
             let liveSnapshot: FinancialChartRenderSnapshot? = if !hasLiveSeries {
                 nil
             } else if cachedSnapshotKey == currentSnapshotKey, let heldSnapshot {
@@ -158,8 +148,6 @@ struct FinancialChartView: View {
                         if isLoading {
                             FinancialChartLoadingSweepMask(isActive: true)
                         } else {
-                            // Pure GPU compositing mask: dims the trailing half to the right of the crosshair
-                            // at 120Hz with zero Canvas redraws of the underlying dot-matrix/line layer.
                             HStack(spacing: 0) {
                                 Color.white
                                     .frame(width: splitX)
@@ -310,8 +298,6 @@ struct FinancialChartView: View {
     }
 
     private func syncRenderState(liveSnapshot: FinancialChartRenderSnapshot?, cacheKey: SnapshotCacheKey) {
-        // While fetching a newly requested range, hold the previous settled chart steady
-        // so the horizontal shimmer sweeps cleanly across it instead of flashing blank.
         guard !isLoading else {
             return
         }
@@ -343,7 +329,6 @@ struct FinancialChartView: View {
             if isMorphing,
                let activeFrom = morphFromCurve,
                let activeTo = morphToCurve {
-                // Smoothly capture mid-flight visual state when user switches periods rapidly!
                 let liveT = FinancialChartMorphCurve.approximateEaseOutProgress(
                     elapsed: now - morphStartedAt,
                     duration: Self.morphDuration
@@ -367,7 +352,6 @@ struct FinancialChartView: View {
                 startColor = lastSettledColor ?? liveSnapshot.style.lineColor
                 startReferenceY = lastSettledReferenceY
             } else {
-                // Morph organically from the live ambient loading wave into the real price series.
                 rawStartCurve = FinancialChartMorphCurve.loadingWave(
                     phase: now * 2.15,
                     sampleCount: max(targetCurve.samples.count, 2)
@@ -376,8 +360,6 @@ struct FinancialChartView: View {
                 startReferenceY = nil
             }
 
-            // Align source vertices 1:1 with exact target displayPoints so t == 1.0 matches
-            // FinancialChartBaseCanvas pixel-for-pixel with zero end-of-morph peak pop.
             let alignedFrom = rawStartCurve.resampled(toMatch: targetCurve)
 
             morphFinishTask?.cancel()
@@ -395,7 +377,6 @@ struct FinancialChartView: View {
             morphStartedAt = now
             isMorphing = true
 
-            // Monotonically advance step (N -> N + 1) so SwiftUI never coalesces a 1->0->1 reset.
             let nextBase = morphAnimatedStep
             morphBaseStep = nextBase
             withAnimation(.timingCurve(0.22, 1.0, 0.36, 1.0, duration: Self.morphDuration)) {
@@ -454,8 +435,6 @@ struct FinancialChartView: View {
         coordinateSystem: FinancialChartCoordinateSystem,
         ySolution: FinancialChartYAxisSolution
     ) -> CGFloat {
-        // Dot-matrix area fill always anchors strictly to the bottom of the plot,
-        // matching OKX/Coinbase even when price trades below the previous-close reference line.
         if case .dotMatrix = style.areaFillStyle {
             return coordinateSystem.plotRect.maxY
         }
@@ -536,8 +515,6 @@ struct FinancialChartView: View {
     ) -> [FinancialChartPoint] {
         switch kind {
         case .line, .area:
-            // Match morph curve sampling density (~1 vertex per 3pt) so curves stay consistently
-            // smooth & rounded before, during, and after period transitions without snapping sharp.
             let maxVertices = min(max(Int(plotWidth / 3.0), 96), 128)
             return FinancialChartDownsampler.lttb(slice, targetCount: maxVertices)
         case .candles:
@@ -592,8 +569,6 @@ private struct RenderSyncToken: Equatable {
     let isDarkMode: Bool
 }
 
-/// Non-interactive static sparkline chart built on the exact same `VicuCharts` engine.
-/// Safe for offscreen `ImageRenderer` snapshots (share cards) and compact inline metrics.
 struct StaticSparklineChartView: View {
     @Environment(\.colorScheme) private var colorScheme
     let series: FinancialChartSeries

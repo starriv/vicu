@@ -1,8 +1,6 @@
 import Foundation
 
 extension VicuConnectTransport {
-    /// Posts an RPC that acts on a brokerage account and maps the server's broker errors.
-    /// An expired or missing grant marks the identity disconnected, which brings up the reconnect flow.
     func postBrokerRPC<Request: Encodable & Sendable, Response: Decodable & Sendable>(
         path: String,
         body: Request,
@@ -26,8 +24,6 @@ extension VicuConnectTransport {
                         reason: reason
                     )
                 case .brokerRejected:
-                    // Normal broker business rejection (buying power, PDT, market closed):
-                    // NEVER mutate OAuth connection state.
                     throw BrokerError.brokerRejected(message: serverError.localizedDescription)
                 case .brokerOutcomeUnknown:
                     throw BrokerError.outcomeUnknown

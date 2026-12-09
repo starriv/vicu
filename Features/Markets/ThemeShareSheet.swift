@@ -1,26 +1,19 @@
 import SwiftUI
 import UIKit
 
-/// Visual direction for theme share percentage values after display-precision rounding.
 enum ThemeShareMoveDirection: Equatable {
     case positive
     case neutral
     case negative
 }
 
-/// Which part of the trading day a share card's prices are from, judged by the
-/// time of the latest price, not by when the card was made.
 enum ThemeShareSession: Equatable {
     case preMarket
     case regular
-    /// The latest price is from the regular session and that session has ended.
     case closed
     case afterHours
     case overnight
 
-    /// `intervals` are the exchange calendar's session windows (they know holidays and early closes).
-    /// Without a window that holds the price time, the standard New York hours stand in on weekdays;
-    /// a missing price time or a weekend one gives nil, so the card shows no label rather than a guess.
     static func resolve(
         priceAsOf: Date?,
         capturedAt: Date,
@@ -73,18 +66,13 @@ enum ThemeShareSession: Equatable {
     }
 }
 
-/// One cell of the share card's heatmap: a member with its session change, or
-/// the trailing cell that stands for the members left out.
 struct ThemeShareTile: Identifiable, Equatable {
     let label: String
-    /// Session change in percent units; nil for the cell that counts the members left out.
     let changePercent: Double?
 
     var id: String { label }
 }
 
-/// A fixed snapshot of a theme for the share card. Built once when the sheet
-/// opens: live quote frames must never re-render the poster.
 struct ThemeSharePayload: Identifiable {
     struct Brief: Equatable {
         let headline: String
@@ -94,7 +82,6 @@ struct ThemeSharePayload: Identifiable {
 
     static let maximumTileCount = 24
     static let compactMaximumTileCount = 18
-    /// Smallest heatmap weight, as a share of the largest move, so a quiet member still fits its symbol.
     static let minimumWeightShare = 0.25
 
     let id = UUID()
@@ -142,7 +129,6 @@ struct ThemeSharePayload: Identifiable {
         Self.brief(from: cloudBrief, quoteSessionDateISO: quote?.sessionDateISO, locale: locale)
     }
 
-    /// Rounds to 2 decimal places of percent and collapses `-0.00` to `0` so sign, text, and color always agree.
     static func normalizedPercent(_ changePercent: Double) -> Double {
         guard changePercent.isFinite else {
             return 0
@@ -180,8 +166,6 @@ struct ThemeSharePayload: Identifiable {
         return AppFormatter.signedPercent(normalized / 100)
     }
 
-    /// The server brief, only when it was written for the exact same session the quotes belong to:
-    /// a poster must not pair one day's move with another day's explanation, or guess when either date is missing.
     static func brief(
         from cloudBrief: CloudThemeBrief?,
         quoteSessionDateISO: String?,
@@ -203,7 +187,6 @@ struct ThemeSharePayload: Identifiable {
         return Brief(headline: snapshot.headline, analysis: snapshot.analysis, slot: snapshot.slot)
     }
 
-    /// Priced members, largest move first. Past `limit`, the smallest moves fold into one `+N` cell.
     static func tiles(members: [ThemeMember], limit: Int) -> [ThemeShareTile] {
         let quoted = members
             .compactMap { member -> ThemeShareTile? in
@@ -230,17 +213,14 @@ struct ThemeSharePayload: Identifiable {
         return visible + [ThemeShareTile(label: "+\(quoted.count - visible.count)", changePercent: nil)]
     }
 
-    /// Smallest absolute move among the member cells, in percent units.
     static func smallestMove(in tiles: [ThemeShareTile]) -> Double {
         tiles.compactMap(\.changePercent).map(abs).min() ?? 0
     }
 
-    /// Largest absolute move among the member cells, in percent units.
     static func largestMove(in tiles: [ThemeShareTile]) -> Double {
         tiles.compactMap(\.changePercent).filter(\.isFinite).map(abs).max() ?? 0
     }
 
-    /// Heatmap areas: the absolute move, floored so every cell keeps room for its label.
     static func weights(for tiles: [ThemeShareTile]) -> [Double] {
         let largest = largestMove(in: tiles)
         guard largest > 0 else {
@@ -254,7 +234,6 @@ struct ThemeSharePayload: Identifiable {
         }
     }
 
-    /// The quotes' trading date (America/New_York), not the phone's local date.
     static func sessionDateText(iso: String?, locale: Locale, now: Date = .now) -> String {
         let newYork = TimeZone(identifier: "America/New_York") ?? .gmt
         var calendar = Calendar(identifier: .gregorian)
@@ -568,7 +547,6 @@ private struct ThemeShareBreadthBar: View {
     }
 }
 
-/// Seamless squarified treemap: area and shade both follow the session move.
 private struct ThemeShareHeatmap: View {
     private static let baseFontSize: CGFloat = 24
     private static let changeFontScale: CGFloat = 0.8
@@ -591,7 +569,6 @@ private struct ThemeShareHeatmap: View {
             let cells = zip(tiles, rects).filter { $0.1.width > 0 && $0.1.height > 0 }
 
             for (tile, rect) in cells {
-                // A hairline of overlap hides antialiasing seams between neighbours.
                 context.fill(
                     Path(rect.insetBy(dx: -0.25, dy: -0.25)),
                     with: .color(palette.fill(
@@ -602,7 +579,6 @@ private struct ThemeShareHeatmap: View {
                 )
             }
 
-            // Faint separators on the inner edges only, so same-shade neighbours stay distinct.
             var separators = Path()
             for (_, rect) in cells {
                 if rect.maxX < size.width - 0.5 {
@@ -657,7 +633,6 @@ private struct ThemeShareHeatmap: View {
             }
         }
 
-        // Too small for two lines: the symbol alone, or nothing when even that would be unreadable.
         let scale = min(1, available.width / symbolSize.width, available.height / symbolSize.height)
         let cap = changeLabel == nil ? Self.baseFontSize : Self.maximumSymbolOnlyFontSize
         var fontSize = min(Self.baseFontSize * scale, cap)
@@ -759,9 +734,6 @@ private struct ThemeShareHeatmap: View {
     }
 }
 
-/// Heatmap fills: one hue per direction in five stepped shades, from the card's
-/// smallest move to its largest, so a theme whose members all moved the same way
-/// still reads as distinct cells. Every shade meets WCAG AA (>= 4.5:1) against the white label.
 struct ThemeShareHeatPalette {
     struct RGB: Equatable {
         let red: Double
@@ -792,7 +764,6 @@ struct ThemeShareHeatPalette {
 
     static let label = Color.white
 
-    /// Shades per direction, faintest first.
     static let stepCount = 5
 
     let separator: Color
@@ -804,7 +775,6 @@ struct ThemeShareHeatPalette {
     init(colorScheme: ColorScheme) {
         switch colorScheme {
         case .dark:
-            // On the dark card a stronger move is brighter.
             upSteps = [
                 RGB(red: 44, green: 74, blue: 60),
                 RGB(red: 38, green: 92, blue: 62),
@@ -823,7 +793,6 @@ struct ThemeShareHeatPalette {
             overflow = RGB(red: 70, green: 73, blue: 79)
             separator = Color.black.opacity(0.32)
         default:
-            // On the light card a stronger move is deeper.
             upSteps = [
                 RGB(red: 86, green: 124, blue: 104),
                 RGB(red: 52, green: 128, blue: 84),
@@ -844,9 +813,6 @@ struct ThemeShareHeatPalette {
         }
     }
 
-    /// Which shade a move gets: its place between the card's smallest and largest
-    /// absolute moves, cut into `stepCount` equal bands. A card whose members all
-    /// moved by the same amount sits in the middle band.
     static func step(changePercent: Double, smallestMove: Double, largestMove: Double) -> Int {
         let span = largestMove - smallestMove
         guard span > 0, span.isFinite else {

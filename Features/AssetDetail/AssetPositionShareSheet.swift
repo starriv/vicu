@@ -78,7 +78,6 @@ struct AssetPositionShareSheet: View {
             },
             header: { isSavingImage in
                 scopePicker
-                    // Switching scope mid-save would swap the preview while the old card is still being written.
                     .disabled(isSavingImage)
             }
         )

@@ -1,12 +1,10 @@
 import Foundation
 
-/// Call or put, independent of any broker's vocabulary.
 enum OptionRight: String, Sendable, Hashable {
     case call
     case put
 }
 
-/// The option structures the app recognises among open option positions.
 enum OptionStrategyKind: String, Sendable, Hashable, CaseIterable {
     case longCall
     case longPut
@@ -28,11 +26,8 @@ enum OptionStrategyKind: String, Sendable, Hashable, CaseIterable {
     case ironCondor
     case reverseIronButterfly
     case reverseIronCondor
-    /// Shares with a short call written against them.
     case coveredCall
-    /// Shares with a long put under them.
     case protectivePut
-    /// Shares with a long put under them and a short call over them.
     case collar
 
     var isSingleLeg: Bool {
@@ -45,22 +40,15 @@ enum OptionStrategyKind: String, Sendable, Hashable, CaseIterable {
     }
 }
 
-/// One open option position as any broker reports it: an OCC contract, a signed quantity and
-/// per-share prices. This is the only input the strategy matcher needs.
 struct OptionStrategyLegInput: Sendable, Hashable {
     let symbol: String
     let underlying: String
     let right: OptionRight
     let strike: Decimal
-    /// `yyyymmdd`, so that later expirations compare greater.
     let expiration: Int
-    /// Contracts held: positive when long, negative when short.
     let quantity: Decimal
-    /// Average cost per share, when the broker reports it.
     let averageCost: Decimal?
-    /// Current price per share, when the position could be priced.
     let price: Decimal?
-    /// Shares per contract.
     let multiplier: Decimal
 
     init(
@@ -85,8 +73,6 @@ struct OptionStrategyLegInput: Sendable, Hashable {
         self.multiplier = multiplier
     }
 
-    /// Builds a leg from an OCC contract symbol (`AAPL270115C00200000`). Returns `nil` when the
-    /// symbol is not a well-formed OCC symbol.
     init?(
         occSymbol: String,
         quantity: Decimal,
@@ -112,21 +98,15 @@ struct OptionStrategyLegInput: Sendable, Hashable {
     }
 }
 
-/// A long share position that option legs may be written against.
 struct OptionStrategyStockInput: Sendable, Hashable {
     let underlying: String
-    /// Shares held, above zero.
     let quantity: Decimal
-    /// Average cost per share, when the broker reports it.
     let averageCost: Decimal?
-    /// Current price per share, when the position could be priced.
     let price: Decimal?
 }
 
-/// The shares that belong to a strategy: whole lots of the position, never more than it holds.
 struct OptionStrategyStockLeg: Sendable, Hashable {
     let input: OptionStrategyStockInput
-    /// Shares allotted to the strategy.
     let shares: Decimal
 
     var cost: Decimal? {
@@ -145,7 +125,6 @@ struct OptionStrategyStockLeg: Sendable, Hashable {
     }
 }
 
-/// The parts of an OCC option symbol: root, `yymmdd`, `C`/`P`, strike in thousandths.
 struct OCCOptionSymbol: Sendable, Hashable {
     let symbol: String
     let underlying: String
@@ -208,7 +187,6 @@ struct OCCOptionSymbol: Sendable, Hashable {
             && calendar.component(.day, from: date) == day
     }
 
-    /// Underlying ticker for a position: OCC root for options, trimmed uppercase ticker otherwise.
     static func underlyingSymbol(for rawSymbol: String, isOption: Bool) -> String {
         let normalized = rawSymbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         guard isOption else {
@@ -217,7 +195,6 @@ struct OCCOptionSymbol: Sendable, Hashable {
         return OCCOptionSymbol(normalized)?.underlying ?? normalized
     }
 
-    /// Strips trailing adjustment digits from an OCC root (e.g. `AAPL1` -> `AAPL`) for quotes/logos.
     static func baseUnderlying(from root: String) -> String {
         let normalized = root.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         let stripped = String(normalized.reversed().drop { $0.isASCII && $0.isNumber }.reversed())
@@ -225,21 +202,17 @@ struct OCCOptionSymbol: Sendable, Hashable {
     }
 }
 
-/// One contract inside a recognised strategy, with the quantity allotted to that strategy.
 struct OptionStrategyLeg: Sendable, Hashable, Identifiable {
     let input: OptionStrategyLegInput
-    /// Contracts of this leg that belong to the strategy, signed like `input.quantity`.
     let quantity: Decimal
 
     var id: String { input.symbol }
     var isLong: Bool { quantity > 0 }
 
-    /// What the allotted contracts cost to open: positive when paid, negative when received.
     var cost: Decimal? {
         input.averageCost.map { quantity * $0 * input.multiplier }
     }
 
-    /// What the allotted contracts are worth now, signed like `quantity`.
     var marketValue: Decimal? {
         input.price.map { quantity * $0 * input.multiplier }
     }
@@ -252,22 +225,17 @@ struct OptionStrategyLeg: Sendable, Hashable, Identifiable {
     }
 }
 
-/// A set of option positions on one underlying that together form one strategy.
 struct OptionStrategyGroup: Sendable, Hashable, Identifiable {
     let kind: OptionStrategyKind
     let underlying: String
-    /// Ordered by expiration, then strike, then puts before calls.
     let legs: [OptionStrategyLeg]
-    /// How many times the strategy is held.
     let units: Int
-    /// The shares in the strategy, for the kinds that include them.
     var stock: OptionStrategyStockLeg?
 
     var id: String {
         "\(underlying)|\(kind.rawValue)|\(legs.map(\.id).joined(separator: ","))"
     }
 
-    /// Distinct expirations, nearest first.
     var expirations: [Int] {
         Array(Set(legs.map(\.input.expiration))).sorted()
     }
@@ -276,13 +244,10 @@ struct OptionStrategyGroup: Sendable, Hashable, Identifiable {
         expirations.count == 1
     }
 
-    /// Net amount paid to open the position, shares included: positive for a debit, negative for
-    /// a credit. `nil` when any part has no reported cost.
     var netCost: Decimal? {
         Self.sum(legs.map(\.cost) + (stock.map { [$0.cost] } ?? []))
     }
 
-    /// What closing every part now would pay out: positive when it returns cash.
     var marketValue: Decimal? {
         Self.sum(legs.map(\.marketValue) + (stock.map { [$0.marketValue] } ?? []))
     }
@@ -294,7 +259,6 @@ struct OptionStrategyGroup: Sendable, Hashable, Identifiable {
         return marketValue - netCost
     }
 
-    /// Unrealized profit or loss as a fraction of the premium at stake.
     var unrealizedProfitLossRatio: Decimal? {
         guard let unrealizedProfitLoss, let netCost, netCost != 0 else {
             return nil
@@ -314,15 +278,7 @@ struct OptionStrategyGroup: Sendable, Hashable, Identifiable {
     }
 }
 
-/// Groups flat option positions into strategies. A pure function of the positions: it keeps no
-/// state and reads nothing broker-specific, so it gives the same answer for every broker.
-///
-/// It is conservative. Legs join a strategy only in whole contracts and only in the exact ratio
-/// the strategy needs; whatever is left over stays a single leg rather than being forced into a
-/// combination.
 enum OptionStrategyMatcher {
-    /// - Parameter stocks: long share positions on the same underlyings. Option legs that no
-    ///   option covers are paired with them, a hundred shares to the contract.
     static func groups(
         for inputs: [OptionStrategyLegInput],
         stocks: [OptionStrategyStockInput] = []
@@ -453,11 +409,8 @@ enum OptionStrategyMatcher {
         return result
     }
 
-    // MARK: - Matching
-
     private struct Slot {
         let input: OptionStrategyLegInput
-        /// Whole contracts not yet assigned to a strategy, signed.
         var remaining: Int
 
         var isLong: Bool { remaining > 0 }
@@ -485,7 +438,6 @@ enum OptionStrategyMatcher {
 
         typealias Match = (OptionStrategyKind, [(index: Int, ratio: Int)])
 
-        /// Takes as many units of a match as its legs (and `limit`) allow out of the slots.
         func extract(_ match: Match, limit: Int = .max) -> (legs: [OptionStrategyLeg], units: Int)? {
             let (_, parts) = match
             let units = min(parts.map { slots[$0.index].size / $0.ratio }.min() ?? 0, limit)
@@ -512,10 +464,8 @@ enum OptionStrategyMatcher {
             }
         }
 
-        // Structures whose risk the options themselves define come first.
         run([matchIron, matchCondor, matchButterfly, matchVertical, matchCalendarOrDiagonal])
 
-        // Then shares cover what no option does: a short call, or a long put they are hedged by.
         if let stock {
             var remainingShares = stock.quantity
             for matcher in [matchCollar, matchCoveredCall, matchProtectivePut] {
@@ -555,10 +505,8 @@ enum OptionStrategyMatcher {
         }
     }
 
-    /// Long put wing, short put, short call, long call on one expiration; or the mirror image.
     private static func matchIron(_ slots: [Slot]) -> (OptionStrategyKind, [(index: Int, ratio: Int)])? {
         for reversed in [false, true] {
-            // `inner` legs are the ones nearest the money: short for the standard structure.
             let isInner: (Slot) -> Bool = { reversed ? $0.isLong : $0.isShort }
             let isWing: (Slot) -> Bool = { reversed ? $0.isShort : $0.isLong }
 
@@ -610,7 +558,6 @@ enum OptionStrategyMatcher {
         return nil
     }
 
-    /// Long, short, short, long across four strikes of one right, with equal wing widths.
     private static func matchCondor(_ slots: [Slot]) -> (OptionStrategyKind, [(index: Int, ratio: Int)])? {
         for (_, series) in seriesGroups(in: slots) {
             let longs = series.filter { slots[$0].isLong }
@@ -643,7 +590,6 @@ enum OptionStrategyMatcher {
         return nil
     }
 
-    /// One long, two short, one long across three evenly spaced strikes of one right.
     private static func matchButterfly(_ slots: [Slot]) -> (OptionStrategyKind, [(index: Int, ratio: Int)])? {
         for (_, series) in seriesGroups(in: slots) {
             let longs = series.filter { slots[$0].isLong }
@@ -669,7 +615,6 @@ enum OptionStrategyMatcher {
         return nil
     }
 
-    /// One long and one short of the same right and expiration. The closest strikes pair first.
     private static func matchVertical(_ slots: [Slot]) -> (OptionStrategyKind, [(index: Int, ratio: Int)])? {
         var best: (long: Int, short: Int, width: Decimal)?
 
@@ -697,10 +642,6 @@ enum OptionStrategyMatcher {
         return (kind, [(best.long, 1), (best.short, 1)])
     }
 
-    /// A short near-dated contract covered by a long later-dated one of the same right. The
-    /// opposite arrangement leaves the short leg uncovered after the long one expires, so it is
-    /// not grouped. Covering latest-dated shorts first prevents greedy pairing from stranding a
-    /// later short leg uncovered.
     private static func matchCalendarOrDiagonal(_ slots: [Slot]) -> (OptionStrategyKind, [(index: Int, ratio: Int)])? {
         let coverableShorts = slots.indices.filter { short in
             slots[short].isShort && slots.indices.contains { long in
@@ -736,7 +677,6 @@ enum OptionStrategyMatcher {
         return (best.width == 0 ? .calendarSpread : .diagonalSpread, [(best.short, 1), (best.long, 1)])
     }
 
-    /// A long put below a short call on one expiration; the shares sit between them.
     private static func matchCollar(_ slots: [Slot], maxMultiplier: Decimal) -> (OptionStrategyKind, [(index: Int, ratio: Int)])? {
         for call in indices(in: slots, where: {
             $0.input.right == .call && $0.isShort && $0.input.multiplier <= maxMultiplier
@@ -775,7 +715,6 @@ enum OptionStrategyMatcher {
         }.map { (.protectivePut, [($0, 1)]) }
     }
 
-    /// A put and a call on one expiration, both long or both short.
     private static func matchStraddleOrStrangle(_ slots: [Slot]) -> (OptionStrategyKind, [(index: Int, ratio: Int)])? {
         var best: (put: Int, call: Int, width: Decimal)?
 
@@ -806,8 +745,6 @@ enum OptionStrategyMatcher {
         return (kind, [(best.put, 1), (best.call, 1)])
     }
 
-    // MARK: - Helpers
-
     private struct SeriesKey: Hashable, Comparable {
         let expiration: Int
         let right: OptionRight
@@ -818,7 +755,6 @@ enum OptionStrategyMatcher {
         }
     }
 
-    /// Unassigned legs grouped by expiration, right, and multiplier, each ordered by strike.
     private static func seriesGroups(in slots: [Slot]) -> [(SeriesKey, [Int])] {
         let open = slots.indices.filter { slots[$0].remaining != 0 }
         let grouped = Dictionary(grouping: open) {

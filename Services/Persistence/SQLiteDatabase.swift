@@ -60,7 +60,6 @@ struct SQLiteRow: Sendable {
     }
 }
 
-// @unchecked Sendable: handle access guarded by NSLock + sqlite SQLITE_OPEN_FULLMUTEX
 final class SQLiteDatabase: @unchecked Sendable {
     private let lock = NSLock()
     private var handle: OpaquePointer?
@@ -106,11 +105,6 @@ final class SQLiteDatabase: @unchecked Sendable {
         handle = nil
     }
 
-    // Executes one or more semicolon-separated SQL statements via sqlite3_exec.
-    // Use for DDL (CREATE TABLE, CREATE INDEX, PRAGMA) where multi-statement
-    // strings are convenient. Do NOT use for DML with user-supplied values —
-    // use execute(_:bindings:) instead, which uses prepared statements to prevent
-    // injection and only accepts a single statement per call.
     func executeRaw(_ sql: String) throws {
         try withLockedHandle { handle in
             var errorMessage: UnsafeMutablePointer<CChar>?

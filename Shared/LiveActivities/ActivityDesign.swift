@@ -1,8 +1,5 @@
 import SwiftUI
 
-// Shared visual language for every Live Activity card. Values mirror `AppTheme`
-// in the app target; duplicated here because the widget extension does not
-// compile the app's design system.
 enum ActivityDesign {
     static let brand = Color(red: 0.204, green: 0.827, blue: 0.600)
     static let brandInk = Color.white
@@ -70,10 +67,6 @@ extension OrderActivitySide {
     }
 }
 
-// MARK: - Building blocks
-
-/// Subtle monochrome Vicu V glyph used as a lightweight brand anchor on
-/// Lock Screen cards and Dynamic Island without competing with primary data.
 struct ActivityBrandMark: View {
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
@@ -92,7 +85,6 @@ struct ActivityBrandMark: View {
     }
 }
 
-/// Circular tinted SF Symbol badge used as the leading visual anchor on Lock Screen cards.
 struct ActivitySymbolBadge: View {
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
@@ -113,7 +105,6 @@ struct ActivitySymbolBadge: View {
     }
 }
 
-/// Minimal 4pt linear progress track for determinate order fills.
 struct ActivityProgressBar: View {
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
@@ -143,9 +134,6 @@ struct ActivityProgressBar: View {
     }
 }
 
-/// Self-updating linear progress bar for the active trading session.
-/// Driven by `ProgressView(timerInterval:)`, so it advances smoothly while the app
-/// is suspended and aligns 1-to-1 with the session countdown.
 struct ActivitySessionProgressBar: View {
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
 
@@ -179,8 +167,6 @@ struct ActivitySessionProgressBar: View {
     }
 }
 
-/// Countdown that the system keeps ticking on its own. Live Activities cannot be
-/// woken in the background, so anything time-based must come from `Text(timerInterval:)`.
 struct ActivityCountdownText: View {
     let target: Date
     var showsHours: Bool = true
@@ -206,9 +192,6 @@ struct ActivityCountdownText: View {
     }
 }
 
-/// Compact translucent capsule action for secondary Live Activity actions (e.g., Cancel).
-/// Follows Apple HIG: tapping the card itself handles primary navigation via `.widgetURL`,
-/// so inline controls stay lightweight and never dominate the card.
 struct ActivityCompactAction: View {
     let title: String
     let url: URL
@@ -227,7 +210,6 @@ struct ActivityCompactAction: View {
     }
 }
 
-/// Minimal circular fill progress ring for Dynamic Island compact trailing.
 struct ActivityProgressRing: View {
     let progress: Double
     let tint: Color

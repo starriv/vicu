@@ -1,9 +1,6 @@
 import SwiftUI
 import UIKit
 
-/// High-performance, US-equity-standard Options Expiration P&L (Payoff) Diagram.
-/// Uses exact O(1) piecewise-linear geometry rendered on SwiftUI `Canvas` with an
-/// isolated crosshair layer so scrubbing runs smoothly at 120fps without recomputing the curve.
 struct OptionPayoffChartCard: View {
     let spec: OptionPayoffSpec
     let underlyingSymbol: String
@@ -176,8 +173,6 @@ private struct OptionPayoffMetricColumn: View {
     }
 }
 
-// MARK: - High-Performance Canvas & Isolated Scrub Layer
-
 private struct OptionPayoffCanvasPlot: View {
     let spec: OptionPayoffSpec
     let metrics: OptionPayoffMetrics
@@ -237,8 +232,6 @@ private struct OptionPayoffCanvasPlot: View {
     }
 }
 
-/// Horizontal-only pan + brief long-press scrubber that cleanly yields vertical scrolls
-/// to the enclosing `ScrollView` and leading-edge swipes to native back navigation.
 private struct OptionPayoffGestureOverlay: UIViewRepresentable {
     let onScrubChanged: (CGFloat) -> Void
     let onScrubEnded: () -> Void
@@ -321,11 +314,9 @@ private struct OptionPayoffGestureOverlay: UIViewRepresentable {
                     return false
                 }
                 let velocity = pan.velocity(in: view)
-                // Preserve native iOS left-edge interactive back-swipe navigation.
                 if pan.location(in: view).x < 24 && velocity.x > 0 {
                     return false
                 }
-                // Only claim horizontal pans so vertical scrolling belongs cleanly to ScrollView.
                 return abs(velocity.x) > abs(velocity.y) * 1.15
             }
             return true
@@ -340,8 +331,6 @@ private struct OptionPayoffGestureOverlay: UIViewRepresentable {
     }
 }
 
-/// Static base curve layer — only redraws when `spec`, `metrics`, or `plotRect` changes
-/// (NEVER redraws during interactive crosshair scrubbing).
 private struct OptionPayoffBaseCanvas: View, Equatable {
     let spec: OptionPayoffSpec
     let metrics: OptionPayoffMetrics
@@ -364,7 +353,6 @@ private struct OptionPayoffBaseCanvas: View, Equatable {
             }
             let zeroY = yPosition(for: 0)
 
-            // 1. Subtle horizontal $0 breakeven reference line
             var zeroLine = Path()
             zeroLine.move(to: CGPoint(x: plotRect.minX, y: zeroY))
             zeroLine.addLine(to: CGPoint(x: plotRect.maxX, y: zeroY))
@@ -374,10 +362,8 @@ private struct OptionPayoffBaseCanvas: View, Equatable {
                 style: StrokeStyle(lineWidth: 1, dash: [4, 4])
             )
 
-            // 2. Profit (green) & Loss (red) clipped area fills and segmented strokes
             drawPayoffSegments(in: &context, vertices: vertices, points: points, zeroY: zeroY)
 
-            // 3. Strike vertical hairlines
             for strike in spec.strikes where strike > metrics.priceMin && strike < metrics.priceMax {
                 let strikeX = xPosition(for: strike)
                 var strikeLine = Path()
@@ -390,7 +376,6 @@ private struct OptionPayoffBaseCanvas: View, Equatable {
                 )
             }
 
-            // 4. Current underlying spot marker (if available and in range)
             if let spot = spec.underlyingPrice, spot >= metrics.priceMin, spot <= metrics.priceMax {
                 let spotX = xPosition(for: spot)
                 let spotY = yPosition(for: OptionPayoffEngine.expirationPnL(spec: spec, at: spot))
@@ -408,7 +393,6 @@ private struct OptionPayoffBaseCanvas: View, Equatable {
                 context.stroke(Path(ellipseIn: dotRect.insetBy(dx: -1.5, dy: -1.5)), with: .color(AppTheme.ColorToken.groupedSurface), lineWidth: 2)
             }
 
-            // 5. Breakeven marker dots on $0 line
             for be in metrics.breakevens where be >= metrics.priceMin && be <= metrics.priceMax {
                 let beX = xPosition(for: be)
                 let outer = CGRect(x: beX - 5, y: zeroY - 5, width: 10, height: 10)
@@ -418,7 +402,6 @@ private struct OptionPayoffBaseCanvas: View, Equatable {
                 context.fill(Path(ellipseIn: inner), with: .color(.primary))
             }
 
-            // 6. Crisp X-axis price ticks (Min / Strike or BE / Max)
             drawAxisLabels(in: &context, size: size)
         }
     }
@@ -481,8 +464,6 @@ private struct OptionPayoffBaseCanvas: View, Equatable {
         let font = Font.caption2.monospacedDigit()
         let color = Color.secondary
 
-        // Multi-strike combinations are read by their strikes; single-strike profiles (including
-        // covered calls and protective puts) frame the price range and anchor around strike/BE.
         guard spec.strikes.count == 1 else {
             drawStrikeLabels(in: &context, labelY: labelY, font: font, color: color)
             return
@@ -523,8 +504,6 @@ private struct OptionPayoffBaseCanvas: View, Equatable {
         }
     }
 
-    /// Labels each strike of a combination under its hairline, skipping any that would collide
-    /// with the range labels or with the previous strike.
     private func drawStrikeLabels(
         in context: inout GraphicsContext,
         labelY: CGFloat,
@@ -565,7 +544,6 @@ private struct OptionPayoffBaseCanvas: View, Equatable {
     }
 }
 
-/// Lightweight overlay redrawn only while scrubbing.
 private struct OptionPayoffCrosshairLayer: View {
     let metrics: OptionPayoffMetrics
     let sample: OptionPayoffScrubSample

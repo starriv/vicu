@@ -1,12 +1,5 @@
 import Foundation
 
-/// Deep links shared by the app and the widget extension.
-///
-/// `vicu://order/<id>` opens the order detail; `vicu://order/<id>?action=cancel`
-/// additionally arms the cancel confirmation sheet. Cancellation always goes
-/// through the in-app confirmation, never a one-tap network call from the Lock
-/// Screen — a brokerage action that can move real money deserves the same
-/// confirmation it gets inside the app.
 enum VicuDeepLink {
     enum Destination: Equatable, Sendable {
         case orderDetail(orderID: String, symbol: String?, armsCancellation: Bool)

@@ -84,8 +84,6 @@ struct ThemeShareTests {
         )
     }
 
-    // MARK: - Squarified layout
-
     @Test
     func squarifiedRectsTileTheBoundsWithProportionalAreas() {
         let weights: [Double] = [1.71, 1.12, 0.94, 0.63, 0.62, 0.58, 0.47, 0.43, 0.43, 0.43, 0.43, 0.43]
@@ -166,12 +164,9 @@ struct ThemeShareTests {
                 weights: [extreme, extreme, extreme, extreme],
                 in: Self.heatmapSize
             )
-            // Four equal weights in 528x206 squarify into a 2x2 grid (264x103 each), not 4 horizontal stripes.
             #expect(rects.allSatisfy { abs($0.width - 264) < 0.1 && abs($0.height - 103) < 0.1 })
         }
     }
-
-    // MARK: - Payload
 
     @Test
     func tilesSortByAbsoluteMoveTieBreakAndSkipInvalidMembers() {
@@ -271,7 +266,6 @@ struct ThemeShareTests {
         let zh = Locale(identifier: "zh-Hans")
         #expect(ThemeSharePayload.sessionDateText(iso: "2026-12-07", locale: zh) == "2026年12月7日")
 
-        // 2026-12-08 00:11 in Shanghai is still 2026-12-07 in New York.
         let lateNightInAsia = try #require(ISO8601DateFormatter().date(from: "2026-12-07T16:11:00Z"))
         let expectedFallback = "2026年12月7日"
         #expect(ThemeSharePayload.sessionDateText(iso: nil, locale: zh, now: lateNightInAsia) == expectedFallback)
@@ -298,7 +292,6 @@ struct ThemeShareTests {
 
         let lightPalette = ThemeShareHeatPalette(colorScheme: .light)
         let darkPalette = ThemeShareHeatPalette(colorScheme: .dark)
-        // Tiny negative or flat values map to the neutral flat color, not green or red.
         #expect(lightPalette.rgb(changePercent: -0.001, smallestMove: 0, largestMove: 2.0) == lightPalette.rgb(changePercent: 0, smallestMove: 0, largestMove: 2.0))
         #expect(lightPalette.rgb(changePercent: 0, smallestMove: 0, largestMove: 2.0) != lightPalette.rgb(changePercent: 0.5, smallestMove: 0, largestMove: 2.0))
 
@@ -313,14 +306,11 @@ struct ThemeShareTests {
 
     @Test
     func heatShadesStepAcrossTheCardsOwnRangeOfMoves() {
-        // An all-up theme: shades spread between its smallest and largest move instead of bunching at the top.
         let moves: [Double] = [4.88, 4.57, 3.57, 3.39, 3.19, 3.15, 1.46]
         let steps = moves.map { ThemeShareHeatPalette.step(changePercent: $0, smallestMove: 1.46, largestMove: 4.88) }
         #expect(steps == [4, 4, 3, 2, 2, 2, 0])
 
-        // Direction never changes the step, only the hue.
         #expect(ThemeShareHeatPalette.step(changePercent: -4.88, smallestMove: 1.46, largestMove: 4.88) == 4)
-        // Identical moves, or a single member, sit in the middle shade.
         #expect(ThemeShareHeatPalette.step(changePercent: 2, smallestMove: 2, largestMove: 2) == 2)
 
         for scheme in [ColorScheme.light, .dark] {
@@ -374,26 +364,22 @@ struct ThemeShareTests {
         let iso = ISO8601DateFormatter()
         func date(_ text: String) throws -> Date { try #require(iso.date(from: text)) }
 
-        // Tuesday 2026-12-08, New York is UTC-5. No calendar: standard hours stand in.
-        let preMarket = try date("2026-12-08T13:00:00Z")   // 08:00 ET
-        let midSession = try date("2026-12-08T17:00:00Z")  // 12:00 ET
-        let afterHours = try date("2026-12-08T22:30:00Z")  // 17:30 ET
-        let overnight = try date("2026-12-09T03:00:00Z")   // 22:00 ET
+        let preMarket = try date("2026-12-08T13:00:00Z")
+        let midSession = try date("2026-12-08T17:00:00Z")
+        let afterHours = try date("2026-12-08T22:30:00Z")
+        let overnight = try date("2026-12-09T03:00:00Z")
         let nextMorning = try date("2026-12-09T08:00:00Z")
 
         #expect(ThemeShareSession.resolve(priceAsOf: preMarket, capturedAt: preMarket, intervals: []) == .preMarket)
         #expect(ThemeShareSession.resolve(priceAsOf: midSession, capturedAt: midSession, intervals: []) == .regular)
-        // A regular-session price read after the bell is the close, however late the card is made.
         #expect(ThemeShareSession.resolve(priceAsOf: midSession, capturedAt: nextMorning, intervals: []) == .closed)
         #expect(ThemeShareSession.resolve(priceAsOf: afterHours, capturedAt: nextMorning, intervals: []) == .afterHours)
         #expect(ThemeShareSession.resolve(priceAsOf: overnight, capturedAt: nextMorning, intervals: []) == .overnight)
 
-        // No price time, or a weekend one: no label rather than a guess.
         #expect(ThemeShareSession.resolve(priceAsOf: nil, capturedAt: nextMorning, intervals: []) == nil)
         let saturday = try date("2026-12-12T17:00:00Z")
         #expect(ThemeShareSession.resolve(priceAsOf: saturday, capturedAt: saturday, intervals: []) == nil)
 
-        // The exchange calendar wins over standard hours: on an early-close day 14:00 ET is after hours.
         let earlyClose = [
             MarketSessionInterval(session: .regular, start: try date("2026-12-24T14:30:00Z"), end: try date("2026-12-24T18:00:00Z"), marketDate: "2026-12-24"),
             MarketSessionInterval(session: .afterHours, start: try date("2026-12-24T18:00:00Z"), end: try date("2026-12-24T22:00:00Z"), marketDate: "2026-12-24")

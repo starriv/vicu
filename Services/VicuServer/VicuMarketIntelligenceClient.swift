@@ -7,7 +7,6 @@ protocol VicuMarketIntelligenceServicing: Sendable {
     func fetchMarketTemperature() async throws -> CloudMarketTemperature?
 }
 
-/// Connect-JSON client for `vicu.app.v1.MarketIntelligenceService` (L2 shared AI pulse & theme briefs).
 struct VicuMarketIntelligenceClient: VicuMarketIntelligenceServicing {
     let connect: VicuConnectTransport
 
@@ -64,8 +63,6 @@ struct NoopVicuMarketIntelligenceClient: VicuMarketIntelligenceServicing {
     func fetchThemeBrief(slug: String) async throws -> CloudThemeBrief? { nil }
     func fetchStockInsight(symbol: String) async throws -> StockInsightFetch { .unavailable }
 }
-
-// MARK: - Connect-JSON DTOs
 
 private struct EmptyMarketIntelRequestDTO: Encodable, Sendable {}
 
@@ -182,7 +179,6 @@ struct MarketPulsePointDTO: Decodable, Sendable {
     let textEn: String?
     let textZh: String?
 
-    /// Nil for a tag this app version does not know or a point without text.
     func toDomain() -> MarketPulsePoint? {
         let resolved: MarketPulsePoint.Tag? = switch tag {
         case "MARKET_PULSE_POINT_TAG_INDEX": .index
@@ -370,8 +366,6 @@ struct CloudThemeBriefSourceDTO: Decodable, Sendable {
     }
 }
 
-// MARK: - Stock insight
-
 private struct GetStockInsightRequestDTO: Encodable, Sendable {
     let symbol: String
 }
@@ -496,8 +490,6 @@ struct CloudStockInsightDTO: Decodable, Sendable {
         self.generatedAt = try? c.decode(String.self, forKey: .generatedAt)
     }
 
-    /// Nil when the server sent no headline in either language: there is
-    /// nothing to show without one.
     func toDomain(fallbackSymbol: String? = nil) -> CloudStockInsight? {
         let trimmedEn = (headlineEn ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedZh = (headlineZh ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -631,10 +623,6 @@ struct StockInsightMetricsDTO: Decodable, Sendable {
     }
 }
 
-// MARK: - Market temperature DTOs
-
-/// `GetMarketTemperatureResponse`. Proto3 JSON leaves out zero values, so every
-/// field decodes leniently and a missing number is zero.
 struct GetMarketTemperatureResponseDTO: Decodable, Sendable {
     let temperature: MarketTemperatureDTO?
     let history: [MarketTemperaturePointDTO]
@@ -683,7 +671,6 @@ struct GetMarketTemperatureResponseDTO: Decodable, Sendable {
             score: score,
             level: level,
             previousScore: temperature.previousScore.map { min(max($0, 0), 100) },
-            // A kind this build does not know is skipped, as the API asks.
             components: components,
             readingEn: temperature.readingEn,
             readingZh: temperature.readingZh,

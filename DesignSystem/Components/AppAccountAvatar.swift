@@ -40,8 +40,6 @@ struct AppAccountAvatar: View {
     }
 }
 
-/// Reusable vector Vicu "V" brand mark matching the layered iOS 26 App Icon:
-/// descending coral-red bar behind ascending emerald-mint bar.
 struct VicuBrandMark: View {
     var body: some View {
         Canvas { context, canvasSize in

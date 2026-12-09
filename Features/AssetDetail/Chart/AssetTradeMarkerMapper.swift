@@ -1,6 +1,5 @@
 import Foundation
 
-/// Lightweight, normalized trade execution extracted from a filled or partially-filled `AlpacaOrder`.
 struct AssetTradeExecution: Equatable, Hashable, Sendable {
     let id: String
     let symbol: String
@@ -10,7 +9,6 @@ struct AssetTradeExecution: Equatable, Hashable, Sendable {
     let price: Double
 }
 
-/// Pre-indexed set of chart trade markers for O(1) SwiftUI body evaluation and O(1) 120Hz scrubbing lookups.
 struct AssetChartTradeMarkerSet: Equatable, Sendable {
     let markers: [FinancialChartTradeMarker]
     let digest: Int
@@ -33,8 +31,6 @@ struct AssetChartTradeMarkerSet: Equatable, Sendable {
         markers.isEmpty
     }
 
-    /// O(1) lookup for exact bar match (line/area/non-aggregated candles), with O(log M) fallback
-    /// for aggregated candlestick buckets whose `point.x` spans multiple raw bars.
     func markers(for point: AssetChartPoint, xTolerance: Double = 0.55) -> [FinancialChartTradeMarker] {
         guard !markers.isEmpty else {
             return []
@@ -70,8 +66,6 @@ struct AssetChartTradeMarkerSet: Equatable, Sendable {
     }
 }
 
-/// Pure, testable mapper turning filled Alpaca orders into bar-anchored chart trade markers
-/// across all chart timeframes (`1D`, `1W`, `1M`, `3M`, `1Y`, `YTD`).
 enum AssetTradeMarkerMapper {
     static let historyLookbackDays = 400
 
@@ -83,7 +77,6 @@ enum AssetTradeMarkerMapper {
         return calendar.date(byAdding: .day, value: -historyLookbackDays, to: now) ?? now.addingTimeInterval(-Double(historyLookbackDays) * 86_400)
     }
 
-    /// Extracts executed fills for `symbol` from raw Alpaca orders (including any nested legs).
     static func executions(from orders: [AlpacaOrder], symbol: String) -> [AssetTradeExecution] {
         let normalizedSymbol = symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         guard !normalizedSymbol.isEmpty, !orders.isEmpty else {
@@ -169,8 +162,6 @@ enum AssetTradeMarkerMapper {
         return results
     }
 
-    /// Projects normalized executions onto chart bars across intraday (`1D`) and multi-day timeframes,
-    /// using `O(log E)` window pruning so 400-day order histories skip out-of-window trades in nanoseconds.
     static func map(
         executions: [AssetTradeExecution],
         onto points: [FinancialChartPoint],
@@ -190,7 +181,6 @@ enum AssetTradeMarkerMapper {
         let windowUpperBound: Date
         switch range {
         case .oneDay:
-            // Alpaca 24/5 BOATS overnight session for trading day D opens at 20:00 ET on D-1 (startOfDay - 4h).
             let overnightSessionStart = nyCalendar.startOfDay(for: firstPoint.date).addingTimeInterval(-4 * 3600)
             let lastDayEnd = nyCalendar.date(byAdding: .day, value: 1, to: nyCalendar.startOfDay(for: lastPoint.date))
                 ?? lastPoint.date.addingTimeInterval(20 * 60)
@@ -208,14 +198,12 @@ enum AssetTradeMarkerMapper {
             windowUpperBound = lastPoint.date.addingTimeInterval(7 * 86_400)
         }
 
-        // O(log E) binary search to jump straight to executions within the chart's time window.
         let startExecIndex = lowerBoundExecutionIndex(for: windowLowerBound, in: executions)
         guard startExecIndex < executions.count,
               executions[startExecIndex].executedAt <= windowUpperBound else {
             return .empty
         }
 
-        // Pre-build O(1) day-key lookup only when at least one execution falls inside a daily range.
         var dailyIndexByKey: [Int: Int] = [:]
         if isDailyRange {
             dailyIndexByKey.reserveCapacity(points.count)
@@ -264,7 +252,6 @@ enum AssetTradeMarkerMapper {
                     calendar: nyCalendar
                 )
             } else {
-                // .oneWeek (15Min bars)
                 matchedIndex = matchFifteenMinuteBarIndex(
                     for: execution.executedAt,
                     in: points
@@ -320,8 +307,6 @@ enum AssetTradeMarkerMapper {
         return AssetChartTradeMarkerSet(markers: markers)
     }
 
-    // MARK: - Bar Index Matching
-
     private static func lowerBoundExecutionIndex(
         for targetDate: Date,
         in executions: [AssetTradeExecution]
@@ -348,8 +333,6 @@ enum AssetTradeMarkerMapper {
             return nil
         }
 
-        // Include same-trading-day BOATS overnight (from 20:00 ET prior evening) and pre-market fills
-        // before regular open (clamped to opening bar), plus same-NY-day after-hours fills, while excluding prior sessions.
         let overnightSessionStart = calendar.startOfDay(for: first.date).addingTimeInterval(-4 * 3600)
         let lastDayEnd = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: last.date))
             ?? last.date.addingTimeInterval(20 * 60)
@@ -370,12 +353,9 @@ enum AssetTradeMarkerMapper {
         if idx + 1 < points.count {
             let deltaPrev = abs(date.timeIntervalSince(points[idx].date))
             let deltaNext = abs(points[idx + 1].date.timeIntervalSince(date))
-            // Exact 5-minute bar interval [bar[idx].date, bar[idx].date + 5m)
             if deltaPrev < 5 * 60 {
                 return idx
             }
-            // Sparse intraday / extended-hours bars within the same NY trading day: snap to closer bar.
-            // Rejects unplotted multi-day weekend gaps across separate calendar days.
             let execDay = nyDayKey(for: date, calendar: calendar)
             let prevDay = nyDayKey(for: points[idx].date, calendar: calendar)
             let nextDay = nyDayKey(for: points[idx + 1].date, calendar: calendar)
@@ -408,14 +388,12 @@ enum AssetTradeMarkerMapper {
             return nil
         }
 
-        // Reject executions outside the displayed calendar span (with 1-day margin on right for same-day after-hours/overnight).
         let firstDayStart = calendar.startOfDay(for: first.date)
         let lastDayEnd = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: last.date)) ?? last.date.addingTimeInterval(86_400)
         guard date >= firstDayStart && date <= lastDayEnd else {
             return nil
         }
 
-        // Overnight / Sunday session execution inside the range snaps to nearest trading day bar within 48h.
         let idx = nearestDateIndex(for: date, in: points)
         if abs(points[idx].date.timeIntervalSince(date)) <= 48 * 3600 {
             return idx
@@ -454,7 +432,6 @@ enum AssetTradeMarkerMapper {
             return nil
         }
 
-        // Allow 15min pre-margin on left and extended-hours margin on right of the latest bar.
         let lowerBound = first.date.addingTimeInterval(-15 * 60)
         let upperBound = last.date.addingTimeInterval(20 * 3600)
         guard date >= lowerBound && date <= upperBound else {
@@ -469,11 +446,9 @@ enum AssetTradeMarkerMapper {
         if idx + 1 < points.count {
             let deltaPrev = abs(date.timeIntervalSince(points[idx].date))
             let deltaNext = abs(points[idx + 1].date.timeIntervalSince(date))
-            // If fill fell cleanly within the 15Min bar starting at points[idx], anchor to idx.
             if deltaPrev <= 15 * 60 {
                 return idx
             }
-            // Otherwise (e.g., after-hours / pre-market gap between regular sessions), snap to closer bar.
             return deltaPrev <= deltaNext ? idx : (idx + 1)
         }
         return idx

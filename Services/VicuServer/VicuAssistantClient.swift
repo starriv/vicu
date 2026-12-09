@@ -2,11 +2,9 @@ import Foundation
 
 protocol VicuAssistantServicing: Sendable {
     func fetchConfig(scope: AssistantScope, locale: Locale) async throws -> AssistantConfig
-    /// Streams one answer. The stream ends after `.done`; it throws when the answer fails or is cut off.
     func streamAnswer(_ request: AssistantAnswerRequest) -> AsyncThrowingStream<AssistantEvent, Error>
 }
 
-/// Connect-JSON client for `vicu.app.v1.AssistantService`.
 struct VicuAssistantClient: VicuAssistantServicing {
     let connect: VicuConnectTransport
 
@@ -41,12 +39,10 @@ struct VicuAssistantClient: VicuAssistantServicing {
         }
     }
 
-    /// The server answers in Chinese for `zh` and in English for everything else.
     static func localeCode(_ locale: Locale) -> String {
         locale.language.languageCode?.identifier == "zh" ? "zh" : "en"
     }
 
-    /// Decodes one stream message. Keepalives and events this build does not know return `nil`.
     static func decodeEvent(_ payload: Data) -> AssistantEvent? {
         guard let dto = try? JSONDecoder().decode(StreamAnswerResponseDTO.self, from: payload) else {
             return nil
@@ -71,8 +67,6 @@ struct NoopVicuAssistantClient: VicuAssistantServicing {
         AsyncThrowingStream { $0.finish() }
     }
 }
-
-// MARK: - Connect-JSON DTOs
 
 private struct EmptyScopeDTO: Encodable, Sendable {}
 
@@ -140,7 +134,6 @@ struct StreamAnswerRequestDTO: Encodable, Sendable {
     }
 }
 
-/// protojson leaves out fields at their zero value, so every field decodes with a default.
 struct GetAssistantConfigResponseDTO: Decodable, Sendable {
     struct TaskDTO: Decodable, Sendable {
         let task: String?
@@ -209,7 +202,6 @@ struct StreamAnswerResponseDTO: Decodable, Sendable {
             themeSlug = try? c.decode(String.self, forKey: .themeSlug)
             symbol = try? c.decode(String.self, forKey: .symbol)
             url = try? c.decode(String.self, forKey: .url)
-            // A oneof member set to zero is still sent, so presence is what selects the value.
             changePercent = c.decodeProtoDoubleIfPresent(forKey: .changePercent)
             netInflow = c.decodeProtoDoubleIfPresent(forKey: .netInflow)
             weightPercent = c.decodeProtoDoubleIfPresent(forKey: .weightPercent)

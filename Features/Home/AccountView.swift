@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// The account page: core sections every broker shares, then the active broker's own sections.
 struct AccountView: View {
     @Environment(AppModel.self) private var app
     @Environment(BrokerRuntime.self) private var brokerRuntime
@@ -123,7 +122,6 @@ struct AccountView: View {
             } catch {
                 slotError = error
             }
-            // One toast for the whole pull, the core's error first.
             if let error = await core.value ?? slotError {
                 toastCenter.showError(error, locale: locale)
             }
@@ -191,7 +189,6 @@ private struct AccountHeader: View {
     }
 }
 
-/// Net assets with the day's and the unrealized P&L under it.
 private struct AccountSummarySection: View {
     @Environment(\.locale) private var locale
     let account: BrokerageAccount
@@ -233,7 +230,6 @@ private struct AccountSummarySection: View {
     }
 }
 
-/// Badge symbols for the core account rows.
 private enum AccountRowIcon {
     static let cash = "dollarsign.circle"
     static let buyingPower = "creditcard"
@@ -246,7 +242,6 @@ private enum AccountRowIcon {
 }
 
 enum AccountMoney {
-    /// "+$312.40", "−$1,205.88", "$0.00", or the placeholder when unknown.
     static func signed(_ value: Decimal?, currency: String) -> String {
         guard let value else { return AppFormatter.placeholder }
         let magnitude = AppFormatter.money(abs(value), currencyCode: currency)
@@ -262,7 +257,6 @@ enum AccountMoney {
 }
 
 private extension BrokerageAccount {
-    /// Shape-only stand-in drawn redacted while the first load runs; never shown as data.
     static func placeholder(provider: BrokerProvider?) -> BrokerageAccount {
         BrokerageAccount(
         identityID: "",

@@ -2,9 +2,6 @@
 import SwiftUI
 import UIKit
 
-/// Debug-only gallery that renders the exact notification payloads produced by
-/// `NotificationPresentation` as iOS Lock Screen banners, with one-tap local
-/// delivery for on-device verification.
 struct NotificationPreviewView: View {
     @Environment(AppModel.self) private var app
     @State private var deliveredID: String?

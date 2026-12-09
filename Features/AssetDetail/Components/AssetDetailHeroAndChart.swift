@@ -344,7 +344,6 @@ private struct AssetChartSection: View {
     @Binding var chartSelection: AssetChartSelection?
     @Binding var isChartScrubbing: Bool
 
-    // Cached formatted axis tick labels so 120Hz scrubbing doesn't run 5 locked DateFormatters per frame.
     @State private var cachedScrubAxisDates: [Date?] = []
     @State private var cachedScrubAxisRange: AssetChartRange = .oneDay
     @State private var cachedScrubAxisTicks: [String] = []

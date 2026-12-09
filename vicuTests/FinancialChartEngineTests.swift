@@ -4,13 +4,10 @@ import XCTest
 @testable import vicu
 
 final class FinancialChartEngineTests: XCTestCase {
-    // MARK: - Y-Axis Proportion & Solver Tests
-
     func testLineModeIgnoresExtremeOHLCWickOutliers() {
         let baseDate = Date(timeIntervalSince1970: 1_700_000_000)
         let points: [FinancialChartPoint] = [
             FinancialChartPoint(date: baseDate, x: 0, open: 100, high: 101, low: 99, close: 100.0),
-            // Extreme wick spike that used to squash the entire line chart
             FinancialChartPoint(date: baseDate.addingTimeInterval(60), x: 1, open: 100.5, high: 185.0, low: 40.0, close: 100.8),
             FinancialChartPoint(date: baseDate.addingTimeInterval(120), x: 2, open: 100.8, high: 102, low: 100, close: 101.5),
             FinancialChartPoint(date: baseDate.addingTimeInterval(180), x: 3, open: 101.5, high: 102.2, low: 101, close: 102.0)
@@ -54,7 +51,6 @@ final class FinancialChartEngineTests: XCTestCase {
         XCTAssertEqual(nearby.baselinePlacement, .inPlot(value: 109.0))
         XCTAssertLessThanOrEqual(nearby.domain.lowerBound, 109.0)
 
-        // Large overnight gap up from $95 should NOT squash the $110..$114 intraday move
         let farGap = FinancialChartYAxisSolver.solve(
             points: points,
             kind: .line,
@@ -79,7 +75,6 @@ final class FinancialChartEngineTests: XCTestCase {
             config: .financialPrice
         )
         let span = solution.domain.upperBound - solution.domain.lowerBound
-        // 0.25% of 200 = 0.50 plus 12% breathing padding -> ~0.56
         XCTAssertGreaterThanOrEqual(span, 0.50)
     }
 
@@ -117,8 +112,6 @@ final class FinancialChartEngineTests: XCTestCase {
         )
         XCTAssertGreaterThanOrEqual(solution.domain.lowerBound, 0.0)
     }
-
-    // MARK: - Coordinate System & Pixel-Space Doji Tests
 
     func testPixelSpaceDojiHeightIsIdenticalForPennyOptionAndHighPricedStock() {
         let date = Date(timeIntervalSince1970: 1_700_000_000)
@@ -167,8 +160,6 @@ final class FinancialChartEngineTests: XCTestCase {
         XCTAssertEqual(coords.candleWidth(visibleCount: 500), 1.8, accuracy: 1e-4)
         XCTAssertEqual(coords.candleWidth(visibleCount: 5), 12.0, accuracy: 1e-4)
     }
-
-    // MARK: - Downsampling, Aggregation & Viewport Tests
 
     func testLTTBPreservesEndpointsAndExtrema() {
         let baseDate = Date(timeIntervalSince1970: 1_700_000_000)
@@ -227,12 +218,10 @@ final class FinancialChartEngineTests: XCTestCase {
         XCTAssertEqual(viewport.visibleDomain.lowerBound, 25, accuracy: 1e-4)
         XCTAssertEqual(viewport.visibleDomain.upperBound, 75, accuracy: 1e-4)
 
-        // Pan far past left boundary should clamp cleanly to 0...50
         viewport.pan(byFraction: 2.0)
         XCTAssertEqual(viewport.visibleDomain.lowerBound, 0, accuracy: 1e-4)
         XCTAssertEqual(viewport.visibleDomain.upperBound, 50, accuracy: 1e-4)
 
-        // Zoom out past 1x should clamp cleanly to fullDomain
         viewport.zoom(by: 0.1, anchorFraction: 0.5)
         XCTAssertEqual(viewport.visibleDomain.lowerBound, 0, accuracy: 1e-4)
         XCTAssertEqual(viewport.visibleDomain.upperBound, 100, accuracy: 1e-4)
@@ -252,7 +241,6 @@ final class FinancialChartEngineTests: XCTestCase {
         let path = FinancialChartPathBuilder.linePath(through: stepPoints, interpolation: .monotone)
         let bounds = path.boundingRect
 
-        // Must never overshoot above y=40 or below y=200
         XCTAssertGreaterThanOrEqual(bounds.minY, 39.99)
         XCTAssertLessThanOrEqual(bounds.maxY, 200.01)
     }
@@ -269,8 +257,6 @@ final class FinancialChartEngineTests: XCTestCase {
         XCTAssertEqual(sorted[1].timestamp, barLate.timestamp)
     }
 
-    // MARK: - Curve Morphing & Loading Wave Tests
-
     func testMorphCurveResamplingAndInterpolationAcrossDifferentLengths() {
         let baseDate = Date(timeIntervalSince1970: 1_700_000_000)
         let coords = FinancialChartCoordinateSystem(
@@ -280,12 +266,10 @@ final class FinancialChartEngineTests: XCTestCase {
             yDomain: 0...100
         )
 
-        // Short partial-width 1D curve (x: 0...5, flat at y=20)
         let partialPoints = [
             FinancialChartPoint(date: baseDate, x: 0, value: 20),
             FinancialChartPoint(date: baseDate.addingTimeInterval(60), x: 5, value: 20)
         ]
-        // Full-width 1W curve (x: 0...10, flat at y=80)
         let fullPoints = [
             FinancialChartPoint(date: baseDate, x: 0, value: 80),
             FinancialChartPoint(date: baseDate.addingTimeInterval(60), x: 5, value: 80),
@@ -300,7 +284,6 @@ final class FinancialChartEngineTests: XCTestCase {
         XCTAssertEqual(toCurve.samples.count, 32)
         XCTAssertEqual(fromCurve.samples.last?.u ?? -1, 0.5, accuracy: 1e-4)
         XCTAssertEqual(toCurve.samples.last?.u ?? -1, 1.0, accuracy: 1e-4)
-        // Midpoint stretches smoothly to 0.75 width and 0.5 vertical center
         XCTAssertEqual(midCurve.samples.last?.u ?? -1, 0.75, accuracy: 1e-4)
         XCTAssertEqual(midCurve.samples.last?.v ?? -1, 0.5, accuracy: 1e-4)
     }
@@ -314,7 +297,6 @@ final class FinancialChartEngineTests: XCTestCase {
             yDomain: 0...100
         )
 
-        // 50 dense points in [0, 20] followed by a sparse gap to x = 100
         var points: [FinancialChartPoint] = (0..<50).map { i in
             let x = Double(i) * (20.0 / 49.0)
             return FinancialChartPoint(date: baseDate.addingTimeInterval(x), x: x, value: 0)
@@ -324,7 +306,6 @@ final class FinancialChartEngineTests: XCTestCase {
 
         let curve = FinancialChartMorphCurve.sample(from: points, coordinateSystem: coords, sampleCount: 51)
         XCTAssertEqual(curve.samples.count, 51)
-        // Middle sample (index 25) must sit at u = 0.50 (NOT clumped inside u <= 0.20)
         XCTAssertEqual(curve.samples[25].u, 0.50, accuracy: 1e-4)
         XCTAssertEqual(curve.samples[25].v, 1.0, accuracy: 1e-4)
         XCTAssertEqual(curve.samples.last?.u ?? -1, 1.0, accuracy: 1e-4)
@@ -476,26 +457,20 @@ final class FinancialChartEngineTests: XCTestCase {
         XCTAssertEqual(FinancialChartBaseCanvas.formatExtremaPrice(182.45), "$182.45")
     }
 
-    // MARK: - Trade Marker Mapping & Layout Tests
-
     func testTradeMarkerMapperMapsOneDayIntradayFillsAndPrunesOutOfWindowHistory() {
-        let sessionStart = Date(timeIntervalSince1970: 1_700_058_600) // 09:30 ET
+        let sessionStart = Date(timeIntervalSince1970: 1_700_058_600)
         let points = [
             FinancialChartPoint(date: sessionStart, x: 0.0, value: 180.0),
-            FinancialChartPoint(date: sessionStart.addingTimeInterval(300), x: 1.0, value: 181.0), // 09:35
-            FinancialChartPoint(date: sessionStart.addingTimeInterval(600), x: 2.0, value: 182.0), // 09:40
-            FinancialChartPoint(date: sessionStart.addingTimeInterval(660), x: 2.2, value: 182.4)  // 09:41 realtime bar
+            FinancialChartPoint(date: sessionStart.addingTimeInterval(300), x: 1.0, value: 181.0),
+            FinancialChartPoint(date: sessionStart.addingTimeInterval(600), x: 2.0, value: 182.0),
+            FinancialChartPoint(date: sessionStart.addingTimeInterval(660), x: 2.2, value: 182.4)
         ]
 
         let executions = [
-            // Historical fill from prior day -> pruned via binary search
             AssetTradeExecution(id: "prev-day", symbol: "AAPL", side: .buy, executedAt: sessionStart.addingTimeInterval(-86_400), quantity: 50, price: 175.0),
-            // Same-NY-day pre-market fill 1h before 09:30 ET open -> anchored onto opening bar x = 0.0
             AssetTradeExecution(id: "pre-mkt", symbol: "AAPL", side: .buy, executedAt: sessionStart.addingTimeInterval(-3600), quantity: 10, price: 179.0),
-            // Two buys inside the 09:35..09:40 5-min bar -> aggregated with VWAP onto x = 1.0
             AssetTradeExecution(id: "b1", symbol: "AAPL", side: .buy, executedAt: sessionStart.addingTimeInterval(330), quantity: 10, price: 180.5),
             AssetTradeExecution(id: "b2", symbol: "AAPL", side: .buy, executedAt: sessionStart.addingTimeInterval(480), quantity: 30, price: 181.5),
-            // Live fill 25s after latest 09:41 realtime bar -> anchored onto trailing bar x = 2.2
             AssetTradeExecution(id: "s-live", symbol: "AAPL", side: .sell, executedAt: sessionStart.addingTimeInterval(685), quantity: 15, price: 182.5)
         ]
 
@@ -516,7 +491,6 @@ final class FinancialChartEngineTests: XCTestCase {
         XCTAssertEqual(intradayResult.markers[2].x, 2.2, accuracy: 1e-6)
         XCTAssertEqual(intradayResult.markers[2].totalQuantity, 15, accuracy: 1e-6)
 
-        // Exact-only lookup (xTolerance = 0) in 1D line mode never bleeds onto neighbor 1-min bar (x = 2.0)
         let neighborLookup = intradayResult.markers(for: AssetChartPoint(financialPoint: points[2]), xTolerance: 0)
         XCTAssertTrue(neighborLookup.isEmpty)
         let exactLiveLookup = intradayResult.markers(for: AssetChartPoint(financialPoint: points[3]), xTolerance: 0)
@@ -536,12 +510,9 @@ final class FinancialChartEngineTests: XCTestCase {
         ]
 
         let executions = [
-            // Two buys on Day 1: 10 @ 100 + 30 @ 104 => 40 @ 103
             AssetTradeExecution(id: "b1", symbol: "AAPL", side: .buy, executedAt: formatter.date(from: "2026-10-12T14:30:00Z")!, quantity: 10, price: 100),
             AssetTradeExecution(id: "b2", symbol: "AAPL", side: .buy, executedAt: formatter.date(from: "2026-10-12T18:00:00Z")!, quantity: 30, price: 104),
-            // Same-day sell on Day 1
             AssetTradeExecution(id: "s1", symbol: "AAPL", side: .sell, executedAt: formatter.date(from: "2026-10-12T19:30:00Z")!, quantity: 5, price: 105),
-            // Execution outside range should be excluded
             AssetTradeExecution(id: "old", symbol: "AAPL", side: .buy, executedAt: formatter.date(from: "2026-09-01T15:00:00Z")!, quantity: 20, price: 90)
         ]
 
@@ -559,7 +530,6 @@ final class FinancialChartEngineTests: XCTestCase {
         XCTAssertEqual(result.markers[1].averagePrice, 105.0, accuracy: 1e-6)
         XCTAssertEqual(result.markers[1].fillCount, 1)
 
-        // O(1) scrubbing lookup finds both buy and sell on day 1
         let lookedUp = result.markers(for: AssetChartPoint(financialPoint: points[0]))
         XCTAssertEqual(lookedUp.count, 2)
     }
@@ -584,8 +554,6 @@ final class FinancialChartEngineTests: XCTestCase {
             yDomain: 90...110
         )
 
-        // Two buys 1 bar apart (~3.2pt apart < 18pt min spacing) should cluster into 1 visual badge,
-        // while a sell on the exact same bar remains on its separate upper track.
         let markers = [
             FinancialChartTradeMarker(id: "b1", side: .buy, x: 50, barDate: points[50].date, averagePrice: 99, totalQuantity: 10, fillCount: 1, barClose: 100, barHigh: 105, barLow: 95),
             FinancialChartTradeMarker(id: "s1", side: .sell, x: 50, barDate: points[50].date, averagePrice: 103, totalQuantity: 5, fillCount: 1, barClose: 100, barHigh: 105, barLow: 95),
@@ -701,7 +669,6 @@ final class FinancialChartEngineTests: XCTestCase {
             return
         }
 
-        // Compute exact expected badgeCenter in pixel space and verify both green badge fill and white "B" glyph.
         let ySolution = FinancialChartYAxisSolver.solve(
             points: points,
             kind: .area,

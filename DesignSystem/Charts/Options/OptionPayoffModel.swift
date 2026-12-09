@@ -1,7 +1,6 @@
 import CoreGraphics
 import Foundation
 
-/// Contract direction of one leg in an option payoff profile.
 enum OptionPayoffSide: Equatable, Sendable {
     case long
     case short
@@ -18,14 +17,11 @@ private func doubleValue(_ value: Decimal) -> Double {
     NSDecimalNumber(decimal: value).doubleValue
 }
 
-/// One contract of a payoff profile. All legs of a profile expire together.
 struct OptionPayoffLeg: Equatable, Sendable {
     let right: OptionRight
     let side: OptionPayoffSide
     let strikeDecimal: Decimal
-    /// Premium per share paid (long) or received (short) to open the leg.
     let premiumDecimal: Decimal
-    /// Contracts of this leg per unit of the strategy.
     let ratio: Int
 
     var strike: Double {
@@ -66,7 +62,6 @@ struct OptionPayoffLeg: Equatable, Sendable {
         )
     }
 
-    /// Exact expiration profit or loss per share for one unit of the strategy.
     func expirationPnLPerShareDecimal(at underlyingPrice: Decimal) -> Decimal {
         let intrinsic: Decimal = switch right {
         case .call: max(underlyingPrice - strikeDecimal, 0)
@@ -76,18 +71,13 @@ struct OptionPayoffLeg: Equatable, Sendable {
         return perContract * Decimal(ratio)
     }
 
-    /// Profit or loss per share at expiration for one unit of the strategy.
     func expirationPnLPerShare(at underlyingPrice: Double) -> Double {
         doubleValue(expirationPnLPerShareDecimal(at: exactDecimal(from: underlyingPrice)))
     }
 }
 
-/// Shares held alongside the option legs of a payoff profile.
 struct OptionPayoffStock: Equatable, Sendable {
-    /// Average cost per share.
     let costBasisDecimal: Decimal
-    /// Shares per unit of the strategy, as a multiple of the contract multiplier: `1` is a
-    /// hundred shares behind each standard contract.
     let ratioDecimal: Decimal
 
     var costBasis: Double {
@@ -108,13 +98,9 @@ struct OptionPayoffStock: Equatable, Sendable {
     }
 }
 
-/// Complete input for the expiration payoff of a US equity option position: a single contract or
-/// a combination whose legs share one expiration.
 struct OptionPayoffSpec: Equatable, Sendable {
     let legs: [OptionPayoffLeg]
-    /// Shares in the position, for a covered call, a protective put or a collar.
     let stock: OptionPayoffStock?
-    /// How many units of the strategy are held.
     let contracts: Int
     let multiplierDecimal: Decimal
     let underlyingPriceDecimal: Decimal?
@@ -224,16 +210,13 @@ struct OptionPayoffSpec: Equatable, Sendable {
         let stockIsValid = stock.map {
             !$0.costBasisDecimal.isNaN && !$0.ratioDecimal.isNaN && $0.ratioDecimal > 0
         } ?? true
-        // A single contract with no premium has no payoff worth drawing.
         return legsAreValid && stockIsValid && (!isSingleLeg || legs[0].premiumDecimal > 0)
     }
 
-    /// Distinct strikes in exact `Decimal`, lowest first.
     var strikesDecimal: [Decimal] {
         Array(Set(legs.map(\.strikeDecimal))).sorted()
     }
 
-    /// Distinct strikes, lowest first.
     var strikes: [Double] {
         strikesDecimal.map(doubleValue)
     }
@@ -246,7 +229,6 @@ struct OptionPayoffSpec: Equatable, Sendable {
         doubleValue(totalMultiplierDecimal)
     }
 
-    /// Net premium per share of one unit: positive when paid, negative when received.
     var netPremiumPerShareDecimal: Decimal {
         legs.reduce(Decimal.zero) { total, leg in
             total + (leg.side == .long ? leg.premiumDecimal : -leg.premiumDecimal) * Decimal(leg.ratio)
@@ -261,7 +243,6 @@ struct OptionPayoffSpec: Equatable, Sendable {
         abs(netPremiumPerShareDecimal) * totalMultiplierDecimal
     }
 
-    /// Net premium of the whole position, without sign.
     var totalPremium: Double {
         doubleValue(totalPremiumDecimal)
     }
@@ -289,7 +270,6 @@ struct OptionPayoffMetrics: Equatable, Sendable {
     let maxProfitDecimal: OptionPayoffBoundDecimal
     let maxLossDecimal: OptionPayoffBoundDecimal
     let spotPnLDecimal: Decimal?
-    /// Underlying prices where the position breaks even at expiration, lowest first.
     let breakevens: [Double]
     let maxProfit: OptionPayoffBound
     let maxLoss: OptionPayoffBound
@@ -318,11 +298,7 @@ enum OptionPayoffAnchor: Equatable, Sendable {
     case spot
 }
 
-/// Pure engine for US equity option expiration P&L. The payoff of any combination of calls and
-/// puts with one expiration is piecewise linear with kinks only at the strikes, so every figure
-/// here is computed in exact `Decimal`.
 enum OptionPayoffEngine {
-    /// Exact expiration P&L in account currency at a given underlying stock price `S`.
     static func expirationPnLDecimal(spec: OptionPayoffSpec, at underlyingPrice: Decimal) -> Decimal {
         let clampedS = max(Decimal.zero, underlyingPrice)
         var perShare = spec.legs.reduce(Decimal.zero) {
@@ -334,19 +310,15 @@ enum OptionPayoffEngine {
         return perShare * spec.totalMultiplierDecimal
     }
 
-    /// Expiration P&L in account currency at a given underlying stock price `S`.
     static func expirationPnL(spec: OptionPayoffSpec, at underlyingPrice: Double) -> Double {
         doubleValue(expirationPnLDecimal(spec: spec, at: exactDecimal(from: underlyingPrice)))
     }
 
-    /// Computes breakevens, max profit, max loss, and well-framed X/Y plot domains.
     static func computeMetrics(for spec: OptionPayoffSpec) -> OptionPayoffMetrics {
         let strikesDecimal = spec.strikesDecimal
         let kinks = [Decimal.zero] + strikesDecimal
         let kinkPnLs = kinks.map { expirationPnLDecimal(spec: spec, at: $0) }
 
-        // Above the highest strike only calls and shares move: one dollar of stock moves the
-        // position by this much.
         var callContracts = spec.stock?.ratioDecimal ?? Decimal.zero
         for leg in spec.legs where leg.right == .call {
             callContracts += Decimal(leg.side == .long ? leg.ratio : -leg.ratio)
@@ -403,7 +375,6 @@ enum OptionPayoffEngine {
         )
     }
 
-    /// Evaluates a scrub sample at normalized X in `[0, 1]`, with subtle magnetic snapping to key landmarks.
     static func scrubSample(
         spec: OptionPayoffSpec,
         metrics: OptionPayoffMetrics,
@@ -440,8 +411,6 @@ enum OptionPayoffEngine {
         let snappedNorm = CGFloat((resolvedPrice - metrics.priceMin) / priceSpan)
         let pnl = snappedAnchor == .breakeven ? 0 : expirationPnL(spec: spec, at: resolvedPrice)
 
-        // Return is measured against the capital at risk when it can actually lose money;
-        // otherwise against deployed capital or option premium.
         let basis: Double? = {
             if case .finite(let loss) = metrics.maxLossDecimal, loss < 0 {
                 return abs(doubleValue(loss))
@@ -467,7 +436,6 @@ enum OptionPayoffEngine {
         )
     }
 
-    /// Returns exact ordered piecewise-linear vertices `(price, pnl)` across `[priceMin, priceMax]`.
     static func exactVertices(
         spec: OptionPayoffSpec,
         metrics: OptionPayoffMetrics
@@ -492,8 +460,6 @@ enum OptionPayoffEngine {
         }
     }
 
-    /// Finds every underlying price where the payoff crosses zero: between adjacent kinks, at a
-    /// kink that touches zero, and beyond the highest strike.
     private static func computeBreakevens(
         kinks: [Decimal],
         kinkPnLs: [Decimal],
@@ -504,7 +470,6 @@ enum OptionPayoffEngine {
         for index in kinks.indices {
             let pnl = kinkPnLs[index]
             if pnl == 0 {
-                // A kink sitting on zero is a breakeven unless the payoff is flat at zero around it.
                 let previous = index > 0 ? kinkPnLs[index - 1] : pnl
                 let next = index + 1 < kinks.count ? kinkPnLs[index + 1] : pnl + upsideSlope
                 if kinks[index] > 0, !(previous == 0 && next == 0) {
@@ -555,8 +520,6 @@ enum OptionPayoffEngine {
             (anchorMin + anchorMax) / 2
         }
         let premium = abs(spec.netPremiumPerShare)
-        // A combination already spans its own strikes, so it needs less room around them than a
-        // single contract does.
         let strikeShare = (spec.isSingleLeg || strikes.isEmpty) ? 0.18 : 0.04
         let baseScale = max(referencePrice * strikeShare, premium * 2.2, 1.0)
         let padding = max(anchorSpan * 0.35, baseScale)
@@ -564,7 +527,6 @@ enum OptionPayoffEngine {
         let rawMin = max(0, anchorMin - padding)
         var rawMax = anchorMax + padding
 
-        // Ensure a single contract's breakeven has room to show both profit and loss zones.
         if spec.isSingleLeg, let breakeven = breakevens.first {
             let minMarginRight = max(premium * 1.4, referencePrice * 0.08)
             rawMax = max(rawMax, breakeven + minMarginRight)

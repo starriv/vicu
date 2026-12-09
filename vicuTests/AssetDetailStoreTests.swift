@@ -4,8 +4,6 @@ import XCTest
 
 @MainActor
 final class AssetDetailStoreTests: XCTestCase {
-    // MARK: - AssetDetailBarSeries
-
     func testBarSeriesNormalizesSortsMergesAndCapsChronologically() {
         let bar1 = makeBar(timestamp: "2026-06-17T14:00:00Z", close: 100)
         let bar2 = makeBar(timestamp: "2026-06-17T14:02:00Z", close: 102)
@@ -18,15 +16,12 @@ final class AssetDetailStoreTests: XCTestCase {
             "2026-06-17T14:02:00Z"
         ])
 
-        // Duplicate latest bar returns false
         XCTAssertFalse(series.merge(bar2, maxCount: 3))
 
-        // Updated latest bar replaces in-place
         let updatedBar2 = makeBar(timestamp: "2026-06-17T14:02:00Z", close: 102.5)
         XCTAssertTrue(series.merge(updatedBar2, maxCount: 3))
         XCTAssertEqual(series.latestClose, 102.5)
 
-        // Newer bar appends and trims oldest when capped at 3
         let bar4 = makeBar(timestamp: "2026-06-17T14:03:00Z", close: 104)
         XCTAssertTrue(series.merge(bar4, maxCount: 3))
         XCTAssertEqual(series.entries.map(\.bar.timestamp), [
@@ -35,7 +30,6 @@ final class AssetDetailStoreTests: XCTestCase {
             "2026-06-17T14:03:00Z"
         ])
 
-        // Out-of-order historical bar inserts via binary search
         let midBar = makeBar(timestamp: "2026-06-17T14:01:30Z", close: 101.5)
         XCTAssertTrue(series.merge(midBar, maxCount: 5))
         XCTAssertEqual(series.entries.map(\.bar.timestamp), [
@@ -63,8 +57,6 @@ final class AssetDetailStoreTests: XCTestCase {
         XCTAssertEqual(series.overnightSupplementEntries[1].bar.close, 202)
     }
 
-    // MARK: - AssetRealtimeBatch Ordering
-
     func testRealtimeBatchPreservesArrivalOrderForBars() {
         let events: [AssetRealtimeEvent] = [
             .minuteBar(AlpacaRealtimeBar(symbol: "AAPL", open: 100, high: 101, low: 99, close: 100, volume: 10, vwap: 100, tradeCount: 1, timestamp: "2026-06-17T14:00:00Z")),
@@ -82,8 +74,6 @@ final class AssetDetailStoreTests: XCTestCase {
         XCTAssertEqual(batch?.bars[1].close, 102.5)
     }
 
-    // MARK: - AssetDetailStore Behavior & Race Condition Regression Tests
-
     func testSelectCachedRangeCancelsInFlightRangeAndNeverOverwrites() async {
         let service = MockAssetDetailService()
         service.detailSnapshots[.oneDay] = makeSnapshot(range: .oneDay, closePrices: [100, 101])
@@ -94,23 +84,19 @@ final class AssetDetailStoreTests: XCTestCase {
         store.start(service: service)
         await waitUntil { !store.isLoading && !store.isLoadingChart }
 
-        // Load & cache 1W
         store.selectRange(.oneWeek)
         await waitUntil { store.selectedRange == .oneWeek && !store.isLoadingChart && store.chartRenderModels.line.points.count == 3 }
 
-        // Delay 1M request so we can switch back to cached 1W while 1M is in flight
-        service.delayedRanges[.oneMonth] = 150_000_000 // 150ms
+        service.delayedRanges[.oneMonth] = 150_000_000
         store.selectRange(.oneMonth)
         XCTAssertEqual(store.selectedRange, .oneMonth)
         XCTAssertTrue(store.isLoadingChart)
 
-        // Immediately switch back to cached 1W
         store.selectRange(.oneWeek)
         XCTAssertEqual(store.selectedRange, .oneWeek)
         XCTAssertFalse(store.isLoadingChart)
         XCTAssertEqual(store.chartRenderModels.line.points.count, 3)
 
-        // Wait longer than 1M's delay and assert 1M did NOT overwrite 1W
         try? await Task.sleep(nanoseconds: 250_000_000)
         XCTAssertEqual(store.selectedRange, .oneWeek)
         XCTAssertEqual(store.chartRenderModels.line.points.first?.close, 90)
@@ -151,12 +137,10 @@ final class AssetDetailStoreTests: XCTestCase {
         store.start(service: service)
         await waitUntil { store.position?.quantity == "10" }
 
-        // Transient network error on refresh should NOT wipe existing position
         service.positionResult = .failure(URLError(.timedOut))
         await store.refresh(service: service)
         XCTAssertEqual(store.position?.quantity, "10")
 
-        // Explicit nil (no open position) should clear position
         service.positionResult = .success(nil)
         await store.refresh(service: service)
         XCTAssertNil(store.position)
@@ -173,19 +157,15 @@ final class AssetDetailStoreTests: XCTestCase {
         await waitUntil { store.asset != nil && !store.isLoadingChart }
         let initialDetailFetches = service.detailFetchCount
 
-        // Simulate push to TradeView -> pop back to AssetDetailView
         store.stop()
         store.start(service: service)
 
         XCTAssertNotNil(store.asset)
         XCTAssertFalse(store.isLoading)
-        // Should not trigger another full blocking AssetDetailSnapshot fetch on re-appear
         XCTAssertEqual(service.detailFetchCount, initialDetailFetches)
 
         store.stop()
     }
-
-    // MARK: - AssetNewsHTMLDecoder
 
     func testNewsHTMLDecoderHandlesNamedAndNumericEntities() {
         XCTAssertEqual(
@@ -201,8 +181,6 @@ final class AssetDetailStoreTests: XCTestCase {
             "Keep &unknown; intact"
         )
     }
-
-    // MARK: - Helpers
 
     private func waitUntil(
         timeoutNanoseconds: UInt64 = 2_000_000_000,
@@ -401,27 +379,22 @@ final class AssetDetailStoreTests: XCTestCase {
         store.start(service: service)
         await waitUntil { !store.isLoading && !store.isLoadingChart && !store.chartTradeMarkers.isEmpty }
 
-        // 1D displays only today's intraday fill (pruning yesterday's fill)
         XCTAssertEqual(service.symbolOrdersFetchCount, 1)
         XCTAssertEqual(store.chartTradeMarkers.markers.count, 1)
         XCTAssertEqual(store.chartTradeMarkers.markers[0].side, .sell)
         XCTAssertEqual(store.chartTradeMarkers.markers[0].x, 1.0, accuracy: 1e-6)
 
-        // Switching to 1M reuses the already-fetched symbol orders with zero extra network calls
         store.selectRange(.oneMonth)
         await waitUntil { !store.isLoadingChart && store.chartTradeMarkers.markers.count == 2 }
         XCTAssertEqual(service.symbolOrdersFetchCount, 1)
 
-        // Toggling off clears markers immediately without refetching
         store.setShowsTradeMarkers(false)
         XCTAssertTrue(store.chartTradeMarkers.isEmpty)
 
-        // Toggling back on restores from cached executions without another network call
         store.setShowsTradeMarkers(true)
         XCTAssertEqual(store.chartTradeMarkers.markers.count, 2)
         XCTAssertEqual(service.symbolOrdersFetchCount, 1)
 
-        // Switching back to 1D projects today's intraday marker from cache immediately
         store.selectRange(.oneDay)
         XCTAssertEqual(store.chartTradeMarkers.markers.count, 1)
         XCTAssertEqual(store.chartTradeMarkers.markers[0].side, .sell)
@@ -611,13 +584,10 @@ final class AssetDetailStoreTests: XCTestCase {
             )
         )
 
-        // Idle (not scrubbing): reflects today's live Pre-Market session without prior-cycle flag.
         XCTAssertFalse(timeline.isPriorCycle(nil))
         XCTAssertEqual(timeline.markerDate(for: nil), mondayPreReference)
         XCTAssertEqual(timeline.activeSession(for: nil), .preMarket)
 
-        // Prior-day (Friday) regular bars scrubbed during Monday pre-market:
-        // flagged as prior cycle ("Prev") while accurately tracking Regular session position.
         let fridayEarlierRegular = try nyDate(2026, 11, 27, 10, 30)
         let fridayLaterRegular = try nyDate(2026, 11, 27, 12, 20)
         XCTAssertTrue(timeline.isPriorCycle(fridayEarlierRegular))
@@ -631,7 +601,6 @@ final class AssetDetailStoreTests: XCTestCase {
         XCTAssertLessThan(earlierMarker, laterMarker)
         XCTAssertLessThanOrEqual(laterMarker, mondayRegularEnd)
 
-        // Same-cycle pre-market bar clears prior-cycle flag and tracks exact scrubbed date.
         let mondayPreBar = try nyDate(2026, 11, 30, 4, 20)
         XCTAssertFalse(timeline.isPriorCycle(mondayPreBar))
         XCTAssertTrue(timeline.isWithinCycle(mondayPreBar))
@@ -679,7 +648,6 @@ final class AssetDetailStoreTests: XCTestCase {
             timestamp: "2026-12-01T21:00:00Z"
         )
 
-        // 1. Overnight without live overnight data (last trade was prior after-hours at 16:00:56 ET)
         store.feed = .overnight
         store.sessionProgress = MarketSessionProgress(
             intervals: intervals,
@@ -697,7 +665,6 @@ final class AssetDetailStoreTests: XCTestCase {
         XCTAssertEqual(store.marketDataStatus, .extendedUnavailable(session: .overnight, feed: .overnight))
         XCTAssertFalse(store.isOneDayLive)
 
-        // 2. Overnight WITH live overnight trade inside active interval
         store.latestTrade = AlpacaRealtimeTrade(
             symbol: "GOOGL",
             price: 299.10,
@@ -710,7 +677,6 @@ final class AssetDetailStoreTests: XCTestCase {
         XCTAssertEqual(store.marketDataStatus, .liveExtended(session: .overnight, feed: .overnight))
         XCTAssertTrue(store.isOneDayLive)
 
-        // 3. Regular session open on IEX
         store.feed = .iex
         store.sessionProgress = MarketSessionProgress(
             intervals: intervals,
@@ -719,7 +685,6 @@ final class AssetDetailStoreTests: XCTestCase {
         XCTAssertEqual(store.marketDataStatus, .liveRegular(feed: .iex))
         XCTAssertTrue(store.isOneDayLive)
 
-        // 4. Market closed (referenceDate outside all intervals)
         store.sessionProgress = MarketSessionProgress(
             intervals: intervals,
             referenceDate: try nyDate(2026, 12, 2, 18, 0)
@@ -788,7 +753,6 @@ final class AssetDetailStoreTests: XCTestCase {
             marketDate: "2026-12-02"
         )
 
-        // 1. Overnight without overnight bars: must not synthesize a fake bar or stretch xDomain.
         let overnightContext = AssetIntradaySessionContext(
             symbol: "GOOGL",
             feed: .overnight,
@@ -810,7 +774,6 @@ final class AssetDetailStoreTests: XCTestCase {
         XCTAssertEqual(overnightInput.bars.count, 2)
         XCTAssertNil(overnightInput.xDomain)
 
-        // 2. Pre-market without pre-market bars: must not stretch xDomain into empty void.
         let preMarketContext = AssetIntradaySessionContext(
             symbol: "GOOGL",
             feed: .iex,
@@ -832,7 +795,6 @@ final class AssetDetailStoreTests: XCTestCase {
         XCTAssertEqual(preMarketInput.bars.count, 2)
         XCTAssertNil(preMarketInput.xDomain)
 
-        // 3. Regular session with only 1 real bar: must not synthesize a 2nd opening point.
         let singleRegularBar = AlpacaMarketBar(
             symbol: "GOOGL",
             open: 301,
@@ -867,8 +829,6 @@ final class AssetDetailStoreTests: XCTestCase {
     }
 
     func testSundayEveningOvernightClockAndSessionMatching() throws {
-        // Sunday 2026-12-06 20:30 ET (Dec 6 23/5 launch evening): Sunday is not a regular market day,
-        // so the exchange clock may report `isMarketDay == false` while phase is "overnight".
         let sundayOvernightClock = AlpacaMarketClock(
             timestamp: "2026-12-06T20:30:00-05:00",
             isMarketDay: false,
@@ -880,7 +840,6 @@ final class AssetDetailStoreTests: XCTestCase {
         )
         XCTAssertEqual(sundayOvernightClock.activeSession, .overnight)
 
-        // Non-overnight phases still require `isMarketDay == true`.
         let holidayPreClock = AlpacaMarketClock(
             timestamp: "2026-12-06T08:00:00-05:00",
             isMarketDay: false,
@@ -892,7 +851,6 @@ final class AssetDetailStoreTests: XCTestCase {
         )
         XCTAssertNil(holidayPreClock.activeSession)
 
-        // Verify MarketSessionSchedule resolves Sunday 20:30 ET & 21:30 ET to Monday's overnight interval.
         let mondayDay = AlpacaCalendarDay(
             date: "2026-12-07",
             coreStart: "2026-12-07T09:30:00-05:00",
@@ -965,7 +923,7 @@ final class AssetDetailStoreTests: XCTestCase {
             tradeCount: nil,
             timestamp: "2026-12-01T16:00:00-05:00"
         )
-        store.latestCoreSessionClose = 177.65 // even if stale, vicuServer prefers authoritative dailyBar.close
+        store.latestCoreSessionClose = 177.65
         XCTAssertEqual(store.coreSessionPrice, 180.50)
     }
 }

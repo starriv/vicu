@@ -6,7 +6,6 @@ import Testing
 struct InvestmentThemesTests {
     @Test
     func marketTemperatureDecodesProtoJSONAndSkipsUnknownKinds() throws {
-        // Proto3 JSON leaves out zero values: the flow score of 0 is absent.
         let json = """
         {
           "temperature": {
@@ -39,14 +38,11 @@ struct InvestmentThemesTests {
         #expect(temperature.components[1].score == 0)
         #expect(temperature.components[1].value == -3.2)
         #expect(temperature.history.map(\.score) == [61, 68])
-        // The English reading is missing: an English reader is not shown the Chinese one.
         #expect(temperature.localizedReading(locale: Locale(identifier: "en")).isEmpty)
         #expect(temperature.localizedReading(locale: Locale(identifier: "zh-Hans")) == "波动率处于低位，温度偏热。")
 
-        // No reading yet: the server answers with an empty object.
         let empty = try JSONDecoder().decode(GetMarketTemperatureResponseDTO.self, from: Data("{}".utf8))
         #expect(empty.toDomain() == nil)
-        // A level this build does not know falls back to the score's band.
         #expect(MarketTemperatureLevel(score: 19) == .freezing)
         #expect(MarketTemperatureLevel(score: 80) == .hot)
     }
@@ -241,17 +237,14 @@ struct InvestmentThemesTests {
         #expect(theme.heat?.is5DPositive == true)
         #expect(abs((theme.heat?.change20DFraction ?? 0) + 0.015) < 0.00001)
         #expect(theme.heat?.is20DPositive == false)
-        // The summary is replaced as quotes move; the ranking stays with the theme.
         #expect(theme.withQuote(nil).heat == theme.heat)
 
-        // Codable round-trip preserves heat on both InvestmentTheme and InvestmentThemeDetail.
         let encodedTheme = try JSONEncoder().encode(theme)
         #expect(try JSONDecoder().decode(InvestmentTheme.self, from: encodedTheme) == theme)
         let detailWithHeat = InvestmentThemeDetail(theme: theme, members: [], quotesVersion: 10)
         let encodedDetail = try JSONEncoder().encode(detailWithHeat)
         #expect(try JSONDecoder().decode(InvestmentThemeDetail.self, from: encodedDetail) == detailWithHeat)
 
-        // A theme or detail cached before the ranking existed still decodes.
         let cachedThemeData = Data(#"{"id":"t","slug":"s","name":"N","nameZh":"","description":"","descriptionZh":"","memberCount":1,"previewSymbols":[]}"#.utf8)
         #expect(try JSONDecoder().decode(InvestmentTheme.self, from: cachedThemeData).heat == nil)
         let cachedDetailData = Data(#"{"theme":{"id":"t","slug":"s","name":"N","nameZh":"","description":"","descriptionZh":"","memberCount":1,"previewSymbols":[]},"members":[]}"#.utf8)
@@ -448,7 +441,6 @@ struct InvestmentThemesTests {
         #expect(pulse.laggingTheme?.slug == "crypto")
         #expect(pulse.breadthSummary == "1/2 主题上涨")
 
-        // Mixed-currency positions must not pollute USD theme denominator with HKD market value.
         let mixedHoldings = positions + [
             Holding(
                 assetID: nil,
@@ -552,12 +544,10 @@ struct InvestmentThemesTests {
         #expect(brief.slot == .preMarket)
         #expect(brief.nextUpdateAt == Date(timeIntervalSince1970: 1_796_396_400))
         #expect(brief.toBriefSnapshot(locale: Locale(identifier: "zh-Hans")).slot == .preMarket)
-        // Points follow the locale and fall back to English when a translation is missing.
         #expect(brief.toBriefSnapshot(locale: Locale(identifier: "zh-Hans")).points == ["COIN：加州加入法庭之友意见书"])
         #expect(brief.toBriefSnapshot(locale: Locale(identifier: "en")).points == ["COIN: amicus brief filed", "MSTR: no news"])
         #expect(brief.toBriefSnapshot(locale: Locale(identifier: "en")).nextUpdateAt == brief.nextUpdateAt)
 
-        // A server that predates slots sends neither field.
         let legacy = try #require(try JSONDecoder().decode(
             GetThemeBriefResponseDTO.self,
             from: Data(#"{"brief":{"slug":"crypto","driverZh":"x","slot":"THEME_BRIEF_SLOT_SOMETHING_NEW"}}"#.utf8)
@@ -579,8 +569,6 @@ struct InvestmentThemesTests {
         }
         let current = brief(generatedAt: slotAt.addingTimeInterval(-1790), next: slotAt)
 
-        // Nothing is pending merely because the quote moved: only a missing
-        // brief, a new session, or a slot that has passed without its brief.
         #expect(ThemeBriefRefreshPolicy.isPending(brief: nil, quoteSessionDateISO: "2026-12-04", awaitedSlotAt: nil))
         #expect(!ThemeBriefRefreshPolicy.isPending(brief: current, quoteSessionDateISO: "2026-12-04", awaitedSlotAt: nil))
         #expect(ThemeBriefRefreshPolicy.isPending(brief: current, quoteSessionDateISO: "2026-12-07", awaitedSlotAt: nil))
@@ -588,7 +576,6 @@ struct InvestmentThemesTests {
         let landed = brief(generatedAt: slotAt.addingTimeInterval(12), next: slotAt.addingTimeInterval(1800))
         #expect(!ThemeBriefRefreshPolicy.isPending(brief: landed, quoteSessionDateISO: "2026-12-04", awaitedSlotAt: slotAt))
 
-        // Idle: sleep until just after the next scheduled write, within bounds.
         let tenMinutesBefore = slotAt.addingTimeInterval(-600)
         #expect(ThemeBriefRefreshPolicy.idleDelay(brief: current, now: tenMinutesBefore) == 600 + ThemeBriefRefreshPolicy.scheduleSlack)
         #expect(ThemeBriefRefreshPolicy.idleDelay(brief: current, now: slotAt.addingTimeInterval(-3 * 86_400)) == ThemeBriefRefreshPolicy.maxIdle)
@@ -629,34 +616,27 @@ struct InvestmentThemesTests {
         let zh = insight.snapshot(locale: Locale(identifier: "zh-Hans"))
         #expect(zh.headline == "MU 位于 MA20 上方")
         #expect(zh.drivers == "近 30 个交易日上涨 23.08%。")
-        // No Chinese text for the section: fall back to English rather than hide it.
         #expect(zh.valuation == "Market cap $1.04T.")
-        // Blank in both languages: the section is not shown.
         #expect(zh.levels == nil)
 
         let en = insight.snapshot(locale: Locale(identifier: "en"))
         #expect(en.headline == "MU trades above its MA20")
-        // No English text for the section: hide it rather than show Chinese.
         #expect(en.drivers == nil)
     }
 
     @Test
     func stockInsightLadderPutsThePriceBetweenItsNearestLevels() {
-        // AAPL-like: below MA20, just above MA50 and the 20-day low.
         let metrics = StockInsightMetrics(
             price: 344.84, ma20: 351.01, ma50: 344.31,
             high20d: 365.20, low20d: 338.03, high60d: 380.00, low60d: 338.03
         )
         let ladder = metrics.keyLevels()
-        // Two nearest above, the price, two nearest below; the 20-day low
-        // equals the 60-day low and is dropped in its favour.
         #expect(ladder.map(\.kind) == [.high20d, .ma20, .price, .ma50, .low60d])
         #expect(ladder[2].distancePercent == nil)
         let ma20Distance = try? #require(ladder[1].distancePercent)
         #expect(abs((ma20Distance ?? 0) - 1.789) < 0.01)
         #expect((ladder[3].distancePercent ?? 0) < 0)
 
-        // At a 60-day high nothing sits above the price.
         let atHigh = StockInsightMetrics(price: 100, ma20: 95, ma50: 90, high20d: 100, low20d: 92, high60d: 100, low60d: 80)
         #expect(atHigh.keyLevels().map(\.kind) == [.price, .high60d, .ma20])
 
@@ -701,10 +681,8 @@ struct InvestmentThemesTests {
         let zh = Locale(identifier: "zh-Hans")
         #expect(pulse.hasDetail)
         #expect(pulse.slot == .preMarket)
-        // A tag this version does not know is dropped rather than mislabelled.
         #expect(pulse.points?.map(\.tag) == [.index, .flow])
         #expect(pulse.points?[0].text(locale: zh) == "纳指 100 领跌")
-        // No Chinese text: fall back to English rather than show nothing.
         #expect(pulse.points?[1].text(locale: zh) == "Cybersecurity takes the largest inflow")
         #expect(pulse.indices?.count == 2)
         #expect(pulse.indices?[0].vsMA20Percent == -0.39)
@@ -712,12 +690,10 @@ struct InvestmentThemesTests {
         #expect(pulse.inflows?.first?.slug == "cybersecurity")
         #expect(pulse.leaders?.first?.reason(locale: zh) == "抗量子加密呼吁带动网络安全股走强")
         #expect(pulse.laggards?.first?.reason(locale: zh) == nil)
-        // An article without a source cannot be shown.
         #expect(pulse.news?.count == 1)
         #expect(pulse.localizedWatch(locale: zh) == ["周五非农数据"])
         #expect(pulse.localizedWatch(locale: Locale(identifier: "en")) == ["Friday payrolls"])
 
-        // A pulse from before the structured fields decodes and has no detail.
         let legacy = try #require(try JSONDecoder().decode(
             GetMarketPulseResponseDTO.self,
             from: Data(#"{"pulse":{"summaryZh":"旧脉搏","leadingSlug":"a","laggingSlug":"b"}}"#.utf8)
@@ -734,7 +710,6 @@ struct InvestmentThemesTests {
         #expect(try decode(#"{"state":"STOCK_INSIGHT_STATE_PENDING"}"#) == .pending)
         #expect(try decode(#"{"state":"STOCK_INSIGHT_STATE_UNAVAILABLE"}"#) == .unavailable)
         #expect(try decode("{}") == .unavailable)
-        // Ready without a headline has nothing to show.
         #expect(try decode(#"{"state":"STOCK_INSIGHT_STATE_READY","insight":{"symbol":"MU"}}"#) == .unavailable)
     }
 
@@ -865,7 +840,6 @@ struct InvestmentThemesTests {
             identities: []
         )
 
-        // Reuse window skips non-forced fetches, while forceRefresh bypasses it.
         await app.fetchCloudMarketTemperature()
         await app.fetchCloudMarketTemperature()
         #expect(await spy.fetchCount() == 1)
@@ -874,12 +848,10 @@ struct InvestmentThemesTests {
         await app.fetchCloudMarketTemperature(forceRefresh: true)
         #expect(await spy.fetchCount() == 2)
 
-        // Poll delay tracks remaining time inside the reuse window.
         #expect(AppModel.nextMarketIntelPollDelay(since: nil, now: now) == AppModel.marketPulseReuseInterval)
         #expect(AppModel.nextMarketIntelPollDelay(since: now.addingTimeInterval(-90), now: now) == 30)
         #expect(AppModel.nextMarketIntelPollDelay(since: now.addingTimeInterval(-150), now: now) == 1)
 
-        // An in-flight fetch that resolves after resetInvestmentThemesState() must not write back.
         await spy.setGateEnabled(true)
         let task = Task { @MainActor in
             await app.fetchCloudMarketTemperature(forceRefresh: true)
@@ -915,7 +887,6 @@ struct InvestmentThemesTests {
         try await app.fetchInvestmentThemes(forceRefresh: true)
         #expect(app.themeQuote(for: "quantum") == polled)
 
-        // A newer frame replaces only the themes it lists.
         app.applyThemeQuotesFrame(ThemeQuotesFrame(
             version: 10,
             full: false,
@@ -924,7 +895,6 @@ struct InvestmentThemesTests {
         #expect(app.themeQuote(for: "quantum") == pushed)
         #expect(app.themeQuote(for: "robotics") == polled)
 
-        // An older frame or a slower poll never rolls the summary back.
         app.applyThemeQuotesFrame(ThemeQuotesFrame(
             version: 7,
             full: false,
@@ -934,10 +904,8 @@ struct InvestmentThemesTests {
         #expect(app.themeQuote(for: "quantum") == pushed)
         #expect(app.investmentThemes.map(\.slug) == ["quantum", "robotics"])
 
-        // Versions are kept per theme: the stale poll still refreshes a theme the stream has not touched.
         #expect(app.themeQuotes["robotics"]?.version == 5)
 
-        // A frame can clear a summary when a theme loses every priced member.
         app.applyThemeQuotesFrame(ThemeQuotesFrame(
             version: 11,
             full: false,
@@ -994,7 +962,6 @@ struct InvestmentThemesTests {
         try await app.fetchInvestmentThemeDetail(slug: "quantum", forceRefresh: true)
         #expect(app.themeDetail(for: "quantum")?.members.map(\.symbol) == ["IONQ", "RGTI"])
 
-        // A detail frame moves one member and the summary; list and detail show the same summary.
         let pushedSummary = ThemeQuoteSummary.testValue(changePercent: 2, sessionDateISO: "2026-12-04")
         let movedQuote = ThemeMemberQuote(
             price: 103,
@@ -1018,7 +985,6 @@ struct InvestmentThemesTests {
         #expect(app.investmentThemes.first?.quote == pushedSummary)
         #expect(shown.quotesVersion == 25)
 
-        // An older frame, or the slower GetTheme it races with, changes nothing.
         app.applyThemeDetailFrame(ThemeDetailFrame(
             version: 22,
             full: false,
@@ -1030,7 +996,6 @@ struct InvestmentThemesTests {
         try await app.fetchInvestmentThemeDetail(slug: "quantum", forceRefresh: true)
         #expect(app.themeDetail(for: "quantum") == shown)
 
-        // A theme the server stops publishing is dropped.
         app.applyThemeDetailFrame(ThemeDetailFrame(
             version: 30,
             full: true,
@@ -1129,7 +1094,6 @@ struct InvestmentThemesTests {
         ))
         #expect(app.resolvedThemeQuote(for: "robotics", fallback: oldQuote) == nil)
 
-        // An older GetTheme response (v10) must not restore the cleared v11 quote.
         let fetched = try await app.fetchInvestmentThemeDetail(slug: "robotics", forceRefresh: true)
         #expect(fetched.theme.quote == nil)
         #expect(app.themeDetail(for: "robotics")?.theme.quote == nil)
@@ -1153,20 +1117,17 @@ struct InvestmentThemesTests {
         app.activateTestAccount(environment: .paper)
         try await app.fetchInvestmentThemes(forceRefresh: true)
 
-        // Two concurrent followers share one subscription; cancelling one keeps it alive.
         let follower1 = Task { await app.followThemeQuotes() }
         let follower2 = Task { await app.followThemeQuotes() }
         await Task.yield()
         #expect(stream.activeTopicSubscribers == 1)
 
-        // Delivering a frame flips isThemeQuotesLive on; disconnecting flips it off.
         let fullFrame = Data(#"{"version":5,"full":true,"themes":[{"id":"2","slug":"robotics"}]}"#.utf8)
         stream.subject.onNext(.frame(fullFrame))
         await Task.yield()
         try await Task.sleep(for: .milliseconds(30))
         #expect(app.isThemeQuotesLive)
 
-        // First catalog fetch failed, so the same full frame order should retry on the next delivery.
         #expect(themeService.listCallCount == 2)
         stream.subject.onNext(.frame(fullFrame))
         await Task.yield()
@@ -1218,15 +1179,12 @@ struct InvestmentThemesTests {
             })
             .disposed(by: bag)
 
-        // Give the unauthenticated connection loop a moment to fail and exit.
         try await Task.sleep(for: .milliseconds(50))
         #expect(statuses.contains(where: { if case .reconnecting = $0 { return true }; return false }))
 
-        // reset() must broadcast .disconnected to active subscribers.
         client.reset()
         #expect(statuses.contains(.disconnected))
 
-        // Because receiveLoopTask was cleared on unauthenticated exit, a new subscriber triggers a new attempt.
         let beforeCount = statuses.count
         client.topic("themes")
             .subscribe(onNext: { event in
@@ -1275,7 +1233,6 @@ struct InvestmentThemesTests {
         app.activateTestAccount(environment: .paper)
         let context = try #require(app.activeAccountContext)
 
-        // Seed disk cache with an older detail that predates heat.
         let legacyDetail = InvestmentThemeDetail(
             theme: InvestmentTheme(id: "1", slug: "quantum", name: "Quantum", quote: quote, heat: nil),
             members: [oldMember],
@@ -1292,7 +1249,6 @@ struct InvestmentThemesTests {
         #expect(hydrated?.theme.heat == rank2Heat)
         #expect(app.themeDetail(for: "quantum")?.theme.heat == rank2Heat)
 
-        // A live WebSocket frame advances member quotes and version past GetTheme's snapshot.
         let pushedQuote = ThemeMemberQuote(
             price: 105,
             previousClose: 100,
@@ -1309,14 +1265,12 @@ struct InvestmentThemesTests {
             members: [.init(symbol: "IONQ", quote: pushedQuote)]
         ))
 
-        // GetTheme (v150) arrives with newer heat (rank 1) while v200 member prices stay protected.
         let refreshedDetail = try await app.fetchInvestmentThemeDetail(slug: "quantum", forceRefresh: true)
         #expect(refreshedDetail.theme.heat == rank1Heat)
         #expect(app.themeDetail(for: "quantum")?.theme.heat == rank1Heat)
         #expect(app.themeDetail(for: "quantum")?.members.first?.quote?.price == 105)
         #expect(app.investmentThemes.first(where: { $0.slug == "quantum" })?.heat == rank1Heat)
 
-        // Subsequent ListThemes refresh updates heat inside both the catalog and held detail record.
         themeService.list = InvestmentThemeList(
             themes: [InvestmentTheme(id: "1", slug: "quantum", name: "Quantum", quote: quote, heat: rank4Heat)],
             quotesVersion: 250

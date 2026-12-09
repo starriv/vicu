@@ -645,7 +645,6 @@ final class OptionDetailStore {
             return
         }
 
-        // Merge by id: the newest cache entry may cover a narrower window than the loaded history.
         var mergedByID = Dictionary(tradeExecutions.map { ($0.id, $0) }, uniquingKeysWith: { _, new in new })
         var didChange = false
         for item in parsed where mergedByID[item.id] != item {

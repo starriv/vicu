@@ -1,19 +1,15 @@
 import Foundation
 import Observation
 
-/// One question and its answer in the assistant's transcript.
 struct AssistantTurn: Identifiable, Equatable {
     enum State: Equatable {
         case streaming
         case done(AssistantOutcome)
-        /// The answer stopped before it finished; what arrived is kept.
         case interrupted
-        /// The user stopped the answer.
         case stopped
     }
 
     let id = UUID()
-    /// What the user sees as their question: a task's title, a follow-up, or typed text.
     let prompt: String
     let input: AssistantAnswerRequest.Input
     var context: AssistantContext?
@@ -21,17 +17,12 @@ struct AssistantTurn: Identifiable, Equatable {
     var state: State = .streaming
 }
 
-/// Why the assistant cannot be used at all right now.
 enum AssistantUnavailability: Equatable {
-    /// Turned off by operators, for everyone or for this account.
     case turnedOff
-    /// The app has no `vicu-server` session; the assistant needs one.
     case signInRequired
-    /// The configuration could not be loaded.
     case loadFailed
 }
 
-/// A notice shown above the composer after a request the server would not take.
 enum AssistantNotice: Equatable {
     case dailyLimitReached(resetsAt: Date?)
     case rateLimited
@@ -41,7 +32,6 @@ enum AssistantNotice: Equatable {
     case freeQuestionDisabled
 }
 
-/// Drives one presentation of Vicu Assistant: the scope, its preset tasks, and the transcript.
 @MainActor
 @Observable
 final class AssistantStore {
@@ -52,7 +42,6 @@ final class AssistantStore {
     private(set) var turns: [AssistantTurn] = []
     private(set) var followups: [AssistantFollowup] = []
     private(set) var notice: AssistantNotice?
-    /// Counts answers that finished, for a completion haptic.
     private(set) var completedAnswers = 0
 
     @ObservationIgnored private let service: any VicuAssistantServicing
@@ -116,7 +105,6 @@ final class AssistantStore {
         return true
     }
 
-    /// Loads what the assistant offers for the current scope, then runs `task` when one was asked for.
     func start(task: String?) {
         configGeneration += 1
         let generation = configGeneration
@@ -133,7 +121,6 @@ final class AssistantStore {
                 return
             }
             let title = self.config?.tasks.first { $0.task == task }?.title
-            // A task the server no longer offers for this scope is not run blind.
             guard let title else { return }
             self.send(.task(task), prompt: title)
         }
@@ -143,7 +130,6 @@ final class AssistantStore {
         start(task: nil)
     }
 
-    /// Cancels both any pending config fetch and any active stream when the presentation disappears.
     func close() {
         configGeneration += 1
         configTask?.cancel()
@@ -152,7 +138,6 @@ final class AssistantStore {
         stop()
     }
 
-    /// Returns to the scope/task launch view while keeping the loaded config.
     func resetToTasks() {
         stop()
         turns = []
@@ -165,7 +150,6 @@ final class AssistantStore {
         }
     }
 
-    /// Switches to another scope. The transcript belongs to the scope it was written in, so it is cleared.
     func select(scope newScope: AssistantScope) {
         guard !newScope.isSameSubject(as: scope) else { return }
         stop()
@@ -187,7 +171,6 @@ final class AssistantStore {
         send(.followup(id: followup.id), prompt: followup.text)
     }
 
-    /// Sends a typed question. Returns `false` when it was not sent, so the caller keeps the draft.
     @discardableResult
     func ask(question: String) -> Bool {
         let trimmed = question.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -197,12 +180,9 @@ final class AssistantStore {
         return send(.question(trimmed), prompt: trimmed)
     }
 
-    /// Asks the last question again, replacing an answer that was interrupted, stopped, or completed.
     func retryLast() {
         guard canRetryLast, let last = turns.last else { return }
         var input = last.input
-        // When a follow-up answer finished and was saved, regenerating must re-ask its text rather
-        // than reusing the previous turn's follow-up id; when it was cut short, the id is still valid.
         if case .followup = input, last.state != .interrupted, last.state != .stopped {
             input = .question(last.prompt)
         }
@@ -226,7 +206,6 @@ final class AssistantStore {
         previousFollowups = followups
         followups = []
 
-        // A task opens a new conversation on the server; the transcript above it stays for reading.
         let continuing: String? = if case .task = input { nil } else { conversationID }
         let request = AssistantAnswerRequest(
             scope: scope,
@@ -299,7 +278,6 @@ final class AssistantStore {
         guard turns[index].state == .streaming else { return }
 
         guard let error else {
-            // The stream closed without a `done` event.
             previousFollowups = []
             turns[index].state = .interrupted
             return
@@ -310,7 +288,6 @@ final class AssistantStore {
             return
         }
 
-        // A request the server refused wrote nothing: drop the empty turn and say why.
         let wroteNothing = turns[index].context == nil && turns[index].answer.isEmpty
         if wroteNothing, let refusal = refusal(for: error) {
             turns.remove(at: index)
@@ -398,7 +375,6 @@ final class AssistantStore {
             if let serverError = error as? VicuServerError, serverError == .unauthenticatedSession {
                 unavailability = .signInRequired
             } else if let serverError = error as? VicuServerError, serverError.isUnimplemented {
-                // A server that predates the assistant: the feature is off, not broken.
                 unavailability = .turnedOff
             } else {
                 unavailability = .loadFailed

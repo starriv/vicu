@@ -1,13 +1,8 @@
 import SwiftUI
 
-/// Where an empty state sits, which decides its container (Apple HIG: the empty state
-/// replaces the missing content in place and matches that content's container).
 enum AppEmptyStateStyle {
-    /// Replaces a grouped card (e.g. a Home section); keeps the card surface.
     case card
-    /// Replaces a whole screen or list area; no container, sits on the page background.
     case page
-    /// Compact row inside an existing card or list.
     case inline
 }
 
@@ -15,10 +10,6 @@ enum AppEmptyStateMetrics {
     static let cardMinHeight: CGFloat = 320
 }
 
-/// App-wide empty / unavailable state built on the system `ContentUnavailableView`.
-///
-/// Always give a `message` that says why the content is missing and what to do next, and pass
-/// actions as plain `Button`s (they get the system bordered style here).
 struct AppEmptyStateView<Action: View>: View {
     let title: LocalizedStringKey
     let message: LocalizedStringKey?
@@ -73,8 +64,6 @@ struct AppEmptyStateView<Action: View>: View {
         }
     }
 
-    /// `ContentUnavailableView` is sized for whole regions; inside a populated card a
-    /// compact, left-aligned row reads as part of the list instead.
     private var inlineView: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: systemImage)
@@ -128,8 +117,6 @@ extension AppEmptyStateView where Action == EmptyView {
     }
 }
 
-/// Label for an empty-state action. Wrap it in a plain `Button` (no custom button style);
-/// `AppEmptyStateView` applies the system bordered style.
 struct AppEmptyStateActionButton: View {
     let title: LocalizedStringKey
     let systemImage: String?
@@ -140,8 +127,6 @@ struct AppEmptyStateActionButton: View {
     }
 
     var body: some View {
-        // Inside a List row the system may collapse a Label to its icon and stretch the
-        // bordered capsule vertically; pin the title and the label's natural size.
         Group {
             if let systemImage {
                 Label(title, systemImage: systemImage)

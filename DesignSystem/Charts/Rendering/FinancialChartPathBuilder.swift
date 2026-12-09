@@ -3,8 +3,6 @@ import Foundation
 import SwiftUI
 
 enum FinancialChartPathBuilder {
-    /// Builds a line path in screen coordinates using either linear segments or
-    /// Fritsch-Carlson monotone cubic Hermite interpolation (strictly overshoot-free).
     static func linePath(
         through points: [CGPoint],
         interpolation: FinancialChartInterpolation
@@ -47,8 +45,6 @@ enum FinancialChartPathBuilder {
         return path
     }
 
-    /// Fritsch-Carlson monotone cubic Hermite spline.
-    /// Mathematically guarantees the curve never overshoots local extrema between adjacent points.
     private static func appendMonotoneCubicPath(to path: inout Path, points: [CGPoint]) {
         let count = points.count
         guard count > 2 else {

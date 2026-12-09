@@ -1,7 +1,5 @@
 import Foundation
 
-/// Pure value-type viewport controller supporting smooth zoom (pinch) and pan
-/// over a chart's X domain with guaranteed clamping to valid bounds.
 struct FinancialChartViewport: Equatable, Sendable {
     let fullDomain: ClosedRange<Double>
     private(set) var visibleDomain: ClosedRange<Double>

@@ -1,18 +1,6 @@
 import ActivityKit
 import Foundation
 
-// MARK: - Shared models
-//
-// These types are compiled into both the app and the VicuLiveActivities extension:
-// ActivityKit requires the widget target to know the exact attribute and content
-// state types.
-//
-// Design rule: the attribute/content payload is purely presentational. Every
-// user-visible string is produced by the app (the only place that knows the user's
-// chosen app language) and carried inside `ContentState`. The widget renders what
-// it is given and never formats or translates text itself.
-
-/// Order side, reduced to what the card needs for tint and label casing.
 enum OrderActivitySide: String, Codable, Hashable, Sendable {
     case buy
     case sell
@@ -30,8 +18,6 @@ enum OrderActivitySide: String, Codable, Hashable, Sendable {
     }
 }
 
-/// Coarse order lifecycle. Alpaca's raw `status` values are mapped once, in
-/// `LiveActivityPolicy`, so terminal-state checks cannot drift apart.
 enum OrderActivityPhase: String, Codable, Hashable, Sendable {
     case submitted
     case working
@@ -91,9 +77,6 @@ struct SessionActivityAttributes: ActivityAttributes {
     let marketName: String
 }
 
-/// One proportional slice of the trading-day rail. `weight` is the segment
-/// duration in seconds so the widget can lay the rail out without recomputing
-/// market hours.
 struct SessionActivitySegment: Codable, Hashable, Sendable, Identifiable {
     let id: String
     let title: String

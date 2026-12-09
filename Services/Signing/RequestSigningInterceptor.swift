@@ -1,28 +1,17 @@
 import Foundation
 
-/// Recommended recovery action after inspecting a `vicu-server` signing/auth error response.
 enum VicuSigningRecoveryAction: Equatable, Sendable {
-    /// Clock offset was updated (for `CLOCK_SKEW`) or nonce collided (`NONCE_REPLAYED`);
-    /// caller should re-sign with fresh headers and retry once.
     case retryWithFreshSignature(VicuAuthErrorInfo)
 
-    /// Session ended or device binding is missing; local device key has been cleared
-    /// and caller must prompt the user to sign in again.
     case reauthenticate(VicuAuthErrorInfo)
 
-    /// Server temporarily cannot verify nonces (`SIGNATURE_CHECK_UNAVAILABLE`);
-    /// caller may re-sign and retry after backoff.
     case retryLater(VicuAuthErrorInfo)
 
-    /// Client bug or unexpected auth error (`SIGNATURE_MISSING`, `SIGNATURE_INVALID`).
     case fail(VicuAuthErrorInfo)
 
-    /// Response did not carry a recognized `vicu.trading` signing error.
     case none
 }
 
-/// Applies `VICU-SIG-V1` section 6.2 & 6.3 side effects (clock offset correction and
-/// device key cleanup) and returns the recommended recovery action.
 struct VicuSigningErrorCoordinator: Sendable {
     let signer: VicuRequestSigner
 

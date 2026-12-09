@@ -6,7 +6,6 @@ struct BrokerMarketSchedule: Sendable {
     let overnightCalendar: [AlpacaCalendarDay]
 }
 
-/// Brokerage operations on the active account, served by `vicu-server`.
 protocol BrokerGateway: Sendable {
     func fetchAccount(context: ActiveAccountContext) async throws -> AlpacaAccount
     func fetchAsset(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaAsset
@@ -22,7 +21,6 @@ protocol BrokerGateway: Sendable {
         context: ActiveAccountContext
     ) async throws -> [PortfolioHistoryPoint]
 
-    /// The core account and its holdings, valued by the server in one request.
     func fetchPortfolio(context: ActiveAccountContext) async throws -> BrokeragePortfolio
     func fetchPositions(context: ActiveAccountContext) async throws -> [Holding]
     func fetchOpenPosition(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> Holding?
@@ -54,8 +52,6 @@ protocol BrokerGateway: Sendable {
         context: ActiveAccountContext
     ) async throws -> AlpacaAccountActivitiesPage
 }
-
-// MARK: - Vicu Server Gateway
 
 struct VicuTradingBrokerAdapter: BrokerGateway {
     private let trading: any VicuTradingServicing
@@ -197,7 +193,6 @@ struct VicuTradingBrokerAdapter: BrokerGateway {
         pageToken: String?,
         context: ActiveAccountContext
     ) async throws -> AlpacaAccountActivitiesPage {
-        // Not exposed by `vicu.app.v1.TradingService` yet; fail loudly instead of rendering an empty history.
         throw BrokerError.unsupportedCapability(
             L10n.VicuOAuth.featureUnsupportedInManaged(locale: AppLocale.current)
         )

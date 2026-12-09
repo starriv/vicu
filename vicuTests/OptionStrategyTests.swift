@@ -40,8 +40,6 @@ final class OptionStrategyTests: XCTestCase {
         OptionStrategyMatcher.groups(for: inputs).map(\.kind)
     }
 
-    // MARK: - OCC symbols
-
     func testParsesOCCSymbol() throws {
         let contract = try XCTUnwrap(OCCOptionSymbol(" aapl270115c00200000 "))
         XCTAssertEqual(contract.symbol, "AAPL270115C00200000")
@@ -62,8 +60,6 @@ final class OptionStrategyTests: XCTestCase {
         XCTAssertNil(OCCOptionSymbol("AAPL271315C00200000"))
         XCTAssertNil(OCCOptionSymbol("270115C00200000"))
     }
-
-    // MARK: - Recognition
 
     func testSingleLegs() {
         XCTAssertEqual(kinds([leg(.call, 200, qty: 1)]), [.longCall])
@@ -121,7 +117,6 @@ final class OptionStrategyTests: XCTestCase {
     }
 
     func testShortFarDatedLegIsNotGroupedAsCalendar() {
-        // The long leg expires first, leaving the short one uncovered: two separate positions.
         XCTAssertEqual(
             Set(kinds([leg(.put, 400, exp: 20261218, qty: 1), leg(.put, 400, exp: 20270115, qty: -1)])),
             [.longPut, .shortPut]
@@ -135,10 +130,7 @@ final class OptionStrategyTests: XCTestCase {
         XCTAssertEqual(kinds([leg(.put, 190, qty: -1), leg(.call, 210, qty: -1)]), [.shortStrangle])
     }
 
-    // MARK: - Conservatism
-
     func testUnevenQuantitiesLeaveARemainder() {
-        // Three long, two short: two spreads and one long call left alone.
         let groups = OptionStrategyMatcher.groups(for: [leg(.call, 140, qty: 3), leg(.call, 150, qty: -2)])
         XCTAssertEqual(groups.count, 2)
 
@@ -151,7 +143,6 @@ final class OptionStrategyTests: XCTestCase {
     }
 
     func testRatioSpreadKeepsTheUncoveredShortVisible() {
-        // One long against two short: a spread plus a short call that nothing covers.
         XCTAssertEqual(
             Set(kinds([leg(.call, 100, qty: 1), leg(.call, 110, qty: -2)])),
             [.bullCallSpread, .shortCall]
@@ -159,7 +150,6 @@ final class OptionStrategyTests: XCTestCase {
     }
 
     func testDefinedRiskWinsOverStrangle() {
-        // Short put, short call and a long call wing: the call side is a spread, the put is naked.
         XCTAssertEqual(
             Set(kinds([leg(.put, 190, qty: -1), leg(.call, 210, qty: -1), leg(.call, 215, qty: 1)])),
             [.bearCallSpread, .shortPut]
@@ -212,8 +202,6 @@ final class OptionStrategyTests: XCTestCase {
         }
     }
 
-    // MARK: - Money
-
     func testIronCondorCreditAndProfitLoss() throws {
         let group = try XCTUnwrap(OptionStrategyMatcher.groups(for: [
             leg(.put, 190, qty: -2, cost: Decimal(string: "2.10"), price: Decimal(string: "1.85")),
@@ -247,8 +235,6 @@ final class OptionStrategyTests: XCTestCase {
         XCTAssertNil(missingPrice.unrealizedProfitLossRatio)
     }
 
-    // MARK: - Payoff
-
     func testIronCondorPayoff() throws {
         let group = try XCTUnwrap(OptionStrategyMatcher.groups(for: [
             leg(.put, 190, qty: -2, cost: Decimal(string: "2.10")),
@@ -278,7 +264,6 @@ final class OptionStrategyTests: XCTestCase {
     }
 
     func testDebitSpreadAndStraddlePayoffs() {
-        // Bull call 140/150 for a 3.30 debit, three times.
         let spread = OptionPayoffSpec(
             legs: [
                 OptionPayoffLeg(contractType: .call, side: .long, strike: 140, premium: 6.20),
@@ -292,7 +277,6 @@ final class OptionStrategyTests: XCTestCase {
         XCTAssertEqual(spreadMetrics.breakevens.count, 1)
         XCTAssertEqual(spreadMetrics.breakevens[0], 143.30, accuracy: 0.001)
 
-        // Long straddle at 100 for 8: unlimited upside, breakevens at 92 and 108.
         let straddle = OptionPayoffSpec(
             legs: [
                 OptionPayoffLeg(contractType: .put, side: .long, strike: 100, premium: 3),
@@ -307,7 +291,6 @@ final class OptionStrategyTests: XCTestCase {
         XCTAssertEqual(straddleMetrics.breakevens[0], 92, accuracy: 0.001)
         XCTAssertEqual(straddleMetrics.breakevens[1], 108, accuracy: 0.001)
 
-        // Butterfly 190/200/210 for 2: body counts twice.
         let butterfly = OptionPayoffSpec(
             legs: [
                 OptionPayoffLeg(contractType: .call, side: .long, strike: 190, premium: 12),
@@ -330,8 +313,6 @@ final class OptionStrategyTests: XCTestCase {
         ]).first)
         XCTAssertNil(OptionStrategyDisplay.payoffSpec(group, underlyingPrice: 400))
     }
-
-    // MARK: - Shares
 
     private func shares(
         _ quantity: Decimal,
@@ -356,7 +337,6 @@ final class OptionStrategyTests: XCTestCase {
     }
 
     func testSharesCoverOnlyWholeLots() throws {
-        // 250 shares stand behind two calls; the third call is naked and stays visible.
         let groups = OptionStrategyMatcher.groups(for: [leg(.call, 210, qty: -3)], stocks: [shares(250)])
         XCTAssertEqual(Set(groups.map(\.kind)), [.coveredCall, .shortCall])
 
@@ -366,17 +346,14 @@ final class OptionStrategyTests: XCTestCase {
         XCTAssertEqual(covered.legs.map(\.quantity), [-2])
         XCTAssertEqual(groups.first { $0.kind == .shortCall }?.legs.map(\.quantity), [-1])
 
-        // Fewer than a hundred shares cover nothing.
         XCTAssertEqual(kinds([leg(.call, 210, qty: -1)], stocks: [shares(99)]), [.shortCall])
     }
 
     func testOptionsCoverEachOtherBeforeSharesDo() {
-        // The long call already caps the short one, so the shares are left out of it.
         XCTAssertEqual(
             kinds([leg(.call, 210, qty: -1), leg(.call, 215, qty: 1)], stocks: [shares(100)]),
             [.bearCallSpread]
         )
-        // Shares cover the call of a short strangle; the put is still naked.
         XCTAssertEqual(
             Set(kinds([leg(.put, 190, qty: -1), leg(.call, 210, qty: -1)], stocks: [shares(100)])),
             [.coveredCall, .shortPut]
@@ -389,7 +366,6 @@ final class OptionStrategyTests: XCTestCase {
     }
 
     func testOneLotIsNeverPromisedTwice() {
-        // One hundred shares: the collar takes them, the second call has nothing behind it.
         XCTAssertEqual(
             Set(kinds(
                 [leg(.put, 190, qty: 1), leg(.call, 210, qty: -1), leg(.call, 220, qty: -1)],
@@ -405,7 +381,6 @@ final class OptionStrategyTests: XCTestCase {
             stocks: [shares(250, cost: Decimal(string: "189.20"), price: Decimal(string: "201.34"))]
         ).first)
 
-        // Only the hundred covered shares count, not all 250.
         XCTAssertEqual(group.stock?.unrealizedProfitLoss, 1214)
         XCTAssertEqual(group.netCost, 18715)
         XCTAssertEqual(group.unrealizedProfitLoss, 1259)
@@ -446,8 +421,6 @@ final class OptionStrategyTests: XCTestCase {
         assertBound(collarMetrics.maxLoss, -1660)
         XCTAssertEqual(collarMetrics.breakevens.first ?? 0, 138.30, accuracy: 0.001)
     }
-
-    // MARK: - List
 
     func testListKeepsWholeSinglesAsPlainPositions() {
         func position(
@@ -490,8 +463,6 @@ final class OptionStrategyTests: XCTestCase {
         XCTAssertEqual(unreadable.symbol, "NOT-AN-OPTION")
     }
 
-    // MARK: - Regressions & Edge Cases
-
     func testReverseIronButterflyRecognitionAndPayoff() throws {
         let group = try XCTUnwrap(OptionStrategyMatcher.groups(for: [
             leg(.put, 190, qty: -1, cost: Decimal(string: "1.50")),
@@ -515,8 +486,6 @@ final class OptionStrategyTests: XCTestCase {
     }
 
     func testCalendarOrDiagonalLatestShortFirstPreventsNakedShort() {
-        // Naive greedy matching by smallest strike diff pairs (200 Nov -1, 200 Feb +1),
-        // stranding 210 Jan -1 uncovered because 205 Dec +1 expires before Jan.
         let groups = OptionStrategyMatcher.groups(for: [
             leg(.call, 200, exp: 20261120, qty: -1),
             leg(.call, 205, exp: 20261218, qty: 1),
@@ -550,7 +519,6 @@ final class OptionStrategyTests: XCTestCase {
             )
         }
 
-        // 100 shares, a 10-multiplier mini call (earlier expiry), and a 100-multiplier short call.
         let groups = OptionStrategyMatcher.groups(
             for: [
                 multLeg(.call, 200, exp: 20261218, qty: 1, multiplier: 10),
@@ -566,7 +534,6 @@ final class OptionStrategyTests: XCTestCase {
         XCTAssertEqual(covered.units, 1)
         XCTAssertEqual(covered.stock?.shares, 100)
         XCTAssertEqual(groups.first { $0.kind == .shortCall }?.legs.first?.quantity, -4)
-        // The 10-multiplier 220C must not form a spread with the 100-multiplier 210C.
         XCTAssertFalse(groups.contains { $0.kind == .bearCallSpread })
     }
 
@@ -620,7 +587,6 @@ final class OptionStrategyTests: XCTestCase {
         XCTAssertEqual(OptionStrategyDisplay.boundText(metrics.maxLossDecimal, locale: en), "+$4,000.00")
         XCTAssertEqual(OptionStrategyDisplay.boundText(metrics.maxProfitDecimal, locale: en), "+$6,000.00")
 
-        // Scrubbing at 150 gives +$5,000 over $10,000 deployed capital -> +50% (not 5000 / 4000 = 125%).
         let span = metrics.priceMax - metrics.priceMin
         let normX = CGFloat((150 - metrics.priceMin) / span)
         let sample = OptionPayoffEngine.scrubSample(spec: spec, metrics: metrics, normalizedX: normX)
@@ -629,7 +595,6 @@ final class OptionStrategyTests: XCTestCase {
     }
 
     func testPayoffEngineBreakevenEdgeCasesAndExactDecimalPrecision() {
-        // 1. Butterfly touching 0 at body strike: 190/200/210 bought for 10.
         let touchZero = OptionPayoffSpec(
             legs: [
                 OptionPayoffLeg(right: .call, side: .long, strike: Decimal(190), premium: Decimal(12)),
@@ -641,7 +606,6 @@ final class OptionStrategyTests: XCTestCase {
         let touchMetrics = OptionPayoffEngine.computeMetrics(for: touchZero)
         XCTAssertEqual(touchMetrics.breakevensDecimal, [200])
 
-        // 2. Zero-cost bull call spread: flat 0 for [0, 140], breakeven is 140.
         let zeroCostSpread = OptionPayoffSpec(
             legs: [
                 OptionPayoffLeg(right: .call, side: .long, strike: Decimal(140), premium: Decimal(5)),
@@ -652,7 +616,6 @@ final class OptionStrategyTests: XCTestCase {
         let zeroSpreadMetrics = OptionPayoffEngine.computeMetrics(for: zeroCostSpread)
         XCTAssertEqual(zeroSpreadMetrics.breakevensDecimal, [140])
 
-        // 3. Large SPX 5000 zero-cost spread: exact Decimal math produces zero false breakevens.
         let largeZeroSpread = OptionPayoffSpec(
             legs: [
                 OptionPayoffLeg(right: .call, side: .long, strike: Decimal(5000), premium: Decimal(string: "12.34")!),
@@ -662,7 +625,6 @@ final class OptionStrategyTests: XCTestCase {
         )
         XCTAssertEqual(OptionPayoffEngine.computeMetrics(for: largeZeroSpread).breakevensDecimal, [5000])
 
-        // 4. Stock-only price domain does not collapse to (0, 1).
         let stockOnly = OptionPayoffSpec(
             legs: [],
             stock: OptionPayoffStock(costBasis: Decimal(100), ratio: Decimal(1)),
@@ -672,7 +634,6 @@ final class OptionStrategyTests: XCTestCase {
         XCTAssertEqual(stockMetrics.breakevensDecimal, [100])
         XCTAssertGreaterThan(stockMetrics.priceMax, 110)
 
-        // 5. Fractional contract quantity must be rejected by payoffSpec instead of truncating.
         let fractionalGroup = OptionStrategyMatcher.groups(for: [
             leg(.call, 200, qty: Decimal(string: "1.5")!, cost: 3)
         ]).first!
@@ -722,21 +683,17 @@ final class OptionStrategyTests: XCTestCase {
         let spread = try XCTUnwrap(state.optionStrategies.first { $0.kind == .bullCallSpread })
         XCTAssertEqual(state.optionStrategy(id: spread.id)?.unrealizedProfitLoss, 100)
 
-        // Price update keeps same ID and updates P&L.
         state.applyPositions([
             option("NVDA270219C00140000", qty: "1", price: "3.00"),
             option("NVDA270219C00150000", qty: "-1", price: "1.00")
         ])
         XCTAssertEqual(state.optionStrategy(id: spread.id)?.unrealizedProfitLoss, 200)
 
-        // Closing one leg drops the spread from cache.
         state.applyPositions([
             option("NVDA270219C00140000", qty: "1", price: "3.00")
         ])
         XCTAssertNil(state.optionStrategy(id: spread.id))
     }
-
-    // MARK: - Share posters
 
     func testPositionsSharePayloadSortsAllocationByValueAndKeepsLeftoverSingleLegPositive() throws {
         func makeHolding(
@@ -778,7 +735,6 @@ final class OptionStrategyTests: XCTestCase {
             from: Data(#"{"id":"acct-1","currency":"usd"}"#.utf8)
         )
 
-        // Large low-P&L stock + 4 smaller high-P&L positions + 1 HKD holding.
         let positions: [Holding] = [
             makeHolding(
                 symbol: "BOXX", assetClass: "us_equity", qty: "1000", side: "long",
@@ -792,7 +748,6 @@ final class OptionStrategyTests: XCTestCase {
                 symbol: "MSFT", assetClass: "us_equity", qty: "2", side: "long",
                 avgEntry: "400.00", price: "550.00", marketValue: "1100", unrealizedPL: "300"
             ),
-            // Bull put spread (2 units) + leftover 1 short put on NVDA
             makeHolding(
                 symbol: "NVDA270115P00120000", assetClass: "us_option", qty: "2", side: "long",
                 avgEntry: "2.00", price: "1.00", marketValue: "200", unrealizedPL: "-200"
@@ -801,12 +756,10 @@ final class OptionStrategyTests: XCTestCase {
                 symbol: "NVDA270115P00130000", assetClass: "us_option", qty: "-3", side: "short",
                 avgEntry: "5.00", price: "3.00", marketValue: "-900", unrealizedPL: "600"
             ),
-            // Single contract for singular unit text check
             makeHolding(
                 symbol: "TSLA270115C00300000", assetClass: "us_option", qty: "1", side: "long",
                 avgEntry: "10.00", price: "14.00", marketValue: "1400", unrealizedPL: "400"
             ),
-            // Foreign currency should be excluded from USD allocation & countedHoldings
             makeHolding(
                 symbol: "0700.HK", assetClass: "us_equity", qty: "100", side: "long",
                 avgEntry: "300.00", price: "350.00", marketValue: "35000", unrealizedPL: "5000", currency: "HKD"
@@ -816,20 +769,16 @@ final class OptionStrategyTests: XCTestCase {
         let payload = PositionsSharePayload(positions: positions, account: account)
         let en = Locale(identifier: "en")
 
-        // Case-insensitive currency match excludes 0700.HK (6 USD items: BOXX, AAPL, MSFT, NVDA spread, NVDA leftover put, TSLA call).
         XCTAssertEqual(payload.countedHoldings.count, 6)
 
-        // Allocation slices must be ordered by market value descending, so BOXX is first instead of "Others".
         let slices = payload.allocationSlices(limit: 4, locale: en)
         XCTAssertEqual(slices.count, 4)
         XCTAssertEqual(slices.first?.title, "BOXX")
         XCTAssertEqual(slices.last?.id, "others")
 
-        // Visible rows are ordered by |unrealizedPL| descending (HKD 0700.HK is top, then NVDA leftover/spread/TSLA).
         let rows = payload.visibleRows(limit: 5)
         XCTAssertEqual(rows.count, 5)
 
-        // Multi-leg credit spread quotes net credit as negative per share; leftover short single leg stays positive.
         let spread = try XCTUnwrap(payload.holdings.first { $0.title(locale: en) == "NVDA Bull put spread" })
         XCTAssertEqual(spread.entryPriceText, "-$3.00")
         XCTAssertEqual(spread.latestPriceText, "-$2.00")
@@ -856,7 +805,6 @@ final class OptionStrategyTests: XCTestCase {
             leg(.call, 210, on: "AAPL", exp: 20270115, qty: 2, cost: 1, price: Decimal(string: "0.90")!)
         ]).first!
 
-        // Calendar spread with near/far ratio that previously overlapped labels (21d/30d).
         let cal = Calendar(identifier: .gregorian)
         let today = cal.startOfDay(for: Date())
         func yyyymmdd(daysFromToday: Int) -> Int {
@@ -889,7 +837,6 @@ final class OptionStrategyTests: XCTestCase {
             }
         }
 
-        // Render PositionsShareSheet with 5 option/strategy rows in zh-Hans & en.
         func optHolding(_ symbol: String, qty: String, side: String, mv: String, pl: String) -> Holding {
             Holding(
                 assetID: symbol, symbol: symbol, exchange: nil, assetClass: "us_option",

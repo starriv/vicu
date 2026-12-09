@@ -18,7 +18,6 @@ struct AssetSharePayload: Identifiable {
     let low: Double?
     let volume: Double?
     let updatedAt: Date?
-    /// Whether trade markers were requested when this snapshot was taken.
     let showsTradeMarkers: Bool
 
     @MainActor
@@ -67,8 +66,6 @@ struct AssetSharePayload: Identifiable {
         for store: AssetDetailStore,
         model: AssetChartRenderModel
     ) -> AssetSharePriceChange {
-        // 1D must match the page's "Today" line (measured from the previous close),
-        // not the chart's first intraday bar.
         if store.selectedRange == .oneDay {
             return AssetSharePriceChange(
                 change: store.todayPriceChange,
@@ -127,8 +124,6 @@ struct AssetShareSheet: View {
     let payload: AssetSharePayload
     var store: AssetDetailStore? = nil
 
-    /// Rebuilt snapshot used only after the trade-marker preference changes while the sheet is open.
-    /// The poster must stay a fixed snapshot: live quote ticks must never re-render it.
     @State private var markerPreferenceSnapshot: AssetSharePayload?
 
     private var renderTriggerID: String {

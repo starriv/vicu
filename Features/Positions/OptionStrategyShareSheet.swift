@@ -1,16 +1,12 @@
 import SwiftUI
 import UIKit
 
-/// What an option share poster is drawn from: the strategy as it stood when the person tapped
-/// share, and the underlying's price at that moment when it was known.
 struct OptionStrategySharePayload: Identifiable {
     let id = UUID()
     let group: OptionStrategyGroup
     let underlyingPrice: Double?
 }
 
-/// The share sheet for an option position, single contract or strategy. It reuses the poster
-/// sheet every other share uses; only the poster differs.
 struct OptionStrategyShareSheet: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.locale) private var locale
@@ -60,8 +56,6 @@ private enum OptionShareLayout {
     static let panelInset: CGFloat = 20
     static let plotWidth: CGFloat = panelWidth - panelInset * 2
 }
-
-// MARK: - Card
 
 private struct OptionStrategyShareCard: View {
     @Environment(\.colorScheme) private var colorScheme
@@ -149,8 +143,6 @@ private struct OptionStrategyShareCard: View {
         }
     }
 
-    /// "Call 340 · Dec 19 · 10d · 10 contracts" for one contract, "Dec 9 · 0d · 10×" for a
-    /// strategy, with the shared contract leading when every leg has the same one.
     private func subtitle(showsContract: Bool) -> String {
         var parts: [String] = []
         let contracts = Set(group.legs.map { "\($0.input.right.rawValue)|\($0.input.strike)" })
@@ -256,8 +248,6 @@ private struct OptionStrategyShareCard: View {
     }
 }
 
-// MARK: - Payoff panel
-
 private struct OptionSharePayoffPanel: View {
     let group: OptionStrategyGroup
     let spec: OptionPayoffSpec
@@ -325,7 +315,6 @@ private struct OptionSharePayoffPanel: View {
         ]
     }
 
-    /// Each strike with the contracts written at it: "Buy Put", "Sell Put / Sell Call".
     private var strikeMarks: [OptionShareStrikeMark] {
         let byStrike = Dictionary(grouping: group.legs, by: \.input.strike)
         return byStrike.keys.sorted().map { strike in
@@ -388,8 +377,6 @@ private struct OptionShareStrikeMark {
     let tint: Color
 }
 
-/// The expiration payoff drawn as a still picture: profit above zero, loss below, every strike
-/// labelled with what is bought or sold there, and the underlying's price as a dot.
 private struct OptionSharePayoffChart: View {
     let spec: OptionPayoffSpec
     let metrics: OptionPayoffMetrics
@@ -470,7 +457,6 @@ private struct OptionSharePayoffChart: View {
 
         var area = Path()
         area.move(to: CGPoint(x: first.x, y: zeroY))
-        // `addLines` would start a new subpath; the area has to stay one closed shape.
         for point in points {
             area.addLine(to: point)
         }
@@ -503,8 +489,6 @@ private struct OptionSharePayoffChart: View {
             }
         }
 
-        // Group consecutive segments of the same tone so kinks join cleanly and flat $0 lines
-        // stay neutral rather than being clipped into a half-green/half-red stroke.
         let strokeStyle = StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)
         var currentTone: SegmentTone?
         var currentPath = Path()
@@ -556,7 +540,6 @@ private struct OptionSharePayoffChart: View {
         }
     }
 
-    /// Sits beside the dot, on whichever side of it has room.
     private func spotLabelView(_ text: String, spot: Double) -> some View {
         let dotY = y(OptionPayoffEngine.expirationPnL(spec: spec, at: spot))
         let labelHeight: CGFloat = 20
@@ -594,8 +577,6 @@ private struct OptionSharePayoffChart: View {
         .padding(inset, 5)
     }
 
-    /// Labels sit on alternating sides of their strike line, so neighbours lean apart. `nil`
-    /// when they would still collide; the chart then lists the strikes in one line instead.
     private func strikeLabelLayout() -> [HorizontalAlignment]? {
         guard !marks.isEmpty else {
             return []
@@ -648,10 +629,6 @@ private func estimatedShareLabelWidth(_ text: String, digitWidth: CGFloat, lette
     }
 }
 
-// MARK: - Timeline panel
-
-/// For legs that expire on different dates, which have no single expiration payoff: when each
-/// part expires and what is held there.
 private struct OptionShareTimelinePanel: View {
     let group: OptionStrategyGroup
     let baseSymbol: String
@@ -693,7 +670,6 @@ private struct OptionShareTimelinePanel: View {
 
     private var expirations: [Int] { group.expirations }
 
-    /// Node positions in proportion to the days left, spread evenly when any label would crowd.
     private var nodeXs: [CGFloat] {
         let start = Self.trackInset
         let end = Self.width - Self.trackInset
@@ -902,9 +878,6 @@ private struct OptionShareTimelinePanel: View {
     }
 }
 
-// MARK: - Metric row
-
-/// Three figures under a panel's picture; the middle one is wider, for two breakevens.
 private struct OptionShareMetricRow: View {
     struct Column {
         let title: String
@@ -957,11 +930,7 @@ private struct OptionShareMetricRow: View {
     }
 }
 
-// MARK: - Placement
-
 private extension View {
-    /// Places the view's top edge at `y` and its leading, centre or trailing edge at `x`, at its
-    /// natural size, inside a top-leading `ZStack`.
     func anchored(x: CGFloat, y: CGFloat, alignment: HorizontalAlignment) -> some View {
         frame(width: 0, alignment: Alignment(horizontal: alignment, vertical: .top))
             .offset(x: x, y: y)

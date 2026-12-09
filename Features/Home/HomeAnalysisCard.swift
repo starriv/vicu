@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Home entry to the portfolio analysis: the briefing headline, the health score and the top findings.
 struct HomeAnalysisCard: View {
     @Environment(AppModel.self) private var app
 
@@ -161,7 +160,6 @@ struct HomeAnalysisCard: View {
 }
 
 enum PortfolioAnalysisStyle {
-    /// Orange is reserved for findings that describe real risk; everything else stays neutral.
     static func tint(for severity: PortfolioActionSeverity) -> Color {
         switch severity {
         case .critical, .attention:

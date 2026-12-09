@@ -148,9 +148,6 @@ struct AppSheetInfoCard: View {
     }
 }
 
-/// Quiet note under a sheet's details: a small icon and secondary text, no tinted box.
-/// Keep `tint` neutral for plain notices; pass `warning` only for genuine risk (margin,
-/// short, account mismatch) and `negative` for errors, so color stays meaningful.
 struct AppSheetWarningBanner: View {
     let messages: [String]
     var systemImage: String = "exclamationmark.circle"

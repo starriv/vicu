@@ -1,30 +1,22 @@
 import Foundation
 
-/// The funds of a brokerage account, the same for every broker (`vicu.app.v1.BrokerageAccount`).
-/// An amount is `nil` when the server could not tell it, never a made-up zero.
 struct BrokerageAccount: Sendable, Equatable {
     let identityID: String
     let provider: BrokerProvider?
     let environment: TradeEnvironment?
     let accountNumber: String
-    /// The currency every amount is expressed in.
     let currency: String
-    /// Cash plus holdings.
     let netAssets: Decimal?
-    /// Negative when the account borrows on margin.
     let cash: Decimal?
     let buyingPower: Decimal?
     let longMarketValue: Decimal?
-    /// Not negative.
     let shortMarketValue: Decimal?
     let dayProfitLoss: Decimal?
     let unrealizedProfitLoss: Decimal?
     let initialMargin: Decimal?
     let maintenanceMargin: Decimal?
-    /// Whether orders can be placed for this account right now.
     let canTrade: Bool
 
-    /// Whether the account carries any margin requirement worth showing.
     var hasMargin: Bool {
         [initialMargin, maintenanceMargin].contains { ($0 ?? 0) != 0 }
     }
@@ -35,8 +27,6 @@ struct BrokeragePortfolio: Sendable, Equatable {
     let holdings: [Holding]
 }
 
-// MARK: - Wire format (proto3 JSON)
-
 struct GetPortfolioRequestDTO: Encodable, Sendable {
     let identityId: String
 }
@@ -46,7 +36,6 @@ struct GetPortfolioResponseDTO: Decodable, Sendable {
     let holdings: [HoldingDTO]?
 }
 
-/// `vicu.app.v1.Holding`, valued by the server from its own quotes so it means the same for every broker.
 struct HoldingDTO: Decodable, Sendable {
     var symbol: String?
     var name: String?
@@ -67,7 +56,6 @@ struct HoldingDTO: Decodable, Sendable {
     var dayProfitLoss: String?
     var dayChangeRatio: String?
 
-    /// `nil` for a holding without a symbol, which nothing can show or act on.
     func toModel() -> Holding? {
         guard let symbol = symbol?.trimmingCharacters(in: .whitespacesAndNewlines), !symbol.isEmpty else {
             return nil
@@ -76,8 +64,6 @@ struct HoldingDTO: Decodable, Sendable {
         return Holding(
             assetID: nil,
             symbol: symbol,
-            // Only a non-US market code says anything the app uses (read-only holdings);
-            // for US symbols the logo and ETF lookups fall back to the symbol catalog.
             exchange: (market?.isEmpty == false && market != "US") ? market : nil,
             assetClass: Self.assetClass(assetClass),
             assetMarginable: nil,
@@ -98,9 +84,6 @@ struct HoldingDTO: Decodable, Sendable {
         )
     }
 
-    /// Today's P&L over what the holding was worth when the day started: the previous close for a
-    /// position held overnight, the entry cost for one opened today. Both equal the current value
-    /// minus today's P&L, so no open date is needed; a short gains when the price falls.
     private var intradayRatio: String? {
         guard let dayPL = NumberParser.decimal(from: dayProfitLoss),
               let marketValue = NumberParser.decimal(from: marketValue) else {
@@ -194,7 +177,6 @@ struct BrokerageInstrumentDTO: Decodable, Sendable {
 
     func toAlpacaAsset() -> AlpacaAsset {
         let normalizedSymbol = symbol?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() ?? ""
-        // proto3 JSON omits `active` when false, so a missing value means delisted or halted.
         let isActive = active ?? false
         return AlpacaAsset(
             id: normalizedSymbol,

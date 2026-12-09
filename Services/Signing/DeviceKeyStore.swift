@@ -3,17 +3,11 @@ import Foundation
 import OSLog
 import Security
 
-/// Abstraction over a P-256 signing private key backed by either Secure Enclave
-/// (preferred on physical iOS devices) or a Keychain-stored CryptoKit key
-/// (fallback on environments without Secure Enclave, such as iOS Simulator).
 protocol DeviceSigningKey: Sendable {
-    /// 65-byte uncompressed P-256 point (`0x04 || X || Y`) as required by `VICU-SIG-V1` section 3.4.
     var publicKeyX963: Data { get }
 
-    /// RFC 7638 JWK thumbprint (Base64URL without padding) matching `vicu-server`'s `DeviceKey.ID`.
     var keyID: String { get }
 
-    /// Signs `data` with ECDSA P-256 / SHA-256 and returns the 64-byte raw `r || s` representation.
     func sign(_ data: Data) throws -> Data
 }
 
@@ -28,17 +22,12 @@ extension DeviceSigningKey {
         }
         let x = Data(x963[1..<33]).vicuBase64URLEncodedString()
         let y = Data(x963[33..<65]).vicuBase64URLEncodedString()
-        // Members in lexicographic order with no whitespace (RFC 7638 section 3.2).
         let canonicalJWK = #"{"crv":"P-256","kty":"EC","x":"\#(x)","y":"\#(y)"}"#
         let digest = SHA256.hash(data: Data(canonicalJWK.utf8))
         return Data(digest).vicuBase64URLEncodedString()
     }
 }
 
-/// A freshly generated device key pair that has not yet been committed to persistent storage.
-///
-/// Submit `publicKeyX963` in the login request (`device_public_key`), and call `commit()`
-/// only after the server accepts the login so a failed sign-in never overwrites an active key.
 struct PendingDeviceKey: Sendable {
     let key: any DeviceSigningKey
     private let commitHandler: @Sendable () throws -> Void
@@ -51,27 +40,20 @@ struct PendingDeviceKey: Sendable {
         self.commitHandler = commit
     }
 
-    /// 65-byte uncompressed P-256 public key (`0x04 || X || Y`).
     var publicKeyX963: Data { key.publicKeyX963 }
 
-    /// RFC 7638 JWK thumbprint of the public key.
     var keyID: String { key.keyID }
 
-    /// Persists the newly generated key as the active session device key.
     func commit() throws {
         try commitHandler()
     }
 }
 
-/// Manages the lifecycle of the session-bound P-256 device key (`VICU-SIG-V1` section 3).
 protocol DeviceKeyStoring: Sendable {
-    /// Generates a brand-new P-256 key pair without overwriting any currently stored key.
     func generatePendingKey() throws -> PendingDeviceKey
 
-    /// Returns the currently committed signing key, or `nil` when signed out.
     func loadSigningKey() throws -> (any DeviceSigningKey)?
 
-    /// Immediately deletes the stored device key (on logout or session revocation).
     func clear() throws
 }
 
@@ -94,8 +76,6 @@ enum DeviceKeyError: LocalizedError, Equatable, Sendable {
         }
     }
 }
-
-// MARK: - Concrete Key Implementations
 
 struct SecureEnclaveDeviceSigningKey: DeviceSigningKey {
     private let privateKey: SecureEnclave.P256.Signing.PrivateKey
@@ -145,13 +125,6 @@ struct SoftwareDeviceSigningKey: DeviceSigningKey {
     }
 }
 
-// MARK: - Keychain / Secure Enclave Store
-
-/// Production device key store following `VICU-SIG-V1` section 3.2:
-/// - Prefers `SecureEnclave.P256.Signing.PrivateKey`, persisting its opaque hardware-bound
-///   `dataRepresentation` in Keychain.
-/// - Falls back to a Keychain-stored `P256.Signing.PrivateKey` only when Secure Enclave is
-///   unavailable (such as iOS Simulator).
 final class KeychainDeviceKeyStore: DeviceKeyStoring, @unchecked Sendable {
     private struct StoredEnvelope: Codable {
         enum Kind: String, Codable {
@@ -348,8 +321,6 @@ final class KeychainDeviceKeyStore: DeviceKeyStoring, @unchecked Sendable {
         #endif
     }
 }
-
-// MARK: - In-Memory Store (Tests & Previews)
 
 final class InMemoryDeviceKeyStore: DeviceKeyStoring, @unchecked Sendable {
     private let lock = NSLock()

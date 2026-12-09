@@ -196,7 +196,6 @@ extension PageCacheStoring {
     }
 }
 
-// @unchecked Sendable: immutable let fields; all DB access delegated to SQLiteDatabase (NSLock + SQLITE_OPEN_FULLMUTEX)
 final class SQLitePageCacheStore: PageCacheStoring, @unchecked Sendable {
     private let database: SQLiteDatabase
     private let encoder = JSONEncoder()
@@ -501,7 +500,6 @@ final class SQLitePageCacheStore: PageCacheStoring, @unchecked Sendable {
     }
 }
 
-// @unchecked Sendable: mutable entries dict guarded by NSLock
 final class MemoryPageCacheStore: PageCacheStoring, @unchecked Sendable {
     private struct StoredEntry {
         let data: Data

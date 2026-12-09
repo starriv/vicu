@@ -1,6 +1,5 @@
 import Foundation
 
-/// The core every brokerage account supports, served by `vicu.app.v1.BrokerageService`.
 protocol BrokerageServicing: Sendable {
     func getPortfolio(context: ActiveAccountContext) async throws -> BrokeragePortfolio
     func getInstrument(symbol: String) async throws -> AlpacaAsset

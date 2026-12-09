@@ -96,7 +96,6 @@ struct AppGlassIconButton: View {
 }
 
 enum AppGlassStyle {
-    /// Light lift shared by circular and capsule glass controls in screen headers.
     static let controlTint = Color.white.opacity(0.10)
 }
 

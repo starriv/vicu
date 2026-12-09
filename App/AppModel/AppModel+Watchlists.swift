@@ -158,7 +158,6 @@ extension AppModel {
             } catch where error.isRequestCancellation || error is CancellationError {
                 throw error
             } catch {
-                // Fall back to local search index / direct asset lookup if server search is unavailable.
             }
         }
 
@@ -210,9 +209,6 @@ extension AppModel {
         }
     }
 
-    /// Latest price and daily change for the symbols of a watchlist, keyed by uppercased symbol.
-    /// Unlike `fetchSearchQuotes`, this throws so the watchlist can tell a failed request
-    /// apart from symbols that simply have no quote (crypto, delisted).
     func fetchWatchlistQuotes(symbols: [String]) async throws -> [String: MarketActiveSymbol] {
         guard let activeContext = activeAccountContext else {
             return [:]

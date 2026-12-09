@@ -106,8 +106,6 @@ enum MarketSearchScope: String, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
 }
 
-/// Immutable, Sendable, pre-indexed in-memory catalog with contiguous UTF-8 byte matching
-/// for sub-millisecond symbol & company search across 12,000+ equities.
 struct MarketSearchIndex: Sendable {
     struct Entry: Sendable {
         let record: SearchableAssetRecord
@@ -224,7 +222,6 @@ struct MarketSearchIndex: Sendable {
         let queryNameByteCount = queryLowerUTF8.count
         let hasContextSets = !ownedSymbols.isEmpty || !favoriteSymbols.isEmpty
 
-        // Fast path for single-character queries: only inspect symbols starting with that byte.
         if queryTickerUpper.count == 1 && queryLowerUTF8.count == 1, let firstByte = queryUpperUTF8.first {
             let bucketIndices = symbolBuckets[firstByte] ?? []
             var top: [(entryIndex: Int, score: Int, symbolLength: Int)] = []
@@ -253,7 +250,6 @@ struct MarketSearchIndex: Sendable {
         var top: [(entryIndex: Int, score: Int, symbolLength: Int)] = []
         top.reserveCapacity(limit + 1)
 
-        // When `.saved` scope is active, iterate ONLY over owned + favorited symbols in O(K) instead of scanning 12,000 entries.
         if scope == .saved {
             let candidateSymbols = ownedSymbols.union(favoriteSymbols)
             for symbol in candidateSymbols {
@@ -326,7 +322,6 @@ struct MarketSearchIndex: Sendable {
             }
         }
 
-        // Infix matches mirror the server: short queries hit too many unrelated names.
         if querySymbolByteCount >= Self.minSymbolInfixLength,
            Self.utf8FirstIndex(of: queryUpperUTF8, in: sym) != nil {
             return 340 + entry.rankPenalty
@@ -388,7 +383,6 @@ struct MarketSearchIndex: Sendable {
     static let minSymbolInfixLength = 2
     static let minNameInfixLength = 3
 
-    /// First position where `needle` starts a word of `haystack` (start of text or after a space).
     @inline(__always)
     private static func utf8FirstWordStart(of needle: [UInt8], in haystack: [UInt8]) -> Int? {
         let needleCount = needle.count
@@ -398,7 +392,7 @@ struct MarketSearchIndex: Sendable {
         let lastStart = hayCount - needleCount
         var i = 0
         while i <= lastStart {
-            if i == 0 || haystack[i - 1] == 0x20 /* ASCII space */ {
+            if i == 0 || haystack[i - 1] == 0x20 {
                 var j = 0
                 while j < needleCount && haystack[i + j] == needle[j] {
                     j += 1

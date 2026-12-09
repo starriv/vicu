@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// Longbridge's risk grade, margin call and financing limit, then one section of cash per currency.
 struct LongbridgeFundsSection: View {
     @Environment(\.locale) private var locale
     let funds: LongbridgeFunds

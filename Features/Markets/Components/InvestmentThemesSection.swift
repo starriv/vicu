@@ -93,8 +93,6 @@ struct InvestmentThemesSection: View {
         return Array(sorted.prefix(6))
     }
 
-    /// One row when the title, sort chips and directory link fit; otherwise the
-    /// chips take their own row so no label is truncated.
     private var header: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) {

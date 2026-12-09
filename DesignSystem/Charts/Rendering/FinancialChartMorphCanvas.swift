@@ -3,20 +3,16 @@ import Foundation
 import SwiftUI
 import UIKit
 
-/// Normalized (u, v) vertex inside a chart's plot rectangle (`u, v in [0, 1]`).
 struct FinancialChartMorphSample: Equatable, Sendable {
     let u: CGFloat
     let v: CGFloat
 }
 
-/// Fixed-topology resampled curve enabling silky 120fps geometric morphing between
-/// any two chart periods (even across differing point counts and 1D partial-width sessions).
 struct FinancialChartMorphCurve: Equatable, Sendable {
     static let defaultSampleCount = 128
 
     let samples: [FinancialChartMorphSample]
 
-    /// Projects `points` directly into normalized `(u, v)` vertices without resampling or clipping peaks.
     static func exact(
         from points: [FinancialChartPoint],
         coordinateSystem: FinancialChartCoordinateSystem
@@ -37,8 +33,6 @@ struct FinancialChartMorphCurve: Equatable, Sendable {
         return FinancialChartMorphCurve(samples: projected)
     }
 
-    /// Resamples this curve at the relative horizontal `u` profile of `target` so every vertex
-    /// maps 1:1 onto `target` with zero horizontal clumping and zero end-of-morph pixel pop.
     func resampled(toMatch target: FinancialChartMorphCurve) -> FinancialChartMorphCurve {
         let targetCount = target.samples.count
         guard samples.count >= 2, targetCount >= 2 else {
@@ -125,8 +119,6 @@ struct FinancialChartMorphCurve: Equatable, Sendable {
         return FinancialChartMorphCurve(samples: output)
     }
 
-    /// Builds an aligned `(from, to)` morph pair where `to` is bit-for-bit identical to
-    /// `targetPoints` projected through `coordinateSystem`, guaranteeing zero pixel shift at `t = 1.0`.
     static func alignedPair(
         from sourceCurve: FinancialChartMorphCurve,
         to targetPoints: [FinancialChartPoint],
@@ -137,9 +129,6 @@ struct FinancialChartMorphCurve: Equatable, Sendable {
         return (from: alignedSource, to: exactTarget)
     }
 
-    /// Resamples `points` projected through `coordinateSystem` into `sampleCount` vertices
-    /// distributed uniformly across horizontal screen coordinate `u` (`firstU ... lastU`) so
-    /// sparse carry-forward gaps never clump vertices or cause end-of-morph jumps.
     static func sample(
         from points: [FinancialChartPoint],
         coordinateSystem: FinancialChartCoordinateSystem,
@@ -149,7 +138,6 @@ struct FinancialChartMorphCurve: Equatable, Sendable {
             .resampled(toCount: max(sampleCount, 2))
     }
 
-    /// Generates a calm, organic flowing ambient wave for cold-start loading in the same dot-matrix style.
     static func loadingWave(
         phase: Double,
         sampleCount: Int = defaultSampleCount
@@ -212,8 +200,6 @@ struct FinancialChartMorphCurve: Equatable, Sendable {
         return FinancialChartMorphCurve(samples: blended)
     }
 
-    /// Directly interpolates `lhs -> rhs` and projects into `plotRect` in a single pass,
-    /// avoiding intermediate `[FinancialChartMorphSample]` allocations on every 120Hz animation frame.
     static func interpolatedScreenPoints(
         from lhs: FinancialChartMorphCurve,
         to rhs: FinancialChartMorphCurve,
@@ -254,8 +240,6 @@ struct FinancialChartMorphCurve: Equatable, Sendable {
         }
     }
 
-    /// Evaluates the ease-out curve used by morph animations so interrupting a running morph
-    /// starts smoothly from the exact current visual curve.
     static func approximateEaseOutProgress(elapsed: TimeInterval, duration: TimeInterval) -> CGFloat {
         guard duration > 0 else { return 1 }
         let x = min(max(elapsed / duration, 0), 1)
@@ -264,7 +248,6 @@ struct FinancialChartMorphCurve: Equatable, Sendable {
     }
 }
 
-/// Pre-resolved sRGBA color components so 120Hz morph frames blend with zero `UITraitCollection` / `UIColor` allocations.
 struct FinancialChartRGBAColor: Equatable, Sendable {
     let red: CGFloat
     let green: CGFloat
@@ -293,7 +276,6 @@ struct FinancialChartRGBAColor: Equatable, Sendable {
     }
 }
 
-/// Smooth RGBA color blender for transitioning between red/green/brand curves during morphing.
 @MainActor
 enum FinancialChartColorBlender {
     static func blend(
@@ -316,8 +298,6 @@ enum FinancialChartColorBlender {
     }
 }
 
-/// Animatable Canvas that fluidly morphs from `fromCurve` to `toCurve` across `progress` (0 -> 1)
-/// using the exact same dot-matrix + glow renderer as the settled `FinancialChartBaseCanvas`.
 struct FinancialChartMorphingCanvas: View, Animatable {
     let fromCurve: FinancialChartMorphCurve
     let toCurve: FinancialChartMorphCurve
@@ -364,7 +344,6 @@ struct FinancialChartMorphingCanvas: View, Animatable {
                 isDarkMode: isDarkMode
             )
 
-            // Smoothly fade or slide the previous-close dashed reference line during transitions
             drawMorphingReferenceLine(context: &context, t: t)
 
             FinancialChartAreaRenderer.drawLineAndArea(
@@ -379,7 +358,6 @@ struct FinancialChartMorphingCanvas: View, Animatable {
                 isDarkMode: isDarkMode
             )
 
-            // Keep the endpoint dot gliding cleanly along the morphing curve tip so it never pops in/out
             if showsEndpointDot, let tip = screenPoints.last {
                 let haloRect = CGRect(x: tip.x - 7.5, y: tip.y - 7.5, width: 15, height: 15)
                 let coreRect = CGRect(x: tip.x - 3.25, y: tip.y - 3.25, width: 6.5, height: 6.5)
@@ -387,7 +365,6 @@ struct FinancialChartMorphingCanvas: View, Animatable {
                 context.fill(Path(ellipseIn: coreRect), with: .color(blendedColor))
             }
 
-            // Gently fade settled trade markers in during the tail of the morph so handoff to BaseCanvas is seamless
             if !toTradeMarkers.isEmpty, t > 0.70 {
                 let markerAlpha = Double((t - 0.70) / 0.30)
                 FinancialChartTradeMarkerRenderer.draw(
@@ -436,8 +413,6 @@ struct FinancialChartMorphingCanvas: View, Animatable {
     }
 }
 
-/// Flowing dot-matrix ambient wave displayed on cold load (before any real series is available)
-/// instead of a jarring static rectangle skeleton.
 struct FinancialChartLoadingWaveView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -508,8 +483,6 @@ struct FinancialChartLoadingWaveView: View {
     }
 }
 
-/// Subtle horizontal light-sweep opacity mask played over the held previous curve while
-/// fetching a newly selected period over the network (zero harsh skeleton flash).
 struct FinancialChartLoadingSweepMask: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let isActive: Bool

@@ -23,10 +23,7 @@ struct PortfolioState: Sendable {
     var hasLoadedPositions = false
     var hasLoadedOrders = false
     var hasLoadedHistory = false
-    /// Display message for the last failed history fetch per range; cleared on the next success.
     var historyErrorByRange: [PortfolioHistoryRange: String] = [:]
-    /// Bumped when a history fetch hits a server-side (5xx) error that should surface a toast.
-    /// Never reset, so observers only fire on genuine new failures.
     var historyServerErrorNoticeID = 0
 
     func historyError(for range: PortfolioHistoryRange) -> String? {
@@ -97,9 +94,6 @@ struct PortfolioState: Sendable {
         }
     }
 
-    /// Records a failed history fetch. A server error notifies once per failure streak for the
-    /// range (so background refreshes don't repeat it), or every time when `forceNotice` is set
-    /// for user-initiated retries.
     mutating func markHistoryFailed(
         _ range: PortfolioHistoryRange,
         message: String,
@@ -227,9 +221,6 @@ enum PortfolioEquitySeriesNormalizer {
             )
         }
 
-        // For multi-day calendar-window ranges (1W/1M/3M/1Y/YTD), keep the trailing edge
-        // synchronized with live account equity without drawing diagonal ramps across unfunded
-        // gaps, dropping recent deposits during overnight/post-close windows, or duplicating today's bar.
         if range.usesCalendarWindowDomain,
            let liveEquity,
            let lastPoint = normalized.last {
@@ -242,8 +233,6 @@ enum PortfolioEquitySeriesNormalizer {
                 (treatsRangeAsDaily && nyCalendar.isDate(lastPoint.date, inSameDayAs: now))
 
             if isSameOrFutureNYDay {
-                // If yesterday's bar is still stale $0 while Alpaca already settled lastEquity > 0,
-                // reflect yesterday's deposit on yesterday's bar before updating today's bar.
                 if hasMaterialEquityDiff,
                    let settledYesterday = parsedLastEquity,
                    settledYesterday > 0,
@@ -261,7 +250,6 @@ enum PortfolioEquitySeriesNormalizer {
                     }
                 }
 
-                // Live equity includes cash transfers. Keep the broker's last reported P/L.
                 normalized[normalized.count - 1] = NormalizedPortfolioHistoryPoint(
                     date: max(lastPoint.date, now),
                     equity: liveEquity,
@@ -277,9 +265,6 @@ enum PortfolioEquitySeriesNormalizer {
                     nyCalendar.isDate(lastPoint.date, inSameDayAs: yesterdayRef)
 
                 if lastPointIsStaleYesterdayBar, let settledYesterday = parsedLastEquity {
-                    // Alpaca's daily/hourly bar for yesterday (e.g. 20:00 ET) has not reflected yesterday's
-                    // deposit yet while account.lastEquity already has it: update yesterday's bar in place
-                    // so the deposit step lands accurately on yesterday before stepping to today's live equity.
                     normalized[normalized.count - 1] = NormalizedPortfolioHistoryPoint(
                         date: lastPoint.date,
                         equity: settledYesterday,
@@ -290,8 +275,6 @@ enum PortfolioEquitySeriesNormalizer {
                     let carryCutoff = now.addingTimeInterval(hasSettledYesterdayEquity ? -2 * oneDay : -oneDay)
 
                     if carryCutoff.timeIntervalSince(lastPoint.date) > 12 * 3600 {
-                        // Insert flat carry-forward points across multi-day gaps so scrubbing stays
-                        // smooth and reflects the true historical balance before a recent deposit.
                         let step: TimeInterval = range == .oneWeek ? oneDay : 7 * oneDay
                         var cursor = lastPoint.date.addingTimeInterval(step)
                         while cursor < carryCutoff {
@@ -350,9 +333,6 @@ enum PortfolioEquitySeriesNormalizer {
         return normalized
     }
 
-    /// Detects Alpaca `1D` `/v2/account/portfolio/history` responses where `equity` is reported
-    /// as 0-based intraday P/L rather than total account equity, and returns the missing
-    /// baseline offset. Never shifts multi-day histories or flat all-zero pre-funding histories.
     static func inferredIntradayBaselineOffset(
         history: [PortfolioHistoryPoint],
         liveEquity: Double?
@@ -363,7 +343,6 @@ enum PortfolioEquitySeriesNormalizer {
             return 0
         }
 
-        // Require actual intraday variation so an all-zero pre-funding series is never shifted into a fake flat line.
         let hasVariation = history.contains { abs($0.equity - first.equity) > 0.001 }
         guard hasVariation else {
             return 0
@@ -420,8 +399,6 @@ enum PortfolioChartTimeline {
         return lower...max(upper, lower + 1)
     }
 
-    /// Computes axis tick labels aligned exactly to the slot centers of `xDomain`
-    /// so every label matches the crosshair timestamp directly above it.
     static func axisLabels(
         for range: PortfolioHistoryRange,
         dates: [Date],
@@ -457,7 +434,6 @@ enum PortfolioChartTimeline {
             if slotCount <= 1 {
                 fraction = 0.5
             } else {
-                // Span from 5% to 95% so edge labels land accurately on the starting & current month/date.
                 fraction = 0.05 + 0.90 * (Double(slot) / Double(slotCount - 1))
             }
             let timestamp = domain.lowerBound + span * fraction
@@ -485,8 +461,6 @@ enum PortfolioChartTimeline {
         case .oneDay:
             return formatTime(date)
         case .oneWeek:
-            // Keep 1W intraday axis ticks in device local time to match hourly crosshair timestamps;
-            // daily-only brokers use New York trading dates consistently across all ranges.
             let tz: TimeZone = isDailySeries ? PortfolioHistoryRange.newYorkTimeZone : .current
             return formatMonthDay(date, timeZone: tz)
         case .oneMonth, .threeMonths:

@@ -34,8 +34,6 @@ struct FinancialChartRenderSnapshot: Equatable, Sendable {
     }
 }
 
-/// Hardware-accelerated static/data layer Canvas.
-/// Isolated via `Equatable` so high-frequency crosshair scrubbing never triggers a redraw of the main plot.
 struct FinancialChartBaseCanvas: View, Equatable {
     let snapshot: FinancialChartRenderSnapshot
 
@@ -296,8 +294,6 @@ struct FinancialChartBaseCanvas: View, Equatable {
         return centerX
     }
 
-    /// Adaptive precision for candlestick High/Low callouts so sub-dollar options
-    /// preserve meaningful differences instead of rounding both tags to identical 2-decimal prices.
     static func formatExtremaPrice(_ value: Double) -> String {
         let absValue = abs(value)
         let fractionLength: Int
@@ -343,8 +339,6 @@ struct FinancialChartBaseCanvas: View, Equatable {
     }
 }
 
-/// Shared single-GPU-call line, glow, and dot-matrix/gradient area renderer used by
-/// `FinancialChartBaseCanvas`, `FinancialChartMorphingLayer`, and `FinancialChartLoadingWaveView`.
 @MainActor
 enum FinancialChartAreaRenderer {
     static func drawLineAndArea(
@@ -456,7 +450,6 @@ enum FinancialChartAreaRenderer {
             let fadeStartY = min(minLineY, plotRect.maxY - 1)
             let fadeEndY = max(plotRect.maxY, fadeStartY + 1)
 
-            // 1) Whisper-soft ambient curve wash so the dot matrix stays crisp and uncluttered
             let ambientTopOpacity = isDarkMode ? style.areaTopOpacity * 0.28 : style.areaTopOpacity * 0.20
             if ambientTopOpacity > 0.005 {
                 context.fill(
@@ -472,7 +465,6 @@ enum FinancialChartAreaRenderer {
                 )
             }
 
-            // 2) Single-GPU-call crisp tiled dot matrix masked by areaPath with smooth bottom feather
             let tileImage = FinancialChartDotMatrixTileCache.tileImage(
                 spacing: spacing,
                 dotDiameter: dotDiameter
@@ -510,7 +502,6 @@ enum FinancialChartAreaRenderer {
     }
 }
 
-/// Renders and caches tiny @3x dot tiles so `.dotMatrix` area fills execute in 1 GPU draw call.
 @MainActor
 private enum FinancialChartDotMatrixTileCache {
     private struct Key: Hashable {

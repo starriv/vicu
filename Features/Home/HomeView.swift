@@ -95,7 +95,6 @@ struct HomeView: View {
                     case .asset(let symbol):
                         activeNavigation = .asset(symbol: symbol)
                     case .theme:
-                        // Themes live in the Markets tab; an answer about positions links to holdings.
                         break
                     }
                 }

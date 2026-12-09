@@ -1,8 +1,6 @@
 import SwiftUI
 import WidgetKit
 
-/// Presentational snapshot of the trading-day Live Activity. Built by the app from
-/// market clock + calendar data, rendered by the widget (and by the in-app preview).
 struct SessionActivityCardModel: Hashable, Sendable {
     var marketName: String
     var phaseTitle: String
@@ -22,8 +20,6 @@ struct SessionActivityCardModel: Hashable, Sendable {
     }
 }
 
-// MARK: - Lock screen & Smart Stack
-
 struct SessionActivityLockScreenCard: View {
     @Environment(\.activityFamily) private var activityFamily
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
@@ -39,9 +35,6 @@ struct SessionActivityLockScreenCard: View {
         }
     }
 
-    /// Standard Lock Screen / StandBy Live Activity layout.
-    /// One clear hero metric (session countdown), one self-updating progress bar
-    /// aligned with that countdown, and a quiet contextual footer.
     private var mediumCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 11) {
@@ -119,7 +112,6 @@ struct SessionActivityLockScreenCard: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// Compact layout for Apple Watch Smart Stack (`.small` activity family).
     private var smallCard: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
@@ -177,8 +169,6 @@ struct SessionActivityLockScreenCard: View {
         model.summaryText != nil && model.trailingText != nil
     }
 }
-
-// MARK: - Dynamic Island
 
 struct SessionActivityIslandLeading: View {
     let model: SessionActivityCardModel

@@ -6,7 +6,6 @@ protocol VicuThemeServicing: Sendable {
     func fetchThemeDetail(slug: String) async throws -> InvestmentThemeDetail
 }
 
-/// Connect-JSON client for `vicu.app.v1.ThemeService`.
 struct VicuThemeClient: VicuThemeServicing {
     private static let logger = Logger(subsystem: "com.starriv.vicu", category: "VicuThemes")
 
@@ -60,8 +59,6 @@ struct NoopVicuThemeClient: VicuThemeServicing {
         throw VicuServerError.unauthenticatedSession
     }
 }
-
-// MARK: - Connect-JSON DTOs
 
 private struct EmptyThemesRequestDTO: Encodable, Sendable {}
 
@@ -188,7 +185,6 @@ struct ThemeHeatDTO: Decodable, Sendable {
         self.change20dPercent = container.decodeProtoDoubleIfPresent(forKey: .change20dPercent) ?? 0
     }
 
-    /// Ranks start at 1; a heat without one is proto3's empty message, not a ranking.
     func toDomain() -> ThemeHeat? {
         guard rank > 0 else { return nil }
         return ThemeHeat(
@@ -332,11 +328,6 @@ struct ThemeMemberQuoteDTO: Decodable, Sendable {
     }
 }
 
-
-// MARK: - Market WebSocket "themes" topic
-
-/// Decodes the `data` of a `themes` topic frame. Field names are snake_case and times are Unix
-/// seconds, as elsewhere on the market WebSocket.
 struct ThemeQuotesFrameDTO: Decodable, Sendable {
     let version: Int64
     let full: Bool
@@ -422,7 +413,6 @@ extension ThemeQuotesFrameDTO.Quote {
     }
 }
 
-/// Decodes the `data` of a `theme:<slug>` topic frame (snake_case, Unix seconds).
 struct ThemeDetailFrameDTO: Decodable, Sendable {
     let version: Int64
     let full: Bool

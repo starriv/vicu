@@ -89,7 +89,6 @@ struct AssetChartRenderModel: Sendable {
         isPeriodPositive ? AppTheme.ColorToken.positive : AppTheme.ColorToken.negative
     }
 
-    /// O(1) mode switch that reuses the precomputed points, digest, domain, and period metrics.
     func withMode(_ newMode: AssetChartMode) -> AssetChartRenderModel {
         guard mode != newMode else {
             return self
@@ -106,8 +105,6 @@ struct AssetChartRenderModel: Sendable {
         )
     }
 
-    /// O(1) per SwiftUI body evaluation: reuses pre-converted `financialPoints`, precomputed `pointsDigest`,
-    /// and pre-hashed `tradeMarkers` so 120Hz scrubbing never re-maps or re-hashes the full series.
     func makeFinancialSeries(
         for range: AssetChartRange,
         tradeMarkers: AssetChartTradeMarkerSet = .empty
@@ -165,7 +162,6 @@ enum AssetChartPreprocessor {
             xDomain: xDomain,
             priceChangeBaseline: priceChangeBaseline
         )
-        // Share the exact same CoW point arrays & precomputed digest for O(1) instant Line <-> Candles switching.
         let candleModel = lineModel.withMode(.candles)
 
         return AssetChartRenderModels(
@@ -357,8 +353,6 @@ struct AssetChartModePicker: View {
     }
 }
 
-/// Compact inline trade execution readout shown in the reserved hero subline while scrubbing
-/// over a bar that contains buy/sell fills (zero layout shift).
 struct AssetChartTradeSelectionLine: View {
     let markers: [FinancialChartTradeMarker]
 
@@ -566,7 +560,6 @@ enum AssetChartDateLabelFormatter {
     }
 }
 
-// @unchecked Sendable: DateFormatter access guarded by NSLock
 private final class LockedAssetChartDateFormatter: @unchecked Sendable {
     private let lock = NSLock()
     private let intradayFormatter = makeFormatter("MM/dd/yyyy, HH:mm")

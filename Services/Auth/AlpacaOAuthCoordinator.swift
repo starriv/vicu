@@ -46,7 +46,6 @@ final class NoopAlpacaOAuthCoordinator: AlpacaOAuthCoordinating {
     }
 }
 
-/// Presents `ASWebAuthenticationSession` for Alpaca OAuth 2.0 authorization.
 @MainActor
 final class AlpacaOAuthCoordinator: NSObject, AlpacaOAuthCoordinating, ASWebAuthenticationPresentationContextProviding {
     private var activeSession: ASWebAuthenticationSession?
@@ -58,15 +57,12 @@ final class AlpacaOAuthCoordinator: NSObject, AlpacaOAuthCoordinating, ASWebAuth
         let callbackScheme = Self.resolvedCallbackScheme(from: authorizeURL)
 
         return try await withCheckedThrowingContinuation { continuation in
-            // Filled in right after creation so the completion can tell whether it still owns `activeSession`.
             weak var ownSession: ASWebAuthenticationSession?
             let session = ASWebAuthenticationSession(
                 url: authorizeURL,
                 callback: .customScheme(callbackScheme)
             ) { [weak self] callbackURL, error in
                 Task { @MainActor in
-                    // A cancelled older session completes after a newer one started:
-                    // only clear the reference when it is still this session's.
                     if let self, let ownSession, self.activeSession === ownSession {
                         self.activeSession = nil
                     }

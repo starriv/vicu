@@ -1,7 +1,5 @@
 import SwiftUI
 
-/// Portfolio analysis detail: the briefing, findings with their next step, the health breakdown,
-/// and preset Vicu Assistant tasks for a deeper AI read of the positions.
 struct PortfolioAnalysisView: View {
     @Environment(AppModel.self) private var app
 
@@ -101,8 +99,6 @@ struct PortfolioAnalysisView: View {
         }
     }
 
-    // MARK: - Briefing
-
     private var briefing: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(snapshot.briefing.headline)
@@ -118,8 +114,6 @@ struct PortfolioAnalysisView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
-
-    // MARK: - Findings
 
     private func findingCard(_ finding: PortfolioAIActionCard) -> some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -178,8 +172,6 @@ struct PortfolioAnalysisView: View {
             in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
         )
     }
-
-    // MARK: - Health
 
     private var healthCard: some View {
         let health = snapshot.health
@@ -269,8 +261,6 @@ struct PortfolioAnalysisView: View {
         .accessibilityElement(children: .combine)
     }
 
-    // MARK: - Assistant
-
     private var assistantTasks: some View {
         VStack(spacing: 0) {
             ForEach(Array(Self.assistantTasks.enumerated()), id: \.element.task) { index, item in
@@ -306,8 +296,6 @@ struct PortfolioAnalysisView: View {
             in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
         )
     }
-
-    // MARK: - Helpers
 
     private func section<Content: View>(
         _ title: LocalizedStringKey,

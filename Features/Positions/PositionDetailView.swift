@@ -8,7 +8,6 @@ struct PositionDetailView: View {
     @State private var isLoading = false
     @State private var positionSharePayload: AssetPositionSharePayload?
     @State private var optionSharePayload: OptionStrategySharePayload?
-    /// The underlying's price, for an option's share poster.
     @State private var underlyingPrice: Double?
     @State private var closeConfirmation: PositionCloseConfirmationSnapshot?
 
@@ -26,7 +25,6 @@ struct PositionDetailView: View {
     var body: some View {
         BasicLayout(L10n.PositionDetail.title, titleDisplayMode: .inline, style: .scroll(spacing: 20)) {
             content
-                // Keep the last result visible but dimmed while it revalidates.
                 .opacity(isLoading && position != nil ? 0.6 : 1)
                 .animation(.easeOut(duration: 0.2), value: isLoading)
         }
@@ -38,7 +36,6 @@ struct PositionDetailView: View {
                         guard let position else {
                             return
                         }
-                        // An option gets the option poster, the one its strategy screen shares.
                         if let group = optionGroup(for: position) {
                             optionSharePayload = OptionStrategySharePayload(group: group, underlyingPrice: underlyingPrice)
                         } else {
@@ -135,7 +132,6 @@ struct PositionDetailView: View {
         )
     }
 
-    /// The position as a one-leg strategy, when it is an option contract the matcher can read.
     private func optionGroup(for position: Holding) -> OptionStrategyGroup? {
         guard position.assetCategory == .option,
               let input = OptionStrategyLegInput(position: position) else {

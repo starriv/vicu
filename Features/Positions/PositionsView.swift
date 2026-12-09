@@ -7,7 +7,6 @@ struct PositionsView: View {
     @State private var hasLoaded = false
     @State private var positionsSharePayload: PositionsSharePayload?
 
-    /// When set, the screen shows only what is held on this underlying.
     private let underlying: String?
 
     init(initialCategory: PositionAssetCategory? = nil) {
@@ -15,7 +14,6 @@ struct PositionsView: View {
         underlying = nil
     }
 
-    /// Everything held on one underlying: its shares, then its option strategies.
     init(underlying: String) {
         _selectedCategory = State(initialValue: nil)
         self.underlying = underlying
@@ -65,7 +63,6 @@ struct PositionsView: View {
                         )
                     }
                 }
-                // Keep the last result visible but dimmed while it revalidates.
                 .opacity(app.portfolio.isRefreshing ? 0.6 : 1)
                 .animation(.easeOut(duration: 0.2), value: app.portfolio.isRefreshing)
             }
@@ -84,7 +81,6 @@ struct PositionsView: View {
 
         return BasicLayout(L10n.Positions.title, titleDisplayMode: .inline, style: .scroll(spacing: 18)) {
             content(snapshot: snapshot)
-                // Keep the last result visible but dimmed while it revalidates.
                 .opacity(app.portfolio.isRefreshing && !snapshot.isEmpty ? 0.6 : 1)
                 .animation(.easeOut(duration: 0.2), value: app.portfolio.isRefreshing)
         }
@@ -152,7 +148,6 @@ struct PositionsView: View {
             }
 
             if snapshot.selectedCategory == .option {
-                // Options are shown as the strategies they form rather than contract by contract.
                 OptionStrategyPositionList(
                     positions: snapshot.visiblePositions,
                     stocks: app.portfolio.positions.filter { $0.assetCategory != .option },
@@ -196,7 +191,6 @@ private struct PositionsSummaryPanel: View {
     let positions: [Holding]
     let account: AlpacaAccount?
 
-    /// The holdings the totals can add up: those in the account's currency.
     private var countedPositions: [Holding] {
         positions.inCurrency(currencyCode)
     }

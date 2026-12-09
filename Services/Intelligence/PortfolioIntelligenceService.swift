@@ -8,11 +8,6 @@ protocol PortfolioIntelligenceServicing: Sendable {
     ) async -> PortfolioIntelligenceSnapshot
 }
 
-/// Deterministic local quantitative portfolio intelligence engine.
-/// Computes health scores, concentration, leverage, attribution, actionable recommendations,
-/// and contextual copilot answers directly from live Alpaca portfolio state.
-/// Conforms to `PortfolioIntelligenceServicing` so an on-device or cloud LLM provider can
-/// replace or augment this engine without changing any Home UI code.
 struct LocalPortfolioIntelligenceService: PortfolioIntelligenceServicing {
     private static let openOrderStatuses: Set<String> = [
         "new",
@@ -185,8 +180,6 @@ struct LocalPortfolioIntelligenceService: PortfolioIntelligenceServicing {
         )
     }
 
-    // MARK: - Quantitative Calculations
-
     private func computeMaxDrawdown(history: [NormalizedPortfolioHistoryPoint]) -> Double? {
         guard history.count >= 2 else { return nil }
         var peak = history[0].equity
@@ -237,7 +230,6 @@ struct LocalPortfolioIntelligenceService: PortfolioIntelligenceServicing {
             )
         }
 
-        // 1. Diversification Score
         let diversificationScore: Int
         if parsedPositions.isEmpty {
             diversificationScore = cash > 0 ? 60 : 50
@@ -262,7 +254,6 @@ struct LocalPortfolioIntelligenceService: PortfolioIntelligenceServicing {
             diversificationScore = clampScore(score)
         }
 
-        // 2. Liquidity & Leverage Score
         var liquidity: Double = 86
         if leverageRatio > 1.80 {
             liquidity -= 36
@@ -285,7 +276,6 @@ struct LocalPortfolioIntelligenceService: PortfolioIntelligenceServicing {
         }
         let liquidityScore = clampScore(liquidity)
 
-        // 3. Momentum & Performance Score
         var momentum: Double = 68
         if let rangeReturn {
             if rangeReturn >= 0.05 {
@@ -473,7 +463,6 @@ struct LocalPortfolioIntelligenceService: PortfolioIntelligenceServicing {
 
         var cards: [PortfolioAIActionCard] = []
 
-        // 1. Margin / Buying Power pressure
         if leverageRatio > 1.30 || (cash < 0 && buyingPower <= max(netEquity * 0.05, 100)) {
             let leverageText = Self.leverageText(leverageRatio)
             cards.append(
@@ -495,7 +484,6 @@ struct LocalPortfolioIntelligenceService: PortfolioIntelligenceServicing {
             )
         }
 
-        // 2. Single-holding concentration risk
         if let topHolding, (topConcentration >= 0.30 && parsedPositions.count >= 2) || parsedPositions.count == 1 {
             let pctText = AppFormatter.percent(topConcentration, fractionLength: 1)
             let detail = rebalanceDetail(position: topHolding.position, weight: topConcentration, currencyCode: currencyCode, locale: locale)
@@ -515,7 +503,6 @@ struct LocalPortfolioIntelligenceService: PortfolioIntelligenceServicing {
             )
         }
 
-        // 3. Winner take-profit candidate (>= +15%)
         if let topWinner = parsedPositions
             .filter({ ($0.unrealizedPLPercent ?? 0) >= 0.15 && $0.unrealizedPL > 0 })
             .sorted(by: { ($0.unrealizedPLPercent ?? 0) > ($1.unrealizedPLPercent ?? 0) })
@@ -541,7 +528,6 @@ struct LocalPortfolioIntelligenceService: PortfolioIntelligenceServicing {
             )
         }
 
-        // 4. Laggard / drawdown review (<= -8%)
         if let topLoser = parsedPositions
             .filter({ ($0.unrealizedPLPercent ?? 0) <= -0.08 && $0.unrealizedPL < 0 })
             .sorted(by: { ($0.unrealizedPLPercent ?? 0) < ($1.unrealizedPLPercent ?? 0) })
@@ -567,7 +553,6 @@ struct LocalPortfolioIntelligenceService: PortfolioIntelligenceServicing {
             )
         }
 
-        // 5. Active open orders check
         if !openOrders.isEmpty {
             let count = openOrders.count
             cards.append(
@@ -589,7 +574,6 @@ struct LocalPortfolioIntelligenceService: PortfolioIntelligenceServicing {
             )
         }
 
-        // 6. Idle cash deployment opportunity
         if cashRatio >= 0.35 && cash >= 500 {
             let cashPct = AppFormatter.percent(cashRatio, fractionLength: 0)
             cards.append(
@@ -611,7 +595,6 @@ struct LocalPortfolioIntelligenceService: PortfolioIntelligenceServicing {
             )
         }
 
-        // Fallback steady-state checkup card if everything is balanced
         if cards.isEmpty {
             cards.append(
                 PortfolioAIActionCard(
@@ -776,7 +759,6 @@ struct LocalPortfolioIntelligenceService: PortfolioIntelligenceServicing {
         guard weight < 1 else {
             return L10n.format("home_ai.rebalance.sole_holding", locale: locale, position.symbol)
         }
-        // Cash is excluded from gross exposure. After trimming x, (holding - x) / (gross - x) = 0.25.
         let holding = abs(NumberParser.double(from: position.marketValue) ?? 0)
         let gross = weight > 0 ? holding / weight : 0
         let trim = max(0, (holding - 0.25 * gross) / 0.75)
@@ -790,8 +772,6 @@ struct LocalPortfolioIntelligenceService: PortfolioIntelligenceServicing {
             locale: locale
         )
     }
-
-    // MARK: - Helpers
 
     private static func leverageText(_ ratio: Double) -> String {
         ratio.isFinite ? String(format: "%.2fx", ratio) : "∞"

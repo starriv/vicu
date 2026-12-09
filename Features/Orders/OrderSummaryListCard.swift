@@ -161,8 +161,6 @@ struct OrderSummaryRow: View {
 }
 
 enum OrderQuantityFormatter {
-    /// Rounds a raw share quantity string to a compact, list-friendly decimal string
-    /// (0 decimals for whole numbers, <=2 for >=100, <=3 for >=1, <=4 for <1, <=6 for dust).
     static func compactNumeric(_ value: String?) -> String? {
         guard let decimal = NumberParser.decimal(from: value), decimal > 0 else {
             return nil
@@ -226,10 +224,9 @@ enum OrderSessionKind: Equatable, Sendable {
 
     static func resolve(at date: Date, isFilled: Bool) -> OrderSessionKind? {
         let components = easternCalendar.dateComponents([.weekday, .hour, .minute], from: date)
-        let weekday = components.weekday ?? 2 // 1 = Sunday, 7 = Saturday
+        let weekday = components.weekday ?? 2
         let minutes = (components.hour ?? 0) * 60 + (components.minute ?? 0)
 
-        // Saturday, Sunday before 20:00 ET, or Friday after 20:00 ET
         if weekday == 7 || (weekday == 1 && minutes < 20 * 60) || (weekday == 6 && minutes >= 20 * 60) {
             return .overnight
         }
@@ -365,7 +362,6 @@ enum OrderBracketRole: Equatable, Sendable {
                 return true
             }
             if (peerClass == "bracket" || peerClass == "oto") && !peerIsClosing && peerStatus != "held" {
-                // Exclude the opposite-side peer if it shares a side with a stop leg.
                 let peerMatchesStopSide = peers.contains { other in
                     other.id != peer.id
                         && normalized(other.side) == peerSide

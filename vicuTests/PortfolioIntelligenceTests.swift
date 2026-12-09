@@ -167,7 +167,6 @@ final class PortfolioIntelligenceTests: XCTestCase {
         let nov25Open = nyCalendar.date(from: DateComponents(year: 2026, month: 11, day: 25, hour: 0, minute: 0))!
         let nov25Afternoon = nyCalendar.date(from: DateComponents(year: 2026, month: 11, day: 25, hour: 14, minute: 0))!
 
-        // The account snapshot includes a $550 transfer after the last broker P/L bar.
         let account = makeAccount(
             equity: "106050",
             lastEquity: "105000",
@@ -188,7 +187,6 @@ final class PortfolioIntelligenceTests: XCTestCase {
             now: nov25Afternoon
         )
 
-        // Must update today's bar in place (count == 2, not 3) and avoid double-counting intraday P/L.
         XCTAssertEqual(normalized.count, 2)
         XCTAssertEqual(normalized[1].equity, 106_050, accuracy: 0.01)
         XCTAssertEqual(normalized[1].profitLoss ?? 0, 5_500, accuracy: 0.01)
@@ -241,7 +239,6 @@ final class PortfolioIntelligenceTests: XCTestCase {
         let oct26 = nyCalendar.date(from: DateComponents(year: 2026, month: 10, day: 26, hour: 20, minute: 0))!
         let nov23 = nyCalendar.date(from: DateComponents(year: 2026, month: 11, day: 23, hour: 20, minute: 0))!
         let nov24Close = nyCalendar.date(from: DateComponents(year: 2026, month: 11, day: 24, hour: 20, minute: 0))!
-        // 4.5 hours after Nov 24 20:00 ET (13:30 Beijing time) — previously fell into the <= 6h dead zone!
         let nov25Overnight = nyCalendar.date(from: DateComponents(year: 2026, month: 11, day: 25, hour: 0, minute: 30))!
 
         let account = makeAccount(
@@ -269,14 +266,12 @@ final class PortfolioIntelligenceTests: XCTestCase {
             XCTAssertEqual(normalized.count, 4)
             XCTAssertEqual(normalized[0].equity, 0, accuracy: 0.01)
             XCTAssertEqual(normalized[1].equity, 0, accuracy: 0.01)
-            // Yesterday's bar reflects settled deposit ($5,000), today reflects live equity ($5,183.09)
             XCTAssertEqual(normalized[2].equity, 5000.00, accuracy: 0.01)
             XCTAssertEqual(normalized[3].equity, 5183.09, accuracy: 0.01)
             XCTAssertEqual(normalized[3].profitLoss, 0)
             XCTAssertNil(normalized[3].profitLossPercent)
         }
 
-        // Even when account.lastEquity has not rolled over yet (still 0), live equity must still step up!
         let unsettledAccount = makeAccount(
             equity: "5183.09",
             lastEquity: "0",
@@ -356,14 +351,12 @@ final class PortfolioIntelligenceTests: XCTestCase {
     func testAssetChartYTDStartDateUsesNewYorkYearAndDailyFormattersAlignTimezone() {
         var nyCalendar = Calendar(identifier: .gregorian)
         nyCalendar.timeZone = TimeZone(identifier: "America/New_York")!
-        // Dec 31, 2026 20:00 EST == Jan 1, 2027 01:00 UTC (Jan 1 09:00 Beijing)
         let dec31EveningEST = nyCalendar.date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 20, minute: 0))!
         let ytdStart = AssetChartRange.yearToDate.startDate(now: dec31EveningEST)
         XCTAssertEqual(nyCalendar.component(.year, from: ytdStart), 2026)
         XCTAssertEqual(nyCalendar.component(.month, from: ytdStart), 1)
         XCTAssertEqual(nyCalendar.component(.day, from: ytdStart), 1)
 
-        // Nov 24, 2026 20:00 EST == Nov 25, 2026 09:00 Beijing
         let nov24EveningEST = nyCalendar.date(from: DateComponents(year: 2026, month: 11, day: 24, hour: 20, minute: 0))!
         XCTAssertEqual(AssetChartDateLabelFormatter.string(from: nov24EveningEST, range: .oneMonth), "Nov 24, 2026")
         XCTAssertEqual(AssetChartDateLabelFormatter.axisTick(from: nov24EveningEST, range: .oneMonth), "11/24")
@@ -393,8 +386,6 @@ final class PortfolioIntelligenceTests: XCTestCase {
         let ytdZhLabels = PortfolioChartTimeline.axisLabels(for: .yearToDate, dates: [], now: may15, locale: zhLocale)
         XCTAssertEqual(ytdZhLabels, ["1月", "2月", "3月", "4月", "5月"])
 
-        // Multi-day all-zero history stopping at Jun 11 must stay flat at $0 until yesterday,
-        // NOT ramp diagonally from Jun 11 to Nov 25!
         let account = makeAccount(equity: "5178.61", cash: "34.29", buyingPower: "26.20", longMV: "5144.32", shortMV: "0")
         let jan3 = nyCalendar.date(from: DateComponents(year: 2026, month: 1, day: 3))!
         let jun11 = nyCalendar.date(from: DateComponents(year: 2026, month: 6, day: 11))!
@@ -522,8 +513,6 @@ final class PortfolioIntelligenceTests: XCTestCase {
             XCTAssertEqual(snapshot.actions.first { $0.kind == .takeProfit }?.destination, destination)
         }
     }
-
-    // MARK: - Fixtures
 
     private func makeAccount(
         equity: String,

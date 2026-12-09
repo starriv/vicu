@@ -1,8 +1,6 @@
 import Foundation
 
 enum FinancialChartDownsampler {
-    /// Largest-Triangle-Three-Buckets (LTTB) downsampling for line/area series.
-    /// Preserves visual peaks, troughs, and inflection points while bounding vertex count.
     static func lttb(
         _ points: ArraySlice<FinancialChartPoint>,
         targetCount: Int
@@ -61,7 +59,6 @@ enum FinancialChartDownsampler {
         return sampled
     }
 
-    /// Aggregates OHLCV candles into buckets when there are more bars than can be legibly drawn.
     static func aggregateCandles(
         _ points: ArraySlice<FinancialChartPoint>,
         maxCount: Int
@@ -109,7 +106,6 @@ enum FinancialChartDownsampler {
         return result
     }
 
-    /// Extracts the visible sub-slice for `xDomain` (with 1-bar padding on each side for edge continuity) in O(log N).
     static func visibleSlice(
         in points: [FinancialChartPoint],
         xDomain: ClosedRange<Double>
@@ -127,7 +123,6 @@ enum FinancialChartDownsampler {
         return points[startIndex...endIndex]
     }
 
-    /// Binary search for the nearest point index to `targetX` in O(log N).
     static func nearestIndex(
         in points: [FinancialChartPoint],
         toX targetX: Double

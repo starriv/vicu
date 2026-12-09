@@ -1,17 +1,8 @@
 @preconcurrency import ActivityKit
 import Foundation
 
-/// The single writer for every Vicu Live Activity.
-///
-/// Rules enforced here:
-/// * only this type calls `Activity.request/update/end`;
-/// * at most one order card and one session card exist at a time;
-/// * an identical payload is never pushed twice (ActivityKit has an update budget);
-/// * activities left behind by a previous launch are adopted or reconciled on start.
 @MainActor
 final class LiveActivityCoordinator {
-    /// Display label for the session card. Vicu trades US equities, so this is
-    /// intentionally a single shared value rather than per-account metadata.
     private static let sessionMarketName = "NYSE"
 
     private weak var app: AppModel?
@@ -26,8 +17,6 @@ final class LiveActivityCoordinator {
     init(app: AppModel) {
         self.app = app
     }
-
-    // MARK: - Lifecycle
 
     func start() async {
         guard let app, !isRunning, app.canUseAlpacaAPI else {
@@ -64,8 +53,6 @@ final class LiveActivityCoordinator {
 
         await refreshAll()
     }
-
-    // MARK: - Inputs
 
     func portfolioDidRefresh() async {
         guard isRunning else {
@@ -112,8 +99,6 @@ final class LiveActivityCoordinator {
 
         await refreshAll()
     }
-
-    // MARK: - Order card
 
     private func refreshOrderCard(orders: [AlpacaOrder], preferred: AlpacaOrder?) async {
         guard let app, isRunning else {
@@ -163,7 +148,6 @@ final class LiveActivityCoordinator {
     ) async {
         if let activity = orderActivity, activity.attributes.orderID == attributes.orderID {
             if content.phase.isTerminal {
-                // Terminal: `end` sets the final content, so a separate `update` is redundant.
                 await activity.end(
                     ActivityContent(state: content, staleDate: nil),
                     dismissalPolicy: LiveActivityPolicy.dismissalDate(for: content.phase, now: now)
@@ -185,8 +169,6 @@ final class LiveActivityCoordinator {
 
         await endOrderActivity(policy: .immediate)
 
-        // History never starts a card on its own; it only closes one that was
-        // already on screen. Otherwise every launch would resurrect old fills.
         guard !content.phase.isTerminal else {
             return
         }
@@ -217,8 +199,6 @@ final class LiveActivityCoordinator {
         orderActivity = nil
         lastOrderContent = nil
     }
-
-    // MARK: - Session card
 
     private func refreshSessionCard(overview: MarketOverview?) async {
         guard let app, isRunning else {
@@ -304,8 +284,6 @@ final class LiveActivityCoordinator {
         sessionActivity = nil
         lastSessionContent = nil
     }
-
-    // MARK: - Reconciliation
 
     private func refreshAll() async {
         guard let app else {

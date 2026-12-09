@@ -1,13 +1,7 @@
 import SwiftUI
 
-/// Market dynamics on the Markets tab: the one-sentence read of the market
-/// and the temperature under it. Deliberately spare; the takeaways, indices,
-/// flows and the temperature's dimensions are on the screen it opens. Without
-/// a server pulse or a temperature (signed out, or nothing written yet) it
-/// falls back to the local summary with the leading and lagging theme.
 struct MarketDynamicsCard: View {
     let pulse: MarketPulseSnapshot
-    /// The server pulse behind `pulse`, when there is one.
     let cloud: CloudMarketPulse?
     let temperature: CloudMarketTemperature?
     let updatedAt: Date?
@@ -17,13 +11,10 @@ struct MarketDynamicsCard: View {
 
     @Environment(\.locale) private var locale
 
-    /// The server pulse when it carries the structured read.
     private var detailedPulse: CloudMarketPulse? {
         cloud.flatMap { $0.hasDetail ? $0 : nil }
     }
 
-    /// Shown only when there is no temperature to carry the card: at most
-    /// three points, one per tag.
     private var points: [MarketPulsePoint] {
         var seen: Set<MarketPulsePoint.Tag> = []
         return Array(
@@ -57,8 +48,6 @@ struct MarketDynamicsCard: View {
                     Spacer(minLength: 8)
                     ThemeBriefMetaLine(slot: meta.slot, generatedAt: meta.generatedAt)
                         .lineLimit(1)
-                    // The whole card opens the full screen; a chevron in the
-                    // header says so without spending a row on it.
                     headerChevron
                 }
 
@@ -236,8 +225,6 @@ struct MarketDynamicsCard: View {
     }
 }
 
-/// Paired session slot and generation timestamp resolved from a single source
-/// so `slot` and `generatedAt` never mix across pulse and temperature.
 struct MarketDynamicsMeta {
     let slot: ThemeBriefSlot?
     let generatedAt: Date?
@@ -259,13 +246,10 @@ struct MarketDynamicsMeta {
     }
 }
 
-/// The pulse's takeaways, each led by a short tag saying what it is about.
-/// The tags share one column so the sentences line up.
 struct MarketPulsePointList: View {
     @Environment(\.locale) private var locale
 
     let points: [MarketPulsePoint]
-    /// Lines each point may take; nil shows every point in full.
     var lineLimit: Int? = nil
 
     var body: some View {

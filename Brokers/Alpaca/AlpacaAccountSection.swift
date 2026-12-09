@@ -1,6 +1,5 @@
 import SwiftUI
 
-/// What only an Alpaca account reports, shown under the core account sections.
 struct AlpacaAccountDetails: Sendable, Equatable {
     let accountID: String
     let status: String?
@@ -13,7 +12,6 @@ struct AlpacaAccountDetails: Sendable, Equatable {
     let createdAt: Date?
     let currency: String
 
-    /// Shape-only stand-in drawn redacted while loading; never shown as data.
     static let placeholder = AlpacaAccountDetails(
         accountID: "XXXXXXXX-XXXX",
         status: "ACTIVE",

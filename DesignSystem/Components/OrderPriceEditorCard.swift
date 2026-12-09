@@ -6,11 +6,6 @@ enum OrderPriceBookSelection: String, Hashable, Sendable {
     case ask
 }
 
-/// Price precision rules per asset class.
-///
-/// - Equities: $0.01 ticks at or above $1, $0.0001 below.
-/// - Options: whole-cent prices only (Alpaca rejects sub-penny option limits).
-/// - Crypto: up to 4 decimals at or above $1 and 9 below, so sub-cent coins stay editable.
 enum OrderPricePrecision: Sendable {
     case equity
     case option
@@ -58,7 +53,6 @@ enum OrderPricePrecision: Sendable {
         case .equity:
             return base >= 1 ? Decimal(string: "0.01")! : Decimal(string: "0.0001")!
         case .crypto:
-            // About 0.01%–0.1% of the price, but never finer than the input precision.
             var magnitude = Decimal(1)
             while magnitude > base, magnitude > minimumPrice {
                 magnitude /= 10
@@ -72,7 +66,6 @@ enum OrderPricePrecision: Sendable {
         }
     }
 
-    /// Keeps only the digits this asset class can submit; accepts `,` as the decimal separator.
     func sanitize(_ value: String) -> String {
         let normalized = value.replacingOccurrences(of: ",", with: ".")
         return TradeInputFormat.sanitize(
@@ -90,7 +83,6 @@ enum OrderPricePrecision: Sendable {
     }
 }
 
-/// Shared stepping and relative-delta calculations for equity, crypto, and option order prices.
 enum OrderPriceStepping {
     static func stepPrice(
         currentText: String,
@@ -164,11 +156,6 @@ enum OrderPriceFormatting {
     }
 }
 
-/// System-keyboard numeric field that keeps the displayed text identical to the sanitized store value.
-///
-/// A plain `TextField(text: Binding(get:set:))` keeps showing rejected keystrokes (e.g. a third price decimal)
-/// when the sanitized value equals the current store value, because no observable state changes and SwiftUI
-/// never pushes the sanitized text back. This wrapper owns the editing text and always reconciles it.
 struct TradeSanitizedTextField: View {
     let placeholder: String
     let value: String
@@ -202,7 +189,6 @@ struct TradeSanitizedTextField: View {
                 }
             }
             .onChange(of: value) { _, newValue in
-                // External updates (steppers, presets, book chips, clear buttons, symbol reloads).
                 if newValue != text {
                     text = newValue
                 }
@@ -303,7 +289,6 @@ struct TradeLimitBookChip: View {
     }
 }
 
-/// Shared limit/trigger price editor card with `-`/`+` stepping, `Bid`/`Mid`/`Ask` quick-fills, and vs-market delta.
 struct OrderPriceEditorCard<FocusField: Hashable>: View {
     let title: String
     let value: String

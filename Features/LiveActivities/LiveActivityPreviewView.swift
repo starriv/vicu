@@ -1,8 +1,6 @@
 #if DEBUG
 import SwiftUI
 
-/// Debug-only gallery that renders the exact Live Activity cards with fixture data.
-/// Useful on-device because nobody wants to wait for a real fill to check a layout.
 struct LiveActivityPreviewView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.colorScheme) private var colorScheme

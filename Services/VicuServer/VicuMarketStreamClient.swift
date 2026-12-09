@@ -2,16 +2,13 @@ import Foundation
 import OSLog
 import RxSwift
 
-/// Events of a server topic on the market WebSocket.
 enum VicuMarketTopicEvent: Sendable {
     case connection(AssetRealtimeConnectionStatus)
-    /// The JSON of one frame's `data` object.
     case frame(Data)
 }
 
 protocol VicuMarketStreaming: Sendable {
     func stream(symbol: String, includeDepth: Bool) -> Observable<AssetRealtimeEvent>
-    /// Frames of a server-computed topic (such as `themes`) carried on the same connection as quotes.
     func topic(_ name: String) -> Observable<VicuMarketTopicEvent>
     func reset()
 }
@@ -34,8 +31,6 @@ struct NoopVicuMarketStreamClient: VicuMarketStreaming {
     func reset() {}
 }
 
-/// Multiplexes `/ws/v1/market/quotes` (`VICU-SIG-V1` signed WebSocket upgrade) across active symbol and
-/// topic subscribers. The connection stays open while anybody wants a symbol or a topic.
 final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
     private static let logger = Logger(subsystem: "com.starriv.vicu", category: "VicuMarketStream")
 
@@ -312,8 +307,6 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
             startSocketIfNeeded()
         } else if let immediateTask {
             entry.observer.onNext(.connection(.live))
-            // Subscribe even when the topic is already on: the server then restarts it with a
-            // full frame, which a newcomer needs and the others apply as a no-op.
             let topic = entry.topic
             Task {
                 await self.sendFrame(OutboundFrame(action: "subscribe_topic", topic: topic), on: immediateTask)
@@ -393,8 +386,6 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
                 let signedRequest = try await connect.signedWebSocketUpgradeRequest()
                 let wsTask = urlSession.webSocketTask(with: signedRequest)
 
-                // Recompute the wanted set under the lock *after* the (possibly slow) signing/refresh await:
-                // subscribers added while connecting saw `activeTask == nil` and sent no subscribe of their own.
                 let accepted = lock.withLock { () -> (symbols: [String], topics: [String])? in
                     guard connectionGeneration == generation, !(subscribers.isEmpty && topicSubscribers.isEmpty) else {
                         return nil
@@ -421,8 +412,6 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
                 }
                 startPingLoop(for: wsTask, generation: generation)
 
-                // Only report `.live` and reset the backoff once the server actually delivered a frame;
-                // a rejected upgrade (401 / 403) surfaces as a `receive()` error and must keep backing off.
                 try await receiveMessages(from: wsTask, generation: generation) { [weak self] in
                     backoffNanoseconds = 1_000_000_000
                     self?.broadcast(.connection(.live))
@@ -537,7 +526,6 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
         }
     }
 
-    /// The raw JSON of a topic message's `data` object.
     static func topicData(from message: Data) -> Data? {
         guard let object = try? JSONSerialization.jsonObject(with: message) as? [String: Any],
               let payload = object["data"],

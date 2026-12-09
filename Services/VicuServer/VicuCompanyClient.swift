@@ -1,6 +1,5 @@
 import Foundation
 
-/// One instrument returned by the server-side company search.
 struct CompanySearchHit: Equatable, Sendable {
     let symbol: String
     let nameEn: String?
@@ -35,8 +34,6 @@ enum CompanySearchScope: String, Sendable {
 }
 
 protocol VicuCompanyServicing: Sendable {
-    /// Searches tradable US equities by ticker symbol or company name (English or Chinese).
-    /// `symbols`, when non-empty, restricts the search to those symbols.
     func searchCompanies(
         query: String,
         scope: CompanySearchScope,
@@ -45,7 +42,6 @@ protocol VicuCompanyServicing: Sendable {
         localeIdentifier: String
     ) async throws -> [CompanySearchHit]
 
-    /// Fetches compact company briefs (localized names, sector, tagline) for up to 100 symbols per batch.
     func batchGetCompanyBriefs(
         symbols: [String],
         localeIdentifier: String
@@ -61,7 +57,6 @@ extension VicuCompanyServicing {
     }
 }
 
-/// Connect-JSON client for `vicu.app.v1.CompanyService`.
 struct VicuCompanyClient: VicuCompanyServicing {
     static let maxQueryLength = 64
     static let maxSymbolLength = 16
@@ -163,8 +158,6 @@ struct VicuCompanyClient: VicuCompanyServicing {
     }
 }
 
-// MARK: - Connect-JSON DTOs
-
 private struct SearchCompaniesRequestDTO: Encodable, Sendable {
     let query: String
     let locale: String
@@ -186,7 +179,6 @@ struct SearchCompaniesResponseDTO: Decodable, Sendable {
     }
 }
 
-/// Proto3 JSON omits default values, so every field but the symbol is optional.
 struct CompanySearchHitDTO: Decodable, Sendable {
     let symbol: String?
     let nameEn: String?

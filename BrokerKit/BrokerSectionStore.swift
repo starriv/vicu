@@ -1,15 +1,12 @@
 import Observation
 import SwiftUI
 
-/// One broker section's data. It fails on its own: the core sections around it are unaffected.
 @MainActor
 @Observable
 final class BrokerSectionStore<Value: Sendable> {
     private(set) var value: Value?
-    /// Loading failed and there is nothing to show.
     private(set) var failed = false
     @ObservationIgnored private let fetch: @Sendable () async throws -> Value
-    /// The load in flight; a second caller waits for it instead of sending another request.
     @ObservationIgnored private var inFlight: Task<Error?, Never>?
     @ObservationIgnored private var isCancelledBySession = false
     @ObservationIgnored private var loadToken = 0
@@ -30,7 +27,6 @@ final class BrokerSectionStore<Value: Sendable> {
         await load()
     }
 
-    /// Keeps the last value when a refresh fails, and returns that error so the screen can report it.
     @discardableResult
     func load() async -> Error? {
         if let inFlight {
@@ -76,12 +72,9 @@ final class BrokerSectionStore<Value: Sendable> {
     }
 }
 
-/// Shows a broker section from its store: the real rows redacted while the first load runs,
-/// an error row with Retry when it fails, the rows once loaded.
 struct BrokerSectionContent<Value: Sendable, Content: View>: View {
     let store: BrokerSectionStore<Value>
     let placeholder: Value
-    /// Header of the section that holds the error row.
     let header: String
     let failureTitle: String
     var retryTitle: LocalizedStringKey = L10n.Common.retry
@@ -123,9 +116,6 @@ private struct BrokerSectionErrorRow: View {
     }
 }
 
-/// A title and a value, the row every account section uses. Built on `LabeledContent`, so it
-/// stacks the value under the title at large accessibility sizes. The optional symbol stays
-/// secondary gray: colored badges are kept for rows that navigate somewhere.
 struct BrokerValueRow: View {
     let title: Text
     let value: String

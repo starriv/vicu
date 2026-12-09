@@ -4,8 +4,6 @@ import XCTest
 @testable import vicu
 
 final class RequestSigningTests: XCTestCase {
-    // MARK: - Official VICU-SIG-V1 Test Vector (vicu-server/docs/request-signing.md §5.5)
-
     func testCanonicalRequestMatchesOfficialSpecTestVector() {
         let input = VicuCanonicalRequestInput(
             method: "POST",
@@ -65,8 +63,6 @@ final class RequestSigningTests: XCTestCase {
         XCTAssertEqual(lines[5], "47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU")
         XCTAssertEqual(lines[6], "")
     }
-
-    // MARK: - Cryptographic Verification & Key Format
 
     func testSignedURLRequestVerifiesWithX963PublicKey() throws {
         let keyStore = InMemoryDeviceKeyStore()
@@ -138,8 +134,6 @@ final class RequestSigningTests: XCTestCase {
         XCTAssertEqual(key.keyID, expectedID)
     }
 
-    // MARK: - Device Key Lifecycle
-
     func testPendingKeyDoesNotOverwriteExistingKeyUntilCommitted() throws {
         let store = InMemoryDeviceKeyStore()
         let first = try store.generatePendingKey()
@@ -189,8 +183,6 @@ final class RequestSigningTests: XCTestCase {
         XCTAssertNil(try store.loadSigningKey())
     }
 
-    // MARK: - Request Target, Bearer Extraction & Edge Cases
-
     func testRequestTargetExtraction() {
         XCTAssertEqual(
             VicuRequestSigner.requestTarget(from: URL(string: "https://api.vicu.trading")!),
@@ -233,8 +225,6 @@ final class RequestSigningTests: XCTestCase {
         }
     }
 
-    // MARK: - Clock Skew & Nonce Uniqueness
-
     func testClockSkewCorrectionAdjustsSigningTimestamp() {
         let localTime: TimeInterval = 1_700_000_000
         let clock = VicuSigningClock(nowProvider: { Date(timeIntervalSince1970: localTime) })
@@ -244,17 +234,12 @@ final class RequestSigningTests: XCTestCase {
         clock.correctClock(serverUnixSeconds: 1_700_000_600)
         XCTAssertEqual(clock.signingTimestampSeconds(), 1_700_000_600)
 
-        // Non-positive timestamps are ignored.
         clock.correctClock(serverUnixSeconds: 0)
         XCTAssertEqual(clock.signingTimestampSeconds(), 1_700_000_600)
 
         clock.reset()
         XCTAssertEqual(clock.signingTimestampSeconds(), 1_700_000_000)
     }
-
-    // MARK: - Signer
-
-    // MARK: - ErrorInfo Protobuf / Connect JSON / WebSocket Error Parsing & Coordinator
 
     func testDecodeProtobufErrorInfoWithMetadata() {
         let protobuf = encodeErrorInfo(
@@ -355,8 +340,6 @@ final class RequestSigningTests: XCTestCase {
             .retryLater(VicuAuthErrorInfo(reason: .signatureCheckUnavailable, metadata: [:]))
         )
     }
-
-    // MARK: - Protobuf Test Encoder
 
     private func encodeErrorInfo(reason: String, domain: String, metadata: [String: String]) -> Data {
         var out = Data()

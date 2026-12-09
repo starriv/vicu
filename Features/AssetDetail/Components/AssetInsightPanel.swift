@@ -1,9 +1,5 @@
 import SwiftUI
 
-/// The server's AI read on the stock: a headline and up to three short
-/// sections. The whole card opens the full insight with its figures and
-/// sources. While the first insight for a symbol is being written the card
-/// shows a redacted copy of itself, so the section keeps its place.
 struct AssetInsightPanel: View {
     @Environment(AppModel.self) private var app
     @Environment(\.locale) private var locale
@@ -61,13 +57,10 @@ struct AssetInsightPanel: View {
 
 private struct AssetInsightCard: View {
     let snapshot: StockInsightSnapshot
-    /// Whether the card opens the full insight; the placeholder does not.
     let showsDisclosure: Bool
 
     private var levels: [StockInsightLevel] { snapshot.metrics.keyLevels() }
 
-    /// Up to six valuation and flow figures, most telling first. Figures the
-    /// server left out (a fund has no P/E) simply drop out of the grid.
     private var figures: [AssetInsightFigure] {
         let m = snapshot.metrics
         func ratio(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(0...1))) }
@@ -94,8 +87,6 @@ private struct AssetInsightCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                // The whole card opens the full insight; a chevron beside the
-                // headline says so without spending a row on it.
                 if showsDisclosure {
                     Image(systemName: "chevron.right")
                         .font(.caption.weight(.semibold))
@@ -104,8 +95,6 @@ private struct AssetInsightCard: View {
                 }
             }
 
-            // Figures are laid out as figures; the server's sentence for a
-            // section is the fallback when it sent no figures for it.
             if !levels.isEmpty {
                 section(L10n.Markets.insightSectionLevels) {
                     AssetInsightLevelLadder(levels: levels)
@@ -154,7 +143,6 @@ private struct AssetInsightCard: View {
     }
 }
 
-/// The price between the nearest levels above and below it, highest first.
 private struct AssetInsightLevelLadder: View {
     let levels: [StockInsightLevel]
 
@@ -209,7 +197,6 @@ private struct AssetInsightFigure: Identifiable {
     let value: String
 }
 
-/// Valuation and flow figures, three to a row.
 private struct AssetInsightFigureGrid: View {
     let figures: [AssetInsightFigure]
 
@@ -238,7 +225,6 @@ private struct AssetInsightFigureGrid: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityElement(children: .combine)
                     }
-                    // Keep a short last row aligned with the columns above it.
                     ForEach(row.count..<3, id: \.self) { _ in
                         Color.clear
                             .frame(maxWidth: .infinity)
@@ -251,8 +237,6 @@ private struct AssetInsightFigureGrid: View {
 }
 
 private extension StockInsightSnapshot {
-    /// Stand-in text of about the usual length, shown redacted while the first
-    /// insight for a symbol is being written.
     static let placeholder = StockInsightSnapshot(
         symbol: "",
         headline: "AI stock insight summary headline",

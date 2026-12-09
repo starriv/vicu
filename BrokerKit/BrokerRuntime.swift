@@ -1,7 +1,6 @@
 import Observation
 import SwiftUI
 
-/// The active account's broker module and its session.
 @MainActor
 @Observable
 final class BrokerRuntime {
@@ -15,14 +14,11 @@ final class BrokerRuntime {
         self.core = core
     }
 
-    /// Whether the active account's broker supports `feature` and our flag for it is on.
     func isEnabled(_ feature: BrokerFeature) -> Bool {
         guard let context else { return false }
         return catalog.isEnabled(feature, for: context.brokerProvider)
     }
 
-    /// Called when the active account changes; `nil` means signed out.
-    /// A new account always gets a new session, so no state carries over between accounts.
     func activate(_ newContext: ActiveAccountContext?) {
         guard newContext != context else { return }
         session?.cancel()
@@ -37,7 +33,6 @@ final class BrokerRuntime {
     }
 }
 
-/// Shows the active broker's content for `slot`, or nothing.
 struct BrokerSlotView: View {
     @Environment(BrokerRuntime.self) private var runtime
     private let slot: BrokerSlot

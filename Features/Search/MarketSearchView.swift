@@ -1,10 +1,7 @@
 import SwiftUI
 
-/// The dedicated search screen, pushed from the Markets tab. It owns the search field and
-/// its query. Cancel drops the keyboard and clears the query; the back button leaves.
 struct MarketSearchView: View {
     let store: MarketSearchStore
-    /// The Markets tab's navigation path. Results are pushed onto it.
     @Binding var navigationPath: [MarketsRoute]
 
     @Environment(AppModel.self) private var app
@@ -94,8 +91,6 @@ struct MarketSearchView: View {
         .onSubmit(of: .search, handleSubmit)
         .task {
             if !normalizedQuery.isEmpty {
-                // Coming back from a detail screen keeps existing results and resumes any
-                // server search or quote enrichment that was canceled during the push.
                 store.resumePendingEnrichmentIfNeeded(query: normalizedQuery, app: app)
             }
             await store.onAppear(app: app)
@@ -103,8 +98,6 @@ struct MarketSearchView: View {
         .task {
             guard !hasActivatedSearchField else { return }
             hasActivatedSearchField = true
-            // Raising the keyboard while the push transition is still running makes both
-            // stutter, so the field takes focus once the screen has settled.
             let delay = reduceMotion ? Duration.milliseconds(100) : Self.pushTransitionDuration
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
@@ -149,8 +142,6 @@ struct MarketSearchView: View {
     }
 }
 
-/// Themes are matched by name and by member symbol only. Descriptions are long prose and
-/// match almost any short query.
 enum MarketSearchThemeMatcher {
     static let maxResults = 3
 

@@ -1,15 +1,6 @@
 import SwiftUI
 import UIKit
 
-/// ScrollView-friendly gesture coordinator for financial charts.
-///
-/// Gesture policy:
-/// - Vertical swipes immediately yield to the enclosing `ScrollView`.
-/// - Leading-edge rightward swipes yield to iOS's interactive pop gesture.
-/// - Press-and-hold (0.10s) activates high-precision scrubbing with haptic feedback in all modes.
-/// - Horizontal drag scrubs immediately when not zoomed, or pans the chart when zoomed in.
-/// - Two-finger pinch zooms around the pinch midpoint when `allowsZoomAndPan` is enabled.
-/// - Double-tap resets zoom back to 1x when zoomed in.
 struct FinancialChartGestureOverlay: UIViewRepresentable {
     let allowsZoomAndPan: Bool
     let isZoomed: Bool
@@ -177,11 +168,9 @@ struct FinancialChartGestureOverlay: UIViewRepresentable {
                     return false
                 }
                 let velocity = pan.velocity(in: view)
-                // Preserve native iOS left-edge interactive back-swipe navigation.
                 if pan.location(in: view).x < Self.leadingEdgeBackSwipeExclusionWidth && velocity.x > 0 {
                     return false
                 }
-                // Only claim horizontal pans so vertical scrolling belongs cleanly to ScrollView.
                 return abs(velocity.x) > abs(velocity.y) * 1.05
             }
 
@@ -200,7 +189,6 @@ struct FinancialChartGestureOverlay: UIViewRepresentable {
             _ gestureRecognizer: UIGestureRecognizer,
             shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
         ) -> Bool {
-            // Never simultaneously scroll the outer UIScrollView once a chart gesture begins.
             return false
         }
     }

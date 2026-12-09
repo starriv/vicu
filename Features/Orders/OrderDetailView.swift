@@ -6,7 +6,6 @@ struct OrderDetailView: View {
     @State private var order: AlpacaOrder
     @State private var loadState: LoadState<AlpacaOrder>
     @State private var isAdditionalExpanded = false
-    /// False while `order` is still the navigation placeholder; failures then need a full-page error state.
     @State private var hasRealOrder: Bool
     @State private var isFetching = false
     @State private var liveMarketPrice: Decimal?
@@ -17,7 +16,6 @@ struct OrderDetailView: View {
     @State private var hasAttemptedCompanyNameLookup = false
     @State private var activeActionSheet: OrderDetailActionSheet?
     @State private var actionFeedbackCounter = 0
-    /// Memoized ledger result; recomputed only when `performanceInputs` changes (see `.onChange` in `body`).
     @State private var performanceSnapshot: OrderPerformanceSnapshot?
 
     init(order: AlpacaOrder) {
@@ -61,7 +59,6 @@ struct OrderDetailView: View {
             }
             return qty
         }
-        // No matching row only means "flat" once positions have actually loaded.
         return app.portfolio.hasLoadedPositions ? 0 : nil
     }
 
@@ -78,8 +75,6 @@ struct OrderDetailView: View {
         return Array(ordersByID.values)
     }
 
-    /// The order history endpoint returns at most `AppModel.symbolOrdersFetchLimit` orders, newest first.
-    /// A full page means older fills may be missing from the ledger.
     private var symbolHistoryMayBeTruncated: Bool {
         if hasLoadedSymbolOrders {
             return symbolOrders.count >= AppModel.symbolOrdersFetchLimit
@@ -113,7 +108,6 @@ struct OrderDetailView: View {
         return nil
     }
 
-    /// Inputs to the FIFO ledger. Only filled orders need symbol history; open orders resolve from their own prices.
     private var performanceInputs: OrderPerformanceInputs? {
         if hasFilledExecution {
             guard let orders = effectiveSymbolOrders else {
@@ -609,7 +603,6 @@ struct OrderDetailView: View {
     }
 
     private func loadOrder() async {
-        // Pull-to-refresh can fire while the initial `.task` fetch is still in flight.
         guard !isFetching else {
             return
         }
@@ -686,8 +679,6 @@ struct OrderDetailView: View {
             }
         } catch where error.isOrderDetailCancellation {
             companyNameTask?.cancel()
-            // Our own task was cancelled because the view went away; `.task` reloads on reappear.
-            // Otherwise the request was cancelled underneath a visible page, so don't spin forever.
             guard !Task.isCancelled, !hasRealOrder else {
                 return
             }
@@ -859,7 +850,6 @@ enum OrderPerformanceSnapshot: Equatable {
         let orderID: String
         var remainingQty: Decimal
         let price: Decimal
-        /// False for the synthetic lot standing in for fills older than the fetched history; its cost is unknown.
         var isKnown = true
     }
 
@@ -1005,9 +995,6 @@ enum OrderPerformanceSnapshot: Equatable {
         var shortLots: [TaxLot] = []
         var accumulators: [String: OrderLotAccumulator] = [:]
 
-        // A truncated history drops the oldest fills, so FIFO would match early sells against the wrong
-        // (later) buys. Reconstruct the position held before the window from the live position and seed it
-        // as a lot of unknown cost: closes that consume it report no P&L for that portion.
         if historyMayBeTruncated {
             guard let currentPositionQuantity else {
                 return nil
@@ -1097,9 +1084,6 @@ enum OrderPerformanceSnapshot: Equatable {
                     }
                 }
 
-                // Only open a short lot when intent explicitly says `sell_to_open`, the account currently
-                // holds a short position, or a later `buy_to_close` exists in history. Otherwise an
-                // unmatched sell simply means its prior buy predates the fetched order window.
                 let canOpenShort = entry.intent == "sell_to_open"
                     || (entry.intent != "sell_to_close" && (holdsCurrentShort || hasExplicitShortCoverHistory))
                 if remaining > quantityDustThreshold, canOpenShort {
@@ -1293,8 +1277,6 @@ enum OrderPerformanceSnapshot: Equatable {
     }
 }
 
-/// Ledger inputs compared by the fields the FIFO calculation reads, so unrelated re-renders
-/// (quote ticks elsewhere, toolbar state) don't re-sort and re-match the whole symbol history.
 struct OrderPerformanceInputs: Equatable {
     let order: AlpacaOrder
     let symbolOrders: [AlpacaOrder]

@@ -2,7 +2,6 @@ import Foundation
 import Nuke
 
 enum AppImagePipeline {
-    // Memory: 100 MB decoded image bytes. Disk: 200 MB DataCache, .automatic policy.
     static func makeShared() {
         ImagePipeline.shared = ImagePipeline {
             $0.dataCache = try? DataCache(name: "com.starriv.vicu.imagedata")

@@ -1,6 +1,5 @@
 import Foundation
 
-/// `vicu.app.v1.LongbridgeFunds`: cash by currency, the margin risk grade and the financing limit.
 struct LongbridgeFunds: Sendable, Equatable {
     enum RiskLevel: Sendable, Equatable {
         case safe, medium, warning, danger
@@ -16,7 +15,6 @@ struct LongbridgeFunds: Sendable, Equatable {
         var id: String { currency }
     }
 
-    /// The currency of `marginCall` and the financing amounts.
     let currency: String
     let cashBalances: [CashBalance]
     let riskLevel: RiskLevel?
@@ -24,7 +22,6 @@ struct LongbridgeFunds: Sendable, Equatable {
     let financingLimit: Decimal?
     let financingRemaining: Decimal?
 
-    /// The used part of the financing limit, when both ends are known.
     var financingUsed: Decimal? {
         guard let financingLimit, let financingRemaining else { return nil }
         return max(financingLimit - financingRemaining, 0)
@@ -41,8 +38,6 @@ struct LongbridgeFunds: Sendable, Equatable {
         financingRemaining: 10_000
     )
 }
-
-// MARK: - Wire format (proto3 JSON)
 
 struct GetLongbridgeFundsRequestDTO: Encodable, Sendable {
     let identityId: String
@@ -108,8 +103,6 @@ enum LongbridgeAPIPaths {
     static let getFunds = "vicu.app.v1.LongbridgeService/GetLongbridgeFunds"
     static let estimateOrderLimits = "vicu.app.v1.LongbridgeService/EstimateLongbridgeOrderLimits"
 }
-
-// MARK: - Order limits (proto3 JSON)
 
 struct EstimateLongbridgeOrderLimitsRequestDTO: Encodable, Sendable {
     let identityId: String

@@ -1,9 +1,6 @@
 import SwiftUI
 import WidgetKit
 
-/// Presentational snapshot of an order Live Activity. The widget builds it from
-/// `ActivityViewContext`; the in-app preview screen builds it from fixtures, so
-/// both render exactly the same views.
 struct OrderActivityCardModel: Hashable, Sendable {
     var orderID: String
     var symbol: String
@@ -38,8 +35,6 @@ struct OrderActivityCardModel: Hashable, Sendable {
     }
 }
 
-// MARK: - Lock screen & Smart Stack
-
 struct OrderActivityLockScreenCard: View {
     @Environment(\.activityFamily) private var activityFamily
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
@@ -55,10 +50,6 @@ struct OrderActivityLockScreenCard: View {
         }
     }
 
-    /// Standard Lock Screen / StandBy Live Activity layout.
-    /// Keeps natural height well under the ~160pt system ceiling (~86–116pt) with
-    /// clear hierarchy: identity + status on top, thin progress bar when active,
-    /// and a quiet metadata footer with an optional compact cancel capsule.
     private var mediumCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 11) {
@@ -127,7 +118,6 @@ struct OrderActivityLockScreenCard: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// Compact layout for Apple Watch Smart Stack (`.small` activity family).
     private var smallCard: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -200,8 +190,6 @@ struct OrderActivityLockScreenCard: View {
             || (showsActions && model.allowsCancellation && model.cancelURL != nil && model.cancelActionTitle != nil)
     }
 }
-
-// MARK: - Dynamic Island
 
 struct OrderActivityIslandLeading: View {
     let model: OrderActivityCardModel

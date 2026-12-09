@@ -1,11 +1,6 @@
 import Foundation
 
-/// Turns domain snapshots into the presentational payloads that Live Activities
-/// carry. This is the only place allowed to produce user-visible strings for the
-/// Lock Screen, because it is the only place that knows the user's app language.
 enum LiveActivityPresentation {
-    // MARK: - Order
-
     static func orderAttributes(
         for order: AlpacaOrder,
         locale: Locale
@@ -131,8 +126,6 @@ enum LiveActivityPresentation {
         }
     }
 
-    // MARK: - Session
-
     static func sessionAttributes(marketName: String) -> SessionActivityAttributes {
         SessionActivityAttributes(marketName: marketName)
     }
@@ -195,8 +188,6 @@ enum LiveActivityPresentation {
         }
     }
 
-    /// Day P/L snapshot: `equity` minus the previous close. Returns `nil` when the
-    /// account payload does not have enough information to be meaningful.
     private static func sessionSummary(account: AlpacaAccount?) -> (text: String, isNegative: Bool)? {
         guard let equity = NumberParser.double(from: account?.equity),
               let lastEquity = NumberParser.double(from: account?.lastEquity),

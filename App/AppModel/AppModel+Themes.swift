@@ -2,21 +2,10 @@ import Foundation
 import RxSwift
 
 extension AppModel {
-
-    // MARK: - Theme state
-    //
-    // Theme summaries are held once, in `themeQuotes`, each with the server version it was computed at.
-    // ListThemes, GetTheme and the market WebSocket topics all read one versioned snapshot on the
-    // server, so every write keeps whichever is newer and a late response never rolls a value back.
-    // The catalog (`themeCatalog`) and loaded details (`themeDetailRecords`) hold no summary; the
-    // views below compose them with the store.
-
-    /// Published themes in display order, each with its current summary.
     var investmentThemes: [InvestmentTheme] {
         themeCatalog.map { $0.withQuote(themeQuotes[$0.slug].flatMap(\.quote)) }
     }
 
-    /// Loaded theme details by slug, each with its current summary.
     var themeDetailsBySlug: [String: InvestmentThemeDetail] {
         themeDetailRecords.mapValues(composedDetail)
     }
@@ -25,8 +14,6 @@ extension AppModel {
         themeDetailRecords[normalizedThemeSlug(slug)].map(composedDetail)
     }
 
-    /// Returns the server summary currently held for `slug` (including `nil` when the server
-    /// explicitly cleared it), falling back to `fallback` only when no entry is held yet.
     func resolvedThemeQuote(for slug: String, fallback: ThemeQuoteSummary?) -> ThemeQuoteSummary? {
         let normalized = normalizedThemeSlug(slug)
         if let held = themeQuotes[normalized] {
@@ -35,12 +22,10 @@ extension AppModel {
         return fallback
     }
 
-    /// The server summary for a theme, wherever it came from.
     func themeQuote(for slug: String) -> ThemeQuoteSummary? {
         resolvedThemeQuote(for: slug, fallback: nil)
     }
 
-    /// True while the market WebSocket delivers `themes` frames; polling `ListThemes` is then unnecessary.
     var isThemeQuotesLive: Bool {
         liveTopics.contains(ThemeQuotesFrame.topicName)
     }
@@ -57,8 +42,6 @@ extension AppModel {
         slug.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 
-    /// Writes summaries computed at `version`, skipping any theme that already holds a newer one.
-    /// Version 0 (a cache, or a server that sends none) never replaces a versioned summary.
     func storeThemeQuotes(_ quotes: [(slug: String, quote: ThemeQuoteSummary?)], version: Int64) {
         var next = themeQuotes
         for entry in quotes {
@@ -70,8 +53,6 @@ extension AppModel {
         }
     }
 
-    /// How often the live catalog is revalidated while WebSocket frames keep quotes current,
-    /// so end-of-day `heat` updates still arrive even when the catalog display order did not change.
     static let liveThemeCatalogRefreshInterval: TimeInterval = 15 * 60
 
     func shouldRefreshLiveThemeCatalog(now: Date = Date()) -> Bool {
@@ -93,7 +74,6 @@ extension AppModel {
         }
     }
 
-    /// Stores a fetched or cached detail: its summary through the store, its members unless newer ones are held.
     private func storeThemeDetail(_ detail: InvestmentThemeDetail, fromDiskCache: Bool = false) {
         let slug = detail.theme.slug
         let incomingTheme = detail.theme.withQuote(nil)
@@ -295,7 +275,6 @@ extension AppModel {
         return detail
     }
 
-    /// Forgets a theme the server no longer publishes.
     func dropThemeDetail(slug: String) {
         let normalized = normalizedThemeSlug(slug)
         themeDetailRecords[normalized] = nil
@@ -303,14 +282,9 @@ extension AppModel {
         themeDetailRefreshRequestedFor[normalized] = nil
     }
 
-    // MARK: - Topic frames
-
-    /// Applies one `themes` frame: the summaries it lists.
     func applyThemeQuotesFrame(_ frame: ThemeQuotesFrame) {
         storeThemeQuotes(frame.themes.map { ($0.slug, $0.quote) }, version: frame.version)
 
-        // A full frame lists the whole catalog in display order. When it differs from the catalog held,
-        // themes were added, removed or reordered: fetch the catalog once for that order.
         if frame.full, hasLoadedInvestmentThemes {
             let framed = frame.themes.map(\.slug)
             if framed == themeCatalog.map(\.slug) {
@@ -331,7 +305,6 @@ extension AppModel {
         }
     }
 
-    /// Applies one `theme:<slug>` frame: the summary, and the member quotes of a loaded detail.
     func applyThemeDetailFrame(_ frame: ThemeDetailFrame) {
         let slug = frame.slug
         guard !frame.removed else {
@@ -355,8 +328,6 @@ extension AppModel {
             themeDetailRecords[slug] = record
         }
 
-        // A full frame lists every member in display order. When it differs from the detail held,
-        // the theme was edited: fetch it once for that member list.
         if frame.full {
             let framed = frame.members.map(\.symbol)
             if framed == record.members.map(\.symbol) {
@@ -377,18 +348,12 @@ extension AppModel {
         }
     }
 
-    // MARK: - Following topics
-
-    /// How often a theme view asks the server while its topic is not delivering frames.
     static let themePollInterval: Duration = .seconds(20)
 
-    /// Follows the `themes` topic until the calling task is cancelled.
     func followThemeQuotes() async {
         await followTopic(.themeList)
     }
 
-    /// Follows one theme's topic until the calling task is cancelled, fetching the theme while
-    /// the topic is not delivering frames (no session, or the socket is down).
     func followThemeDetail(slug: String) async {
         let normalized = normalizedThemeSlug(slug)
         guard !normalized.isEmpty else { return }
@@ -407,8 +372,6 @@ extension AppModel {
         await follow
     }
 
-    /// Keeps one shared subscription per topic while any caller follows it; frames are applied
-    /// to the theme state and `liveTopics` says which topics are delivering.
     private func followTopic(_ topic: MarketTopic) async {
         guard !Task.isCancelled else { return }
         let name = topic.name
@@ -487,7 +450,6 @@ extension AppModel {
                 liveTopics.insert(topic.name)
             }
         case .connection(let status):
-            // Live only once frames arrive; any other state hands updates back to polling.
             if status != .live, liveTopics.contains(topic.name) {
                 liveTopics.remove(topic.name)
             }
@@ -532,9 +494,6 @@ extension AppModel {
         stockInsightRefreshingSymbols = []
     }
 
-    /// How long a fetched pulse is reused before the server is asked again.
-    /// The server rewrites it every ten minutes in session, so two minutes
-    /// keeps a visible pulse close behind without a request on every poll.
     static let marketPulseReuseInterval: TimeInterval = 120
 
     static func nextMarketIntelPollDelay(since updatedAt: Date?, now: Date = Date()) -> TimeInterval {
@@ -554,9 +513,6 @@ extension AppModel {
         }
     }
 
-    /// Fetches the market temperature, which the server recomputes on the
-    /// pulse's schedule, so it shares the pulse's reuse interval. The last
-    /// reading is kept when the server has none or is offline.
     func fetchCloudMarketTemperature(forceRefresh: Bool = false) async {
         await fetchCoalescedMarketIntel(
             forceRefresh: forceRefresh,
@@ -613,8 +569,6 @@ extension AppModel {
         }
     }
 
-    /// Fetches the server's news-grounded brief and returns the latest one held
-    /// for the slug (the cached one when the server has none yet or is offline).
     @discardableResult
     func fetchCloudThemeBrief(slug: String, forceRefresh: Bool = false) async -> CloudThemeBrief? {
         let normalized = slug.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -630,7 +584,6 @@ extension AppModel {
                 }
             }
         } catch {
-            // Keep the last brief; the view falls back to the local price-only line.
         }
         return cloudThemeBriefsBySlug[normalized]
     }
@@ -654,9 +607,6 @@ extension AppModel {
         return stockInsightRefreshingSymbols.contains(normalized)
     }
 
-    /// Asks the server for a stock's shared AI insight and keeps the latest
-    /// one for the symbol. A failed request reports `.unavailable` but leaves
-    /// the insight already held in place.
     @discardableResult
     func fetchStockInsight(symbol: String, forceRefresh: Bool = false) async -> StockInsightFetch {
         let normalized = normalizedStockInsightSymbol(symbol)
@@ -667,9 +617,6 @@ extension AppModel {
         }
     }
 
-    /// Polls for an insight while the server is writing one. Does not surface
-    /// pending state until the server confirms `.pending`, avoiding layout jump
-    /// on symbols with no insight.
     func pollStockInsight(
         symbol: String,
         forceRefresh: Bool = false,
@@ -784,7 +731,6 @@ extension AppModel {
     }
 }
 
-/// A server topic the app follows on the market WebSocket.
 enum MarketTopic: Hashable, Sendable {
     case themeList
     case themeDetail(slug: String)
@@ -797,7 +743,6 @@ enum MarketTopic: Hashable, Sendable {
     }
 }
 
-/// One shared topic subscription and how many callers follow it.
 @MainActor
 final class TopicFollow {
     let topic: MarketTopic

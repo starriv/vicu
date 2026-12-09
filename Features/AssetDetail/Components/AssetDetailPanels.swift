@@ -43,15 +43,12 @@ struct AssetDetailMarketDataContent: View {
                 AssetAboutPanel(store: store, showOptions: showOptions)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            // The loop lives here rather than on the panel: the panel is absent
-            // until there is something to show, and an absent view runs no task.
             .task(id: InsightTaskID(symbol: store.symbol, isEligible: isInsightEligible, refreshToken: insightRefreshToken)) {
                 await runInsightLoop()
             }
         }
     }
 
-    /// The server writes insights for US-listed stocks and ETFs only.
     private var isInsightEligible: Bool {
         store.asset?.assetClass == "us_equity"
     }
@@ -60,8 +57,6 @@ struct AssetDetailMarketDataContent: View {
         isInsightEligible && (isAwaitingInsight || app.stockInsight(for: store.symbol) != nil)
     }
 
-    /// Fetches the insight, then polls briefly while the server is writing
-    /// one. An insight already held for the symbol stays on screen meanwhile.
     private func runInsightLoop() async {
         guard isInsightEligible else {
             isAwaitingInsight = false
@@ -133,7 +128,6 @@ private struct AssetTodayStatsGrid: View, Equatable {
     let trades: Double?
 
     var body: some View {
-        // Static 2x3 Grid avoids LazyVGrid measuring overhead inside ScrollView.
         Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 18) {
             GridRow {
                 AssetDenseMetric(title: "Volume", value: AssetDetailNumber.compact(volume))
@@ -173,10 +167,6 @@ private struct AssetDenseMetric: View {
     }
 }
 
-/// What the broker says about the instrument: its identity, then what kinds
-/// of trading it supports. The trading support list is reference detail most
-/// visits do not need, so it sits collapsed behind a row that already says
-/// what is missing, and opens in place.
 private struct AssetAboutPanel: View {
     let store: AssetDetailStore
     let showOptions: () -> Void
@@ -191,8 +181,6 @@ private struct AssetAboutPanel: View {
                     value: AssetDetailText.assetClass(store.asset?.assetClass),
                     showsDivider: showsInactiveStatus || store.asset != nil
                 )
-                // An active listing is the normal case and says nothing;
-                // only a listing that is not active is worth a row.
                 if showsInactiveStatus {
                     AssetInfoRow(
                         title: L10n.AssetDetail.aboutStatus,
@@ -221,7 +209,6 @@ private struct AssetAboutPanel: View {
 
 struct AssetCapabilityItem: Identifiable, Equatable {
     let id: String
-    /// Localization key of the capability's name.
     let titleKey: String
     let isEnabled: Bool
     var opensOptions = false
@@ -248,9 +235,6 @@ struct AssetCapabilityItem: Identifiable, Equatable {
         ]
     }
 
-    /// The collapsed row's value. It names what is missing when that is one
-    /// or two things, since the exceptions are what a reader is looking for,
-    /// and falls back to a count beyond that.
     static func summary(of items: [AssetCapabilityItem], locale: Locale) -> String {
         let unsupported = items.filter { !$0.isEnabled }
         switch unsupported.count {
@@ -271,12 +255,8 @@ struct AssetCapabilityItem: Identifiable, Equatable {
     }
 }
 
-/// The last row of the About card. Collapsed it reads like the rows above it;
-/// expanded it lists every kind of trading in two columns, each marked
-/// supported or not by an icon and by its text weight, never by color alone.
 private struct AssetTradingSupportDisclosure: View {
     @Environment(\.locale) private var locale
-    /// Remembered across stocks: someone who wants the list open keeps it open.
     @AppStorage("assetDetail.tradingSupportExpanded") private var isExpanded = false
 
     let items: [AssetCapabilityItem]
@@ -413,7 +393,6 @@ private enum AssetDetailNumber {
 }
 
 private enum AssetDetailText {
-    /// The venue as traders know it, rather than the broker's short code.
     static func exchange(_ code: String?) -> String {
         guard let code = code?.trimmingCharacters(in: .whitespacesAndNewlines), !code.isEmpty else {
             return AppFormatter.placeholder

@@ -859,7 +859,6 @@ enum L10n {
     }
 
     enum Broker {
-        /// The broker's name as users of the current language know it.
         static func name(_ provider: BrokerProvider, locale: Locale = .current) -> String {
             switch provider {
             case .alpaca:
@@ -1215,7 +1214,6 @@ enum L10n {
         static var favoritesEmptyDescription: LocalizedStringKey { "markets.favorites.empty.description" }
         static var apiNotConnectedDescription: LocalizedStringKey { "markets.api_not_connected_description" }
 
-        // Investment Themes & Market Intelligence
         static var pulseLeader: LocalizedStringKey { "markets.pulse.leader" }
         static var pulseLaggard: LocalizedStringKey { "markets.pulse.laggard" }
         static var pulseAskCopilot: LocalizedStringKey { "markets.pulse.ask_copilot" }
@@ -1283,7 +1281,6 @@ enum L10n {
         static var themeBriefOpenHint: LocalizedStringKey { "markets.theme.brief_open_hint" }
         static var themeBriefUnavailable: LocalizedStringKey { "markets.theme.brief_unavailable" }
 
-        // Stock AI insight
         static var insightTitle: LocalizedStringKey { "markets.insight.title" }
         static var insightPending: LocalizedStringKey { "markets.insight.pending" }
         static var insightUnavailable: LocalizedStringKey { "markets.insight.unavailable" }
@@ -2117,11 +2114,9 @@ enum L10n {
     }
 
     enum VicuOAuth {
-        // Onboarding & Dual Login
         static var authorizingAction: LocalizedStringKey { "vicu_oauth.onboarding.authorizing" }
         static var dashboardRetryHint: LocalizedStringKey { "vicu_oauth.onboarding.dashboard_retry_hint" }
 
-        // Mandatory Authorization Disclosure
         static func disclosureTitle(locale: Locale = .current) -> String {
             L10n.string("vicu_oauth.disclosure.title", locale: locale)
         }
@@ -2130,12 +2125,10 @@ enum L10n {
         static var disclosureDeny: LocalizedStringKey { "vicu_oauth.disclosure.deny" }
         static var disclosureAllow: LocalizedStringKey { "vicu_oauth.disclosure.allow" }
 
-        // Reconnect Sheet
         static func authorizedSuccessToast(locale: Locale = .current) -> String {
             L10n.string("vicu_oauth.toast.authorized_success", locale: locale)
         }
 
-        // Settings & Brokerage Integration
         static var reconnectAction: LocalizedStringKey { "vicu_oauth.settings.reconnect_action" }
         static var sessionFooter: LocalizedStringKey { "vicu_oauth.settings.session_footer" }
         static var switchAccountFooter: LocalizedStringKey { "vicu_oauth.settings.switch_account_footer" }
@@ -2147,7 +2140,6 @@ enum L10n {
         static var deleteCloudAccountConfirmMessage: LocalizedStringKey { "vicu_oauth.settings.delete_account_confirm_message" }
         static var deleteCloudAccountConfirmButton: LocalizedStringKey { "vicu_oauth.settings.delete_account_confirm_button" }
 
-        // Errors & Unsupported Capabilities
         static func reconnectRequiredError(environment: String, locale: Locale = .current) -> String {
             L10n.format("vicu_oauth.error.reconnect_required_format", locale: locale, environment)
         }

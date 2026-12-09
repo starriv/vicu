@@ -1,12 +1,8 @@
 import SwiftUI
 
-/// How a broker's mark is drawn. Each broker module supplies its own.
 struct BrokerBrand: Sendable, Equatable {
-    /// Asset catalog name of the mark, with its own light and dark variants; never tinted.
     let imageName: String
-    /// Whether the mark is a square icon that needs rounded corners.
     let roundsCorners: Bool
-    /// Bundle identifier owning the asset catalog, or `nil` for the main app bundle.
     let bundleIdentifier: String?
 
     init(imageName: String, roundsCorners: Bool, bundleIdentifier: String? = nil) {
@@ -20,7 +16,6 @@ struct BrokerBrand: Sendable, Equatable {
     }
 }
 
-/// A broker's own mark, from the files the broker publishes, unaltered.
 struct BrokerMark: View {
     static let size: CGFloat = 32
 

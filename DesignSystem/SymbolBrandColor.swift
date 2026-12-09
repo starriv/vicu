@@ -3,12 +3,8 @@ import Observation
 import SwiftUI
 import UIKit
 
-/// The dominant tone of a symbol's logo. Only the hue is kept; lightness and chroma are
-/// re-normalised by `SymbolBrandPalette` so different logos sit calmly on one chart.
 enum SymbolBrandTone: Equatable, Sendable {
-    /// OKLCH hue in degrees, `0..<360`.
     case chromatic(hueDegrees: Double)
-    /// Black, white or grey logos that carry no usable hue.
     case achromatic
 }
 
@@ -21,13 +17,11 @@ enum SymbolBrandColorExtractor {
     private static let minimumLightness = 0.18
     private static let minimumChromaticShare = 0.04
 
-    /// Downsamples a logo and returns its dominant tone, or `nil` when it has no opaque pixels.
     static func tone(from image: CGImage) -> SymbolBrandTone? {
         guard let samples = rgbaSamples(from: image) else { return nil }
         return tone(rgba: samples)
     }
 
-    /// - Parameter rgba: straight (non-premultiplied) 8-bit sRGB RGBA samples.
     static func tone(rgba: [UInt8]) -> SymbolBrandTone? {
         var weights = [Double](repeating: 0, count: bucketCount)
         var sines = [Double](repeating: 0, count: bucketCount)
@@ -61,7 +55,6 @@ enum SymbolBrandColorExtractor {
             return .achromatic
         }
 
-        // Smooth with both neighbours so a brand colour straddling a bucket edge still wins.
         var peak = 0
         var peakWeight = -1.0
         for bucket in 0..<bucketCount {
@@ -122,7 +115,6 @@ enum SymbolBrandColorExtractor {
     }
 }
 
-/// Turns extracted tones into display colours with one shared lightness and chroma per colour scheme.
 enum SymbolBrandPalette {
     struct RGB: Equatable, Sendable {
         let red: Double
@@ -130,13 +122,9 @@ enum SymbolBrandPalette {
         let blue: Double
     }
 
-    /// Hues closer than this read as the same colour on a ring.
     static let minimumHueSeparation = 25.0
     private static let lightnessOffsets = [0.0, 0.10, -0.10]
 
-    /// Picks a lightness step per segment so neighbours with similar hues stay distinguishable.
-    /// Tones are in ring order: the last segment is also a neighbour of the first.
-    /// `nil` entries are segments coloured some other way; they never clash with a tone.
     static func lightnessSteps(for tones: [SymbolBrandTone?]) -> [Int] {
         var steps = [Int](repeating: 0, count: tones.count)
         for index in tones.indices.dropFirst() {
@@ -153,9 +141,7 @@ enum SymbolBrandPalette {
         return steps
     }
 
-    /// A stable stand-in hue for symbols without a logo (ETFs, options, crypto) or before the logo loads.
     static func fallbackTone(for symbol: String) -> SymbolBrandTone {
-        // FNV-1a, then a golden-ratio step so tickers sharing letters land on distant hues.
         let normalized = symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         var hash: UInt32 = 2_166_136_261
         for scalar in normalized.unicodeScalars {
@@ -177,7 +163,6 @@ enum SymbolBrandPalette {
         }
     }
 
-    /// The sRGB colour for a chromatic tone.
     static func rgb(hueDegrees: Double, isDark: Bool, lightnessStep: Int = 0) -> RGB {
         let offset = lightnessOffsets[min(max(lightnessStep, 0), lightnessOffsets.count - 1)]
         let lightness = (isDark ? 0.76 : 0.62) + offset
@@ -207,7 +192,6 @@ enum SymbolBrandPalette {
     }
 }
 
-/// Symbol → tone cache. Tones persist across launches so charts can colour segments on the first frame.
 @MainActor
 final class SymbolBrandColorStore {
     @MainActor
@@ -270,7 +254,6 @@ final class SymbolBrandColorStore {
         return entry.tone
     }
 
-    /// Extracts and stores the tone of a freshly loaded logo synchronously. Known symbols return immediately.
     func ingest(symbol: String, image: UIImage) {
         let key = Self.normalized(symbol)
         guard !key.isEmpty,
@@ -287,7 +270,6 @@ final class SymbolBrandColorStore {
         persistNow()
     }
 
-    /// Extracts the logo tone off the main thread and debounces UserDefaults persistence.
     func ingestAsync(symbol: String, image: UIImage) {
         let key = Self.normalized(symbol)
         guard !key.isEmpty,
@@ -356,7 +338,6 @@ final class SymbolBrandColorStore {
     }
 }
 
-/// OKLab / OKLCH conversions (Björn Ottosson's reference matrices).
 enum OKColor {
     struct LCH: Equatable, Sendable {
         let lightness: Double
@@ -383,7 +364,6 @@ enum OKColor {
         return LCH(lightness: lightness, chroma: (a * a + bAxis * bAxis).squareRoot(), hueDegrees: hue)
     }
 
-    /// Returns `nil` when the colour falls outside the sRGB gamut.
     static func srgb(lightness: Double, chroma: Double, hueDegrees: Double) -> SymbolBrandPalette.RGB? {
         let radians = hueDegrees * .pi / 180
         let a = chroma * cos(radians)

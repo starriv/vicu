@@ -1,7 +1,5 @@
 import Foundation
 
-/// The figures a stock insight was written from. Percent fields are
-/// percentages (1.5 means 1.5%); nil means the server had no value.
 struct StockInsightMetrics: Equatable, Sendable {
     var price: Double?
     var changePercent: Double?
@@ -27,7 +25,6 @@ struct StockInsightMetrics: Equatable, Sendable {
     var largeNetInflow: Double?
 }
 
-/// The server's shared AI read on one stock, in both languages.
 struct CloudStockInsight: Equatable, Sendable {
     let symbol: String
     let sessionDateISO: String?
@@ -51,7 +48,6 @@ struct CloudStockInsight: Equatable, Sendable {
         }
         return StockInsightSnapshot(
             symbol: symbol,
-            // The card needs a headline, so it alone may show the other language.
             headline: pick(headlineZh, headlineEn) ?? headlineZh,
             drivers: pick(driversZh, driversEn),
             valuation: pick(valuationZh, valuationEn),
@@ -64,11 +60,9 @@ struct CloudStockInsight: Equatable, Sendable {
     }
 }
 
-/// What the insight card and its detail screen show, in one language.
 struct StockInsightSnapshot: Equatable, Sendable {
     let symbol: String
     let headline: String
-    /// Each section is nil when the server had nothing to say for it.
     let drivers: String?
     let valuation: String?
     let levels: String?
@@ -78,29 +72,16 @@ struct StockInsightSnapshot: Equatable, Sendable {
     let generatedAt: Date?
 }
 
-/// The server's answer for one symbol.
 enum StockInsightFetch: Equatable, Sendable {
-    /// An insight exists. `refreshing` is true when it is stale and a new one
-    /// has been queued.
     case ready(CloudStockInsight, refreshing: Bool)
-    /// None exists yet and one is being written; ask again shortly.
     case pending
-    /// Nothing to show: no market data for the symbol, or generation is off
-    /// or past its daily limit.
     case unavailable
 }
 
-/// How the client waits for an insight the server is writing. Insights are
-/// written on demand, so there is no schedule to follow: the client polls
-/// briefly after the server says one is on its way and then stops.
 enum StockInsightRefreshPolicy {
-    /// Gap between polls while an insight is being written.
     static let pollInterval: TimeInterval = 4
-    /// Polls before giving up; a generation normally lands within a few of them.
     static let pollLimit = 12
 
-    /// True when another poll is worthwhile after `attempts` polls: nothing
-    /// has arrived yet, or the insight held is stale and being replaced.
     static func shouldPoll(after fetch: StockInsightFetch, attempts: Int) -> Bool {
         guard attempts < pollLimit else { return false }
         switch fetch {
@@ -114,8 +95,6 @@ enum StockInsightRefreshPolicy {
     }
 }
 
-/// One row of the price ladder on the insight card: a moving average or a
-/// recent high or low, or the price itself.
 struct StockInsightLevel: Equatable, Identifiable, Sendable {
     enum Kind: String, Sendable {
         case high60d, high20d, ma50, ma20, price, low20d, low60d
@@ -123,18 +102,12 @@ struct StockInsightLevel: Equatable, Identifiable, Sendable {
 
     let kind: Kind
     let value: Double
-    /// How far the level is from the price, in percent of the price: positive
-    /// above it, negative below. Nil for the price row itself.
     let distancePercent: Double?
 
     var id: Kind { kind }
 }
 
 extension StockInsightMetrics {
-    /// The price ladder: the nearest `perSide` levels above the price and the
-    /// nearest `perSide` below it, highest first, with the price in between.
-    /// Empty when the price or every level is missing. A 20-day extreme equal
-    /// to the 60-day one is dropped, since the longer window says more.
     func keyLevels(perSide: Int = 2) -> [StockInsightLevel] {
         guard let price, price > 0 else { return [] }
         var candidates: [(StockInsightLevel.Kind, Double)] = []

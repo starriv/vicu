@@ -43,8 +43,6 @@ extension VicuMarketServicing {
     }
 }
 
-/// Adapts `vicu.app.v1.MarketService` RPCs to Vicu's market domain models: quotes, charts, search
-/// and option chains.
 struct VicuMarketClient: VicuMarketServicing {
     private static let indexProxies: [(title: String, symbol: String)] = [
         ("S&P 500", "SPY"),
@@ -167,8 +165,6 @@ struct VicuMarketClient: VicuMarketServicing {
                 return .failure(error)
             }
         }()
-        // Bid/ask is a nice-to-have on first paint: the depth poll and the supplemental
-        // refresh deliver it moments later, so never let a slow depth call hold the page.
         async let depthQuoteTask: AlpacaStockQuote? = firstResult(within: .seconds(1)) {
             try? await fetchLatestDepthQuote(symbol: normalized)
         }
@@ -196,9 +192,6 @@ struct VicuMarketClient: VicuMarketServicing {
             barsError = error
         }
 
-        // Fail only when the bars request itself failed and no quote is available.
-        // An empty-but-successful bars response (pre-open, holiday) still renders
-        // the asset metadata instead of an error.
         if quote == nil, let barsError {
             throw barsError
         }
@@ -388,8 +381,6 @@ struct VicuMarketClient: VicuMarketServicing {
 
     func fetchMostActiveMarketSymbols(top: Int, sort: MarketMostActiveSort) async throws -> [MarketActiveSymbol] {
         let entries = Array(Self.curatedCatalog.prefix(min(max(top, 1), Self.curatedCatalog.count)))
-        // The ranking source is the local curated catalog, so a quote failure only
-        // drops prices/volume; the discovery list itself stays usable.
         let quotesBySymbol: [String: VicuStockQuoteDTO]
         do {
             quotesBySymbol = try await getQuotesBySymbol(entries.map(\.symbol))
@@ -409,8 +400,6 @@ struct VicuMarketClient: VicuMarketServicing {
             (lhs.volume ?? 0) > (rhs.volume ?? 0)
         }
     }
-
-    // MARK: - Private Helpers
 
     private func getQuotesBySymbol(_ symbols: [String]) async throws -> [String: VicuStockQuoteDTO] {
         let normalized = Array(Set(symbols.map(Self.normalizedSymbol).filter { !$0.isEmpty }))
@@ -575,8 +564,6 @@ private extension AlpacaOptionTrade {
     }
 }
 
-// MARK: - MarketService Connect-JSON DTOs
-
 private struct SymbolsRequestDTO: Encodable, Sendable {
     let symbols: [String]
 }
@@ -696,8 +683,6 @@ struct VicuStockQuoteDTO: Decodable, Sendable {
         return prevClose
     }
 
-    /// Previous close paired with `resolvedDisplayPrice`, preferring the server's
-    /// `effectivePrevClose` and falling back to session-aware inference on older servers.
     var resolvedPreviousClose: Double? {
         if let effectivePrevClose, effectivePrevClose > 0 {
             return effectivePrevClose
@@ -955,8 +940,6 @@ private struct VicuOptionQuoteDTO: Decodable, Sendable {
     }
 }
 
-/// Runs `operation` and returns its value, or nil once `limit` has passed. The
-/// operation is cancelled when the limit wins.
 func firstResult<T: Sendable>(
     within limit: Duration,
     _ operation: @escaping @Sendable () async -> T?

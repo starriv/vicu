@@ -1,14 +1,11 @@
 import SwiftUI
 
-/// Screens of the Markets tab that are pushed by value onto the shared `NavigationStack`
-/// path so search results and market discovery cards share one navigation stack.
 enum MarketsRoute: Hashable {
     case search
     case asset(symbol: String)
     case theme(ThemeNavigationDestination)
 }
 
-/// The two views of the Markets tab, switched from the segmented control in the navigation bar.
 enum MarketsSegment: String, CaseIterable, Identifiable {
     case discover
     case watchlist
@@ -368,7 +365,6 @@ struct MarketsView: View {
         } catch where error.isRequestCancellation {
             return
         } catch {
-            // Surface errors inside `InvestmentThemesSection` when cache is empty; avoid noisy duplicate toasts.
         }
     }
 
@@ -411,7 +407,6 @@ struct MarketsView: View {
         guard app.hasCredentials else {
             return
         }
-        // Theme summaries are pushed on the market WebSocket; polling ListThemes only stands in while it is down.
         async let themeQuotes: Void = app.followThemeQuotes()
         await pollMarketIntelWhileVisible()
         await themeQuotes
@@ -427,9 +422,6 @@ struct MarketsView: View {
             guard !Task.isCancelled else {
                 return
             }
-            // The server rewrites the pulse every ten minutes in session. This
-            // asks on every pass and the app model spaces the requests out, so
-            // a pulse on screen is never more than a couple of minutes behind.
             async let themesTask: Void = (!app.isThemeQuotesLive || app.shouldRefreshLiveThemeCatalog())
                 ? loadInvestmentThemes(forceRefresh: true)
                 : ()
@@ -485,8 +477,6 @@ struct ThemeNavigationDestination: Identifiable, Hashable {
     var id: String { theme.slug }
 }
 
-/// Opens the dedicated search screen. It looks like a search field so the most used action
-/// on Markets stays as visible as one, but the field itself lives on that screen.
 private struct MarketSearchEntryButton: View {
     let action: () -> Void
 

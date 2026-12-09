@@ -56,7 +56,6 @@ extension AppModel {
         pendingOrderDetailRequest = nil
     }
 
-    /// Entry point for `vicu://` URLs delivered by a Live Activity.
     @discardableResult
     func handleDeepLink(_ url: URL) -> Bool {
         guard let destination = VicuDeepLink.destination(for: url) else {

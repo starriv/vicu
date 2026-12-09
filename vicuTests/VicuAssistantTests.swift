@@ -3,8 +3,6 @@ import Testing
 @testable import vicu
 
 struct VicuAssistantTests {
-    // MARK: - Connect stream framing
-
     private func frame(_ json: String, flags: UInt8 = 0) -> Data {
         var data = ConnectStreamCodec.envelope(Data(json.utf8))
         data[0] = flags
@@ -84,8 +82,6 @@ struct VicuAssistantTests {
         #expect(VicuConnectTransport.makeConnectError(statusCode: 503, data: body).assistantReason == nil)
     }
 
-    // MARK: - Wire encoding
-
     private func json(_ value: some Encodable) throws -> [String: Any] {
         let data = try JSONEncoder().encode(value)
         return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -127,8 +123,6 @@ struct VicuAssistantTests {
         #expect(object["task"] == nil)
     }
 
-    // MARK: - Event decoding
-
     private func event(_ json: String) -> AssistantEvent? {
         VicuAssistantClient.decodeEvent(Data(json.utf8))
     }
@@ -144,7 +138,6 @@ struct VicuAssistantTests {
         #expect(event(###"{"delta":{"text":"## 结论\n"}}"###) == .delta("## 结论\n"))
         #expect(event(#"{"followups":{"items":[{"id":"f1","text":"哪些成分股跌得最多？"},{"id":"","text":"x"}]}}"#)
             == .followups([AssistantFollowup(id: "f1", text: "哪些成分股跌得最多？")]))
-        // protojson leaves out zero values: no requests left, typed questions off.
         #expect(event(#"{"done":{"outcome":"ASSISTANT_OUTCOME_REFUSED"}}"#)
             == .done(AssistantDone(outcome: .refused, remainingToday: 0, isFreeQuestionAllowed: false)))
         #expect(event(#"{"done":{"outcome":"ASSISTANT_OUTCOME_COMPLETED","remainingToday":98,"freeQuestionAllowed":true}}"#)
@@ -203,8 +196,6 @@ struct VicuAssistantTests {
         #expect(on.tasks == [AssistantTaskOption(task: "ASSISTANT_TASK_MARKET_ROTATION", title: "深入解读今日轮动")])
     }
 
-    // MARK: - Answer layout
-
     @Test
     func answerSplitsIntoHeadingsParagraphsAndBlocksAsTextStreamsIn() {
         var answer = AssistantAnswer()
@@ -232,8 +223,6 @@ struct VicuAssistantTests {
         #expect(parts[5] == .paragraph(id: 5, text: "12 月 10 日听证。"))
         #expect(answer.plainText == "结论\n今天是板块内部再平衡。\n\n资金转向电动车。\n\n接下来关注\n12 月 10 日听证。")
     }
-
-    // MARK: - Store
 
     private final class FakeService: VicuAssistantServicing, @unchecked Sendable {
         var config = AssistantConfig(
@@ -367,7 +356,6 @@ struct VicuAssistantTests {
         #expect(store.turns.isEmpty)
         #expect(store.notice == .freeQuestionDisabled)
         #expect(store.isFreeQuestionAllowed == false)
-        // With typed questions off the store does not send another one.
         #expect(store.ask(question: "再问一次") == false)
 
         service.streamError = Self.refusal("DAILY_LIMIT_REACHED", code: "resource_exhausted")
@@ -519,7 +507,6 @@ struct VicuAssistantTests {
             if n == 1 {
                 continuation.yield(.context(AssistantContext(sources: [], asOf: nil, conversationID: "c-1")))
                 continuation.yield(.delta("第一段"))
-                // Hold open until cancelled, then emit a late event before finishing.
                 while !Task.isCancelled {
                     try? await Task.sleep(for: .milliseconds(5))
                 }
@@ -551,7 +538,6 @@ struct VicuAssistantTests {
         for await _ in secondStarted.stream { break }
         try? await Task.sleep(for: .milliseconds(25))
 
-        // Stopping again must cancel the second stream (active stream handle was not wiped by the first finish).
         store.stop()
         secondFinish.continuation.finish()
         try? await Task.sleep(for: .milliseconds(25))
@@ -581,7 +567,6 @@ struct VicuAssistantTests {
         store.start(task: AssistantLaunch.marketRotationTask)
         await settle(store)
 
-        // Interrupted follow-up retries with original followup_id even when free questions are off.
         service.events = [.context(AssistantContext(sources: [], asOf: nil, conversationID: "c-1")), .delta("一半")]
         service.streamError = APIClientError.transport(URLError(.networkConnectionLost))
         store.ask(store.followups[0])
@@ -599,7 +584,6 @@ struct VicuAssistantTests {
         await settle(store)
         #expect(service.requests.last?.input == .followup(id: "f1"))
         #expect(store.turns.last?.state == .done(.completed))
-        // Completed follow-up cannot regenerate when free questions are disabled.
         #expect(store.canRetryLast == false)
     }
 
@@ -616,7 +600,6 @@ struct VicuAssistantTests {
         store.start(task: AssistantLaunch.marketRotationTask)
         await settle(store)
 
-        // Simulate generic 429 rate limit before first event: notice becomes .rateLimited and followups stay visible.
         service.events = []
         service.streamError = VicuServerError.connectError(
             statusCode: 429,
@@ -631,7 +614,6 @@ struct VicuAssistantTests {
         #expect(store.followups.map(\.id) == ["f1"])
         #expect(store.turns.count == 1)
 
-        // When daily limit hits 0, retryLast must not delete the existing turn.
         service.streamError = Self.refusal("DAILY_LIMIT_REACHED", code: "resource_exhausted")
         store.ask(store.followups[0])
         await settle(store)
@@ -656,7 +638,6 @@ struct VicuAssistantTests {
         store.start(task: nil)
         await settle(store)
 
-        // "👨‍👩‍👧" is 1 Swift Character but 5 Unicode scalars, so it must not pass a 2-rune server cap.
         #expect(store.ask(question: "👨‍👩‍👧") == false)
         #expect(service.requests.isEmpty)
 

@@ -58,7 +58,6 @@ struct MarketSearchResultsView: View {
         MarketSearchIndex.normalizedTickerQuery(query)
     }
 
-    /// A ticker-shaped query can always be opened directly, in case the catalog lags a new listing.
     private var showsDirectJump: Bool {
         MarketSearchIndex.looksLikeTicker(query)
             && !store.results.contains(where: { $0.symbol == normalizedTicker })
@@ -66,8 +65,6 @@ struct MarketSearchResultsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            // Themes lead: there are at most three, and below a full list of instruments
-            // nobody would find them.
             themesCard
 
             SearchScopeFilterStrip(

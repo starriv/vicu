@@ -128,8 +128,6 @@ struct TradeView: View {
     }
 }
 
-// MARK: - Unified Trade Simple & Limit Container
-
 private struct TradeSimpleView: View {
     let store: TradeStore
     let canUseAPI: Bool
@@ -299,10 +297,6 @@ private struct TradeOrderTypeMenu: View {
     }
 }
 
-// MARK: - OKX Simple Mode Market Order Layout
-
-/// Isolates `@Observable` reads into focused child views so `TradeNumberPad`
-/// and static chrome never re-evaluate on keystrokes or quote ticks.
 private struct TradeMarketContentLayout: View {
     let store: TradeStore
     let canUseAPI: Bool
@@ -754,7 +748,6 @@ private struct TradeSimpleOrderCard: View {
     }
 }
 
-/// Persists the fractional-shares preference when the user types a decimal quantity, and says so.
 @MainActor
 private func enableFractionalShares(
     store: TradeStore,
@@ -857,8 +850,6 @@ private struct TradeSimpleActionSection: View {
         )
     }
 }
-
-// MARK: - Native System Keyboard Limit Order Layout
 
 private enum TradeLimitFocusedField: Hashable {
     case limitPrice
@@ -1857,8 +1848,6 @@ private struct TradeLimitActionSection: View {
     }
 }
 
-// MARK: - Shared Controls & Flat Non-Glass Components
-
 enum TradeValidationActionTitle {
     static func title(for issue: TradeValidationIssue, locale: Locale) -> String {
         switch issue.kind {
@@ -1884,14 +1873,12 @@ enum TradeValidationActionTitle {
     }
 }
 
-/// Restarts the order-limits request when the order, account, or post-submit refresh changes.
 private struct TradeOrderLimitsTaskID: Hashable {
     let request: TradeOrderLimitsRequest?
     let accountID: String?
     let refreshToken: UInt64
 }
 
-/// Title of the margin switch. While a buy is still cash-only, it also shows how much borrowing would add.
 private struct TradeMarginToggleLabel: View {
     @Environment(\.locale) private var locale
     let store: TradeStore
@@ -2137,7 +2124,6 @@ struct TradeSimpleQuickFillItem: Identifiable {
 }
 
 private extension View {
-    /// Custom toggle buttons convey on/off visually only; expose the same state to VoiceOver.
     func tradeToggleAccessibility(isOn: Bool) -> some View {
         accessibilityAddTraits(isOn ? [.isToggle, .isSelected] : [.isToggle])
     }
@@ -2151,8 +2137,6 @@ struct TradeFlatPressButtonStyle: ButtonStyle {
             .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
     }
 }
-
-// MARK: - High-Performance Custom Keypad
 
 enum TradeNumberPadKey: Identifiable, Equatable {
     case digit(String)
@@ -2302,8 +2286,6 @@ private struct TradeNumberPadKeyLabel: View {
     }
 }
 
-// MARK: - Formatting & Zero-Regex Input Sanitization
-
 private enum TradeFormat {
     static func price(_ value: Decimal?, currency: String) -> String {
         guard let value else {
@@ -2326,15 +2308,12 @@ private enum TradeFormat {
 }
 
 enum TradeInputLimit {
-    /// Up to $99,999,999.99 (10 total digits) — covers all realistic equity orders without layout overflow.
     static let notionalMaxIntegerDigits = 8
     static let notionalMaxTotalDigits = 10
 
-    /// Up to 9,999,999 shares or fractional quantities up to 10 total significant digits.
     static let sharesMaxIntegerDigits = 7
     static let sharesMaxTotalDigits = 10
 
-    /// Up to $999,999.99 (covers even BRK.A) with 2 decimals above $1 or 4 decimals below $1.
     static let priceMaxIntegerDigits = 6
     static let priceMaxTotalDigits = 8
 }
@@ -2424,8 +2403,6 @@ enum TradeInputFormat {
                 }
             } else if (ch == "." || ch == ","), !seenDecimal {
                 guard maxFractionDigits > 0 else {
-                    // Whole-number fields: drop the fractional part instead of merging its digits
-                    // into the integer part ("10.5" must become "10", never "105").
                     break
                 }
                 seenDecimal = true

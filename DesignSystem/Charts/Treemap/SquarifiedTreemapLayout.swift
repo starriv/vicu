@@ -1,16 +1,8 @@
 import CoreGraphics
 
-/// Squarified treemap layout (Bruls, Huizing and van Wijk, 2000), following the
-/// row-building rule of d3-hierarchy's `treemapSquarify`: rows are filled along
-/// the shorter side of the remaining rectangle while that keeps cells close to
-/// `ratio`.
 enum SquarifiedTreemapLayout {
     static let goldenRatio: Double = (1 + 5.0.squareRoot()) / 2
 
-    /// One rectangle per weight, in input order, tiling `size` with areas
-    /// proportional to the weights. Pass weights largest first: the big cells
-    /// then land at the leading edge. A weight that is not a positive finite
-    /// number gets `.zero`.
     static func rects(
         weights: [Double],
         in size: CGSize,
@@ -83,7 +75,6 @@ enum SquarifiedTreemapLayout {
 
             let isLastRow = end == indices.count
             if dx < dy {
-                // Row across the width, cells side by side.
                 let rowHeight = isLastRow ? dy : min(dy, dy * rowSum / remaining)
                 var x = x0
                 for position in start..<end {
@@ -97,7 +88,6 @@ enum SquarifiedTreemapLayout {
                 }
                 y0 += rowHeight
             } else {
-                // Column down the height, cells stacked.
                 let columnWidth = isLastRow ? dx : min(dx, dx * rowSum / remaining)
                 var y = y0
                 for position in start..<end {

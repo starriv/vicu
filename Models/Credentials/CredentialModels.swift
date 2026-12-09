@@ -83,7 +83,6 @@ struct ConnectionDiagnostics: Equatable, Sendable {
     let httpStatusCode: Int?
     let checkedAt: Date
     let succeeded: Bool
-    /// Why the check failed, kept with its result so it stays on screen while the next check runs.
     var failureMessage: String? = nil
 }
 

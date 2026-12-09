@@ -36,13 +36,7 @@ extension MarketIntelligenceServicing {
     }
 }
 
-/// Deterministic L1 market intelligence engine.
-/// Produces calm, fact-grounded market pulse summaries, portfolio-to-theme exposure attribution,
-/// theme briefs, and contextual Market Copilot replies with zero latency.
-/// Conforms to `MarketIntelligenceServicing` so L2/L3 cloud LLM services can augment or replace it cleanly.
 struct LocalMarketIntelligenceService: MarketIntelligenceServicing {
-    /// Curated fallback membership index mirroring `vicu-server` catalog slugs so L1 portfolio exposure
-    /// works immediately on frame 0 even before individual `GetTheme` details are opened.
     static let fallbackSymbolsBySlug: [String: [String]] = [
         "magnificent-7": ["AAPL", "MSFT", "GOOGL", "AMZN", "NVDA", "META", "TSLA"],
         "largest-companies": ["NVDA", "MSFT", "AAPL", "GOOGL", "AMZN", "META", "AVGO", "TSM", "TSLA", "BRK.B", "LLY", "JPM"],
@@ -228,8 +222,6 @@ struct LocalMarketIntelligenceService: MarketIntelligenceServicing {
         return Self.fallbackSymbolsBySlug[theme.slug] ?? []
     }
 
-    /// Price-only fallback shown until the server's news-grounded brief arrives.
-    /// It states what the quotes show and never guesses a reason.
     func buildThemeBrief(
         detail: InvestmentThemeDetail,
         locale: Locale
@@ -278,8 +270,6 @@ struct LocalMarketIntelligenceService: MarketIntelligenceServicing {
             generatedAt: nil
         )
     }
-
-    // MARK: - Private Helpers
 
     private static func composeEditorialSummary(
         overview: MarketOverview?,

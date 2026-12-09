@@ -26,9 +26,6 @@ enum NotificationPriority: Equatable, Sendable {
     }
 }
 
-/// Pure decision rules for local notifications: what should interrupt the user,
-/// what should stay quiet (handled by Live Activities), priority ranking, and
-/// thread grouping. Kept free of `UNUserNotificationCenter` calls for unit testing.
 enum NotificationPolicy {
     enum Category {
         static let accountActivity = "ALPACA_ACCOUNT_ACTIVITY"
@@ -40,8 +37,6 @@ enum NotificationPolicy {
         static let viewOrder = "VICU_VIEW_ORDER"
     }
 
-    /// Intermediate exchange plumbing states that do not warrant a banner
-    /// because Live Activities already surface live working status.
     private static let suppressedTradeEvents: Set<String> = [
         "new",
         "pending_new",
@@ -78,7 +73,6 @@ enum NotificationPolicy {
             return false
         }
 
-        // Trade fills already arrive on the trade-event stream; avoid double banners.
         if event.activityType.uppercased() == "TRD", preferences.tradeOrderStatusNotificationsEnabled {
             return false
         }

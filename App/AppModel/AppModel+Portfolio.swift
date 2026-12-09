@@ -188,7 +188,6 @@ extension AppModel {
         }
     }
 
-    /// The chart ranges the active account's broker can serve.
     var availablePortfolioHistoryRanges: [PortfolioHistoryRange] {
         guard let activeContext = activeAccountContext else {
             return PortfolioHistoryRange.allCases
@@ -198,7 +197,6 @@ extension AppModel {
         )
     }
 
-    /// Whether the active account serves daily-only history points (no intraday 1D/1H bars).
     var isDailyPortfolioHistory: Bool {
         guard let activeContext = activeAccountContext else {
             return false
@@ -224,7 +222,6 @@ extension AppModel {
         await refreshPortfolioHistory(for: range, forceRefresh: false)
     }
 
-    /// - Parameter isUserInitiated: when true, a server error toasts even if this range already failed.
     func refreshPortfolioHistory(
         for targetRange: PortfolioHistoryRange? = nil,
         forceRefresh: Bool = true,
@@ -578,8 +575,6 @@ extension AppModel {
         }
     }
 
-    /// Runs a broker write and, when the broker could not confirm the outcome (`BROKER_OUTCOME_UNKNOWN`),
-    /// refreshes orders and positions so the user sees whether it was applied before retrying.
     private func refreshingAfterUncertainWrite<T: Sendable>(
         _ operation: () async throws -> T
     ) async throws -> T {
@@ -668,7 +663,6 @@ private struct PortfolioRefreshFailure: Sendable {
     let message: String
     let isAuthenticationFailure: Bool
     let isCancellation: Bool
-    /// User-facing message, set only for segments that surface their own error state (history).
     let displayMessage: String?
     let isServerError: Bool
 
@@ -691,7 +685,6 @@ private enum PortfolioRefreshResult: Sendable {
 }
 
 private extension Error {
-    /// HTTP 5xx from the API: the request was valid but the server failed to serve it.
     var isServerError: Bool {
         if let statusCode = (self as? APIClientError)?.statusCode {
             return (500...599).contains(statusCode)

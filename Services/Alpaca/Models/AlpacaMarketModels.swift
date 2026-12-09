@@ -136,7 +136,6 @@ enum MarketSessionSchedule {
         activeInterval(at: date, in: intervals(from: days, overnightDays: overnightDays))
     }
 
-    /// Overload for callers that already built the interval list, so it isn't recomputed per query.
     static func activeInterval(
         at date: Date,
         in intervals: [MarketSessionInterval]
@@ -356,8 +355,6 @@ struct AlpacaMarketClock: Codable, Sendable {
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
 
-        // Overnight sessions start Sunday 20:00 ET for Monday's trading date, when the
-        // exchange clock may still report `isMarketDay == false` for Sunday.
         if normalizedPhase.contains("overnight") {
             return .overnight
         }
@@ -394,7 +391,6 @@ enum AlpacaDateParser {
     private static let parser = LockedAlpacaDateParser()
 }
 
-// @unchecked Sendable: DateFormatter access guarded by NSLock
 private final class LockedAlpacaDateParser: @unchecked Sendable {
     private let lock = NSLock()
     private let fractionalSecondsFormatter = makeFormatter(fractionalSeconds: true)

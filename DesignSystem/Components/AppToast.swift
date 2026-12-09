@@ -66,8 +66,6 @@ final class AppToastCenter {
 struct AppToastOverlay: View {
     @Environment(AppToastCenter.self) private var toastCenter
 
-    /// The overlay sits at the app root under the status bar; push the toast below the
-    /// standard 44pt navigation bar so it never covers toolbar buttons.
     private static let navigationBarHeight: CGFloat = 44
     private static let gapBelowNavigationBar: CGFloat = 8
 

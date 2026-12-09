@@ -14,7 +14,6 @@ struct ThemeDetailView: View {
     @State private var sharePayload: ThemeSharePayload?
     @State private var isBriefDetailPresented = false
     @State private var selectedSymbolDestination: String?
-    /// True while the server's news-grounded brief has not arrived yet.
     @State private var isAwaitingCloudBrief = true
 
     init(theme: InvestmentTheme) {
@@ -25,14 +24,10 @@ struct ThemeDetailView: View {
         detail?.theme ?? app.investmentThemes.first(where: { $0.slug == initialTheme.slug }) ?? initialTheme
     }
 
-    /// The loaded detail, read from the app's theme state: the member quotes the server pushes for
-    /// this theme, and the summary the Discover list shows. The view keeps no copy of its own.
     private var detail: InvestmentThemeDetail? {
         app.themeDetail(for: initialTheme.slug)
     }
 
-    /// The server's summary. Until the app holds one (it may hold "none" while no member is priced),
-    /// the summary the caller navigated with stands in.
     private var activeQuote: ThemeQuoteSummary? {
         app.resolvedThemeQuote(for: initialTheme.slug, fallback: initialTheme.quote)
     }
@@ -156,7 +151,6 @@ struct ThemeDetailView: View {
             await themeFrames
         }
         .onChange(of: detail == nil) { _, isMissing in
-            // The server stopped publishing the theme: ask once more so the error state explains it.
             if isMissing, !isLoading {
                 Task { await loadDetail(forceRefresh: true) }
             }
@@ -168,7 +162,6 @@ struct ThemeDetailView: View {
         }
     }
 
-    /// Where the theme stands in the server's heat ranking, with the returns behind it.
     private func heatRow(_ heat: ThemeHeat) -> some View {
         let rankValue = L10n.format("markets.themes.heat.rank_format", locale: locale, heat.rank)
         let change5DValue = AppFormatter.signedPercent(heat.change5DFraction)
@@ -310,11 +303,6 @@ struct ThemeDetailView: View {
         )
     }
 
-    /// Keeps the brief current while the screen is open. The server writes
-    /// briefs on a schedule and reports when the next one is due, so this
-    /// polls quickly only while a brief is known to be on its way (none yet,
-    /// a new session, or a slot that has just passed) and otherwise sleeps
-    /// until shortly after the next scheduled write.
     private func runThemeBriefRefreshLoop(slug: String) async {
         var pendingAttempts = 0
         var awaitedSlotAt: Date?
@@ -335,8 +323,6 @@ struct ThemeDetailView: View {
                 try? await Task.sleep(for: .seconds(ThemeBriefRefreshPolicy.pendingInterval))
                 continue
             }
-            // Either the brief is current, or the expected one did not arrive
-            // (a failed or skipped generation): keep what is held until the next slot.
             pendingAttempts = 0
             awaitedSlotAt = nil
             let nextUpdateAt = brief?.nextUpdateAt
@@ -347,10 +333,6 @@ struct ThemeDetailView: View {
         }
     }
 
-    /// The server brief when one exists, even from an earlier session: its
-    /// slot and time are shown, and the server rewrites it on the first request
-    /// of a new session. The price-only local line is only a stand-in until
-    /// the first server brief arrives.
     private func resolvedBrief(detail: InvestmentThemeDetail) -> (brief: ThemeBriefSnapshot, isCloud: Bool) {
         if let cloud = app.cloudThemeBriefsBySlug[detail.theme.slug] {
             return (cloud.toBriefSnapshot(locale: locale), true)
@@ -358,9 +340,6 @@ struct ThemeDetailView: View {
         return (app.services.marketIntelligence.buildThemeBrief(detail: detail, locale: locale), false)
     }
 
-    /// Summary of the brief: the headline and the start of the analysis. The
-    /// whole card opens the full brief (points, what to watch, sources), so
-    /// nothing here needs a label column or its own controls.
     private func aiThemeBriefCard(detail: InvestmentThemeDetail) -> some View {
         let resolved = resolvedBrief(detail: detail)
         let brief = resolved.brief
@@ -542,7 +521,6 @@ struct ThemeDetailView: View {
         .allowsHitTesting(false)
     }
 
-    /// A fixed snapshot for the share card, taken when the user asks to share.
     private func makeSharePayload() -> ThemeSharePayload? {
         guard let detail, let activeQuote else { return nil }
         return ThemeSharePayload(

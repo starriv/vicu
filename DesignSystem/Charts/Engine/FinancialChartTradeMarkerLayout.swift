@@ -1,15 +1,6 @@
 import CoreGraphics
 import Foundation
 
-/// Pure O(log M + K) screen-space layout and decluttering solver for buy/sell trade markers.
-///
-/// Design goals:
-/// - Runs strictly on snapshot cache misses (range/mode/zoom/size changes), never on 120Hz scrubs.
-/// - Separates Buy (below curve/candle) and Sell (above curve/candle) tracks so same-bar fills never collide.
-/// - Greedily clusters badges closer than `minHorizontalSpacing` in screen space; zooming in on candles
-///   automatically expands clusters into individual execution markers.
-/// - Anchors line/area dots directly onto the rendered LTTB display curve via O(log D) interpolation
-///   so dots never float detached from the curve.
 enum FinancialChartTradeMarkerLayout {
     static let badgeDiameter: CGFloat = 15.0
     static let minHorizontalSpacing: CGFloat = 18.0
@@ -94,8 +85,6 @@ enum FinancialChartTradeMarkerLayout {
 
         return placed
     }
-
-    // MARK: - Helpers
 
     private struct MarkerCluster {
         var representative: FinancialChartTradeMarker

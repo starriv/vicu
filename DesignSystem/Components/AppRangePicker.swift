@@ -32,9 +32,6 @@ enum AppRangePickerLayout {
     }
 }
 
-/// OKX-inspired minimalist range selector:
-/// unselected periods render as clean borderless typography, while the active period
-/// slides smoothly with a single subtle capsule pill.
 struct AppRangePicker<Option: Identifiable & Equatable>: View {
     let options: [Option]
     let selection: Option

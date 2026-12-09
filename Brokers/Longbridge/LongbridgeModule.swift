@@ -4,11 +4,9 @@ extension BrokerFeature {
     static let longbridgeFunds = BrokerFeature("longbridge.funds")
 }
 
-/// Longbridge keeps a daily-only equity curve and no server-side watchlists.
 struct LongbridgeModule: BrokerModule {
     let provider = BrokerProvider.longbridge
 
-    /// Longbridge publishes a square icon for "avatar-style placements" in a light and a dark variant.
     let brand = BrokerBrand(imageName: "BrokerLongbridge", roundsCorners: true)
 
     let features: Set<BrokerFeature> = [.longbridgeFunds, .orderLimits]
