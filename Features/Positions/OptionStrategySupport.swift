@@ -200,6 +200,18 @@ enum OptionStrategyDisplay {
         return AppFormatter.money(abs(netCost))
     }
 
+    static func breakevenText(_ metrics: OptionPayoffMetrics) -> String {
+        guard !metrics.breakevensDecimal.isEmpty else {
+            return AppFormatter.placeholder
+        }
+        return metrics.breakevensDecimal.map(breakevenPrice).joined(separator: " / ")
+    }
+
+    private static func breakevenPrice(_ value: Decimal) -> String {
+        let fractionLength = abs(value) > 0 && abs(value) < 1 ? 4 : 2
+        return value.formatted(.number.precision(.fractionLength(fractionLength)).grouping(.never).locale(Locale(identifier: "en_US_POSIX")))
+    }
+
     static func signedMoney(_ value: Decimal?) -> String {
         guard let value, !value.isNaN else {
             return AppFormatter.placeholder
@@ -533,10 +545,6 @@ struct OptionStrategyCard: View {
             .map(OptionPayoffEngine.computeMetrics(for:))
 
         return HStack(alignment: .top, spacing: 12) {
-            metric(
-                title: OptionStrategyDisplay.netPremiumTitle(group, locale: locale),
-                value: OptionStrategyDisplay.netPremiumText(group)
-            )
             if let metrics {
                 metric(
                     title: L10n.Trade.optionPayoffMaxProfit(locale: locale),
@@ -544,11 +552,19 @@ struct OptionStrategyCard: View {
                     valueTint: OptionStrategyDisplay.boundTint(metrics.maxProfitDecimal, isMaxProfit: true)
                 )
                 metric(
+                    title: L10n.Trade.optionPayoffBreakeven(locale: locale),
+                    value: OptionStrategyDisplay.breakevenText(metrics)
+                )
+                metric(
                     title: L10n.Trade.optionPayoffMaxLoss(locale: locale),
                     value: OptionStrategyDisplay.boundText(metrics.maxLossDecimal, locale: locale),
                     valueTint: OptionStrategyDisplay.boundTint(metrics.maxLossDecimal, isMaxProfit: false)
                 )
             } else {
+                metric(
+                    title: OptionStrategyDisplay.netPremiumTitle(group, locale: locale),
+                    value: OptionStrategyDisplay.netPremiumText(group)
+                )
                 metric(
                     title: L10n.string("position_detail.market_value", locale: locale),
                     value: AppFormatter.money(group.marketValue)

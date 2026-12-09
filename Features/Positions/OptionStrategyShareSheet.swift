@@ -281,9 +281,7 @@ private struct OptionSharePayoffPanel: View {
     private func columns(metrics: OptionPayoffMetrics) -> [OptionShareMetricRow.Column] {
         let breakeven = OptionShareMetricRow.Column(
             title: L10n.Trade.optionPayoffBreakeven(locale: locale),
-            value: metrics.breakevensDecimal.isEmpty
-                ? AppFormatter.placeholder
-                : metrics.breakevensDecimal.map(Self.priceText).joined(separator: " / ")
+            value: OptionStrategyDisplay.breakevenText(metrics)
         )
 
         if group.kind.isSingleLeg, let leg = group.legs.first {
@@ -357,11 +355,6 @@ private struct OptionSharePayoffPanel: View {
                 value > 0 ? AppTheme.ColorToken.positive : AppTheme.ColorToken.negative
             }
         }
-    }
-
-    static func priceText(_ value: Decimal) -> String {
-        let fractionLength = abs(value) > 0 && abs(value) < 1 ? 4 : 2
-        return value.formatted(.number.precision(.fractionLength(fractionLength)).grouping(.never).locale(Locale(identifier: "en_US_POSIX")))
     }
 
     static func priceText(_ value: Double) -> String {
