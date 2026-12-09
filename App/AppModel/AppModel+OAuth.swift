@@ -25,12 +25,26 @@ extension AppModel {
 
         if previousContext?.identityID != resolution.context?.identityID
             || previousContext?.environment != resolution.context?.environment {
+            portfolioHistoryTask?.cancel()
+            portfolioHistoryTask = nil
+            portfolio.clear()
             watchlistsStore.reset()
             if previousContext != nil {
                 resetMarketSearchCaches()
                 resetMarketOverviewCache()
                 resetFavoriteMarketSymbols()
             }
+        }
+
+        if let context = resolution.context {
+            let capabilities = services.broker.capabilities(for: context)
+            portfolio.isDailyHistory = !capabilities.supportsIntradayHistory
+            let supportedRange = capabilities.supportedHistoryRange(portfolio.historyRange)
+            if supportedRange != portfolio.historyRange {
+                portfolio.selectHistoryRange(supportedRange)
+            }
+        } else {
+            portfolio.isDailyHistory = false
         }
 
         let currentSessionUserID = vicuSession?.userID

@@ -449,6 +449,39 @@ final class PortfolioIntelligenceTests: XCTestCase {
         XCTAssertEqual(series.last?.profitLossPercent, 0.01)
     }
 
+    func testDailyOneWeekMergesSameNewYorkDayWithoutDuplicateAndUsesNewYorkAxisLabels() {
+        let nyCal = PortfolioHistoryRange.newYorkCalendar
+        let dec07 = nyCal.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 16, minute: 0))!
+        let dec08 = nyCal.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: 16, minute: 0))!
+        let now = nyCal.date(from: DateComponents(year: 2026, month: 12, day: 8, hour: 17, minute: 0))!
+        let account = makeAccount(equity: "10500", lastEquity: "10000", cash: "500", buyingPower: "500", longMV: "10000", shortMV: "0")
+        let bars = [
+            PortfolioHistoryPoint(date: dec07, equity: 10_000, profitLoss: 0, profitLossPercent: 0),
+            PortfolioHistoryPoint(date: dec08, equity: 10_400, profitLoss: 400, profitLossPercent: 0.04)
+        ]
+
+        let dailySeries = PortfolioEquitySeriesNormalizer.normalize(
+            history: bars,
+            account: account,
+            range: .oneWeek,
+            isDailySeries: true,
+            now: now
+        )
+        XCTAssertEqual(dailySeries.count, 2, "daily 1W must replace same-NY-day trailing point in-place without appending a duplicate")
+        XCTAssertEqual(dailySeries.last?.equity, 10_500)
+        XCTAssertEqual(dailySeries.last?.profitLoss, 400)
+
+        let labels = PortfolioChartTimeline.axisLabels(
+            for: .oneWeek,
+            dates: dailySeries.map(\.date),
+            isDailySeries: true,
+            now: dec08,
+            locale: enLocale
+        )
+        XCTAssertFalse(labels.isEmpty)
+        XCTAssertTrue(labels.contains("12/8") || labels.contains("12/7"), "expected New York trading dates, got \(labels)")
+    }
+
     func testCashTransferWithMissingProfitLossStaysUnknown() {
         let now = Date()
         let bars = [10_000.0, 15_000.0].enumerated().map { index, equity in

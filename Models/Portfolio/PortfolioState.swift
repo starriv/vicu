@@ -12,6 +12,7 @@ struct PortfolioState: Sendable {
     var isRefreshing = false
     var isLoadingHistory = false
     var hasLoadedAccount = false
+    var isDailyHistory = false
     var hasLoadedPositions = false
     var hasLoadedOrders = false
     var hasLoadedHistory = false
@@ -193,6 +194,7 @@ enum PortfolioEquitySeriesNormalizer {
                 profitLoss: resolvedPL,
                 profitLossPercent: resolvedPLPct
             )
+        isDailySeries: Bool = false,
         }
 
         // For multi-day calendar-window ranges (1W/1M/3M/1Y/YTD), keep the trailing edge
@@ -206,7 +208,7 @@ enum PortfolioEquitySeriesNormalizer {
             let hasMaterialEquityDiff = abs(liveEquity - lastPoint.equity) > 0.01
             let isAtOrAheadOfNow = lastPoint.date >= now
             let isSameOrFutureNYDay = isAtOrAheadOfNow ||
-                (range != .oneWeek && nyCalendar.isDate(lastPoint.date, inSameDayAs: now))
+                (treatsRangeAsDaily && nyCalendar.isDate(lastPoint.date, inSameDayAs: now))
 
             if isSameOrFutureNYDay {
                 // If yesterday's bar is still stale $0 while Alpaca already settled lastEquity > 0,
@@ -235,6 +237,7 @@ enum PortfolioEquitySeriesNormalizer {
                     profitLoss: lastPoint.profitLoss,
                     profitLossPercent: lastPoint.profitLossPercent
                 )
+            let treatsRangeAsDaily = isDailySeries || range != .oneWeek
             } else if now.timeIntervalSince(lastPoint.date) > 6 * 3600 || hasMaterialEquityDiff {
                 let oneDay: TimeInterval = 24 * 3600
                 let hasSettledYesterdayEquity = (parsedLastEquity ?? 0) > 0 && lastPoint.equity <= 0.01
@@ -422,6 +425,7 @@ enum PortfolioChartTimeline {
             let fraction: Double
             if slotCount <= 1 {
                 fraction = 0.5
+        isDailySeries: Bool = false,
             } else {
                 // Span from 5% to 95% so edge labels land accurately on the starting & current month/date.
                 fraction = 0.05 + 0.90 * (Double(slot) / Double(slotCount - 1))
@@ -449,8 +453,10 @@ enum PortfolioChartTimeline {
         case .oneDay:
             return formatTime(date)
         case .oneWeek:
-            // Keep 1W axis ticks in device local time to match 1W hourly crosshair timestamps.
-            return formatMonthDay(date, timeZone: .current)
+            // Keep 1W intraday axis ticks in device local time to match hourly crosshair timestamps;
+            // daily-only brokers use New York trading dates consistently across all ranges.
+            let tz: TimeZone = isDailySeries ? PortfolioHistoryRange.newYorkTimeZone : .current
+            return formatMonthDay(date, timeZone: tz)
         case .oneMonth, .threeMonths:
             return formatMonthDay(date, timeZone: PortfolioHistoryRange.newYorkTimeZone)
         case .oneYear:
@@ -461,6 +467,7 @@ enum PortfolioChartTimeline {
                 nyCalendar.component(.month, from: referenceEndDate) == 1 {
                 return formatMonthDay(date, timeZone: PortfolioHistoryRange.newYorkTimeZone)
             }
+                isDailySeries: isDailySeries,
             return formatShortMonth(date, locale: locale)
         }
     }
@@ -472,6 +479,7 @@ enum PortfolioChartTimeline {
         return formatter.string(from: date)
     }
 
+        isDailySeries: Bool = false,
     private static func formatMonthDay(_ date: Date, timeZone: TimeZone) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")

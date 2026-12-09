@@ -28,6 +28,7 @@ struct HomeHeroView: View {
             history: app.portfolio.displayedHistory(for: app.portfolio.historyRange),
             account: app.portfolio.account,
             range: app.portfolio.historyRange,
+            isDailySeries: app.isDailyPortfolioHistory,
             now: now
         )
     }
@@ -186,6 +187,7 @@ struct HomeHeroView: View {
                     let ticks = PortfolioChartTimeline.axisLabels(
                         for: app.portfolio.historyRange,
                         dates: normalized.map(\.date),
+                        isDailySeries: app.isDailyPortfolioHistory,
                         now: referenceNow,
                         locale: app.appLanguage.locale
                     )
@@ -281,7 +283,7 @@ private struct PortfolioChartView: View {
 
         Group {
             if points.count < 2 && !isLoadingPortfolioChart {
-                unavailableContent(range: range)
+                unavailableContent(range: range, hasSinglePoint: points.count == 1)
                     // Same footprint as the chart; grows only if Dynamic Type needs more room.
                     .frame(maxWidth: .infinity, minHeight: Self.chartHeight)
             } else {
@@ -322,12 +324,25 @@ private struct PortfolioChartView: View {
     /// HIG empty/error state: system `ContentUnavailableView` placed directly where the chart
     /// would be (no extra card), with a description of what happened and the next step.
     @ViewBuilder
-    private func unavailableContent(range: PortfolioHistoryRange) -> some View {
+    private func unavailableContent(range: PortfolioHistoryRange, hasSinglePoint: Bool) -> some View {
         if let historyError = app.portfolio.historyError(for: range) {
             ContentUnavailableView {
                 Label(L10n.Home.portfolioHistoryErrorTitle, systemImage: "exclamationmark.triangle")
             } description: {
                 Text(historyError)
+            } actions: {
+                Button(L10n.Common.retry) {
+                    Task {
+                        await app.refreshPortfolioHistory(for: range, forceRefresh: true, isUserInitiated: true)
+                    }
+                }
+                .buttonStyle(.bordered)
+            }
+        } else if hasSinglePoint {
+            ContentUnavailableView {
+                Label(L10n.Home.portfolioHistoryEmptyTitle, systemImage: AppIcon.Portfolio.history)
+            } description: {
+                Text(L10n.Home.portfolioHistoryEmptyDescription)
             } actions: {
                 Button(L10n.Common.retry) {
                     Task {
@@ -368,6 +383,7 @@ private struct PortfolioChartView: View {
             interpolation: .monotone
         )
         let locale = app.appLanguage.locale
+        let isDailySeries = app.isDailyPortfolioHistory
 
         return FinancialChartView(
             series: prepared.series,
@@ -378,7 +394,12 @@ private struct PortfolioChartView: View {
             selection: $chartSelection,
             isScrubbing: $isScrubbing
         ) { point in
-            PortfolioChartDateLabelFormatter.string(from: point.date, range: range, locale: locale)
+            PortfolioChartDateLabelFormatter.string(
+                from: point.date,
+                range: range,
+                isDailySeries: isDailySeries,
+                locale: locale
+            )
         }
         .accessibilityLabel(
             mode == .value
@@ -538,8 +559,13 @@ private struct PortfolioChartSelection: Equatable {
 private enum PortfolioChartDateLabelFormatter {
     private static let cache = LockedPortfolioChartDateFormatterCache()
 
-    static func string(from date: Date, range: PortfolioHistoryRange, locale: Locale) -> String {
-        cache.string(from: date, range: range, locale: locale)
+    static func string(
+        from date: Date,
+        range: PortfolioHistoryRange,
+        isDailySeries: Bool = false,
+        locale: Locale
+    ) -> String {
+        cache.string(from: date, range: range, isDailySeries: isDailySeries, locale: locale)
     }
 }
 
@@ -547,6 +573,7 @@ private enum PortfolioChartDateLabelFormatter {
 private final class LockedPortfolioChartDateFormatterCache: @unchecked Sendable {
     private struct Key: Hashable {
         let range: PortfolioHistoryRange
+        let isDailySeries: Bool
         let localeIdentifier: String
         let timeZoneIdentifier: String
     }
@@ -554,17 +581,26 @@ private final class LockedPortfolioChartDateFormatterCache: @unchecked Sendable 
     private let lock = NSLock()
     private var formatters: [Key: DateFormatter] = [:]
 
-    func string(from date: Date, range: PortfolioHistoryRange, locale: Locale) -> String {
+    func string(
+        from date: Date,
+        range: PortfolioHistoryRange,
+        isDailySeries: Bool,
+        locale: Locale
+    ) -> String {
         let resolvedLocale = AppLocale.resolvedLocale(for: locale)
+        let effectiveDaily1W = range == .oneWeek && isDailySeries
         let timeZone: TimeZone = switch range {
-        case .oneDay, .oneWeek:
-            // Matches 1D/1W axis ticks in device local timezone so crosshair and axis dates never drift by 1 day.
+        case .oneDay:
             .current
+        case .oneWeek:
+            // Daily-only brokers serve NY close dates; hourly 1W keeps local time matching axis ticks.
+            effectiveDaily1W ? PortfolioHistoryRange.newYorkTimeZone : .current
         case .oneMonth, .threeMonths, .oneYear, .yearToDate:
             PortfolioHistoryRange.newYorkTimeZone
         }
         let key = Key(
             range: range,
+            isDailySeries: isDailySeries,
             localeIdentifier: resolvedLocale.identifier,
             timeZoneIdentifier: timeZone.identifier
         )
@@ -583,7 +619,7 @@ private final class LockedPortfolioChartDateFormatterCache: @unchecked Sendable 
             case .oneDay:
                 created.setLocalizedDateFormatFromTemplate("yMdHm")
             case .oneWeek:
-                created.setLocalizedDateFormatFromTemplate("MMMdHm")
+                created.setLocalizedDateFormatFromTemplate(effectiveDaily1W ? "yMMMd" : "MMMdHm")
             case .oneMonth, .threeMonths, .oneYear, .yearToDate:
                 created.setLocalizedDateFormatFromTemplate("yMMMd")
             }

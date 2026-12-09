@@ -81,6 +81,7 @@ struct LocalPortfolioIntelligenceService: PortfolioIntelligenceServicing {
             history: history,
             account: account,
             range: portfolio.historyRange,
+            isDailySeries: portfolio.isDailyHistory,
             now: portfolio.historyUpdatedAtByRange[portfolio.historyRange] ?? Date()
         )
         let netEquity = PortfolioEquitySeriesNormalizer.liveAccountEquity(from: account)

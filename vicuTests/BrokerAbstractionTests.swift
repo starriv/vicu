@@ -1321,6 +1321,95 @@ final class BrokerAbstractionTests: XCTestCase {
         XCTAssertEqual(BrokerCapabilities.longbridge.supportedHistoryRange(.threeMonths), .threeMonths)
     }
 
+    @MainActor
+    func testAppModelAccountSwitchAndPortfolioHistoryRangeClamping() async throws {
+        let now = Date()
+        let alpacaLive = VicuLinkedIdentity(
+            id: "id-alp-live",
+            provider: "alpaca",
+            subject: "alpaca-live-1",
+            env: "live",
+            label: "Alpaca ••9876",
+            createdAt: now.addingTimeInterval(-3600),
+            lastLoginAt: now,
+            oauthConnected: true
+        )
+        let longbridgeLive = VicuLinkedIdentity(
+            id: "id-lb-live",
+            provider: "longbridge",
+            subject: "H10000001",
+            env: "live",
+            label: "Longbridge ••0001",
+            createdAt: now.addingTimeInterval(-1800),
+            lastLoginAt: now.addingTimeInterval(-60),
+            oauthConnected: true
+        )
+        let session = VicuSession(
+            accessToken: "at",
+            accessExpiresAt: now.addingTimeInterval(600),
+            refreshToken: "rt",
+            refreshExpiresAt: now.addingTimeInterval(86_400),
+            userID: "user-switch",
+            displayName: "Switcher",
+            identities: [alpacaLive, longbridgeLive]
+        )
+
+        let tradingSpy = PortfolioHistoryTradingSpy()
+        let services = AppServices.testing(vicuTrading: tradingSpy)
+        try services.vicuSessionStore.save(session)
+        let app = AppModel(services: services)
+        app.environment = .live
+        app.setPreferredIdentity("id-alp-live", for: .live)
+        app.vicuSession = session
+        app.recomputeActiveAccountContext()
+
+        XCTAssertEqual(app.activeAccountContext?.brokerProvider, .alpaca)
+        XCTAssertFalse(app.isDailyPortfolioHistory)
+        XCTAssertEqual(app.portfolio.historyRange, .oneDay)
+
+        await app.refresh()
+        XCTAssertEqual(app.portfolio.history.count, 2)
+        XCTAssertNotNil(app.portfolio.historyByRange[.oneDay])
+
+        // Switching from Alpaca (1D cached) to Longbridge clears previous 1D cache, clamps 1D -> 1W, and loads 1W.
+        await app.selectPreferredOAuthIdentity("id-lb-live", for: .live)
+        XCTAssertEqual(app.activeAccountContext?.brokerProvider, .longbridge)
+        XCTAssertTrue(app.isDailyPortfolioHistory)
+        XCTAssertEqual(app.portfolio.historyRange, .oneWeek)
+        XCTAssertNil(app.portfolio.historyByRange[.oneDay], "switching accounts must clear previous account's cached 1D history")
+        XCTAssertNotNil(app.portfolio.historyByRange[.oneWeek])
+
+        // Silent context switch via recomputeActiveAccountContext() also clears previous account's portfolio cache.
+        app.setPreferredIdentity("id-alp-live", for: .live)
+        app.recomputeActiveAccountContext()
+        XCTAssertEqual(app.activeAccountContext?.brokerProvider, .alpaca)
+        XCTAssertTrue(app.portfolio.historyByRange.isEmpty)
+        app.setPreferredIdentity("id-lb-live", for: .live)
+        app.recomputeActiveAccountContext()
+        XCTAssertEqual(app.activeAccountContext?.brokerProvider, .longbridge)
+        XCTAssertEqual(app.portfolio.historyRange, .oneWeek)
+
+        // Attempting to select 1D on Longbridge is ignored.
+        await app.selectPortfolioHistoryRange(.oneDay)
+        XCTAssertEqual(app.portfolio.historyRange, .oneWeek)
+
+        // Calling refreshPortfolioHistory(for: .oneDay) (e.g. stale view capture) falls back to 1W and updates selection.
+        app.portfolio.applyHistory([], for: .oneWeek)
+        await tradingSpy.resetRecordedRanges()
+        await app.refreshPortfolioHistory(for: .oneDay, forceRefresh: true)
+        XCTAssertEqual(app.portfolio.historyRange, .oneWeek)
+        let recorded = await tradingSpy.recordedRanges
+        XCTAssertEqual(recorded, [.oneWeek])
+        XCTAssertEqual(app.portfolio.history.count, 2)
+
+        // Server returning Unimplemented renders empty state without setting error or bumping error toast.
+        await tradingSpy.setUnimplemented(true)
+        let initialNoticeID = app.portfolio.historyServerErrorNoticeID
+        await app.refreshPortfolioHistory(for: .oneMonth, forceRefresh: true, isUserInitiated: true)
+        XCTAssertNil(app.portfolio.historyError(for: .oneMonth))
+        XCTAssertEqual(app.portfolio.historyServerErrorNoticeID, initialNoticeID)
+    }
+
     func testLongbridgeWatchlistsShortCircuitLocally() async throws {
         XCTAssertFalse(BrokerCapabilities.longbridge.supportsRemoteWatchlists)
 
@@ -1685,6 +1774,92 @@ private final class FailingDeviceKeyStore: DeviceKeyStoring, @unchecked Sendable
     func clear() throws {
         lock.withLock { clearCallCount += 1 }
     }
+}
+
+private actor PortfolioHistoryTradingSpy: VicuTradingServicing {
+    private(set) var recordedRanges: [PortfolioHistoryRange] = []
+    private var returnsUnimplemented = false
+
+    func resetRecordedRanges() {
+        recordedRanges = []
+    }
+
+    func setUnimplemented(_ value: Bool) {
+        returnsUnimplemented = value
+    }
+
+    func getAccount(target: VicuAccountTargetDTO) async throws -> AlpacaAccount {
+        AlpacaAccount(
+            id: target.identityId ?? "acct",
+            accountNumber: "ACCT-1",
+            createdAt: nil,
+            status: "ACTIVE",
+            currency: "USD",
+            buyingPower: "10000",
+            regtBuyingPower: "10000",
+            daytradingBuyingPower: "10000",
+            effectiveBuyingPower: "10000",
+            nonMarginableBuyingPower: "10000",
+            optionsBuyingPower: "10000",
+            bodDtbp: nil,
+            cash: "10000",
+            accruedFees: nil,
+            portfolioValue: "10500",
+            patternDayTrader: false,
+            tradingBlocked: false,
+            transfersBlocked: false,
+            accountBlocked: false,
+            tradeSuspendedByUser: false,
+            multiplier: "1",
+            shortingEnabled: false,
+            equity: "10500",
+            lastEquity: "10400",
+            longMarketValue: "500",
+            shortMarketValue: "0",
+            positionMarketValue: "500",
+            initialMargin: nil,
+            maintenanceMargin: nil,
+            lastMaintenanceMargin: nil,
+            sma: nil,
+            daytradeCount: 0,
+            balanceAsOf: nil,
+            cryptoStatus: nil,
+            optionsApprovedLevel: nil,
+            optionsTradingLevel: nil,
+            cryptoTier: nil,
+            intradayAdjustments: nil,
+            pendingRegTAFFees: nil
+        )
+    }
+
+    func getPortfolioHistory(target: VicuAccountTargetDTO, range: PortfolioHistoryRange, accountCreatedAt: String?) async throws -> [PortfolioHistoryPoint] {
+        recordedRanges.append(range)
+        if returnsUnimplemented {
+            throw VicuServerError.connectError(statusCode: 501, code: "unimplemented", message: "unsupported", reason: nil, metadata: [:])
+        }
+        let now = Date()
+        return [
+            PortfolioHistoryPoint(date: now.addingTimeInterval(-86_400), equity: 10_000, profitLoss: 0, profitLossPercent: 0),
+            PortfolioHistoryPoint(date: now, equity: 10_500, profitLoss: 500, profitLossPercent: 0.05)
+        ]
+    }
+
+    func listPositions(target: VicuAccountTargetDTO) async throws -> [AlpacaPosition] { [] }
+    func closePosition(target: VicuAccountTargetDTO, symbolOrAssetID: String) async throws -> AlpacaOrder { throw APIClientError.emptyResponse }
+    func listOrders(target: VicuAccountTargetDTO, status: String, limit: Int, symbols: [String]?, after: Date?, nested: Bool) async throws -> [AlpacaOrder] { [] }
+    func getOrder(target: VicuAccountTargetDTO, orderID: String, nested: Bool) async throws -> AlpacaOrder { throw APIClientError.emptyResponse }
+    func placeOrder(target: VicuAccountTargetDTO, draft: OrderDraft, clientOrderID: String?) async throws -> AlpacaOrder { throw APIClientError.emptyResponse }
+    func replaceOrder(target: VicuAccountTargetDTO, orderID: String, request: AlpacaReplaceOrderRequest) async throws -> AlpacaOrder { throw APIClientError.emptyResponse }
+    func cancelOrder(target: VicuAccountTargetDTO, orderID: String) async throws {}
+    func getAsset(target: VicuAccountTargetDTO, symbolOrAssetID: String) async throws -> AlpacaAsset { throw APIClientError.emptyResponse }
+    func getMarketSchedule(target: VicuAccountTargetDTO, startDate: String?, endDate: String?) async throws -> BrokerMarketSchedule { throw APIClientError.emptyResponse }
+    func listWatchlists(target: VicuAccountTargetDTO, includeAssets: Bool) async throws -> [AlpacaWatchlist] { [] }
+    func getWatchlist(target: VicuAccountTargetDTO, watchlistID: String) async throws -> AlpacaWatchlist { throw APIClientError.emptyResponse }
+    func createWatchlist(target: VicuAccountTargetDTO, name: String, symbols: [String]) async throws -> AlpacaWatchlist { throw APIClientError.emptyResponse }
+    func updateWatchlist(target: VicuAccountTargetDTO, watchlistID: String, name: String, symbols: [String]) async throws -> AlpacaWatchlist { throw APIClientError.emptyResponse }
+    func deleteWatchlist(target: VicuAccountTargetDTO, watchlistID: String) async throws {}
+    func addWatchlistSymbol(target: VicuAccountTargetDTO, watchlistID: String, symbol: String) async throws -> AlpacaWatchlist { throw APIClientError.emptyResponse }
+    func removeWatchlistSymbol(target: VicuAccountTargetDTO, watchlistID: String, symbol: String) async throws -> AlpacaWatchlist { throw APIClientError.emptyResponse }
 }
 
 private actor RecordingWatchlistTradingSpy: VicuTradingServicing {

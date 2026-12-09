@@ -187,6 +187,14 @@ extension AppModel {
         return services.broker.capabilities(for: activeContext).portfolioHistoryRanges
     }
 
+    /// Whether the active account serves daily-only history points (no intraday 1D/1H bars).
+    var isDailyPortfolioHistory: Bool {
+        guard let activeContext = activeAccountContext else {
+            return false
+        }
+        return !services.broker.capabilities(for: activeContext).supportsIntradayHistory
+    }
+
     func selectPortfolioHistoryRange(_ range: PortfolioHistoryRange) async {
         guard portfolio.historyRange != range,
               availablePortfolioHistoryRanges.contains(range) else {
@@ -221,7 +229,8 @@ extension AppModel {
 
         let capabilities = services.broker.capabilities(for: activeContext)
         let requestedRange = capabilities.supportedHistoryRange(targetRange ?? portfolio.historyRange)
-        if targetRange == nil, requestedRange != portfolio.historyRange {
+        if (targetRange == nil || targetRange == portfolio.historyRange),
+           requestedRange != portfolio.historyRange {
             portfolio.selectHistoryRange(requestedRange)
         }
 
