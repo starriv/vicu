@@ -784,10 +784,28 @@ extension AppModel {
             symbolOrAssetID: symbolOrAssetID,
             context: activeContext
         )
+        cacheResolvedCompanyName(for: asset, query: symbolOrAssetID)
+        return asset
+    }
+
+    func fetchInstrument(symbol: String) async throws -> AlpacaAsset {
+        guard let activeContext = activeAccountContext else {
+            throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
+        }
+
+        let instrument = try await services.markets.fetchInstrument(
+            symbol: symbol,
+            context: activeContext
+        )
+        cacheResolvedCompanyName(for: instrument, query: symbol)
+        return instrument
+    }
+
+    private func cacheResolvedCompanyName(for asset: AlpacaAsset, query: String) {
         if let name = asset.name?.trimmingCharacters(in: .whitespacesAndNewlines),
            !name.isEmpty,
            name != AppFormatter.placeholder {
-            let normalizedQuery = normalizedMarketSymbol(symbolOrAssetID)
+            let normalizedQuery = normalizedMarketSymbol(query)
             let normalizedAsset = normalizedMarketSymbol(asset.symbol)
             if !normalizedQuery.isEmpty {
                 resolvedCompanyNameCache[normalizedQuery] = name
@@ -796,7 +814,6 @@ extension AppModel {
                 resolvedCompanyNameCache[normalizedAsset] = name
             }
         }
-        return asset
     }
 
     func fetchAssetDetailSnapshot(
@@ -1491,7 +1508,7 @@ extension AppModel {
             func enqueueNext() {
                 guard let symbol = pendingSymbols.popFirst() else { return }
                 group.addTask {
-                    try? await marketsService.fetchAsset(symbolOrAssetID: symbol, context: context)
+                    try? await marketsService.fetchInstrument(symbol: symbol, context: context)
                 }
             }
 

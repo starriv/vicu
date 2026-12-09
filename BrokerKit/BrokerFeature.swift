@@ -20,6 +20,9 @@ extension BrokerFeature {
     static let remoteWatchlists = BrokerFeature("core.remote_watchlists")
     /// A hint to retry from the broker's dashboard when OAuth sign-in fails.
     static let oauthDashboardRetryHint = BrokerFeature("core.oauth_dashboard_retry_hint")
+    /// The broker's own estimate of the largest order (`BrokerSession.orderLimits`); without it the
+    /// trade screen sizes orders from buying power.
+    static let orderLimits = BrokerFeature("core.order_limits")
 
     // Not served by `vicu-server` for any broker yet. No module declares them, so their screens stay hidden.
     static let accountActivities = BrokerFeature("core.account_activities")

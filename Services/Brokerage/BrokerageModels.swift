@@ -177,6 +177,55 @@ struct BrokerageAccountDTO: Decodable, Sendable {
     }
 }
 
+struct GetInstrumentRequestDTO: Encodable, Sendable {
+    let symbol: String
+}
+
+struct GetInstrumentResponseDTO: Decodable, Sendable {
+    let instrument: BrokerageInstrumentDTO?
+}
+
+struct BrokerageInstrumentDTO: Decodable, Sendable {
+    var symbol: String?
+    var name: String?
+    var exchange: String?
+    var assetClass: String?
+    var active: Bool?
+
+    func toAlpacaAsset() -> AlpacaAsset {
+        let normalizedSymbol = symbol?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() ?? ""
+        // proto3 JSON omits `active` when false, so a missing value means delisted or halted.
+        let isActive = active ?? false
+        return AlpacaAsset(
+            id: normalizedSymbol,
+            assetClass: Self.assetClass(assetClass),
+            exchange: exchange?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty,
+            symbol: normalizedSymbol,
+            name: name?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty,
+            status: isActive ? "active" : "inactive",
+            tradable: isActive,
+            marginable: nil,
+            maintenanceMarginRequirement: nil,
+            marginRequirementLong: nil,
+            marginRequirementShort: nil,
+            shortable: nil,
+            easyToBorrow: nil,
+            borrowStatus: nil,
+            fractionable: nil,
+            attributes: nil
+        )
+    }
+
+    private static func assetClass(_ value: String?) -> String? {
+        switch value {
+        case "ASSET_CLASS_EQUITY": "us_equity"
+        case "ASSET_CLASS_OPTION": "us_option"
+        case "ASSET_CLASS_CRYPTO": "crypto"
+        default: nil
+        }
+    }
+}
+
 private extension String {
     var nilIfEmpty: String? { isEmpty ? nil : self }
 }

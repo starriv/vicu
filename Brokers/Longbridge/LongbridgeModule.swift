@@ -11,7 +11,7 @@ struct LongbridgeModule: BrokerModule {
     /// Longbridge publishes a square icon for "avatar-style placements" in a light and a dark variant.
     let brand = BrokerBrand(imageName: "BrokerLongbridge", roundsCorners: true)
 
-    let features: Set<BrokerFeature> = [.longbridgeFunds]
+    let features: Set<BrokerFeature> = [.longbridgeFunds, .orderLimits]
 
     let environments: [TradeEnvironment] = [.live]
 
@@ -37,10 +37,12 @@ struct LongbridgeModule: BrokerModule {
 final class LongbridgeBrokerSession: BrokerSession {
     let context: ActiveAccountContext
     let funds: BrokerSectionStore<LongbridgeFunds>
+    private let rpc: any BrokerRPCPosting
 
     init(context: ActiveAccountContext, core: BrokerCoreServices) {
         self.context = context
         let rpc = core.rpc
+        self.rpc = rpc
         funds = BrokerSectionStore {
             let response: GetLongbridgeFundsResponseDTO = try await rpc.post(
                 path: LongbridgeAPIPaths.getFunds,
@@ -71,6 +73,20 @@ final class LongbridgeBrokerSession: BrokerSession {
         case .accountDetail:
             if let error = await funds.load() { throw error }
         }
+    }
+
+    func orderLimits(symbol: String, side: OrderSide, price: Decimal) async throws -> BrokerOrderLimits {
+        let response: EstimateLongbridgeOrderLimitsResponseDTO = try await rpc.post(
+            path: LongbridgeAPIPaths.estimateOrderLimits,
+            body: EstimateLongbridgeOrderLimitsRequestDTO(
+                identityID: context.identityID,
+                symbol: symbol,
+                side: side,
+                price: price
+            ),
+            context: context
+        )
+        return response.toModel()
     }
 
     func cancel() {

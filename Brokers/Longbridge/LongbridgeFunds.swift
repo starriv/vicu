@@ -106,4 +106,39 @@ struct LongbridgeFundsDTO: Decodable, Sendable {
 
 enum LongbridgeAPIPaths {
     static let getFunds = "vicu.app.v1.LongbridgeService/GetLongbridgeFunds"
+    static let estimateOrderLimits = "vicu.app.v1.LongbridgeService/EstimateLongbridgeOrderLimits"
+}
+
+// MARK: - Order limits (proto3 JSON)
+
+struct EstimateLongbridgeOrderLimitsRequestDTO: Encodable, Sendable {
+    let identityId: String
+    let symbol: String
+    let side: String
+    let price: String
+
+    init(identityID: String, symbol: String, side: OrderSide, price: Decimal) {
+        identityId = identityID
+        self.symbol = symbol
+        self.side = side == .buy ? "ORDER_SIDE_BUY" : "ORDER_SIDE_SELL"
+        self.price = NSDecimalNumber(decimal: price).stringValue
+    }
+}
+
+struct EstimateLongbridgeOrderLimitsResponseDTO: Decodable, Sendable {
+    struct LimitsDTO: Decodable, Sendable {
+        var maxCashBuyQty: String?
+        var maxMarginBuyQty: String?
+        var maxShortQty: String?
+    }
+
+    var limits: LimitsDTO?
+
+    func toModel() -> BrokerOrderLimits {
+        BrokerOrderLimits(
+            maxCashBuyQuantity: NumberParser.decimal(from: limits?.maxCashBuyQty),
+            maxMarginBuyQuantity: NumberParser.decimal(from: limits?.maxMarginBuyQty),
+            maxShortQuantity: NumberParser.decimal(from: limits?.maxShortQty)
+        )
+    }
 }

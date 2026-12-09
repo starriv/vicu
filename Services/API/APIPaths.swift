@@ -52,6 +52,7 @@ enum APIPaths {
 
         enum Brokerage {
             static let getPortfolio = "vicu.app.v1.BrokerageService/GetPortfolio"
+            static let getInstrument = "vicu.app.v1.BrokerageService/GetInstrument"
         }
 
         enum Trading {

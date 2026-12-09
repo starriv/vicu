@@ -137,6 +137,21 @@ final class TradeStore {
             }
         }
     }
+    /// The broker's own estimate of the largest order, for the symbol and side in `orderLimitsRequestServed`.
+    /// Only brokers declaring `.orderLimits` provide one; otherwise orders are sized from buying power.
+    private(set) var orderLimits: BrokerOrderLimits? {
+        didSet {
+            if orderLimits != oldValue {
+                refreshDerivedState()
+            }
+        }
+    }
+    private var orderLimitsRequestServed: TradeOrderLimitsRequest?
+    /// Account the current limits were estimated for; limits never carry over to another account.
+    private var orderLimitsAccountID: String?
+    private var activeAccountID: String?
+    @ObservationIgnored private var orderLimitsGeneration: UInt64 = 0
+    private(set) var orderLimitsRefreshToken: UInt64 = 0
     /// User-level preference from Settings controlling whether fractional shares / notional sizing are enabled.
     private(set) var allowsFractionalShares = true {
         didSet {
@@ -766,8 +781,19 @@ final class TradeStore {
             return availableSellQuantity
         }
 
-        guard isShortSellModeActive,
-              let buyingPower = accountBuyingPower,
+        guard isShortSellModeActive else {
+            return nil
+        }
+        if let maxShort = activeOrderLimits?.maxShortQuantity {
+            if let buyingPower = accountBuyingPower,
+               buyingPower > 0,
+               let price = shortOrderReferencePrice,
+               price > 0 {
+                return min(maxShort, buyingPower / price)
+            }
+            return maxShort
+        }
+        guard let buyingPower = accountBuyingPower,
               buyingPower > 0,
               let price = shortOrderReferencePrice,
               price > 0 else {
@@ -775,6 +801,169 @@ final class TradeStore {
         }
 
         return buyingPower / price
+    }
+
+    // MARK: - Broker order limits
+
+    /// What to ask the broker for the current order, or `nil` when no estimate applies.
+    /// The price is rounded up to three significant digits so live quote ticks do not trigger a request each.
+    var orderLimitsRequest: TradeOrderLimitsRequest? {
+        guard !normalizedSymbol.isEmpty else { return nil }
+        let price: Decimal?
+        switch draft.side {
+        case .buy:
+            guard !isClosingShortPosition else { return nil }
+            price = buyQuickFillSharePrice
+        case .sell:
+            guard positionQuantity <= 0, availableSellQuantity <= 0, canOpenShortPosition else { return nil }
+            price = shortOrderReferencePrice
+        }
+        guard let price, price > 0 else { return nil }
+        return TradeOrderLimitsRequest(
+            symbol: normalizedSymbol,
+            side: draft.side,
+            price: Self.significantDigits(price, 3)
+        )
+    }
+
+    /// Limits that still describe the current account, symbol, side, and price (never reused after price increases).
+    var activeOrderLimits: BrokerOrderLimits? {
+        guard let served = orderLimitsRequestServed,
+              orderLimitsAccountID == activeAccountID,
+              served.symbol == normalizedSymbol,
+              served.side == draft.side,
+              let currentRequest = orderLimitsRequest,
+              currentRequest.price <= served.price else {
+            return nil
+        }
+        return orderLimits
+    }
+
+    private var rawMaxBuyQuantityFromLimits: Decimal? {
+        guard draft.side == .buy, let limits = activeOrderLimits else { return nil }
+        return isMarginEnabled ? limits.maxMarginBuyQuantity : limits.maxCashBuyQuantity
+    }
+
+    /// Largest buy the broker estimated for the current funding mode, when it gave one.
+    var maxBuyQuantityFromLimits: Decimal? {
+        guard !isClosingShortPosition else { return nil }
+        return rawMaxBuyQuantityFromLimits
+    }
+
+    private func effectiveBuyMaxShares(buyingPower: Decimal, price: Decimal) -> Decimal {
+        let bpMax = buyingPower / price
+        guard let maxBuy = rawMaxBuyQuantityFromLimits else {
+            return bpMax
+        }
+        if positionQuantity < 0 {
+            let coverCap = min(bpMax, abs(positionQuantity))
+            return min(bpMax, max(maxBuy, coverCap))
+        }
+        return min(bpMax, maxBuy)
+    }
+
+    private func effectiveBuyMaxNotional(buyingPower: Decimal, price: Decimal?) -> Decimal {
+        guard rawMaxBuyQuantityFromLimits != nil, let price, price > 0 else {
+            return buyingPower
+        }
+        let maxShares = effectiveBuyMaxShares(buyingPower: buyingPower, price: price)
+        return min(buyingPower, maxShares * price)
+    }
+
+    func setActiveAccountID(_ accountID: String?) {
+        guard activeAccountID != accountID else { return }
+        activeAccountID = accountID
+        invalidateOrderLimits(forAccountID: accountID)
+    }
+
+    func invalidateOrderLimits(forAccountID accountID: String? = nil, refresh: Bool = false) {
+        orderLimitsGeneration &+= 1
+        orderLimitsRequestServed = nil
+        orderLimits = nil
+        orderLimitsAccountID = accountID ?? activeAccountID
+        if refresh {
+            orderLimitsRefreshToken &+= 1
+        }
+    }
+
+    /// Asks the broker for its order limits when the active account offers them; otherwise clears them.
+    func loadOrderLimits(for request: TradeOrderLimitsRequest?, app: AppModel) async {
+        await loadOrderLimits(
+            for: request,
+            accountID: app.activeAccountContext?.identityID,
+            isEnabled: app.isBrokerFeatureEnabled(.orderLimits),
+            session: app.brokerRuntime.session,
+            currentAccountID: { app.activeAccountContext?.identityID }
+        )
+    }
+
+    func loadOrderLimits(
+        for request: TradeOrderLimitsRequest?,
+        accountID: String?,
+        isEnabled: Bool,
+        session: (any BrokerSession)?,
+        debounce: Duration = .milliseconds(400),
+        currentAccountID: () -> String?
+    ) async {
+        orderLimitsGeneration &+= 1
+        let generation = orderLimitsGeneration
+        activeAccountID = accountID
+        guard let request, isEnabled, let session else {
+            orderLimitsRequestServed = nil
+            orderLimits = nil
+            orderLimitsAccountID = accountID
+            return
+        }
+        let priceIncreased = orderLimitsRequestServed.map { request.price > $0.price } ?? false
+        if orderLimitsAccountID != accountID
+            || orderLimitsRequestServed?.symbol != request.symbol
+            || orderLimitsRequestServed?.side != request.side
+            || priceIncreased {
+            orderLimitsRequestServed = nil
+            orderLimits = nil
+            orderLimitsAccountID = accountID
+        }
+        // Let typing and quote ticks settle before asking; a newer request cancels this one.
+        if debounce > .zero {
+            try? await Task.sleep(for: debounce)
+        }
+        guard !Task.isCancelled, orderLimitsGeneration == generation else { return }
+        do {
+            let limits = try await session.orderLimits(symbol: request.symbol, side: request.side, price: request.price)
+            guard !Task.isCancelled,
+                  orderLimitsGeneration == generation,
+                  currentAccountID() == accountID,
+                  self.orderLimitsRequest == request else { return }
+            orderLimitsAccountID = accountID
+            orderLimitsRequestServed = request
+            orderLimits = limits
+        } catch {
+            guard !Task.isCancelled, orderLimitsGeneration == generation else { return }
+            // Without an estimate the screen falls back to buying power; the broker still checks on submit.
+            orderLimitsRequestServed = nil
+            orderLimits = nil
+        }
+    }
+
+    /// Sets limits directly; for previews and tests.
+    func setOrderLimits(_ limits: BrokerOrderLimits?, for request: TradeOrderLimitsRequest?) {
+        orderLimitsGeneration &+= 1
+        orderLimitsAccountID = activeAccountID
+        orderLimitsRequestServed = request
+        orderLimits = limits
+    }
+
+    /// `value` rounded up to `digits` significant digits (357.46 -> 358, 25.137 -> 25.2).
+    static func significantDigits(_ value: Decimal, _ digits: Int) -> Decimal {
+        guard value > 0 else { return value }
+        var exponent = 0
+        var scaled = value
+        while scaled >= 10 { scaled /= 10; exponent += 1 }
+        while scaled < 1 { scaled *= 10; exponent -= 1 }
+        var input = value
+        var result = Decimal()
+        NSDecimalRound(&result, &input, digits - 1 - exponent, .up)
+        return result
     }
 
     var sellQuickFillNotionalBase: Decimal? {
@@ -792,7 +981,8 @@ final class TradeStore {
             switch draft.side {
             case .buy:
                 guard let buyBP = effectiveBuyingPower else { return false }
-                return Self.rounded(buyBP, scale: 2, mode: .down) >= Self.minimumNotionalOrderAmount
+                let maxNotional = effectiveBuyMaxNotional(buyingPower: buyBP, price: buyQuickFillSharePrice)
+                return Self.rounded(maxNotional, scale: 2, mode: .down) >= Self.minimumNotionalOrderAmount
             case .sell:
                 guard availableSellQuantity > 0 else { return false }
                 if let base = sellQuickFillNotionalBase,
@@ -810,7 +1000,8 @@ final class TradeStore {
                       price > 0 else {
                     return false
                 }
-                return Self.rounded(buyBP / price, scale: maxShareInputScale, mode: .down) > 0
+                let maxShares = effectiveBuyMaxShares(buyingPower: buyBP, price: price)
+                return Self.rounded(maxShares, scale: maxShareInputScale, mode: .down) > 0
             case .sell:
                 guard let base = sellQuickFillQuantityBase else { return false }
                 let scale: Int
@@ -1071,7 +1262,15 @@ final class TradeStore {
                 }
                 return estimatedNotional
             }()
-            if let requiredBuyNotional, let maxAllowedBuyingPower, requiredBuyNotional > maxAllowedBuyingPower {
+            let buyQuantity = wireQuantity ?? requestedQuantity
+            let exceedsBrokerLimit = maxBuyQuantityFromLimits.map { maxBuy in
+                if let buyQuantity {
+                    return buyQuantity > maxBuy
+                }
+                return requestedNotional != nil && maxBuy <= 0
+            } ?? false
+            if exceedsBrokerLimit
+                || (requiredBuyNotional.flatMap { required in maxAllowedBuyingPower.map { required > $0 } } ?? false) {
                 issues.append(TradeValidationIssue(
                     kind: .buyExceedsBuyingPower,
                     message: L10n.Trade.buyExceedsBuyingPower(locale: locale)
@@ -1099,13 +1298,21 @@ final class TradeStore {
                         kind: .fractionalShortSaleUnsupported,
                         message: L10n.Trade.fractionalShortUnsupported(locale: locale)
                     ))
-                } else if let shortOrderValue = estimatedShortOrderValue(shortQuantity: shortQuantity),
-                          let maxShortBuyingPower,
-                          shortOrderValue > maxShortBuyingPower {
-                    issues.append(TradeValidationIssue(
-                        kind: .shortExceedsBuyingPower,
-                        message: L10n.Trade.shortExceedsBuyingPower(locale: locale)
-                    ))
+                } else {
+                    let exceedsShortLimit = activeOrderLimits?.maxShortQuantity.map { shortQuantity > $0 } ?? false
+                    let exceedsShortBuyingPower = {
+                        guard let shortOrderValue = estimatedShortOrderValue(shortQuantity: shortQuantity),
+                              let maxShortBuyingPower else {
+                            return false
+                        }
+                        return shortOrderValue > maxShortBuyingPower
+                    }()
+                    if exceedsShortLimit || exceedsShortBuyingPower {
+                        issues.append(TradeValidationIssue(
+                            kind: .shortExceedsBuyingPower,
+                            message: L10n.Trade.shortExceedsBuyingPower(locale: locale)
+                        ))
+                    }
                 }
             }
         }
@@ -1396,9 +1603,11 @@ final class TradeStore {
                     } else if draft.side == .buy,
                               let buyBP = effectiveBuyingPower,
                               let price = estimatedExecutionPrice,
-                              price > 0,
-                              roundedQty * price > buyBP {
-                        roundedQty = Self.rounded(buyBP / price, scale: scale, mode: .down)
+                              price > 0 {
+                        let maxShares = effectiveBuyMaxShares(buyingPower: buyBP, price: price)
+                        if roundedQty > maxShares {
+                            roundedQty = Self.rounded(maxShares, scale: scale, mode: .down)
+                        }
                     }
                     nextDraft.quantityText = roundedQty > 0 ? Self.apiNumber(roundedQty, scale: scale, mode: .down) : ""
                 } else {
@@ -1414,8 +1623,11 @@ final class TradeStore {
             if preserveValue {
                 if hadInput, let previousNotional, previousNotional > 0 {
                     var roundedNotional = Self.rounded(previousNotional, scale: 2, mode: .down)
-                    if draft.side == .buy, let buyBP = effectiveBuyingPower, roundedNotional > buyBP {
-                        roundedNotional = Self.rounded(buyBP, scale: 2, mode: .down)
+                    if draft.side == .buy, let buyBP = effectiveBuyingPower {
+                        let maxNotional = effectiveBuyMaxNotional(buyingPower: buyBP, price: buyQuickFillSharePrice)
+                        if roundedNotional > maxNotional {
+                            roundedNotional = Self.rounded(maxNotional, scale: 2, mode: .down)
+                        }
                     } else if draft.side == .sell, availableSellQuantity > 0, availableSellMarketValue > 0 {
                         let maxNotional = Self.rounded(availableSellMarketValue, scale: 2, mode: .down)
                         if roundedNotional > maxNotional {
@@ -1505,9 +1717,11 @@ final class TradeStore {
                 if draft.side == .buy,
                    let buyBP = effectiveBuyingPower,
                    let resolvedLimitPrice,
-                   resolvedLimitPrice > 0,
-                   roundedQty * resolvedLimitPrice > buyBP {
-                    roundedQty = Self.rounded(buyBP / resolvedLimitPrice, scale: scale, mode: .down)
+                   resolvedLimitPrice > 0 {
+                    let maxShares = effectiveBuyMaxShares(buyingPower: buyBP, price: resolvedLimitPrice)
+                    if roundedQty > maxShares {
+                        roundedQty = Self.rounded(maxShares, scale: scale, mode: .down)
+                    }
                 } else if draft.side == .sell, availableSellQuantity > 0, roundedQty > availableSellQuantity {
                     roundedQty = Self.rounded(availableSellQuantity, scale: scale, mode: .down)
                 }
@@ -1892,7 +2106,7 @@ final class TradeStore {
                 return false
             }
             scale = maxShareInputScale
-            rawQuantity = (buyBP * clampedPercent) / price
+            rawQuantity = effectiveBuyMaxShares(buyingPower: buyBP, price: price) * clampedPercent
         case .sell:
             if availableSellQuantity > 0 {
                 if clampedPercent >= 1, canLiquidateFractionalPositionOnSellMax {
@@ -1953,15 +2167,18 @@ final class TradeStore {
         let base: Decimal?
         switch draft.side {
         case .buy:
-            base = effectiveBuyingPower
+            base = effectiveBuyingPower.map { effectiveBuyMaxNotional(buyingPower: $0, price: buyQuickFillSharePrice) }
         case .sell:
             base = sellQuickFillNotionalBase
         }
 
         guard let base, base > 0 else { return false }
         var floored = Self.rounded(base * clampedPercent, scale: 2, mode: .down)
-        if draft.side == .buy, let buyBP = effectiveBuyingPower, floored > buyBP {
-            floored = Self.rounded(buyBP, scale: 2, mode: .down)
+        if draft.side == .buy, let buyBP = effectiveBuyingPower {
+            let maxNotional = effectiveBuyMaxNotional(buyingPower: buyBP, price: buyQuickFillSharePrice)
+            if floored > maxNotional {
+                floored = Self.rounded(maxNotional, scale: 2, mode: .down)
+            }
         } else if draft.side == .sell,
                   availableSellQuantity > 0,
                   let price = estimatedExecutionPrice,
@@ -2020,6 +2237,7 @@ final class TradeStore {
         case .success(let order):
             submittedOrder = order
             message = L10n.Trade.orderSubmitted(locale: locale)
+            invalidateOrderLimits(refresh: true)
             loadContext(app: app, force: true)
             return .success(order)
         case .failure(let errorMessage):
@@ -2241,4 +2459,11 @@ private extension String {
 
         return String(value.dropLast(suffix.count)).trimmingCharacters(in: .whitespacesAndNewlines)
     }
+}
+
+/// One question to the broker about order size: symbol, side and the price it would trade at.
+struct TradeOrderLimitsRequest: Hashable, Sendable {
+    let symbol: String
+    let side: OrderSide
+    let price: Decimal
 }

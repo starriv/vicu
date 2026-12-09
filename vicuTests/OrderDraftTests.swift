@@ -903,6 +903,340 @@ final class TradeStoreEstimationTests: XCTestCase {
         XCTAssertEqual(store.validation.firstIssue?.kind, .sellExceedsPosition)
     }
 
+    // MARK: - Broker order limits and Longbridge-shaped accounts
+
+    func testLongbridgeMarginAccountInDebtBuysOnlyWithMarginAndCanShort() {
+        // Longbridge reports cash already borrowed against: no cash buying power, margin buying power left.
+        let seed = TradeSeedContext(
+            account: makeAccount(buyingPower: "11361.84", cash: "5058.31", nonMarginableBuyingPower: "0", shortingEnabled: true),
+            asset: makeAsset(symbol: "TSLA", fractionable: false, marginable: true, shortable: true),
+            latestQuote: makeQuote(bid: 357.20, ask: 357.50),
+            latestTrade: makeTrade(price: 357.40)
+        )
+        let buy = TradeStore(symbol: "TSLA", side: .buy, orderType: .market, sizingMode: .shares, seed: seed)
+        XCTAssertEqual(buy.cashBuyingPower, 0)
+        XCTAssertTrue(buy.canToggleMarginMode)
+        buy.setSimpleInputText("1")
+        XCTAssertEqual(buy.validation.firstIssue?.kind, .buyExceedsBuyingPower)
+        buy.setMarginEnabled(true)
+        XCTAssertTrue(buy.validation.canSubmit, "\(buy.validation.errors)")
+
+        let sell = TradeStore(symbol: "TSLA", side: .sell, orderType: .market, sizingMode: .shares, seed: seed)
+        XCTAssertTrue(sell.canToggleMarginMode)
+    }
+
+    func testUnreportedShortingHidesTheShortSwitch() {
+        // A broker that did not report shorting (decoded as false) must not offer a short sale.
+        let seed = TradeSeedContext(
+            account: makeAccount(buyingPower: "20000.00", cash: "10000.00", nonMarginableBuyingPower: "10000.00", shortingEnabled: false),
+            asset: makeAsset(fractionable: false, shortable: true),
+            latestQuote: makeQuote(bid: 99.90, ask: 100.00),
+            latestTrade: makeTrade(price: 100.00)
+        )
+        let store = TradeStore(symbol: "AAPL", side: .sell, orderType: .market, sizingMode: .shares, seed: seed)
+        XCTAssertFalse(store.canToggleMarginMode)
+        XCTAssertNil(store.orderLimitsRequest)
+    }
+
+    func testShortSaleUsesBrokerShortLimitWhenGiven() {
+        let seed = TradeSeedContext(
+            account: makeAccount(buyingPower: "20000.00", cash: "10000.00", nonMarginableBuyingPower: "10000.00", shortingEnabled: true),
+            asset: makeAsset(fractionable: false, shortable: true),
+            latestQuote: makeQuote(bid: 99.90, ask: 100.00),
+            latestTrade: makeTrade(price: 100.00)
+        )
+        let store = TradeStore(symbol: "AAPL", side: .sell, orderType: .market, sizingMode: .shares, seed: seed)
+        store.setMarginEnabled(true)
+        let request = store.orderLimitsRequest
+        XCTAssertEqual(request?.symbol, "AAPL")
+        XCTAssertEqual(request?.side, .sell)
+        XCTAssertEqual(request?.price, 103)
+
+        store.setOrderLimits(BrokerOrderLimits(maxShortQuantity: 50), for: request)
+        store.fillQuickAmount(percent: Decimal(1))
+        XCTAssertEqual(store.draft.quantityText, "50")
+        XCTAssertTrue(store.validation.canSubmit, "\(store.validation.errors)")
+
+        store.setSimpleInputText("60")
+        XCTAssertEqual(store.validation.firstIssue?.kind, .shortExceedsBuyingPower)
+
+        // Limits for another symbol are ignored: back to buying power (20000 / 103 = 194).
+        store.setOrderLimits(BrokerOrderLimits(maxShortQuantity: 5), for: TradeOrderLimitsRequest(symbol: "MSFT", side: .sell, price: 100))
+        store.fillQuickAmount(percent: Decimal(1))
+        XCTAssertEqual(store.draft.quantityText, "194")
+    }
+
+    func testBuyIsCappedByBrokerLimitForTheFundingMode() {
+        let seed = TradeSeedContext(
+            account: makeAccount(buyingPower: "20000.00", cash: "10000.00", nonMarginableBuyingPower: "10000.00"),
+            asset: makeAsset(fractionable: false, marginable: true),
+            latestQuote: makeQuote(bid: 99.95, ask: 100.00),
+            latestTrade: makeTrade(price: 100.00)
+        )
+        let store = TradeStore(symbol: "AAPL", side: .buy, orderType: .limit, sizingMode: .shares, seed: seed)
+        store.draft.limitPriceText = "100"
+        let request = store.orderLimitsRequest
+        XCTAssertEqual(request?.price, 100)
+        store.setOrderLimits(BrokerOrderLimits(maxCashBuyQuantity: 40, maxMarginBuyQuantity: 150), for: request)
+
+        store.fillQuickAmount(percent: Decimal(1))
+        XCTAssertEqual(store.draft.quantityText, "40")
+        store.setSimpleInputText("41")
+        XCTAssertEqual(store.validation.firstIssue?.kind, .buyExceedsBuyingPower)
+
+        store.setMarginEnabled(true)
+        store.setSimpleInputText("150")
+        XCTAssertTrue(store.validation.canSubmit, "\(store.validation.errors)")
+        store.setSimpleInputText("151")
+        XCTAssertEqual(store.validation.firstIssue?.kind, .buyExceedsBuyingPower)
+    }
+
+    func testOrderLimitPricesAreRoundedToThreeSignificantDigits() {
+        XCTAssertEqual(TradeStore.significantDigits(Decimal(string: "357.46")!, 3), 358)
+        XCTAssertEqual(TradeStore.significantDigits(Decimal(string: "25.137")!, 3), Decimal(string: "25.2"))
+        XCTAssertEqual(TradeStore.significantDigits(Decimal(string: "1234.5")!, 3), 1240)
+        XCTAssertEqual(TradeStore.significantDigits(Decimal(string: "0.04567")!, 3), Decimal(string: "0.0457"))
+        XCTAssertEqual(TradeStore.significantDigits(Decimal(100), 3), 100)
+        XCTAssertEqual(TradeStore.significantDigits(Decimal(string: "25.1")!, 3), Decimal(string: "25.1"))
+    }
+
+    func testRaisingLimitPriceInvalidatesStaleOrderLimitsAndKeepsBuyingPowerCheck() {
+        // Sell short: raising price from $100 to $500 must invalidate $100 limits and enforce buying power.
+        let sellSeed = TradeSeedContext(
+            account: makeAccount(buyingPower: "20000.00", cash: "10000.00", nonMarginableBuyingPower: "10000.00", shortingEnabled: true),
+            asset: makeAsset(fractionable: false, shortable: true),
+            latestQuote: makeQuote(bid: 99.90, ask: 100.00),
+            latestTrade: makeTrade(price: 100.00)
+        )
+        let sellStore = TradeStore(symbol: "AAPL", side: .sell, orderType: .limit, sizingMode: .shares, seed: sellSeed)
+        sellStore.draft.limitPriceText = "100"
+        sellStore.setMarginEnabled(true)
+        sellStore.setOrderLimits(BrokerOrderLimits(maxShortQuantity: 200), for: sellStore.orderLimitsRequest)
+        XCTAssertNotNil(sellStore.activeOrderLimits)
+
+        sellStore.draft.limitPriceText = "500"
+        XCTAssertNil(sellStore.activeOrderLimits)
+        sellStore.setSimpleInputText("200")
+        XCTAssertEqual(sellStore.validation.firstIssue?.kind, .shortExceedsBuyingPower)
+        sellStore.fillQuickAmount(percent: Decimal(1))
+        XCTAssertEqual(sellStore.draft.quantityText, "40")
+
+        // Even if stale limits were somehow present, buying power validation still blocks oversized shorts.
+        sellStore.setOrderLimits(BrokerOrderLimits(maxShortQuantity: 200), for: sellStore.orderLimitsRequest)
+        sellStore.setSimpleInputText("50")
+        XCTAssertEqual(sellStore.validation.firstIssue?.kind, .shortExceedsBuyingPower)
+
+        // Buy: raising limit price invalidates earlier limits.
+        let buySeed = TradeSeedContext(
+            account: makeAccount(buyingPower: "20000.00", cash: "10000.00", nonMarginableBuyingPower: "10000.00"),
+            asset: makeAsset(fractionable: false, marginable: true),
+            latestQuote: makeQuote(bid: 99.95, ask: 100.00),
+            latestTrade: makeTrade(price: 100.00)
+        )
+        let buyStore = TradeStore(symbol: "AAPL", side: .buy, orderType: .limit, sizingMode: .shares, seed: buySeed)
+        buyStore.draft.limitPriceText = "100"
+        buyStore.setOrderLimits(BrokerOrderLimits(maxCashBuyQuantity: 80, maxMarginBuyQuantity: 150), for: buyStore.orderLimitsRequest)
+        XCTAssertNotNil(buyStore.activeOrderLimits)
+
+        buyStore.draft.limitPriceText = "200"
+        XCTAssertNil(buyStore.activeOrderLimits)
+        buyStore.setSimpleInputText("60")
+        XCTAssertEqual(buyStore.validation.firstIssue?.kind, .buyExceedsBuyingPower)
+    }
+
+    func testBuyQuickFillPercentagesScaleWithBrokerLimitAndZeroDisablesQuickFill() {
+        let seed = TradeSeedContext(
+            account: makeAccount(buyingPower: "20000.00", cash: "10000.00", nonMarginableBuyingPower: "10000.00"),
+            asset: makeAsset(fractionable: false, marginable: true),
+            latestQuote: makeQuote(bid: 99.95, ask: 100.00),
+            latestTrade: makeTrade(price: 100.00)
+        )
+        let store = TradeStore(symbol: "AAPL", side: .buy, orderType: .limit, sizingMode: .shares, seed: seed)
+        store.draft.limitPriceText = "100"
+        store.setOrderLimits(BrokerOrderLimits(maxCashBuyQuantity: 40, maxMarginBuyQuantity: 150), for: store.orderLimitsRequest)
+
+        store.fillQuickAmount(percent: Decimal(string: "0.25")!)
+        XCTAssertEqual(store.draft.quantityText, "10")
+        store.fillQuickAmount(percent: Decimal(string: "0.5")!)
+        XCTAssertEqual(store.draft.quantityText, "20")
+        store.fillQuickAmount(percent: Decimal(string: "0.75")!)
+        XCTAssertEqual(store.draft.quantityText, "30")
+        store.fillQuickAmount(percent: Decimal(1))
+        XCTAssertEqual(store.draft.quantityText, "40")
+
+        store.setOrderLimits(BrokerOrderLimits(maxCashBuyQuantity: 0, maxMarginBuyQuantity: 150), for: store.orderLimitsRequest)
+        XCTAssertFalse(store.quickFillAvailable)
+    }
+
+    func testNotionalBuyRespectsBrokerOrderLimits() {
+        let seed = TradeSeedContext(
+            account: makeAccount(buyingPower: "20000.00", cash: "10000.00", nonMarginableBuyingPower: "10000.00"),
+            asset: makeAsset(fractionable: true, marginable: true),
+            latestQuote: makeQuote(bid: 99.95, ask: 100.00),
+            latestTrade: makeTrade(price: 100.00)
+        )
+        let store = TradeStore(symbol: "AAPL", side: .buy, orderType: .market, sizingMode: .notional, seed: seed)
+        store.setOrderLimits(BrokerOrderLimits(maxCashBuyQuantity: 40, maxMarginBuyQuantity: 150), for: store.orderLimitsRequest)
+
+        XCTAssertTrue(store.quickFillAvailable)
+        store.fillQuickAmount(percent: Decimal(1))
+        // Effective price for buy orderLimitsRequest is 100 * 1.03 = 103, so 40 * 103 = 4120.
+        XCTAssertEqual(store.draft.notionalText, "4120")
+
+        store.setSimpleInputText("5000")
+        XCTAssertEqual(store.validation.firstIssue?.kind, .buyExceedsBuyingPower)
+        store.setSimpleInputText("3500")
+        XCTAssertTrue(store.validation.canSubmit, "\(store.validation.errors)")
+
+        store.setOrderLimits(BrokerOrderLimits(maxCashBuyQuantity: 0, maxMarginBuyQuantity: 150), for: store.orderLimitsRequest)
+        XCTAssertFalse(store.quickFillAvailable)
+        store.setSimpleInputText("100")
+        XCTAssertEqual(store.validation.firstIssue?.kind, .buyExceedsBuyingPower)
+    }
+
+    func testShortCoverBuyAndLockedLongPositionBehavior() {
+        // Short-cover buy: holding -10 shares allows partial/full cover even when maxCashBuyQuantity is smaller.
+        let shortCoverSeed = TradeSeedContext(
+            account: makeAccount(buyingPower: "5000.00", cash: "1000.00", nonMarginableBuyingPower: "1000.00"),
+            asset: makeAsset(fractionable: false, marginable: true),
+            position: makePosition(quantity: "-10", quantityAvailable: "-10"),
+            latestQuote: makeQuote(bid: 99.95, ask: 100.00),
+            latestTrade: makeTrade(price: 100.00)
+        )
+        let coverStore = TradeStore(symbol: "AAPL", side: .buy, orderType: .limit, sizingMode: .shares, seed: shortCoverSeed)
+        coverStore.draft.limitPriceText = "100"
+        coverStore.setOrderLimits(BrokerOrderLimits(maxCashBuyQuantity: 2, maxMarginBuyQuantity: 5), for: coverStore.orderLimitsRequest)
+
+        coverStore.setSimpleInputText("5")
+        XCTAssertTrue(coverStore.isClosingShortPosition)
+        XCTAssertTrue(coverStore.validation.canSubmit, "\(coverStore.validation.errors)")
+
+        coverStore.setSimpleInputText("10")
+        XCTAssertTrue(coverStore.isClosingShortPosition)
+        XCTAssertTrue(coverStore.validation.canSubmit, "\(coverStore.validation.errors)")
+
+        // Over-covering flips into a new long and must respect broker buy limit (2).
+        coverStore.setSimpleInputText("12")
+        XCTAssertFalse(coverStore.isClosingShortPosition)
+        XCTAssertEqual(coverStore.validation.firstIssue?.kind, .buyExceedsBuyingPower)
+
+        // Quick-fill 100% covers up to 10 shares even if old input had triggered isClosingShortPosition.
+        coverStore.setSimpleInputText("5")
+        coverStore.fillQuickAmount(percent: Decimal(1))
+        XCTAssertEqual(coverStore.draft.quantityText, "10")
+
+        // Locked long position (held=10, available=0) must not request short-sale limits.
+        let lockedLongSeed = TradeSeedContext(
+            account: makeAccount(buyingPower: "20000.00", cash: "10000.00", nonMarginableBuyingPower: "10000.00", shortingEnabled: true),
+            asset: makeAsset(fractionable: false, shortable: true),
+            position: makePosition(quantity: "10", quantityAvailable: "0"),
+            latestQuote: makeQuote(bid: 99.90, ask: 100.00),
+            latestTrade: makeTrade(price: 100.00)
+        )
+        let lockedStore = TradeStore(symbol: "AAPL", side: .sell, orderType: .limit, sizingMode: .shares, seed: lockedLongSeed)
+        lockedStore.draft.limitPriceText = "100"
+        XCTAssertNil(lockedStore.orderLimitsRequest)
+    }
+
+    func testLoadOrderLimitsHandlesCancellationOutOfOrderAccountSwitchAndErrors() async throws {
+        let seed = TradeSeedContext(
+            account: makeAccount(buyingPower: "20000.00", cash: "10000.00", nonMarginableBuyingPower: "10000.00"),
+            asset: makeAsset(fractionable: false, marginable: true),
+            latestQuote: makeQuote(bid: 99.95, ask: 100.00),
+            latestTrade: makeTrade(price: 100.00)
+        )
+        let store = TradeStore(symbol: "AAPL", side: .buy, orderType: .limit, sizingMode: .shares, seed: seed)
+        store.draft.limitPriceText = "100"
+        let req100 = try XCTUnwrap(store.orderLimitsRequest)
+
+        let session = ScriptedOrderLimitsSession()
+        var currentAccount = "acct-lb-1"
+
+        // 1. Out-of-order / superseded request: first call pauses; second request finishes first, first must not overwrite.
+        session.setResponse(BrokerOrderLimits(maxCashBuyQuantity: 11, maxMarginBuyQuantity: 22), forPrice: 100, gated: true)
+
+        let firstTask = Task {
+            await store.loadOrderLimits(
+                for: req100,
+                accountID: currentAccount,
+                isEnabled: true,
+                session: session,
+                debounce: .zero,
+                currentAccountID: { currentAccount }
+            )
+        }
+        try await Task.sleep(for: .milliseconds(20))
+        // Start a second load while the first is in flight.
+        session.setResponse(BrokerOrderLimits(maxCashBuyQuantity: 33, maxMarginBuyQuantity: 44), forPrice: 100, gated: false)
+        await store.loadOrderLimits(
+            for: req100,
+            accountID: currentAccount,
+            isEnabled: true,
+            session: session,
+            debounce: .zero,
+            currentAccountID: { currentAccount }
+        )
+        XCTAssertEqual(store.activeOrderLimits?.maxCashBuyQuantity, 33)
+
+        session.releaseGate()
+        await firstTask.value
+        XCTAssertEqual(store.activeOrderLimits?.maxCashBuyQuantity, 33)
+
+        // 2. Switching accounts clears limits immediately.
+        store.setActiveAccountID("acct-lb-2")
+        currentAccount = "acct-lb-2"
+        XCTAssertNil(store.activeOrderLimits)
+
+        // 3. Error clears limits.
+        await store.loadOrderLimits(
+            for: req100,
+            accountID: currentAccount,
+            isEnabled: true,
+            session: session,
+            debounce: .zero,
+            currentAccountID: { currentAccount }
+        )
+        XCTAssertNotNil(store.activeOrderLimits)
+        session.setFailure(APIClientError.emptyResponse)
+        await store.loadOrderLimits(
+            for: req100,
+            accountID: currentAccount,
+            isEnabled: true,
+            session: session,
+            debounce: .zero,
+            currentAccountID: { currentAccount }
+        )
+        XCTAssertNil(store.activeOrderLimits)
+
+        // 4. Debounce cancellation before session call.
+        session.setFailure(nil)
+        let callsBefore = session.callCount
+        let cancelledTask = Task {
+            await store.loadOrderLimits(
+                for: req100,
+                accountID: currentAccount,
+                isEnabled: true,
+                session: session,
+                debounce: .milliseconds(300),
+                currentAccountID: { currentAccount }
+            )
+        }
+        try await Task.sleep(for: .milliseconds(20))
+        cancelledTask.cancel()
+        await cancelledTask.value
+        XCTAssertEqual(session.callCount, callsBefore)
+    }
+
+    func testLongbridgeOrderLimitsWireFormat() throws {
+        let request = EstimateLongbridgeOrderLimitsRequestDTO(identityID: "id-1", symbol: "TSLA", side: .sell, price: Decimal(string: "357.5")!)
+        let body = try JSONSerialization.jsonObject(with: JSONEncoder().encode(request)) as? [String: String]
+        XCTAssertEqual(body, ["identityId": "id-1", "symbol": "TSLA", "side": "ORDER_SIDE_SELL", "price": "357.5"])
+
+        let json = #"{"limits":{"maxCashBuyQty":"0","maxMarginBuyQty":"105"}}"#
+        let response = try JSONDecoder().decode(EstimateLongbridgeOrderLimitsResponseDTO.self, from: Data(json.utf8))
+        XCTAssertEqual(response.toModel(), BrokerOrderLimits(maxCashBuyQuantity: 0, maxMarginBuyQuantity: 105, maxShortQuantity: nil))
+    }
+
     func testSpotSellQuickFillDoesNotOpenShortPositionWhenHoldingZeroShares() {
         // By default (isMarginEnabled == false), spot sell must block both quick-fill and manual short entry.
         let seed = TradeSeedContext(
@@ -2523,5 +2857,49 @@ final class OrderPerformanceLedgerTests: XCTestCase {
         let trailDraft = OrderModificationDraft(order: trailOrder, field: .trail)
         XCTAssertTrue(trailDraft.isTrailingPercent)
         XCTAssertFalse(trailDraft.showsBookChips)
+    }
+}
+
+@MainActor
+private final class ScriptedOrderLimitsSession: BrokerSession {
+    private(set) var callCount = 0
+    private var responses: [Decimal: BrokerOrderLimits] = [:]
+    private var gatedPrices: Set<Decimal> = []
+    private var gateContinuations: [CheckedContinuation<Void, Never>] = []
+    private var failure: Error?
+
+    func setResponse(_ limits: BrokerOrderLimits, forPrice price: Decimal, gated: Bool) {
+        responses[price] = limits
+        if gated {
+            gatedPrices.insert(price)
+        } else {
+            gatedPrices.remove(price)
+        }
+    }
+
+    func setFailure(_ error: Error?) {
+        failure = error
+    }
+
+    func releaseGate() {
+        let pending = gateContinuations
+        gateContinuations.removeAll()
+        for continuation in pending {
+            continuation.resume()
+        }
+    }
+
+    func orderLimits(symbol: String, side: OrderSide, price: Decimal) async throws -> BrokerOrderLimits {
+        callCount += 1
+        let capturedResponse = responses[price] ?? BrokerOrderLimits()
+        if gatedPrices.remove(price) != nil {
+            await withCheckedContinuation { continuation in
+                gateContinuations.append(continuation)
+            }
+        }
+        if let failure {
+            throw failure
+        }
+        return capturedResponse
     }
 }

@@ -10,6 +10,7 @@ struct BrokerMarketSchedule: Sendable {
 protocol BrokerGateway: Sendable {
     func fetchAccount(context: ActiveAccountContext) async throws -> AlpacaAccount
     func fetchAsset(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaAsset
+    func fetchInstrument(symbol: String) async throws -> AlpacaAsset
     func fetchMarketSchedule(
         startDate: String?,
         endDate: String?,
@@ -71,6 +72,10 @@ struct VicuTradingBrokerAdapter: BrokerGateway {
 
     func fetchAsset(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaAsset {
         try await trading.getAsset(target: makeTarget(from: context), symbolOrAssetID: symbolOrAssetID)
+    }
+
+    func fetchInstrument(symbol: String) async throws -> AlpacaAsset {
+        try await brokerage.getInstrument(symbol: symbol)
     }
 
     func fetchMarketSchedule(

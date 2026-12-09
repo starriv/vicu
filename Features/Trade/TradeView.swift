@@ -32,6 +32,7 @@ struct TradeView: View {
     }
 
     var body: some View {
+        let limitsRequest = store.orderLimitsRequest
         TradeSimpleView(
             store: store,
             canUseAPI: app.canUseAlpacaAPI,
@@ -43,6 +44,13 @@ struct TradeView: View {
         .task(id: store.normalizedSymbol) {
             guard !store.normalizedSymbol.isEmpty else { return }
             store.loadContext(app: app, force: true)
+        }
+        .task(id: TradeOrderLimitsTaskID(
+            request: limitsRequest,
+            accountID: app.activeAccountContext?.identityID,
+            refreshToken: store.orderLimitsRefreshToken
+        )) {
+            await store.loadOrderLimits(for: limitsRequest, app: app)
         }
         .onChange(of: store.draft.orderType) { _, orderType in
             store.normalizeForOrderType(orderType)
@@ -57,6 +65,7 @@ struct TradeView: View {
             store.updateLocale(app.appLanguage.locale)
             store.setAllowsFractionalShares(app.allowsFractionalShares)
             store.setSupportsBracketOrders(app.isBrokerFeatureEnabled(.bracketOrders))
+            store.setActiveAccountID(app.activeAccountContext?.identityID)
         }
         .onChange(of: app.appLanguage) { _, language in
             store.updateLocale(language.locale)
@@ -64,8 +73,9 @@ struct TradeView: View {
         .onChange(of: app.allowsFractionalShares) { _, enabled in
             store.setAllowsFractionalShares(enabled)
         }
-        .onChange(of: app.activeAccountContext) { _, _ in
+        .onChange(of: app.activeAccountContext) { _, nextContext in
             store.setSupportsBracketOrders(app.isBrokerFeatureEnabled(.bracketOrders))
+            store.setActiveAccountID(nextContext?.identityID)
         }
         .onDisappear {
             guard confirmation == nil else {
@@ -662,14 +672,7 @@ private struct TradeSimpleOrderCard: View {
 
     private var marginRow: some View {
         HStack(spacing: 12) {
-            Text(
-                store.draft.side == .buy
-                    ? L10n.Trade.marginToggleBuy(locale: locale)
-                    : L10n.Trade.marginToggleSell(locale: locale)
-            )
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(store.isMarginEnabled ? AppTheme.ColorToken.warning : .primary)
-            .lineLimit(1)
+            TradeMarginToggleLabel(store: store)
 
             Spacer(minLength: 8)
 
@@ -1668,14 +1671,7 @@ private struct TradeLimitOptionsBar: View {
                     .padding(.horizontal, 16)
 
                 HStack(spacing: 12) {
-                    Text(
-                        store.draft.side == .buy
-                            ? L10n.Trade.marginToggleBuy(locale: locale)
-                            : L10n.Trade.marginToggleSell(locale: locale)
-                    )
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(store.isMarginEnabled ? AppTheme.ColorToken.warning : .primary)
-                    .lineLimit(1)
+                    TradeMarginToggleLabel(store: store)
 
                     Spacer(minLength: 8)
 
@@ -1724,7 +1720,9 @@ private struct TradeLimitOptionsBar: View {
             get: { store.isMarginEnabled },
             set: { newValue in
                 TradeKeypadHaptics.selection()
-                store.setMarginEnabled(newValue)
+                withAnimation(.easeOut(duration: 0.18)) {
+                    store.setMarginEnabled(newValue)
+                }
             }
         )
     }
@@ -1883,6 +1881,46 @@ enum TradeValidationActionTitle {
         case .generic:
             return L10n.Trade.simpleOrderUnavailable(locale: locale)
         }
+    }
+}
+
+/// Restarts the order-limits request when the order, account, or post-submit refresh changes.
+private struct TradeOrderLimitsTaskID: Hashable {
+    let request: TradeOrderLimitsRequest?
+    let accountID: String?
+    let refreshToken: UInt64
+}
+
+/// Title of the margin switch. While a buy is still cash-only, it also shows how much borrowing would add.
+private struct TradeMarginToggleLabel: View {
+    @Environment(\.locale) private var locale
+    let store: TradeStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(
+                store.draft.side == .buy
+                    ? L10n.Trade.marginToggleBuy(locale: locale)
+                    : L10n.Trade.marginToggleSell(locale: locale)
+            )
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(store.isMarginEnabled ? AppTheme.ColorToken.warning : .primary)
+            .lineLimit(1)
+
+            if let marginBuyingPower {
+                Text("\(L10n.Trade.simpleMarginBuyingPower(locale: locale)) \(AppFormatter.money(marginBuyingPower, currencyCode: store.currencyCode))")
+                    .font(.caption)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+        }
+    }
+
+    private var marginBuyingPower: Decimal? {
+        guard store.draft.side == .buy, !store.isMarginEnabled else { return nil }
+        return store.accountBuyingPower
     }
 }
 

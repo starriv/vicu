@@ -2849,6 +2849,91 @@ final class BrokerModuleTests: XCTestCase {
         XCTAssertTrue(BrokerCatalog.app.isEnabled(.alpacaAccountDetails, for: .alpaca))
         XCTAssertFalse(BrokerCatalog.app.isEnabled(.alpacaAccountDetails, for: .longbridge))
     }
+
+    @MainActor
+    func testOnlyLongbridgeEstimatesOrderLimits() async {
+        XCTAssertTrue(BrokerCatalog.app.isEnabled(.orderLimits, for: .longbridge))
+        XCTAssertFalse(BrokerCatalog.app.isEnabled(.orderLimits, for: .alpaca))
+
+        // A session that does not estimate refuses instead of returning empty limits.
+        let context = ActiveAccountContext(
+            environment: .paper, brokerProvider: .alpaca, identityID: "id-al",
+            brokerAccountID: "AL1", displayLabel: "••AL1"
+        )
+        let session = AlpacaModule().makeSession(for: context, core: .stub())
+        do {
+            _ = try await session.orderLimits(symbol: "AAPL", side: .buy, price: 100)
+            XCTFail("Alpaca must not estimate order limits")
+        } catch {}
+    }
+
+    @MainActor
+    func testLongbridgeSessionOrderLimitsRoundTripAndErrorPropagation() async throws {
+        let context = ActiveAccountContext(
+            environment: .live, brokerProvider: .longbridge, identityID: "id-lb",
+            brokerAccountID: "LB1", displayLabel: "••LB1"
+        )
+        let rpc = RecordingOrderLimitsBrokerRPC()
+        let session = LongbridgeModule().makeSession(for: context, core: .stub(rpc: rpc))
+        let limits = try await session.orderLimits(symbol: "TSLA", side: .buy, price: Decimal(string: "250.5")!)
+        XCTAssertEqual(limits, BrokerOrderLimits(maxCashBuyQuantity: 10, maxMarginBuyQuantity: 35, maxShortQuantity: nil))
+        let lastPath = await rpc.lastPath
+        XCTAssertEqual(lastPath, LongbridgeAPIPaths.estimateOrderLimits)
+
+        await rpc.setFailure(APIClientError.emptyResponse)
+        do {
+            _ = try await session.orderLimits(symbol: "TSLA", side: .sell, price: 250)
+            XCTFail("expected error to propagate")
+        } catch {}
+    }
+
+    func testDecodesBrokerageInstrumentDTO() throws {
+        let json = #"""
+        {"instrument":{"symbol":"AAPL","name":"Apple Inc.","exchange":"NASDAQ","assetClass":"ASSET_CLASS_EQUITY","active":true}}
+        """#
+        let dto = try JSONDecoder().decode(GetInstrumentResponseDTO.self, from: Data(json.utf8))
+        let asset = try XCTUnwrap(dto.instrument).toAlpacaAsset()
+        XCTAssertEqual(asset.symbol, "AAPL")
+        XCTAssertEqual(asset.name, "Apple Inc.")
+        XCTAssertEqual(asset.exchange, "NASDAQ")
+        XCTAssertEqual(asset.assetClass, "us_equity")
+        XCTAssertEqual(asset.status, "active")
+        XCTAssertEqual(asset.tradable, true)
+        XCTAssertNil(asset.marginable)
+        XCTAssertNil(asset.shortable)
+        XCTAssertNil(asset.fractionable)
+
+        // proto3 JSON omits `active` when false: a delisted symbol must not read as tradable.
+        let delisted = try JSONDecoder().decode(
+            GetInstrumentResponseDTO.self,
+            from: Data(#"{"instrument":{"symbol":"OLD","name":"Old Co.","assetClass":"ASSET_CLASS_EQUITY"}}"#.utf8)
+        )
+        let old = try XCTUnwrap(delisted.instrument).toAlpacaAsset()
+        XCTAssertEqual(old.tradable, false)
+        XCTAssertEqual(old.status, "inactive")
+    }
+}
+
+private actor RecordingOrderLimitsBrokerRPC: BrokerRPCPosting {
+    private(set) var lastPath: String?
+    private var failure: Error?
+
+    func setFailure(_ error: Error?) {
+        failure = error
+    }
+
+    func post<Request: Encodable & Sendable, Response: Decodable & Sendable>(
+        path: String,
+        body: Request,
+        context: ActiveAccountContext
+    ) async throws -> Response {
+        lastPath = path
+        if let failure {
+            throw failure
+        }
+        let json = #"{"limits":{"maxCashBuyQty":"10","maxMarginBuyQty":"35"}}"#
+        return try JSONDecoder().decode(Response.self, from: Data(json.utf8))
+    }
 }
 
 // MARK: - Holdings from BrokerageService

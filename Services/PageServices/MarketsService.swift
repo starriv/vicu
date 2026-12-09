@@ -5,6 +5,7 @@ protocol MarketsServicing: Sendable {
     func fetchMarketIndexQuotes(feed: AlpacaMarketDataFeed, context: ActiveAccountContext) async throws -> [MarketIndexQuote]
     func fetchAssets(assetClass: String?, context: ActiveAccountContext) async throws -> [AlpacaAsset]
     func fetchAsset(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaAsset
+    func fetchInstrument(symbol: String, context: ActiveAccountContext) async throws -> AlpacaAsset
     func fetchAssetDetail(
         symbol: String,
         range: AssetChartRange,
@@ -93,6 +94,10 @@ extension MarketsServicing {
     func fetchMarketAssets(context: ActiveAccountContext) async throws -> [AlpacaAsset] {
         try await fetchAssets(assetClass: "us_equity", context: context)
     }
+
+    func fetchInstrument(symbol: String, context: ActiveAccountContext) async throws -> AlpacaAsset {
+        try await fetchAsset(symbolOrAssetID: symbol, context: context)
+    }
 }
 
 struct MarketsService: MarketsServicing {
@@ -132,6 +137,10 @@ struct MarketsService: MarketsServicing {
 
     func fetchAsset(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaAsset {
         try await broker.fetchAsset(symbolOrAssetID: symbolOrAssetID, context: context)
+    }
+
+    func fetchInstrument(symbol: String, context: ActiveAccountContext) async throws -> AlpacaAsset {
+        try await broker.fetchInstrument(symbol: symbol)
     }
 
     func fetchAssetDetail(

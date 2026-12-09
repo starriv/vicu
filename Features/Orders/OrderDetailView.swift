@@ -741,7 +741,7 @@ struct OrderDetailView: View {
             return rawSymbol
         }()
 
-        guard let asset = try? await app.fetchAsset(symbolOrAssetID: lookupSymbol),
+        guard let asset = try? await app.fetchInstrument(symbol: lookupSymbol),
               let name = asset.name?.trimmingCharacters(in: .whitespacesAndNewlines),
               !name.isEmpty,
               name != AppFormatter.placeholder else {
