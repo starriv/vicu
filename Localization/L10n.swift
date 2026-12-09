@@ -217,6 +217,10 @@ enum L10n {
             L10n.format("home_ai.holdings.others_format", locale: locale, count)
         }
 
+        static func holdingsStrategies(count: Int, locale: Locale = .current) -> String {
+            L10n.format("home_ai.holdings.strategies_format", locale: locale, count)
+        }
+
         static func metricUnrealizedPL(locale: Locale = .current) -> String {
             L10n.string("home_ai.metric.unrealized_pl", locale: locale)
         }
@@ -577,10 +581,6 @@ enum L10n {
         }
     }
 
-    enum PositionDetail {
-        static var title: LocalizedStringKey { "position_detail.title" }
-        static var loading: LocalizedStringKey { "position_detail.loading" }
-        static var notFound: LocalizedStringKey { "position_detail.not_found" }
     enum OptionStrategy {
         static func kind(_ kind: OptionStrategyKind, locale: Locale) -> String {
             let key: String = switch kind {
@@ -657,6 +657,10 @@ enum L10n {
         }
     }
 
+    enum PositionDetail {
+        static var title: LocalizedStringKey { "position_detail.title" }
+        static var loading: LocalizedStringKey { "position_detail.loading" }
+        static var notFound: LocalizedStringKey { "position_detail.not_found" }
         static var viewAsset: LocalizedStringKey { "position_detail.view_asset" }
         static var share: LocalizedStringKey { "position_detail.share" }
         static var yourPosition: LocalizedStringKey { "position_detail.your_position" }

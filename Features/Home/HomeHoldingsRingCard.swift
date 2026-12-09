@@ -8,9 +8,36 @@ enum HomeHoldingsGrouping: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+/// Everything held on one underlying: its shares and the option strategies written on it.
+struct HomeUnderlyingHolding: Equatable {
+    let symbol: String
+    let positions: [AlpacaPosition]
+    /// The share position, when there is one.
+    let stock: AlpacaPosition?
+    let strategies: [OptionStrategyGroup]
+
+    /// The one multi-leg strategy that makes up the whole holding, when that is all there is.
+    var soleStrategy: OptionStrategyGroup? {
+        guard stock == nil,
+              strategies.count == 1,
+              let strategy = strategies.first,
+              !strategy.kind.isSingleLeg else {
+            return nil
+        }
+        let coveredSymbols = Set(strategy.legs.map(\.input.symbol))
+        let allPositionsCovered = positions.allSatisfy { position in
+            coveredSymbols.contains(OCCOptionSymbol(position.symbol)?.symbol ?? position.symbol.uppercased())
+        }
+        return allPositionsCovered ? strategy : nil
+    }
+}
+
 struct HomeHoldingsSegment: Identifiable, Equatable {
     enum Kind: Equatable {
+        /// A holding that is a single share position.
         case position(AlpacaPosition)
+        /// A holding that includes options, netted across its legs.
+        case underlying(HomeUnderlyingHolding)
         case category(PortfolioAllocationCategory)
         case others(count: Int)
         case cash
@@ -18,7 +45,7 @@ struct HomeHoldingsSegment: Identifiable, Equatable {
 
     let id: String
     let kind: Kind
-    /// Absolute market value, or the cash balance.
+    /// Absolute net market value, or the cash balance.
     let value: Double
     /// Share of the ring, `0...1`.
     let weight: Double
@@ -67,32 +94,111 @@ enum HomeHoldingsSegments {
         }
     }
 
-    static func byHolding(positions: [AlpacaPosition], cashBalance: Double) -> [HomeHoldingsSegment] {
+    /// The symbol a position is held on: the underlying of an option, the ticker of anything else.
+    static func underlyingSymbol(for position: AlpacaPosition) -> String {
+        OCCOptionSymbol.underlyingSymbol(for: position.symbol, isOption: position.assetCategory == .option)
+    }
+
+    /// Market value with the sign of the position: a short position is a liability.
+    private static func signedMarketValue(of position: AlpacaPosition) -> Decimal? {
+        guard let marketValue = NumberParser.decimal(from: position.marketValue) else {
+            return nil
+        }
+        switch position.side?.lowercased() {
+        case "short":
+            return -abs(marketValue)
+        case "long":
+            return abs(marketValue)
+        default:
+            let qty = NumberParser.decimal(from: position.quantity) ?? 0
+            return qty < 0 ? -abs(marketValue) : abs(marketValue)
+        }
+    }
+
+    /// One segment per underlying. Option legs are netted, long against short, so that a spread
+    /// weighs what it is worth rather than the sum of its legs.
+    static func byHolding(
+        positions: [AlpacaPosition],
+        cashBalance: Double,
+        precomputedStrategiesByUnderlying: [String: [OptionStrategyGroup]]? = nil
+    ) -> [HomeHoldingsSegment] {
         struct ParsedItem {
-            let position: AlpacaPosition
+            let kind: HomeHoldingsSegment.Kind
+            let id: String
+            let symbol: String
             let value: Decimal
             let unrealizedPL: Decimal?
         }
 
-        let parsed = positions
-            .compactMap { position -> ParsedItem? in
-                guard let marketValue = NumberParser.decimal(from: position.marketValue) else { return nil }
-                let absValue = marketValue < 0 ? -marketValue : marketValue
-                guard absValue > 0 else { return nil }
+        let byUnderlying = Dictionary(grouping: positions, by: underlyingSymbol(for:))
+
+        let parsed = byUnderlying
+            .compactMap { symbol, members -> ParsedItem? in
+                // Option legs are netted only when every one of them is priced: an unpriced leg
+                // would inflate or invert the net value of a spread. The shares are still worth
+                // what they are worth, so a holding keeps its place on the ring through them.
+                let isFullyPriced = members.allSatisfy { signedMarketValue(of: $0) != nil }
+                let counted = isFullyPriced
+                    ? members
+                    : members.filter { $0.assetCategory != .option && signedMarketValue(of: $0) != nil }
+                guard !counted.isEmpty else {
+                    return nil
+                }
+                let values = counted.compactMap(signedMarketValue(of:))
+
+                // A total that leaves out some legs would misstate the holding.
+                let profitLosses = members.compactMap { NumberParser.decimal(from: $0.unrealizedPL) }
+                let completePL = isFullyPriced && profitLosses.count == members.count
+                    ? profitLosses.reduce(Decimal.zero, +)
+                    : nil
+                let hasNonZeroValue = values.contains(where: { $0 != 0 })
+                let hasNonZeroPL = (completePL ?? 0) != 0
+                guard hasNonZeroValue || hasNonZeroPL else {
+                    return nil
+                }
+
+                let options = members.filter { $0.assetCategory == .option }
+                let usStocks = members.filter {
+                    ($0.assetCategory == .stock || $0.assetCategory == .etf) && $0.isUSMarketTradable
+                }
+
+                let kind: HomeHoldingsSegment.Kind
+                let id: String
+                if options.isEmpty, members.count == 1, let position = members.first {
+                    kind = .position(position)
+                    id = "position-\(position.id)"
+                } else {
+                    let strategies = precomputedStrategiesByUnderlying?[symbol]
+                        ?? OptionPositionListItem.strategies(for: options, stocks: usStocks)
+                    kind = .underlying(
+                        HomeUnderlyingHolding(
+                            symbol: symbol,
+                            positions: members.sorted { $0.symbol < $1.symbol },
+                            stock: members.first { $0.assetCategory != .option },
+                            strategies: strategies
+                        )
+                    )
+                    id = "underlying-\(symbol)"
+                }
+
                 return ParsedItem(
-                    position: position,
-                    value: absValue,
-                    unrealizedPL: NumberParser.decimal(from: position.unrealizedPL)
+                    kind: kind,
+                    id: id,
+                    symbol: symbol,
+                    value: abs(values.reduce(Decimal.zero, +)),
+                    unrealizedPL: completePL
                 )
             }
             .sorted {
                 if $0.value != $1.value {
                     return $0.value > $1.value
                 }
-                return $0.position.symbol < $1.position.symbol
+                return $0.symbol < $1.symbol
             }
 
-        let cash: Decimal = (cashBalance.isFinite && cashBalance > 0) ? Decimal(cashBalance) : 0
+        let cash: Decimal = (cashBalance.isFinite && cashBalance > 0)
+            ? (Decimal(string: String(cashBalance)) ?? Decimal(cashBalance))
+            : 0
         let total = parsed.reduce(Decimal.zero) { $0 + $1.value } + cash
         guard total > 0 else { return [] }
 
@@ -100,8 +206,8 @@ enum HomeHoldingsSegments {
         var segments = parsed.prefix(individualCount).map { item in
             let weight = NSDecimalNumber(decimal: item.value / total).doubleValue
             return HomeHoldingsSegment(
-                id: "position-\(item.position.id)",
-                kind: .position(item.position),
+                id: item.id,
+                kind: item.kind,
                 value: NSDecimalNumber(decimal: item.value).doubleValue,
                 weight: weight,
                 unrealizedPL: item.unrealizedPL.map { NSDecimalNumber(decimal: $0).doubleValue }
@@ -219,7 +325,8 @@ struct HomeHoldingsRingCard: View {
             let selectedIndex = segments.firstIndex { $0.id == selectedID } ?? 0
 
             VStack(alignment: .leading, spacing: AppTheme.Spacing.group) {
-                header(positionCount: positions.count)
+                // Counted the way the list below shows them: one per underlying.
+                header(positionCount: Set(positions.map(HomeHoldingsSegments.underlyingSymbol(for:))).count)
 
                 if positions.isEmpty {
                     AppEmptyStateView(
@@ -420,6 +527,14 @@ struct HomeHoldingsRingCard: View {
                     assetCategory: position.assetCategory,
                     exchange: position.exchange
                 )
+            } else if case .underlying(let holding) = segment.kind {
+                SymbolLogoView(
+                    symbol: holding.symbol,
+                    size: 32,
+                    assetClass: holding.stock?.assetClass,
+                    assetCategory: holding.stock?.assetCategory ?? .stock,
+                    exchange: holding.stock?.exchange
+                )
             }
 
             VStack(alignment: .leading, spacing: 3) {
@@ -464,8 +579,12 @@ struct HomeHoldingsRingCard: View {
 
     private func rowAccessibilityLabel(for segment: HomeHoldingsSegment) -> String {
         var parts = [title(for: segment)]
-        if let quantity = subtitle(for: segment) {
-            parts.append("\(L10n.string("positions.quantity_prefix", locale: locale)) \(quantity)")
+        if let subtitleText = subtitle(for: segment) {
+            if case .position = segment.kind {
+                parts.append("\(L10n.string("positions.quantity_prefix", locale: locale)) \(subtitleText)")
+            } else {
+                parts.append(subtitleText)
+            }
         }
         parts.append(AppFormatter.compactMoney(segment.value, currencyCode: allocation.currencyCode))
         parts.append(AppFormatter.percent(segment.weight, fractionLength: 1))
@@ -478,8 +597,10 @@ struct HomeHoldingsRingCard: View {
     }
 
     private func dividerInset(for segment: HomeHoldingsSegment) -> CGFloat {
-        if case .position = segment.kind { return 64 }
-        return 20
+        switch segment.kind {
+        case .position, .underlying: return 64
+        case .category, .others, .cash: return 20
+        }
     }
 
     @ViewBuilder
@@ -487,6 +608,14 @@ struct HomeHoldingsRingCard: View {
         switch segment.kind {
         case .position(let position):
             PositionDetailView(position: position)
+        case .underlying(let holding):
+            if holding.positions.count == 1, let position = holding.positions.first {
+                PositionDetailView(position: position)
+            } else if let strategy = holding.soleStrategy {
+                OptionStrategyDetailView(group: strategy)
+            } else {
+                PositionsView(underlying: holding.symbol)
+            }
         case .category(let category):
             PositionsView(initialCategory: category.positionCategory)
         case .others:
@@ -501,7 +630,11 @@ struct HomeHoldingsRingCard: View {
     private func segments(for positions: [AlpacaPosition]) -> [HomeHoldingsSegment] {
         switch grouping {
         case .holding:
-            HomeHoldingsSegments.byHolding(positions: positions, cashBalance: allocation.cashBalance)
+            HomeHoldingsSegments.byHolding(
+                positions: positions,
+                cashBalance: allocation.cashBalance,
+                precomputedStrategiesByUnderlying: app.portfolio.optionStrategiesByUnderlying
+            )
         case .category:
             HomeHoldingsSegments.byCategory(allocation: allocation)
         }
@@ -510,8 +643,12 @@ struct HomeHoldingsRingCard: View {
     private func colors(for segments: [HomeHoldingsSegment]) -> [Color] {
         let store = SymbolBrandColorStore.shared
         let tones: [SymbolBrandTone?] = segments.map { segment in
-            guard case .position(let position) = segment.kind else { return nil }
-            let symbol = Self.brandSymbol(for: position)
+            let symbol: String
+            switch segment.kind {
+            case .position(let position): symbol = Self.brandSymbol(for: position)
+            case .underlying(let holding): symbol = OCCOptionSymbol.baseUnderlying(from: holding.symbol)
+            case .category, .others, .cash: return nil
+            }
             return store.tone(for: symbol) ?? SymbolBrandPalette.fallbackTone(for: symbol)
         }
         let steps = SymbolBrandPalette.lightnessSteps(for: tones)
@@ -525,7 +662,7 @@ struct HomeHoldingsRingCard: View {
                 return category.chartColor
             case .others:
                 return Color(.systemGray2)
-            case .cash, .position:
+            case .cash, .position, .underlying:
                 return PortfolioAllocationCategory.cash.chartColor
             }
         }
@@ -560,6 +697,8 @@ struct HomeHoldingsRingCard: View {
         switch segment.kind {
         case .position(let position):
             return position.symbol
+        case .underlying(let holding):
+            return holding.symbol
         case .category(let category):
             return category.positionCategory?.title(locale: locale) ?? L10n.string("account.cash", locale: locale)
         case .others(let count):
@@ -570,13 +709,49 @@ struct HomeHoldingsRingCard: View {
     }
 
     private func subtitle(for segment: HomeHoldingsSegment) -> String? {
-        guard case .position(let position) = segment.kind else { return nil }
-        return PositionDisplay.quantityText(
+        switch segment.kind {
+        case .position(let position):
+            return quantityText(for: position)
+        case .underlying(let holding):
+            return Self.subtitle(for: holding, locale: locale)
+        case .category, .others, .cash:
+            return nil
+        }
+    }
+
+    private func quantityText(for position: AlpacaPosition) -> String {
+        Self.quantityText(for: position, locale: locale)
+    }
+
+    private static func quantityText(for position: AlpacaPosition, locale: Locale) -> String {
+        PositionDisplay.quantityText(
             position.quantity,
             assetClass: position.assetClass,
             symbol: position.symbol,
             locale: locale
         )
+    }
+
+    /// "400 shares · 2 option strategies", or the one strategy by name when that is all there is.
+    static func subtitle(for holding: HomeUnderlyingHolding, locale: Locale) -> String {
+        var parts: [String] = []
+        if let stock = holding.stock {
+            parts.append(quantityText(for: stock, locale: locale))
+        }
+
+        if holding.strategies.count == 1, let strategy = holding.strategies.first {
+            parts.append(L10n.OptionStrategy.kind(strategy.kind, locale: locale))
+            if holding.stock == nil {
+                if strategy.kind.isSingleLeg, let position = holding.positions.first {
+                    parts.append(quantityText(for: position, locale: locale))
+                } else {
+                    parts.append(L10n.OptionStrategy.units(strategy.units, locale: locale))
+                }
+            }
+        } else if holding.strategies.count > 1 {
+            parts.append(L10n.HomeAI.holdingsStrategies(count: holding.strategies.count, locale: locale))
+        }
+        return parts.joined(separator: " · ")
     }
 
     private func profitLossColor(_ value: Double?) -> Color {

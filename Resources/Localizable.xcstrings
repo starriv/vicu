@@ -6222,6 +6222,22 @@
         }
       }
     },
+    "home_ai.holdings.strategies_format": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld option strategies"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个期权策略"
+          }
+        }
+      }
+    },
     "home_ai.metric.unrealized_pl": {
       "localizations": {
         "en": {
@@ -10876,38 +10892,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "正股"
-          }
-        }
-      }
-    },
-    "option_strategy.unavailable_message": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "One or more contracts in this strategy were closed or regrouped."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "该策略中的合约已平仓或已重新分组。"
-          }
-        }
-      }
-    },
-    "option_strategy.unavailable_title": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Strategy unavailable"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "策略持仓已变更"
           }
         }
       }
@@ -19800,6 +19784,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "已更新 %@"
+          }
+        }
+      }
+    },
+    "option_strategy.unavailable_title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Strategy unavailable"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "策略持仓已变更"
+          }
+        }
+      }
+    },
+    "option_strategy.unavailable_message": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One or more contracts in this strategy were closed or regrouped."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该策略中的合约已平仓或已重新分组。"
           }
         }
       }
