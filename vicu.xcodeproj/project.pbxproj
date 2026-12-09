@@ -222,6 +222,7 @@
 		0A0F80000000000000000112 /* Features/AssetDetail/Chart/AssetTradeMarkerMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0F80000000000000000212 /* Features/AssetDetail/Chart/AssetTradeMarkerMapper.swift */; };
 		0C0F80000000000000000101 /* vicuTests/FinancialChartEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C0F80000000000000000201 /* FinancialChartEngineTests.swift */; };
 		0AC0000000000000000C0002 /* Resources/AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 0AC0000000000000000C0001 /* Resources/AppIcon.icon */; };
+		0AC0000000000000000C0006 /* Resources/AppIconDev.icon in Resources */ = {isa = PBXBuildFile; fileRef = 0AC0000000000000000C0005 /* Resources/AppIconDev.icon */; };
 		0AC0000000000000000C0004 /* Resources/PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 0AC0000000000000000C0003 /* Resources/PrivacyInfo.xcprivacy */; };
 		0B0000000000000000000105 /* VicuLiveActivities.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 0B0000000000000000000301 /* VicuLiveActivities.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		0B3A00000000000000000001 /* Shared/LiveActivities/LiveActivityModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B2A00000000000000000001 /* Shared/LiveActivities/LiveActivityModels.swift */; };
@@ -526,6 +527,7 @@
 		0A0F80000000000000000212 /* Features/AssetDetail/Chart/AssetTradeMarkerMapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/AssetDetail/Chart/AssetTradeMarkerMapper.swift; sourceTree = "<group>"; };
 		0C0F80000000000000000201 /* FinancialChartEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = vicuTests/FinancialChartEngineTests.swift; sourceTree = "<group>"; };
 		0AC0000000000000000C0001 /* Resources/AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = Resources/AppIcon.icon; sourceTree = "<group>"; };
+		0AC0000000000000000C0005 /* Resources/AppIconDev.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = Resources/AppIconDev.icon; sourceTree = "<group>"; };
 		0AC0000000000000000C0003 /* Resources/PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Resources/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		0B0000000000000000000204 /* Widgets/VicuLiveActivities-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Widgets/VicuLiveActivities-Info.plist"; sourceTree = "<group>"; };
 		0B0000000000000000000301 /* VicuLiveActivities.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = VicuLiveActivities.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -879,6 +881,7 @@
 				0A0000000000000000000264 /* Features/Home/RecentOrdersSummaryView.swift */,
 				0A0000000000000000000220 /* Resources/Assets.xcassets */,
 				0AC0000000000000000C0001 /* Resources/AppIcon.icon */,
+				0AC0000000000000000C0005 /* Resources/AppIconDev.icon */,
 				0AC0000000000000000C0003 /* Resources/PrivacyInfo.xcprivacy */,
 				0A0000000000000000000227 /* Resources/Localizable.xcstrings */,
 			);
@@ -931,6 +934,7 @@
 				0A0000000000000000000401 /* Frameworks */,
 				0A0000000000000000000802 /* Resources */,
 				0B0000000000000000000803 /* Embed App Extensions */,
+				0A0F99000000000000000804 /* Inject Debug Git SHA */,
 			);
 			buildRules = (
 			);
@@ -1036,6 +1040,7 @@
 			files = (
 				0A0000000000000000000120 /* Resources/Assets.xcassets in Resources */,
 				0AC0000000000000000C0002 /* Resources/AppIcon.icon in Resources */,
+				0AC0000000000000000C0006 /* Resources/AppIconDev.icon in Resources */,
 				0AC0000000000000000C0004 /* Resources/PrivacyInfo.xcprivacy in Resources */,
 				0A0000000000000000000127 /* Resources/Localizable.xcstrings in Resources */,
 			);
@@ -1057,6 +1062,25 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		0A0F99000000000000000804 /* Inject Debug Git SHA */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+			);
+			name = "Inject Debug Git SHA";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "if [ \"${CONFIGURATION}\" != \"Debug\" ]; then\n  exit 0\nfi\nSHA=$(git -C \"${SRCROOT}\" rev-parse --short HEAD 2>/dev/null || true)\nPLIST=\"${TARGET_BUILD_DIR}/${INFOPLIST_PATH}\"\nif [ -n \"${SHA}\" ] && [ -f \"${PLIST}\" ]; then\n  /usr/libexec/PlistBuddy -c \"Delete :VicuBuildGitSHA\" \"${PLIST}\" >/dev/null 2>&1 || true\n  /usr/libexec/PlistBuddy -c \"Add :VicuBuildGitSHA string ${SHA}\" \"${PLIST}\"\nfi\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		0A0000000000000000000801 /* Sources */ = {
@@ -1458,7 +1482,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 0A0F99000000000000000001 /* Config/Debug.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIconDev;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = vicu.entitlements;
 				CODE_SIGN_STYLE = Automatic;
@@ -1466,9 +1490,10 @@
 				DEVELOPMENT_TEAM = NM7W76U4M4;
 				ENABLE_PREVIEWS = YES;
 				ENTITLEMENTS_REQUIRED = YES;
+				EXCLUDED_SOURCE_FILE_NAMES = AppIcon.icon;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = App/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Vicu;
+				INFOPLIST_KEY_CFBundleDisplayName = "Vicu Dev";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "vicu can use Face ID to protect Alpaca credentials stored on this device.";
@@ -1507,6 +1532,7 @@
 				DEVELOPMENT_TEAM = NM7W76U4M4;
 				ENABLE_PREVIEWS = YES;
 				ENTITLEMENTS_REQUIRED = YES;
+				EXCLUDED_SOURCE_FILE_NAMES = AppIconDev.icon;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = App/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Vicu;

@@ -182,11 +182,21 @@ struct AppSettingsLinkRow: View {
 
 enum AppVersionInfo {
     static var formattedVersion: String {
-        let shortVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        let buildNumber = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+        let shortVersion = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let buildNumber = (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
 
-        switch (shortVersion?.trimmingCharacters(in: .whitespacesAndNewlines),
-                buildNumber?.trimmingCharacters(in: .whitespacesAndNewlines)) {
+        #if DEBUG
+        let version = (shortVersion?.isEmpty == false ? shortVersion : nil) ?? "1.0"
+        if let sha = (Bundle.main.object(forInfoDictionaryKey: "VicuBuildGitSHA") as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines),
+           !sha.isEmpty {
+            return "\(version) (dev · \(sha))"
+        }
+        return "\(version) (dev)"
+        #else
+        switch (shortVersion, buildNumber) {
         case let (version?, build?) where !version.isEmpty && !build.isEmpty:
             return "\(version) (\(build))"
         case let (version?, _) where !version.isEmpty:
@@ -196,6 +206,7 @@ enum AppVersionInfo {
         default:
             return "1.0"
         }
+        #endif
     }
 }
 
