@@ -137,7 +137,7 @@ struct SettingsView: View {
 
                 AppSettingsLinkRow(
                     title: L10n.Settings.support,
-                    destination: URL(string: "https://github.com/starriv/vicu/issues")!,
+                    destination: URL(string: "https://vicu.trading/feedback/")!,
                     systemImage: AppIcon.Settings.support,
                     badgeColor: .orange
                 )
