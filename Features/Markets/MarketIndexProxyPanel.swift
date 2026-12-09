@@ -49,7 +49,7 @@ final class MarketIndexProxyStore {
     }
 
     func bindRealtime() {
-        guard let app, app.hasCredentials, !overview.indexQuotes.isEmpty else {
+        guard let app, app.canBrowseMarkets, !overview.indexQuotes.isEmpty else {
             stopRealtime()
             return
         }
@@ -193,14 +193,14 @@ struct MarketIndexProxyPanel: View {
     }
 
     private var realtimeStreamID: String {
-        guard app.hasCredentials, !overview.indexQuotes.isEmpty else {
+        guard app.canBrowseMarkets, !overview.indexQuotes.isEmpty else {
             return "none"
         }
         return "\(realtimeFeed.rawValue):\(symbolSummary)"
     }
 
     private var snapshotFallbackID: String {
-        guard app.hasCredentials, !overview.indexQuotes.isEmpty else {
+        guard app.canBrowseMarkets, !overview.indexQuotes.isEmpty else {
             return "none"
         }
         return "snapshot:\(realtimeFeed.rawValue):\(symbolSummary)"

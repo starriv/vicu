@@ -14,9 +14,27 @@ struct VicuAssistantSheet: View {
 
     @State private var store: AssistantStore?
     @State private var draft = ""
+    @State private var lockedAsGuest: Bool?
     @FocusState private var isInputFocused: Bool
 
     var body: some View {
+        let showsGuestConnect = lockedAsGuest ?? app.isGuestSession
+        Group {
+            if showsGuestConnect {
+                BrokerConnectSheet()
+                    .inAppWebSheet()
+            } else {
+                assistantBody
+            }
+        }
+        .onAppear {
+            if lockedAsGuest == nil {
+                lockedAsGuest = app.isGuestSession
+            }
+        }
+    }
+
+    private var assistantBody: some View {
         NavigationStack {
             Group {
                 if let store {

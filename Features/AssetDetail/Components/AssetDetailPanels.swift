@@ -168,8 +168,13 @@ private struct AssetDenseMetric: View {
 }
 
 private struct AssetAboutPanel: View {
+    @Environment(AppModel.self) private var app
     let store: AssetDetailStore
     let showOptions: () -> Void
+
+    private var showsTradingSupport: Bool {
+        app.activeAccountContext != nil && store.asset != nil
+    }
 
     var body: some View {
         AssetDetailSection(L10n.AssetDetail.aboutTitle) {
@@ -179,17 +184,17 @@ private struct AssetAboutPanel: View {
                 AssetInfoRow(
                     title: L10n.AssetDetail.aboutType,
                     value: AssetDetailText.assetClass(store.asset?.assetClass),
-                    showsDivider: showsInactiveStatus || store.asset != nil
+                    showsDivider: showsInactiveStatus || showsTradingSupport
                 )
                 if showsInactiveStatus {
                     AssetInfoRow(
                         title: L10n.AssetDetail.aboutStatus,
                         value: Text(L10n.AssetDetail.aboutStatusInactive),
                         isWarning: true,
-                        showsDivider: store.asset != nil
+                        showsDivider: showsTradingSupport
                     )
                 }
-                if store.asset != nil {
+                if showsTradingSupport {
                     AssetTradingSupportDisclosure(
                         items: AssetCapabilityItem.items(for: store.asset),
                         showOptions: showOptions

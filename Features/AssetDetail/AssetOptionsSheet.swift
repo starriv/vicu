@@ -18,7 +18,7 @@ struct AssetOptionsSheet: View {
                 Divider()
                 AssetOptionsContent(
                     store: store,
-                    hasCredentials: app.hasCredentials
+                    hasCredentials: app.canBrowseMarkets
                 )
             }
             .background(Color(.systemBackground))

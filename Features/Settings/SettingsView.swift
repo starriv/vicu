@@ -43,34 +43,36 @@ struct SettingsView: View {
                 Text(L10n.Settings.languageFooter)
             }
 
-            Section {
-                Toggle(isOn: $app.allowsFractionalShares) {
-                    AppSettingsRow(
-                        title: L10n.Settings.fractionalShares,
-                        systemImage: AppIcon.Settings.fractionalShares,
-                        badgeColor: .green
-                    )
+            if !app.isGuestSession {
+                Section {
+                    Toggle(isOn: $app.allowsFractionalShares) {
+                        AppSettingsRow(
+                            title: L10n.Settings.fractionalShares,
+                            systemImage: AppIcon.Settings.fractionalShares,
+                            badgeColor: .green
+                        )
+                    }
+                    .tint(.green)
+                } header: {
+                    Text(L10n.Settings.trading)
+                } footer: {
+                    Text(L10n.Settings.fractionalSharesFooter)
                 }
-                .tint(.green)
-            } header: {
-                Text(L10n.Settings.trading)
-            } footer: {
-                Text(L10n.Settings.fractionalSharesFooter)
-            }
 
-            Section {
-                Toggle(isOn: $app.showsChartTradeMarkers) {
-                    AppSettingsRow(
-                        title: L10n.Chart.tradeMarkers,
-                        systemImage: AppIcon.Settings.tradeMarkers,
-                        badgeColor: .green
-                    )
+                Section {
+                    Toggle(isOn: $app.showsChartTradeMarkers) {
+                        AppSettingsRow(
+                            title: L10n.Chart.tradeMarkers,
+                            systemImage: AppIcon.Settings.tradeMarkers,
+                            badgeColor: .green
+                        )
+                    }
+                    .tint(.green)
+                } header: {
+                    Text(L10n.Chart.sectionTitle)
+                } footer: {
+                    Text(L10n.Chart.tradeMarkersFooter)
                 }
-                .tint(.green)
-            } header: {
-                Text(L10n.Chart.sectionTitle)
-            } footer: {
-                Text(L10n.Chart.tradeMarkersFooter)
             }
 
             Section {

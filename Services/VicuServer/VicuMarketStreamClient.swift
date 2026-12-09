@@ -434,11 +434,20 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
                     return (ping, task)
                 }
                 pingToCancel?.cancel()
+                let resolvedResponse = failedTask?.response as? HTTPURLResponse
                 failedTask?.cancel(with: .normalClosure, reason: nil)
                 Self.logger.debug("Vicu market WS disconnected: \(error.localizedDescription, privacy: .public)")
-                broadcast(.connection(.reconnecting(error.localizedDescription)))
-                try? await Task.sleep(nanoseconds: backoffNanoseconds)
-                backoffNanoseconds = min(backoffNanoseconds * 2, 15_000_000_000)
+                if resolvedResponse?.statusCode == 429 {
+                    let retrySeconds = RetryAfterParser.parse(resolvedResponse?.value(forHTTPHeaderField: "Retry-After")) ?? 30
+                    let delayNanos = max(backoffNanoseconds, UInt64(retrySeconds * 1_000_000_000))
+                    broadcast(.connection(.reconnecting(L10n.API.rateLimited(locale: AppLocale.current))))
+                    try? await Task.sleep(nanoseconds: delayNanos)
+                    backoffNanoseconds = min(max(backoffNanoseconds * 2, delayNanos), 60_000_000_000)
+                } else {
+                    broadcast(.connection(.reconnecting(error.localizedDescription)))
+                    try? await Task.sleep(nanoseconds: backoffNanoseconds)
+                    backoffNanoseconds = min(backoffNanoseconds * 2, 15_000_000_000)
+                }
             }
         }
     }
@@ -520,6 +529,8 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
                 if let name = envelope.topic, let frame = Self.topicData(from: data) {
                     emitTopicFrame(topic: name, data: frame)
                 }
+            case "error":
+                Self.logger.debug("Vicu market WS error frame: \(envelope.message ?? "unknown", privacy: .public)")
             default:
                 break
             }
@@ -650,6 +661,10 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
                     return
                 } catch where error.isRequestCancellation {
                     return
+                } catch let serverError as VicuServerError where serverError.isRateLimited {
+                    let retrySeconds = serverError.retryAfterInterval ?? 30
+                    try? await Task.sleep(nanoseconds: UInt64(retrySeconds * 1_000_000_000))
+                    break
                 } catch {
                     continue
                 }

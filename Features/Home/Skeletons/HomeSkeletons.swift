@@ -128,6 +128,17 @@ struct HomeHoldingsRingSkeleton: View {
     }
 }
 
+struct OrdersLockedSkeleton: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HomeSkeletonBlock(height: 36, fill: Color(.tertiarySystemFill), cornerRadius: 10)
+            HomeOrderRowsSkeleton(rowCount: 6, isNeutral: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .homeSkeletonPresentation()
+    }
+}
+
 struct HomeRecentOrdersSummarySkeleton: View {
     var body: some View {
         VStack(alignment: .leading, spacing: AppTheme.Spacing.group) {
@@ -218,13 +229,14 @@ private struct HomeHoldingsRingRowSkeleton: View {
     }
 }
 
-private struct HomeOrderRowsSkeleton: View {
+struct HomeOrderRowsSkeleton: View {
     let rowCount: Int
+    var isNeutral = false
 
     var body: some View {
         VStack(spacing: 0) {
             ForEach(0..<rowCount, id: \.self) { index in
-                HomeOrderRowSkeleton(index: index)
+                HomeOrderRowSkeleton(index: index, isNeutral: isNeutral)
 
                 if index < rowCount - 1 {
                     Divider()
@@ -238,6 +250,7 @@ private struct HomeOrderRowsSkeleton: View {
 
 private struct HomeOrderRowSkeleton: View {
     let index: Int
+    var isNeutral = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -263,11 +276,17 @@ private struct HomeOrderRowSkeleton: View {
     }
 
     private var sideFill: Color {
-        index.isMultiple(of: 2) ? AppTheme.ColorToken.positive.opacity(0.14) : AppTheme.ColorToken.negative.opacity(0.14)
+        if isNeutral {
+            return Color(.tertiarySystemFill)
+        }
+        return index.isMultiple(of: 2) ? AppTheme.ColorToken.positive.opacity(0.14) : AppTheme.ColorToken.negative.opacity(0.14)
     }
 
     private var statusFill: Color {
-        [AppTheme.ColorToken.positive.opacity(0.14), AppTheme.ColorToken.warning.opacity(0.16), Color(.tertiarySystemFill)][index % 3]
+        if isNeutral {
+            return Color(.tertiarySystemFill)
+        }
+        return [AppTheme.ColorToken.positive.opacity(0.14), AppTheme.ColorToken.warning.opacity(0.16), Color(.tertiarySystemFill)][index % 3]
     }
 }
 

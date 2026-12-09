@@ -93,6 +93,8 @@ struct AssetDetailView: View {
                 showOptions: {
                     showsOptions = true
                 },
+                requiresBrokerAccount: app.activeAccountContext == nil,
+                connectBroker: { app.requireBrokerAccount() },
                 openTrade: openTrade(_:)
             )
         }
@@ -116,6 +118,11 @@ struct AssetDetailView: View {
         }
         .onChange(of: app.showsChartTradeMarkers) { _, isEnabled in
             store.setShowsTradeMarkers(isEnabled)
+        }
+        .onChange(of: app.pageCacheScopeID) { oldScope, newScope in
+            if oldScope != newScope, app.canBrowseMarkets {
+                store.handleAccountContextChanged(service: app)
+            }
         }
         .onChange(of: store.errorMessage) { _, message in
             showErrorMessage(message)

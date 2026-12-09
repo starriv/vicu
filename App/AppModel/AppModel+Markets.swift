@@ -2,7 +2,7 @@ import Foundation
 
 extension AppModel {
     func hydrateCachedMarketsFromDisk() async {
-        guard let activeContext = activeAccountContext else {
+        guard let activeContext = marketContext else {
             return
         }
 
@@ -14,11 +14,13 @@ extension AppModel {
         let (cachedOverview, cachedFavorites) = await withCheckedContinuation { continuation in
             marketCacheQueue.async {
                 let overview = pageCache.value(MarketOverview.self, for: overviewKey, allowStale: true)
-                let favorites = pageCache.value(MarketFavoritesCacheSnapshot.self, for: favoritesKey, allowStale: true)
+                let favorites = activeContext.isGuest
+                    ? nil
+                    : pageCache.value(MarketFavoritesCacheSnapshot.self, for: favoritesKey, allowStale: true)
                 continuation.resume(returning: (overview, favorites))
             }
         }
-        guard isCurrentAccountContext(activeContext) else {
+        guard isCurrentMarketContext(activeContext) else {
             return
         }
 
@@ -38,7 +40,7 @@ extension AppModel {
     }
 
     func prewarmMarketsIfNeeded() {
-        guard let activeContext = activeAccountContext else {
+        guard let activeContext = marketContext else {
             return
         }
 
@@ -46,7 +48,7 @@ extension AppModel {
             guard let self else { return }
             await self.hydrateCachedMarketsFromDisk()
             await self.hydrateCachedThemesFromDisk()
-            guard self.isCurrentAccountContext(activeContext) else {
+            guard self.isCurrentMarketContext(activeContext) else {
                 return
             }
 
@@ -63,7 +65,7 @@ extension AppModel {
     }
 
     func prewarmSearchIndexIfNeeded() async {
-        guard let activeContext = activeAccountContext else {
+        guard let activeContext = marketContext else {
             return
         }
 
@@ -71,7 +73,7 @@ extension AppModel {
             await hydrateSearchIndexFromDisk(context: activeContext)
         }
 
-        guard isCurrentAccountContext(activeContext) else {
+        guard isCurrentMarketContext(activeContext) else {
             return
         }
 
@@ -85,7 +87,7 @@ extension AppModel {
     }
 
     func hydrateSearchIndexFromDisk(context: ActiveAccountContext? = nil) async {
-        guard let activeContext = context ?? activeAccountContext else {
+        guard let activeContext = context ?? marketContext else {
             return
         }
 
@@ -101,14 +103,14 @@ extension AppModel {
                 continuation.resume(returning: value)
             }
         }
-        guard isCurrentAccountContext(activeContext), let lookup, !lookup.value.isEmpty else {
+        guard isCurrentMarketContext(activeContext), let lookup, !lookup.value.isEmpty else {
             return
         }
 
         let index = await Task.detached(priority: .userInitiated) {
             MarketSearchIndex(records: lookup.value)
         }.value
-        guard isCurrentAccountContext(activeContext), assetCache.searchIndex == nil else {
+        guard isCurrentMarketContext(activeContext), assetCache.searchIndex == nil else {
             return
         }
 
@@ -346,7 +348,7 @@ extension AppModel {
     }
 
     func fetchSearchQuotes(forSymbols symbols: [String]) async -> [String: MarketActiveSymbol] {
-        guard let activeContext = activeAccountContext else {
+        guard let activeContext = marketContext else {
             return [:]
         }
 
@@ -373,7 +375,7 @@ extension AppModel {
         }
 
         let fetched = (try? await services.markets.fetchMarketSymbols(symbols: missing, context: activeContext)) ?? []
-        guard isCurrentAccountContext(activeContext) else {
+        guard isCurrentMarketContext(activeContext) else {
             return resolved
         }
 
@@ -390,7 +392,7 @@ extension AppModel {
     }
 
     func fetchDirectSearchAsset(symbol: String) async -> SearchableAssetRecord? {
-        guard let activeContext = activeAccountContext else {
+        guard let activeContext = marketContext else {
             return nil
         }
 
@@ -420,7 +422,7 @@ extension AppModel {
         context: ActiveAccountContext? = nil,
         allowStaleReturn: Bool = true
     ) async throws -> MarketSearchIndex {
-        guard let activeContext = context ?? activeAccountContext else {
+        guard let activeContext = context ?? marketContext else {
             throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
@@ -467,7 +469,7 @@ extension AppModel {
             }.value
             try Task.checkCancellation()
 
-            guard let self, self.isCurrentAccountContext(activeContext) else {
+            guard let self, self.isCurrentMarketContext(activeContext) else {
                 throw CancellationError()
             }
 
@@ -492,14 +494,14 @@ extension AppModel {
     }
 
     func recentSearchSymbols() -> [String] {
-        guard let activeContext = activeAccountContext else { return [] }
+        guard let activeContext = marketContext else { return [] }
         return Self.normalizedMarketSymbols(
             services.configurationStore.value(for: AppConfigurationKeys.Search.recentSymbols(context: activeContext))
         )
     }
 
     func recordRecentSearchSymbol(_ symbol: String) {
-        guard let activeContext = activeAccountContext else { return }
+        guard let activeContext = marketContext else { return }
         let normalized = normalizedMarketSymbol(symbol)
         guard !normalized.isEmpty else { return }
 
@@ -515,7 +517,7 @@ extension AppModel {
     }
 
     func removeRecentSearchSymbol(_ symbol: String) {
-        guard let activeContext = activeAccountContext else { return }
+        guard let activeContext = marketContext else { return }
         let normalized = normalizedMarketSymbol(symbol)
         let updated = recentSearchSymbols().filter { $0 != normalized }
         services.configurationStore.setValue(
@@ -525,7 +527,7 @@ extension AppModel {
     }
 
     func clearRecentSearchSymbols() {
-        guard let activeContext = activeAccountContext else { return }
+        guard let activeContext = marketContext else { return }
         services.configurationStore.removeValue(
             for: AppConfigurationKeys.Search.recentSymbols(context: activeContext)
         )
@@ -617,6 +619,9 @@ extension AppModel {
     }
 
     func toggleFavoriteMarketSymbol(_ symbol: String) async {
+        guard requireBrokerAccount() else {
+            return
+        }
         guard let activeContext = activeAccountContext else {
             lastError = L10n.Credentials.accountRequired(locale: appLanguage.locale)
             return
@@ -701,13 +706,13 @@ extension AppModel {
     }
 
     func fetchMarketOverview(forceRefresh: Bool = false) async throws -> MarketOverview {
-        guard let activeContext = activeAccountContext else {
+        guard let activeContext = marketContext else {
             throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
         if !forceRefresh, cachedMarketOverview == nil {
             await hydrateCachedMarketsFromDisk()
-            guard isCurrentAccountContext(activeContext) else {
+            guard isCurrentMarketContext(activeContext) else {
                 throw CancellationError()
             }
         }
@@ -731,7 +736,7 @@ extension AppModel {
             do {
                 let overview = try await services.markets.fetchMarketOverview(context: activeContext)
                 try Task.checkCancellation()
-                guard isCurrentAccountContext(activeContext) else { throw CancellationError() }
+                guard isCurrentMarketContext(activeContext) else { throw CancellationError() }
 
                 cachedMarketOverview = overview
                 cachedMarketOverviewAt = Date()
@@ -744,7 +749,7 @@ extension AppModel {
                 return overview
             } catch {
                 try Task.checkCancellation()
-                guard isCurrentAccountContext(activeContext) else { throw CancellationError() }
+                guard isCurrentMarketContext(activeContext) else { throw CancellationError() }
                 isMarketOverviewFromStaleCache = cachedMarketOverview != nil
                 throw error
             }
@@ -767,7 +772,7 @@ extension AppModel {
     }
 
     func fetchMarketIndexQuotes(feed: AlpacaMarketDataFeed = .iex) async throws -> [MarketIndexQuote] {
-        guard let activeContext = activeAccountContext else {
+        guard let activeContext = marketContext else {
             throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
@@ -775,7 +780,7 @@ extension AppModel {
     }
 
     func fetchAsset(symbolOrAssetID: String) async throws -> AlpacaAsset {
-        guard let activeContext = activeAccountContext else {
+        guard let activeContext = marketContext else {
             throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
@@ -788,7 +793,7 @@ extension AppModel {
     }
 
     func fetchInstrument(symbol: String) async throws -> AlpacaAsset {
-        guard let activeContext = activeAccountContext else {
+        guard let activeContext = marketContext else {
             throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
@@ -820,7 +825,7 @@ extension AppModel {
         range: AssetChartRange,
         feed: AlpacaMarketDataFeed = .iex
     ) async throws -> AssetDetailSnapshot {
-        guard let activeContext = activeAccountContext else {
+        guard let activeContext = marketContext else {
             throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
@@ -833,7 +838,7 @@ extension AppModel {
     }
 
     func fetchAssetSnapshot(symbol: String, feed: AlpacaMarketDataFeed = .iex) async throws -> AlpacaStockSnapshot? {
-        guard let activeContext = activeAccountContext else {
+        guard let activeContext = marketContext else {
             throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
@@ -848,7 +853,7 @@ extension AppModel {
         symbol: String,
         feed: AlpacaMarketDataFeed = .iex
     ) async throws -> AlpacaResolvedStockSnapshot {
-        guard let activeContext = activeAccountContext else {
+        guard let activeContext = marketContext else {
             throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
@@ -863,7 +868,7 @@ extension AppModel {
         symbol: String,
         feed: AlpacaMarketDataFeed = .iex
     ) async throws -> AlpacaMarketBar? {
-        guard let activeContext = activeAccountContext else {
+        guard let activeContext = marketContext else {
             throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
@@ -882,7 +887,7 @@ extension AppModel {
         pageToken: String? = nil,
         forceReload: Bool = false
     ) async throws -> AlpacaOptionChainPage {
-        guard let activeContext = activeAccountContext else {
+        guard let activeContext = marketContext else {
             throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
@@ -923,7 +928,7 @@ extension AppModel {
         symbol: String,
         forceReload: Bool = false
     ) async throws -> [String] {
-        guard let activeContext = activeAccountContext else {
+        guard let activeContext = marketContext else {
             throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
@@ -980,7 +985,7 @@ extension AppModel {
         symbol: String,
         forceReload: Bool = false
     ) async throws -> AlpacaOptionSnapshot? {
-        guard let activeContext = activeAccountContext else {
+        guard let activeContext = marketContext else {
             throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
@@ -1012,7 +1017,7 @@ extension AppModel {
         symbol: String,
         forceReload: Bool = false
     ) async throws -> AlpacaOptionTrade? {
-        guard let activeContext = activeAccountContext else {
+        guard let activeContext = marketContext else {
             throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
@@ -1045,7 +1050,7 @@ extension AppModel {
         pageToken: String? = nil,
         forceReload: Bool = false
     ) async throws -> AlpacaOptionBarsPage {
-        guard let activeContext = activeAccountContext else {
+        guard let activeContext = marketContext else {
             throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
@@ -1088,7 +1093,7 @@ extension AppModel {
         pageToken: String? = nil,
         forceReload: Bool = false
     ) async throws -> AlpacaOptionTradesPage {
-        guard let activeContext = activeAccountContext else {
+        guard let activeContext = marketContext else {
             throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
@@ -1131,7 +1136,7 @@ extension AppModel {
         pageToken: String? = nil,
         forceReload: Bool = false
     ) async throws -> AlpacaNewsPage {
-        guard let activeContext = activeAccountContext else {
+        guard let activeContext = marketContext else {
             throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
@@ -1253,7 +1258,7 @@ extension AppModel {
     }
 
     func fetchSearchPopularMarketSymbols(limit: Int = 12, sort: MarketMostActiveSort = .volume) async throws -> [MarketActiveSymbol] {
-        guard let activeContext = activeAccountContext else {
+        guard let activeContext = marketContext else {
             throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
@@ -1270,7 +1275,7 @@ extension AppModel {
             context: activeContext
         )
         try Task.checkCancellation()
-        guard isCurrentAccountContext(activeContext) else { throw CancellationError() }
+        guard isCurrentMarketContext(activeContext) else { throw CancellationError() }
         let symbols = Self.normalizedMarketSymbols(rankedSymbols.map(\.symbol))
         guard !symbols.isEmpty else {
             searchCache.popularSymbolsCache[sort] = []
@@ -1315,7 +1320,7 @@ extension AppModel {
         }
 
         try Task.checkCancellation()
-        guard isCurrentAccountContext(activeContext) else { throw CancellationError() }
+        guard isCurrentMarketContext(activeContext) else { throw CancellationError() }
         searchCache.popularSymbolsCache[sort] = popularSymbols
         searchCache.popularSymbolsCacheDate[sort] = Date()
         return popularSymbols

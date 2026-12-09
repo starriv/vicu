@@ -21,6 +21,9 @@ struct OrderDetailNavigationRequest: Equatable, Hashable, Identifiable, Sendable
 
 extension AppModel {
     func openOrdersList(symbol: String, reason: OrdersListRequestReason) {
+        guard requireBrokerAccount() else {
+            return
+        }
         let normalizedSymbol = normalizedMarketSymbol(symbol)
         guard !normalizedSymbol.isEmpty else {
             return
@@ -31,6 +34,9 @@ extension AppModel {
     }
 
     func openOrderDetail(orderID: String, symbol: String? = nil) {
+        guard requireBrokerAccount() else {
+            return
+        }
         let request = OrderDetailNavigationRequest(orderID: orderID, symbol: symbol)
         guard !request.orderID.isEmpty else {
             return
@@ -64,6 +70,9 @@ extension AppModel {
 
         switch destination {
         case .orderDetail(let orderID, let symbol, let armsCancellation):
+            guard requireBrokerAccount() else {
+                return true
+            }
             if armsCancellation {
                 pendingCancellationOrderID = orderID
                 selectedTab = .orders

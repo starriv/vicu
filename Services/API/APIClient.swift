@@ -53,6 +53,9 @@ enum APIErrorDisplayMessage {
         }
 
         if let serverError = error as? VicuServerError {
+            if serverError.isRateLimited {
+                return L10n.API.rateLimited(locale: locale)
+            }
             switch serverError {
             case .unauthenticatedSession:
                 return L10n.API.sessionExpired(locale: locale)

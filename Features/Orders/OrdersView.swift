@@ -32,6 +32,21 @@ struct OrdersView: View {
     }
 
     var body: some View {
+        if app.isGuestSession {
+            BasicLayout(L10n.Orders.title, style: .list) {
+                BrokerLockedPreview(
+                    title: L10n.Guest.ordersTitle,
+                    message: L10n.Guest.ordersMessage
+                ) {
+                    OrdersLockedSkeleton()
+                }
+            }
+        } else {
+            ordersBody
+        }
+    }
+
+    private var ordersBody: some View {
         BasicLayout(L10n.Orders.title, style: .scroll(spacing: 14)) {
             content
         }

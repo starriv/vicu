@@ -41,7 +41,7 @@ struct MarketsView: View {
     }
 
     private var marketContextID: String {
-        "\(app.pageCacheScopeID ?? "none")-\(app.environment.rawValue)-\(app.hasCredentials)"
+        "\(app.pageCacheScopeID ?? "none")-\(app.environment.rawValue)-\(app.canBrowseMarkets)"
     }
 
     private var portfolioExposures: [PortfolioThemeExposure] {
@@ -148,6 +148,7 @@ struct MarketsView: View {
         .navigationDestination(isPresented: $isDynamicsDetailPresented) {
             MarketDynamicsDetailView(
                 onAskCopilot: {
+                    guard app.requireBrokerAccount() else { return }
                     assistantLaunch = AssistantLaunch(scope: .market, task: AssistantLaunch.marketRotationTask)
                 }
             )
@@ -180,6 +181,7 @@ struct MarketsView: View {
             if !showsWatchlist {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
+                        guard app.requireBrokerAccount() else { return }
                         assistantLaunch = AssistantLaunch(scope: .market)
                     } label: {
                         Image(systemName: AppIcon.Intelligence.copilot)
@@ -223,7 +225,7 @@ struct MarketsView: View {
 
     private var discoverLayout: some View {
         BasicLayout(L10n.Markets.title, titleDisplayMode: .inline, style: .scroll(spacing: 16)) {
-            if !app.hasCredentials {
+            if !app.canBrowseMarkets {
                 AppEmptyStateView(
                     title: L10n.PortfolioEmpty.connectAlpaca,
                     message: L10n.PortfolioEmpty.connectDescription,
@@ -263,6 +265,7 @@ struct MarketsView: View {
                     openTheme(slug: slug)
                 },
                 onAskCopilot: {
+                    guard app.requireBrokerAccount() else { return }
                     assistantLaunch = AssistantLaunch(scope: .market, task: AssistantLaunch.marketRotationTask)
                 },
                 onOpenDetail: {
@@ -335,7 +338,7 @@ struct MarketsView: View {
     }
 
     private func loadInitialOrRevalidate() async {
-        guard app.hasCredentials else {
+        guard app.canBrowseMarkets else {
             return
         }
 
@@ -374,7 +377,7 @@ struct MarketsView: View {
     }
 
     private func loadMarketData(forceRefresh: Bool) async {
-        guard app.hasCredentials else {
+        guard app.canBrowseMarkets else {
             return
         }
 
@@ -397,14 +400,14 @@ struct MarketsView: View {
     }
 
     private var themesPollingID: String {
-        guard app.hasCredentials else {
+        guard app.canBrowseMarkets else {
             return "disabled"
         }
         return marketContextID
     }
 
     private func pollInvestmentThemesWhileVisible() async {
-        guard app.hasCredentials else {
+        guard app.canBrowseMarkets else {
             return
         }
         async let themeQuotes: Void = app.followThemeQuotes()

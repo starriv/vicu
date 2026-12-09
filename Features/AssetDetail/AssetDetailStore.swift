@@ -87,6 +87,7 @@ final class AssetDetailStore {
     @ObservationIgnored private var chartBaselines: [AssetChartRange: Double] = [:]
     @ObservationIgnored private var chartCache: [AssetChartRange: AssetChartCacheEntry] = [:]
     @ObservationIgnored private var boundStreamFeed: AlpacaMarketDataFeed?
+    @ObservationIgnored private var rateLimitedUntil: Date?
     @ObservationIgnored private let realtimeScheduler = SerialDispatchQueueScheduler(qos: .userInitiated)
 
     init(symbol: String) {
@@ -476,6 +477,24 @@ final class AssetDetailStore {
         }
         if let positionLoadTask {
             await positionLoadTask.value
+        }
+    }
+
+    func handleAccountContextChanged(service: any AssetDetailServicing) {
+        self.service = service
+        rateLimitedUntil = nil
+        hasLoadedTradeExecutions = false
+        bindStream(service: service)
+        startSnapshotLoad(
+            service: service,
+            range: selectedRange,
+            feed: feed,
+            showsBlockingLoading: false
+        )
+        loadOpenPosition(service: service)
+        if showsTradeMarkers {
+            seedCachedTradeExecutionsIfNeeded(service: service)
+            loadTradeExecutions(service: service, forceRefresh: true)
         }
     }
 
@@ -895,6 +914,9 @@ final class AssetDetailStore {
         }
 
         if !forced {
+            if let rateLimitedUntil, Date() < rateLimitedUntil {
+                return
+            }
             guard shouldRunSupplementalSnapshotRefresh else {
                 return
             }
@@ -931,6 +953,9 @@ final class AssetDetailStore {
                 }
                 self.apply(resolvedSnapshot)
             } catch where error.isRequestCancellation {
+                return
+            } catch let serverError as VicuServerError where serverError.isRateLimited {
+                rateLimitedUntil = Date().addingTimeInterval(serverError.retryAfterInterval ?? 30)
                 return
             } catch {
                 guard !Task.isCancelled, self.feed == requestedFeed else {
@@ -985,6 +1010,9 @@ final class AssetDetailStore {
         guard shouldPollLatestBar else {
             return
         }
+        if let rateLimitedUntil, Date() < rateLimitedUntil {
+            return
+        }
 
         let requestedFeed = feed
         do {
@@ -995,6 +1023,9 @@ final class AssetDetailStore {
 
             applyLatestBar(latestBar, feed: requestedFeed)
         } catch where error.isRequestCancellation {
+            return
+        } catch let serverError as VicuServerError where serverError.isRateLimited {
+            rateLimitedUntil = Date().addingTimeInterval(serverError.retryAfterInterval ?? 30)
             return
         } catch {
             return

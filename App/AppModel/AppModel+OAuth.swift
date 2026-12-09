@@ -4,6 +4,7 @@ import UIKit
 extension AppModel {
     func recomputeActiveAccountContext() {
         let previousContext = activeAccountContext
+        let previousMarketContext = marketContext
         let resolution = AccountContextResolver.resolve(
             environment: environment,
             session: vicuSession
@@ -14,19 +15,21 @@ extension AppModel {
         expiredOAuthIdentity = resolution.expiredIdentity
         hasCredentials = resolution.context != nil
 
-        let newScope = resolution.context?.cacheScopeID
+        let currentMarketContext = marketContext
+        let newScope = currentMarketContext?.cacheScopeID
         if pageCacheScopeID != newScope {
             pageCacheScopeID = newScope
         }
 
         if previousContext?.identityID != resolution.context?.identityID
-            || previousContext?.environment != resolution.context?.environment {
+            || previousContext?.environment != resolution.context?.environment
+            || previousMarketContext?.cacheScopeID != currentMarketContext?.cacheScopeID {
             portfolioHistoryTask?.cancel()
             portfolioHistoryTask = nil
             portfolio.clear()
             watchlistsStore.reset()
             accountStore.reset()
-            if previousContext != nil {
+            if previousMarketContext != nil, previousMarketContext?.cacheScopeID != currentMarketContext?.cacheScopeID {
                 resetMarketSearchCaches()
                 resetMarketOverviewCache()
                 resetFavoriteMarketSymbols()
@@ -206,20 +209,66 @@ extension AppModel {
     }
 
     func logoutVicuSession() async {
+        lastGuestRenewalAttemptAt = nil
         await services.vicuAuth.logout()
         await clearLocalSessionState(credentialMessage: nil)
     }
 
     func deleteVicuAccount() async throws {
+        lastGuestRenewalAttemptAt = nil
         try await services.vicuAuth.deleteAccount()
         await clearLocalSessionState(credentialMessage: nil)
     }
 
     func handleServerSessionInvalidated() async {
+        if isGuestSession {
+            await renewGuestSessionSilently()
+            return
+        }
         let hadSession = vicuSession != nil || activeAccountContext != nil
         await clearLocalSessionState(
             credentialMessage: hadSession ? L10n.API.sessionExpired(locale: appLanguage.locale) : nil
         )
+    }
+
+    private func renewGuestSessionSilently() async {
+        guard !isRenewingGuestSession, !isOAuthAuthorizing, isGuestSession else {
+            return
+        }
+        let now = Date()
+        if let lastAttempt = lastGuestRenewalAttemptAt,
+           now.timeIntervalSince(lastAttempt) < 10.0 {
+            await services.sessionCoordinator.clearSessionAndDeviceKey(notifyInvalidation: false)
+            await clearLocalSessionState(
+                credentialMessage: L10n.API.sessionExpired(locale: appLanguage.locale)
+            )
+            return
+        }
+
+        isRenewingGuestSession = true
+        lastGuestRenewalAttemptAt = now
+        defer { isRenewingGuestSession = false }
+
+        await services.sessionCoordinator.clearSessionAndDeviceKey(notifyInvalidation: false)
+
+        do {
+            let renewed = try await services.vicuAuth.startGuestSession(deviceName: UIDevice.current.name)
+            guard isGuestSession, !isOAuthAuthorizing else {
+                return
+            }
+            services.vicuMarketStream.reset()
+            vicuSession = renewed
+            recomputeActiveAccountContext()
+        } catch where error.isRequestCancellation {
+            return
+        } catch {
+            if isGuestSession, !isOAuthAuthorizing {
+                await services.sessionCoordinator.clearSessionAndDeviceKey(notifyInvalidation: false)
+                await clearLocalSessionState(
+                    credentialMessage: L10n.API.sessionExpired(locale: appLanguage.locale)
+                )
+            }
+        }
     }
 
     private func applyAuthenticatedSession(
@@ -235,7 +284,10 @@ extension AppModel {
         vicuSession = updatedSession
         recomputeActiveAccountContext()
         isCredentialBootstrapComplete = true
-        if previousSession?.userID != updatedSession.userID {
+        brokerConnectPrompt = nil
+        lastServerBrokerPromptDismissedAt = nil
+        lastGuestRenewalAttemptAt = nil
+        if previousSession?.userID != updatedSession.userID, previousSession?.isGuest != true {
             selectedTab = .home
         }
 
@@ -262,6 +314,8 @@ extension AppModel {
 
     private func clearLocalSessionState(credentialMessage message: String?) async {
         dismissOAuthReconnectSheet()
+        brokerConnectPrompt = nil
+        lastServerBrokerPromptDismissedAt = nil
         _ = nextCredentialOperationGeneration()
         vicuSession = nil
         services.vicuMarketStream.reset()
@@ -275,6 +329,18 @@ extension AppModel {
     }
 
     func handleServerOAuthReconnectRequired(environment targetEnvironment: TradeEnvironment, identityID: String?) {
+        if isGuestSession {
+            guard !isOAuthAuthorizing, oauthReconnectPrompt == nil, brokerConnectPrompt == nil else {
+                return
+            }
+            let now = Date()
+            if let lastDismissed = lastServerBrokerPromptDismissedAt,
+               now.timeIntervalSince(lastDismissed) < 2.0 {
+                return
+            }
+            brokerConnectPrompt = BrokerConnectPrompt()
+            return
+        }
         let trimmedIdentityID = identityID?.trimmingCharacters(in: .whitespacesAndNewlines)
         let matchedInMemory = trimmedIdentityID.flatMap { id in
             vicuSession?.identities.first(where: { $0.id == id })
@@ -300,6 +366,82 @@ extension AppModel {
                 provider: resolvedProvider,
                 targetEnvironment: targetEnvironment
             )
+        }
+    }
+
+    var isGuestSession: Bool {
+        activeAccountContext == nil && vicuSession?.isGuest == true
+    }
+
+    var guestMarketContext: ActiveAccountContext? {
+        guard isGuestSession, let userID = vicuSession?.userID else {
+            return nil
+        }
+        return ActiveAccountContext.guestMarket(userID: userID)
+    }
+
+    var marketContext: ActiveAccountContext? {
+        activeAccountContext ?? guestMarketContext
+    }
+
+    var canBrowseMarkets: Bool {
+        marketContext != nil
+    }
+
+    func isCurrentMarketContext(_ context: ActiveAccountContext) -> Bool {
+        guard let current = marketContext else {
+            return false
+        }
+        return current.environment == context.environment
+            && current.identityID == context.identityID
+            && current.isGuest == context.isGuest
+    }
+
+    func dismissBrokerConnectSheet() {
+        brokerConnectPrompt = nil
+        lastServerBrokerPromptDismissedAt = Date()
+    }
+
+    @discardableResult
+    func requireBrokerAccount() -> Bool {
+        guard activeAccountContext == nil else {
+            return true
+        }
+        if let expired = expiredOAuthIdentity {
+            if oauthReconnectPrompt == nil {
+                presentOAuthReconnectSheet(provider: expired.brokerProvider, targetEnvironment: expired.tradeEnvironment)
+            }
+        } else if brokerConnectPrompt == nil {
+            brokerConnectPrompt = BrokerConnectPrompt()
+        }
+        return false
+    }
+
+    @discardableResult
+    func startGuestSession() async -> Bool {
+        guard !isStartingGuestSession else { return false }
+        isStartingGuestSession = true
+        defer { isStartingGuestSession = false }
+        lastGuestRenewalAttemptAt = nil
+        clearCredentialMessage()
+
+        do {
+            let session = try await services.vicuAuth.startGuestSession(deviceName: UIDevice.current.name)
+            _ = nextCredentialOperationGeneration()
+            await resetActiveSessionState()
+            resetInvestmentThemesState()
+            vicuSession = session
+            recomputeActiveAccountContext()
+            credentialsStatus = .missing
+            selectedTab = .markets
+            isCredentialBootstrapComplete = true
+            prewarmMarketsIfNeeded()
+            return true
+        } catch where error.isRequestCancellation {
+            return false
+        } catch {
+            setCredentialMessage(credentialErrorMessage(for: error))
+            return false
         }
     }
 

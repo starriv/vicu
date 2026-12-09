@@ -107,6 +107,7 @@ struct ThemeDetailView: View {
 
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
+                    guard app.requireBrokerAccount() else { return }
                     isCopilotPresented = true
                 } label: {
                     Image(systemName: AppIcon.Intelligence.copilot)

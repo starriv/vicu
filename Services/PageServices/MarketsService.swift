@@ -114,7 +114,7 @@ struct MarketsService: MarketsServicing {
 
     func fetchMarketOverview(context: ActiveAccountContext) async throws -> MarketOverview {
         async let dataTask = vicuMarket.fetchMarketOverviewData()
-        async let scheduleTask = broker.fetchMarketSchedule(startDate: nil, endDate: nil, context: context)
+        async let scheduleTask = marketSchedule(startDate: nil, endDate: nil, context: context)
         let (data, schedule) = try await (dataTask, scheduleTask)
         return MarketOverview(
             clock: schedule.clock,
@@ -136,7 +136,10 @@ struct MarketsService: MarketsServicing {
     }
 
     func fetchAsset(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaAsset {
-        try await broker.fetchAsset(symbolOrAssetID: symbolOrAssetID, context: context)
+        if context.isGuest {
+            return try await broker.fetchInstrument(symbol: symbolOrAssetID)
+        }
+        return try await broker.fetchAsset(symbolOrAssetID: symbolOrAssetID, context: context)
     }
 
     func fetchInstrument(symbol: String, context: ActiveAccountContext) async throws -> AlpacaAsset {
@@ -154,8 +157,8 @@ struct MarketsService: MarketsServicing {
         let endDate = Self.easternCalendarDateString(daysAfter: 7, from: now)
 
         async let marketDataTask = vicuMarket.fetchAssetMarketData(symbol: symbol, range: range)
-        async let assetTask = broker.fetchAsset(symbolOrAssetID: symbol, context: context)
-        async let scheduleTask = broker.fetchMarketSchedule(startDate: startDate, endDate: endDate, context: context)
+        async let assetTask = fetchAsset(symbolOrAssetID: symbol, context: context)
+        async let scheduleTask = marketSchedule(startDate: startDate, endDate: endDate, context: context)
 
         let marketData = try await marketDataTask
         let asset = try await assetTask
@@ -203,7 +206,7 @@ struct MarketsService: MarketsServicing {
     ) async throws -> AlpacaResolvedStockSnapshot {
         async let snapshotTask: AlpacaStockSnapshot? = try? await vicuMarket.fetchStockSnapshot(symbol: symbol)
         async let scheduleTask = firstResult(within: .seconds(1)) {
-            try? await broker.fetchMarketSchedule(startDate: nil, endDate: nil, context: context)
+            try? await marketSchedule(startDate: nil, endDate: nil, context: context)
         }
 
         let snapshot = await snapshotTask
@@ -340,6 +343,17 @@ struct MarketsService: MarketsServicing {
         context: ActiveAccountContext
     ) async throws -> [MarketActiveSymbol] {
         try await vicuMarket.fetchMostActiveMarketSymbols(top: top, sort: sort)
+    }
+
+    private func marketSchedule(
+        startDate: String?,
+        endDate: String?,
+        context: ActiveAccountContext
+    ) async throws -> BrokerMarketSchedule {
+        if context.isGuest {
+            return try await broker.fetchTradingCalendar(startDate: startDate, endDate: endDate)
+        }
+        return try await broker.fetchMarketSchedule(startDate: startDate, endDate: endDate, context: context)
     }
 
     private static func easternCalendarDateString(daysAfter offset: Int, from date: Date) -> String {

@@ -1008,6 +1008,116 @@ struct InvestmentThemesTests {
         #expect(app.themeQuote(for: "quantum") == nil)
     }
 
+    @Test @MainActor
+    func appModelAdoptsFetchedMembersWhenQuoteFramesAreNewer() async throws {
+        let summary = ThemeQuoteSummary.testValue(changePercent: 1, sessionDateISO: "2026-12-04")
+        let theme = InvestmentTheme(id: "1", slug: "quantum", name: "Quantum", quote: summary)
+        let themeService = MutableThemeServiceStub(
+            list: InvestmentThemeList(themes: [theme], quotesVersion: 20),
+            detail: InvestmentThemeDetail(
+                theme: theme,
+                members: [Self.member("IONQ", 101), Self.member("RGTI", 101)],
+                quotesVersion: 20
+            )
+        )
+        let app = AppModel(services: AppServices.testing(vicuTheme: themeService))
+        app.activateTestAccount(environment: .paper)
+
+        try await app.fetchInvestmentThemes(forceRefresh: true)
+        try await app.fetchInvestmentThemeDetail(slug: "quantum", forceRefresh: true)
+
+        let pushed = Self.quote(103)
+        app.applyThemeDetailFrame(ThemeDetailFrame(
+            version: 25,
+            full: false,
+            slug: "quantum",
+            removed: false,
+            quote: summary,
+            members: [.init(symbol: "IONQ", quote: pushed)]
+        ))
+
+        themeService.detail = InvestmentThemeDetail(
+            theme: theme,
+            members: [Self.member("IONQ", 101), Self.member("RGTI", 101), Self.member("QBTS", 102)],
+            quotesVersion: 22
+        )
+        try await app.fetchInvestmentThemeDetail(slug: "quantum", forceRefresh: true)
+
+        let shown = try #require(app.themeDetail(for: "quantum"))
+        #expect(shown.members.map(\.symbol) == ["IONQ", "RGTI", "QBTS"])
+        #expect(shown.members[0].quote == pushed)
+        #expect(shown.members[2].quote?.price == 102)
+        #expect(shown.quotesVersion == 25)
+    }
+
+    @Test @MainActor
+    func appModelRefetchesMembersAfterFullFrameUntilTheyMatch() async throws {
+        let summary = ThemeQuoteSummary.testValue(changePercent: 1, sessionDateISO: "2026-12-04")
+        let theme = InvestmentTheme(id: "1", slug: "quantum", name: "Quantum", quote: summary)
+        let themeService = MutableThemeServiceStub(
+            list: InvestmentThemeList(themes: [theme], quotesVersion: 20),
+            detail: InvestmentThemeDetail(
+                theme: theme,
+                members: [Self.member("IONQ", 101), Self.member("RGTI", 101)],
+                quotesVersion: 20
+            )
+        )
+        let app = AppModel(services: AppServices.testing(vicuTheme: themeService))
+        app.activateTestAccount(environment: .paper)
+
+        try await app.fetchInvestmentThemes(forceRefresh: true)
+        try await app.fetchInvestmentThemeDetail(slug: "quantum", forceRefresh: true)
+
+        app.applyThemeDetailFrame(ThemeDetailFrame(
+            version: 30,
+            full: true,
+            slug: "quantum",
+            removed: false,
+            quote: summary,
+            members: [
+                .init(symbol: "IONQ", quote: Self.quote(104)),
+                .init(symbol: "RGTI", quote: Self.quote(104)),
+                .init(symbol: "QBTS", quote: Self.quote(104)),
+            ]
+        ))
+        themeService.detail = InvestmentThemeDetail(
+            theme: theme,
+            members: [Self.member("IONQ", 101), Self.member("RGTI", 101), Self.member("QBTS", 102)],
+            quotesVersion: 28
+        )
+
+        let deadline = ContinuousClock.now + .seconds(3)
+        while app.themeDetail(for: "quantum")?.members.count != 3, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        let shown = try #require(app.themeDetail(for: "quantum"))
+        #expect(shown.members.map(\.symbol) == ["IONQ", "RGTI", "QBTS"])
+        #expect(shown.members[0].quote?.price == 104)
+        #expect(shown.quotesVersion == 30)
+    }
+
+    private static func quote(_ price: Double) -> ThemeMemberQuote {
+        ThemeMemberQuote(
+            price: price,
+            previousClose: 100,
+            changePercent: price - 100,
+            sessionDateISO: "2026-12-04",
+            priceAsOf: nil
+        )
+    }
+
+    private static func member(_ symbol: String, _ price: Double) -> ThemeMember {
+        ThemeMember(
+            symbol: symbol,
+            name: symbol,
+            exchange: "NASDAQ",
+            fractionable: true,
+            note: "",
+            checkedAt: nil,
+            quote: quote(price)
+        )
+    }
+
     @Test
     func decodesThemeDetailTopicFrame() throws {
         let json = """

@@ -69,6 +69,15 @@ extension AppModel {
             credentialsStatus = .missing
             portfolio.clear()
             resetFavoriteMarketSymbols()
+            if isGuestSession {
+                clearCredentialMessage()
+                if completesBootstrap {
+                    selectedTab = .markets
+                }
+                completeCredentialBootstrapIfNeeded(completesBootstrap)
+                prewarmMarketsIfNeeded()
+                return
+            }
             if expiredOAuthIdentity != nil {
                 setCredentialMessage(
                     L10n.VicuOAuth.reconnectRequiredError(

@@ -35,6 +35,12 @@ struct VicuLinkedIdentity: Codable, Sendable, Equatable, Identifiable {
         BrokerProvider(rawValue: provider.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
     }
 
+    var isGuest: Bool {
+        provider.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == Self.guestProvider
+    }
+
+    static let guestProvider = "guest"
+
     var shortAccountSuffix: String {
         let trimmedLabel = label.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmedLabel.isEmpty {
@@ -83,6 +89,10 @@ struct VicuSession: Codable, Sendable, Equatable {
     var displayName: String
     var identities: [VicuLinkedIdentity]
 
+    var isGuest: Bool {
+        identities.contains(where: \.isGuest) && !identities.contains { $0.brokerProvider != nil }
+    }
+
     func brokerIdentities(for environment: TradeEnvironment) -> [VicuLinkedIdentity] {
         identities
             .filter { $0.brokerProvider != nil && $0.tradeEnvironment == environment }
@@ -109,12 +119,26 @@ struct ActiveAccountContext: Sendable, Equatable {
     let identityID: String
     let brokerAccountID: String
     let displayLabel: String
+    var isGuest = false
+
+    static func guestMarket(userID: String) -> ActiveAccountContext {
+        ActiveAccountContext(
+            environment: .live,
+            brokerProvider: .alpaca,
+            identityID: "guest.\(userID)",
+            brokerAccountID: "",
+            displayLabel: "",
+            isGuest: true
+        )
+    }
 
     var cacheScopeID: String {
-        let rawValue = "\(environment.rawValue):\(brokerProvider.rawValue):oauth:\(accountKey)"
+        let rawValue = isGuest
+            ? "guest:\(identityID)"
+            : "\(environment.rawValue):\(brokerProvider.rawValue):oauth:\(accountKey)"
         let digest = SHA256.hash(data: Data(rawValue.utf8))
         let fingerprint = digest.map { String(format: "%02x", $0) }.joined()
-        return "\(environment.rawValue).\(fingerprint)"
+        return isGuest ? "guest.\(fingerprint)" : "\(environment.rawValue).\(fingerprint)"
     }
 
     var configurationAccountKey: String {
@@ -177,5 +201,13 @@ struct OAuthReconnectPrompt: Identifiable, Equatable, Sendable {
         self.provider = provider
         self.environment = environment
         self.currentAccountLabel = currentAccountLabel
+    }
+}
+
+struct BrokerConnectPrompt: Identifiable, Equatable, Sendable {
+    let id: UUID
+
+    init(id: UUID = UUID()) {
+        self.id = id
     }
 }

@@ -7,7 +7,7 @@ extension AppModel {
         feed: AlpacaMarketDataFeed = .iex,
         channels: Set<AlpacaRealtimeChannel> = AlpacaRealtimeChannel.assetDetail
     ) throws -> Observable<AssetRealtimeEvent> {
-        guard activeAccountContext != nil else {
+        guard marketContext != nil else {
             throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
@@ -19,7 +19,7 @@ extension AppModel {
         feed: AlpacaMarketDataFeed = .iex,
         channels: Set<AlpacaRealtimeChannel> = AlpacaRealtimeChannel.assetDetail
     ) throws -> Observable<AssetRealtimeEvent> {
-        guard activeAccountContext != nil else {
+        guard marketContext != nil else {
             throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 
@@ -42,7 +42,7 @@ extension AppModel {
     }
 
     func streamTradeQuoteEvents(symbol: String, feed: AlpacaMarketDataFeed = .iex) throws -> Observable<AssetRealtimeEvent> {
-        guard activeAccountContext != nil else {
+        guard marketContext != nil else {
             throw APIClientError.underlying(L10n.Credentials.accountRequired(locale: appLanguage.locale))
         }
 

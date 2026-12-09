@@ -147,6 +147,7 @@ protocol VicuAuthServicing: Sendable {
     func loginWithAlpacaOAuth(code: String, state: String, deviceName: String) async throws -> VicuSession
     func startBrokerOAuth(provider: BrokerProvider) async throws -> AlpacaOAuthStartChallenge
     func loginWithBrokerOAuth(provider: BrokerProvider, code: String, state: String, deviceName: String) async throws -> VicuSession
+    func startGuestSession(deviceName: String) async throws -> VicuSession
     func fetchCurrentUser() async throws -> VicuSession
     func deleteAccount() async throws
     func logout() async
@@ -183,6 +184,11 @@ struct VicuAuthClient: VicuAuthServicing {
         let broker: String
         let code: String
         let state: String
+        let deviceName: String
+        let devicePublicKey: String
+    }
+
+    private struct StartGuestSessionRequest: Encodable, Sendable {
         let deviceName: String
         let devicePublicKey: String
     }
@@ -272,6 +278,27 @@ struct VicuAuthClient: VicuAuthServicing {
                 broker: broker,
                 code: code,
                 state: state,
+                deviceName: deviceName,
+                devicePublicKey: pendingKey.publicKeyX963.base64EncodedString()
+            ),
+            auth: .publicUnsigned
+        )
+
+        guard let tokens = response.tokens,
+              !tokens.accessToken.isEmpty,
+              let user = response.user
+        else {
+            throw APIClientError.invalidResponse
+        }
+
+        return try await persistAuthenticatedSession(tokens: tokens, user: user, pendingKey: pendingKey)
+    }
+
+    func startGuestSession(deviceName: String) async throws -> VicuSession {
+        let pendingKey = try keyStore.generatePendingKey()
+        let response: LoginWithAlpacaOAuthResponse = try await connect.post(
+            path: APIPaths.VicuServer.Auth.startGuestSession,
+            body: StartGuestSessionRequest(
                 deviceName: deviceName,
                 devicePublicKey: pendingKey.publicKeyX963.base64EncodedString()
             ),

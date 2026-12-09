@@ -887,6 +887,18 @@ enum L10n {
         }
     }
 
+    enum Guest {
+        static var browseMarkets: LocalizedStringKey { "guest.browse_markets" }
+        static var portfolioTitle: LocalizedStringKey { "guest.portfolio.title" }
+        static var portfolioMessage: LocalizedStringKey { "guest.portfolio.message" }
+        static var ordersTitle: LocalizedStringKey { "guest.orders.title" }
+        static var ordersMessage: LocalizedStringKey { "guest.orders.message" }
+        static var exitGuestMode: LocalizedStringKey { "guest.account.exit" }
+        static func status(locale: Locale) -> String {
+            L10n.string("guest.account.status", locale: locale)
+        }
+    }
+
     enum BrokerSettings {
         static var bootstrapLoading: LocalizedStringKey { "alpaca.bootstrap_loading" }
         static var onboardingTitle: LocalizedStringKey { "alpaca.onboarding_title" }

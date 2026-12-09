@@ -353,6 +353,8 @@ struct AssetDetailTradeBarContainer: View {
     let showOrders: () -> Void
     let showNews: () -> Void
     let showOptions: () -> Void
+    let requiresBrokerAccount: Bool
+    let connectBroker: () -> Void
     let openTrade: (OrderSide) -> Void
 
     var body: some View {
@@ -367,6 +369,8 @@ struct AssetDetailTradeBarContainer: View {
                     showOrders: showOrders,
                     showNews: showNews,
                     showOptions: showOptions,
+                    requiresBrokerAccount: requiresBrokerAccount,
+                    connectBroker: connectBroker,
                     openTrade: openTrade
                 )
                 .offset(y: isVisible ? 0 : 104)
@@ -395,6 +399,8 @@ private struct AssetDetailTradeBar: View {
     let showOrders: () -> Void
     let showNews: () -> Void
     let showOptions: () -> Void
+    let requiresBrokerAccount: Bool
+    let connectBroker: () -> Void
     let openTrade: (OrderSide) -> Void
 
     var body: some View {
@@ -417,18 +423,23 @@ private struct AssetDetailTradeBar: View {
 
     @ViewBuilder
     private func content(usesGlass: Bool) -> some View {
-        HStack(spacing: 12) {
-            AssetTradeMoreButton(
-                supportsNews: supportsNews,
-                supportsOptions: supportsOptions,
-                usesGlass: usesGlass,
-                showOrders: showOrders,
-                showNews: showNews,
-                showOptions: showOptions
-            )
-
-            AssetTradePrimaryGroup(symbol: symbol, usesGlass: usesGlass, openTrade: openTrade)
+        if requiresBrokerAccount {
+            AssetConnectBrokerButton(usesGlass: usesGlass, connectBroker: connectBroker)
                 .frame(maxWidth: .infinity)
+        } else {
+            HStack(spacing: 12) {
+                AssetTradeMoreButton(
+                    supportsNews: supportsNews,
+                    supportsOptions: supportsOptions,
+                    usesGlass: usesGlass,
+                    showOrders: showOrders,
+                    showNews: showNews,
+                    showOptions: showOptions
+                )
+
+                AssetTradePrimaryGroup(symbol: symbol, usesGlass: usesGlass, openTrade: openTrade)
+                    .frame(maxWidth: .infinity)
+            }
         }
     }
 }
@@ -454,6 +465,30 @@ private struct AssetTradePrimaryGroup: View {
             }
             .frame(height: 54)
         }
+    }
+}
+
+struct AssetConnectBrokerButton: View {
+    let usesGlass: Bool
+    var height: CGFloat = 54
+    var accessibilityID: String = "assetDetail.connectBrokerageButton"
+    let connectBroker: () -> Void
+
+    var body: some View {
+        Button(action: connectBroker) {
+            Text(L10n.Broker.connectBrokerage)
+                .font(.subheadline.weight(.bold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.82)
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 20)
+                .frame(maxWidth: .infinity)
+                .frame(height: height)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .modifier(AssetTradeGlassPillModifier(usesGlass: usesGlass))
+        .accessibilityIdentifier(accessibilityID)
     }
 }
 

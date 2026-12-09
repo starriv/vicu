@@ -100,8 +100,38 @@ struct BrokerOnboardingView: View {
                             .contentShape(Capsule())
                     }
                     .buttonStyle(AppSheetPressButtonStyle())
+                    .disabled(app.isStartingGuestSession || app.isOAuthAuthorizing)
                     .accessibilityIdentifier("onboarding.connectBrokerageButton")
                     .padding(.top, 28)
+
+                    Button {
+                        Task { await app.startGuestSession() }
+                    } label: {
+                        ZStack {
+                            Text(L10n.Guest.browseMarkets)
+                                .font(.headline.weight(.semibold))
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.82)
+                                .multilineTextAlignment(.center)
+                                .opacity(app.isStartingGuestSession ? 0 : 1)
+
+                            if app.isStartingGuestSession {
+                                ProgressView()
+                                    .controlSize(.regular)
+                            }
+                        }
+                        .foregroundStyle(.primary)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .frame(maxWidth: .infinity, minHeight: 54)
+                        .background(Color(.secondarySystemFill), in: Capsule())
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(AppSheetPressButtonStyle())
+                    .disabled(app.isStartingGuestSession || app.isOAuthAuthorizing)
+                    .accessibilityLabel(L10n.Guest.browseMarkets)
+                    .accessibilityIdentifier("onboarding.browseMarketsButton")
+                    .padding(.top, 12)
 
                     Text(onboardingLegalConsentText)
                         .font(AppTypography.caption)
@@ -264,7 +294,7 @@ private struct OnboardingMarkBar: Shape {
     }
 }
 
-private struct BrokerConnectSheet: View {
+struct BrokerConnectSheet: View {
     @Environment(AppModel.self) private var app
     @Environment(AppToastCenter.self) private var toastCenter
     @Environment(\.dismiss) private var dismiss

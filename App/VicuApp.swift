@@ -61,6 +61,21 @@ private struct RootView: View {
             OAuthReconnectSheet(prompt: prompt)
                 .inAppWebSheet()
         }
+        .sheet(
+            item: Binding(
+                get: { app.brokerConnectPrompt },
+                set: { nextValue in
+                    if nextValue == nil {
+                        app.dismissBrokerConnectSheet()
+                    } else {
+                        app.brokerConnectPrompt = nextValue
+                    }
+                }
+            )
+        ) { _ in
+            BrokerConnectSheet()
+                .inAppWebSheet()
+        }
         .onOpenURL { url in
             app.handleDeepLink(url)
         }
@@ -156,13 +171,12 @@ private struct RootView: View {
         .onChange(of: app.pendingOrderDetailRequest) { _, request in
             openPendingOrderDetail(request)
         }
-        .onChange(of: app.environment) { _, _ in
+        .onChange(of: NavigationResetKey(environment: app.environment, scopeID: app.pageCacheScopeID)) { oldKey, newKey in
             ordersNavigationPath = []
-            marketsNavigationPath = []
-        }
-        .onChange(of: app.pageCacheScopeID) { _, _ in
-            ordersNavigationPath = []
-            marketsNavigationPath = []
+            let preservesMarketsFromGuest = oldKey.isGuest && newKey.scopeID != nil
+            if !preservesMarketsFromGuest {
+                marketsNavigationPath = []
+            }
         }
     }
 
@@ -172,12 +186,25 @@ private struct RootView: View {
         guard let request else {
             return
         }
+        guard app.activeAccountContext != nil else {
+            app.consumeOrderDetailRequest(request)
+            return
+        }
 
         if app.selectedTab != .orders {
             app.selectedTab = .orders
         }
         ordersNavigationPath = [.orderDetail(request)]
         app.consumeOrderDetailRequest(request)
+    }
+}
+
+private struct NavigationResetKey: Equatable {
+    let environment: TradeEnvironment
+    let scopeID: String?
+
+    var isGuest: Bool {
+        scopeID?.hasPrefix("guest.") == true
     }
 }
 

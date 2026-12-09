@@ -10,6 +10,7 @@ protocol BrokerGateway: Sendable {
     func fetchAccount(context: ActiveAccountContext) async throws -> AlpacaAccount
     func fetchAsset(symbolOrAssetID: String, context: ActiveAccountContext) async throws -> AlpacaAsset
     func fetchInstrument(symbol: String) async throws -> AlpacaAsset
+    func fetchTradingCalendar(startDate: String?, endDate: String?) async throws -> BrokerMarketSchedule
     func fetchMarketSchedule(
         startDate: String?,
         endDate: String?,
@@ -53,6 +54,12 @@ protocol BrokerGateway: Sendable {
     ) async throws -> AlpacaAccountActivitiesPage
 }
 
+extension BrokerGateway {
+    func fetchTradingCalendar(startDate: String?, endDate: String?) async throws -> BrokerMarketSchedule {
+        throw APIClientError.emptyResponse
+    }
+}
+
 struct VicuTradingBrokerAdapter: BrokerGateway {
     private let trading: any VicuTradingServicing
     private let brokerage: any BrokerageServicing
@@ -72,6 +79,10 @@ struct VicuTradingBrokerAdapter: BrokerGateway {
 
     func fetchInstrument(symbol: String) async throws -> AlpacaAsset {
         try await brokerage.getInstrument(symbol: symbol)
+    }
+
+    func fetchTradingCalendar(startDate: String?, endDate: String?) async throws -> BrokerMarketSchedule {
+        try await brokerage.getTradingCalendar(startDate: startDate, endDate: endDate)
     }
 
     func fetchMarketSchedule(

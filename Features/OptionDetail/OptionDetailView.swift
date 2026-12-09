@@ -7,6 +7,7 @@ struct OptionDetailView: View {
     @State private var chartSelection: AssetChartSelection?
     @State private var isChartScrubbing = false
     @State private var tradeIntent: OrderPositionIntent?
+    @State private var showsBrokerConnectSheet = false
 
     init(contractSymbol: String, initialSnapshot: AlpacaOptionSnapshot? = nil) {
         _store = State(initialValue: OptionDetailStore(contractSymbol: contractSymbol, initialSnapshot: initialSnapshot))
@@ -20,7 +21,7 @@ struct OptionDetailView: View {
             loadMoreTrigger: false,
             loadMore: {}
         ) {
-            if !app.hasCredentials {
+            if !app.canBrowseMarkets {
                 ContentUnavailableView(
                     L10n.PortfolioEmpty.connectAlpaca,
                     systemImage: AppIcon.More.alpaca,
@@ -39,12 +40,29 @@ struct OptionDetailView: View {
         }
         .background(Color(.systemBackground).ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if app.hasCredentials && store.hasInitialContent {
-                OptionDetailTradeBar { intent in
-                    tradeIntent = intent
-                }
+            if app.canBrowseMarkets && store.hasInitialContent {
+                OptionDetailTradeBar(
+                    requiresBrokerAccount: app.activeAccountContext == nil,
+                    connectBroker: {
+                        if app.expiredOAuthIdentity != nil {
+                            _ = app.requireBrokerAccount()
+                        } else {
+                            showsBrokerConnectSheet = true
+                        }
+                    },
+                    openTrade: { intent in
+                        guard app.requireBrokerAccount() else {
+                            return
+                        }
+                        tradeIntent = intent
+                    }
+                )
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
+        }
+        .sheet(isPresented: $showsBrokerConnectSheet) {
+            BrokerConnectSheet()
+                .inAppWebSheet()
         }
         .navigationDestination(item: $tradeIntent) { intent in
             OptionTradeView(
@@ -61,6 +79,11 @@ struct OptionDetailView: View {
         }
         .onChange(of: app.showsChartTradeMarkers) { _, isEnabled in
             store.setShowsTradeMarkers(isEnabled)
+        }
+        .onChange(of: app.pageCacheScopeID) { oldScope, newScope in
+            if oldScope != newScope, app.canBrowseMarkets {
+                store.reloadAll(forceReload: true)
+            }
         }
         .refreshable {
             store.reloadAll(forceReload: true)
@@ -244,10 +267,12 @@ private struct OptionChartSection: View {
                             set: { store.selectChartMode($0) }
                         ),
                         supportsCandles: store.selectedRange != .oneDay,
-                        showsTradeMarkers: Binding(
-                            get: { app.showsChartTradeMarkers },
-                            set: { app.showsChartTradeMarkers = $0 }
-                        )
+                        showsTradeMarkers: app.isGuestSession
+                            ? nil
+                            : Binding(
+                                get: { app.showsChartTradeMarkers },
+                                set: { app.showsChartTradeMarkers = $0 }
+                            )
                     )
                 }
                 .opacity(isChartScrubbing ? 0 : 1)
@@ -320,6 +345,8 @@ private struct OptionMetricsSection: View {
 }
 
 private struct OptionDetailTradeBar: View {
+    let requiresBrokerAccount: Bool
+    let connectBroker: () -> Void
     let openTrade: (OrderPositionIntent) -> Void
 
     var body: some View {
@@ -340,25 +367,36 @@ private struct OptionDetailTradeBar: View {
         }
     }
 
+    @ViewBuilder
     private func content(usesGlass: Bool) -> some View {
-        HStack(spacing: 12) {
-            OptionTradeIntentButton(
-                intent: .buyToOpen,
-                title: "Buy",
-                tint: OrderSide.buy.tradeActionTint,
+        if requiresBrokerAccount {
+            AssetConnectBrokerButton(
                 usesGlass: usesGlass,
-                openTrade: openTrade
+                height: 56,
+                accessibilityID: "optionDetail.connectBrokerageButton",
+                connectBroker: connectBroker
             )
+            .frame(maxWidth: .infinity)
+        } else {
+            HStack(spacing: 12) {
+                OptionTradeIntentButton(
+                    intent: .buyToOpen,
+                    title: "Buy",
+                    tint: OrderSide.buy.tradeActionTint,
+                    usesGlass: usesGlass,
+                    openTrade: openTrade
+                )
 
-            OptionTradeIntentButton(
-                intent: .sellToOpen,
-                title: "Sell",
-                tint: OrderSide.sell.tradeActionTint,
-                usesGlass: usesGlass,
-                openTrade: openTrade
-            )
+                OptionTradeIntentButton(
+                    intent: .sellToOpen,
+                    title: "Sell",
+                    tint: OrderSide.sell.tradeActionTint,
+                    usesGlass: usesGlass,
+                    openTrade: openTrade
+                )
+            }
+            .frame(height: 56)
         }
-        .frame(height: 56)
     }
 }
 

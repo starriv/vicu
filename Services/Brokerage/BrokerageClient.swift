@@ -3,12 +3,22 @@ import Foundation
 protocol BrokerageServicing: Sendable {
     func getPortfolio(context: ActiveAccountContext) async throws -> BrokeragePortfolio
     func getInstrument(symbol: String) async throws -> AlpacaAsset
+    func getTradingCalendar(startDate: String?, endDate: String?) async throws -> BrokerMarketSchedule
 }
 
 extension BrokerageServicing {
     func getInstrument(symbol: String) async throws -> AlpacaAsset {
         throw APIClientError.emptyResponse
     }
+
+    func getTradingCalendar(startDate: String?, endDate: String?) async throws -> BrokerMarketSchedule {
+        throw APIClientError.emptyResponse
+    }
+}
+
+private struct GetTradingCalendarRequestDTO: Encodable, Sendable {
+    let startDate: String?
+    let endDate: String?
 }
 
 struct VicuBrokerageClient: BrokerageServicing {
@@ -50,5 +60,24 @@ struct VicuBrokerageClient: BrokerageServicing {
             throw APIClientError.emptyResponse
         }
         return asset
+    }
+
+    func getTradingCalendar(startDate: String?, endDate: String?) async throws -> BrokerMarketSchedule {
+        let response: GetMarketScheduleResponseDTO = try await connect.post(
+            path: APIPaths.VicuServer.Brokerage.getTradingCalendar,
+            body: GetTradingCalendarRequestDTO(
+                startDate: VicuProtoJSON.nonEmptyString(startDate),
+                endDate: VicuProtoJSON.nonEmptyString(endDate)
+            ),
+            auth: .requiredAppSession
+        )
+        guard let clock = response.clock else {
+            throw APIClientError.invalidResponse
+        }
+        return BrokerMarketSchedule(
+            clock: clock.toAlpacaMarketClock(),
+            calendar: response.calendar.map { $0.toAlpacaCalendarDay() },
+            overnightCalendar: response.overnightCalendar.map { $0.toAlpacaCalendarDay() }
+        )
     }
 }

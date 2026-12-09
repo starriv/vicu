@@ -28,6 +28,20 @@ enum VicuServerError: LocalizedError, Equatable, Sendable {
         return code == "unimplemented" || statusCode == 404 || statusCode == 501
     }
 
+    var isRateLimited: Bool {
+        guard case .connectError(let statusCode, let code, _, _, _) = self else {
+            return false
+        }
+        return statusCode == 429 || code == "resource_exhausted"
+    }
+
+    var retryAfterInterval: TimeInterval? {
+        guard case .connectError(_, _, _, _, let metadata) = self else {
+            return nil
+        }
+        return RetryAfterParser.parse(metadata["retry_after"])
+    }
+
     var errorDescription: String? {
         switch self {
         case .unauthenticatedSession:
@@ -106,6 +120,10 @@ actor VicuSessionCoordinator {
         guard var current = try? sessionStore.load() else {
             return nil
         }
+        if current.isGuest {
+            oauthReconnectHandler?(environment, nil)
+            return current
+        }
         var matchedAny = false
         var changed = false
         for index in current.identities.indices {
@@ -142,6 +160,13 @@ actor VicuSessionCoordinator {
         if notifyInvalidation {
             sessionInvalidationHandler?()
         }
+    }
+
+    func notifyGuestBrokerRequired() {
+        guard let current = try? sessionStore.load(), current.isGuest else {
+            return
+        }
+        oauthReconnectHandler?(.live, nil)
     }
 
     func validAccessToken(forceRefresh: Bool = false) async throws -> String {
@@ -257,7 +282,11 @@ actor VicuSessionCoordinator {
                 clearSessionAndDeviceKey(expectedGeneration: expectedGeneration, notifyInvalidation: true)
                 throw VicuServerError.unauthenticatedSession
             case .retryWithFreshSignature, .retryLater:
-                throw VicuConnectTransport.makeConnectError(statusCode: httpResponse.statusCode, data: data)
+                throw VicuConnectTransport.makeConnectError(
+                    statusCode: httpResponse.statusCode,
+                    data: data,
+                    retryAfterHeader: httpResponse.value(forHTTPHeaderField: "Retry-After")
+                )
             default:
                 if httpResponse.statusCode == 401 {
                     guard sessionGeneration == expectedGeneration else {
@@ -266,7 +295,11 @@ actor VicuSessionCoordinator {
                     clearSessionAndDeviceKey(expectedGeneration: expectedGeneration, notifyInvalidation: true)
                     throw VicuServerError.unauthenticatedSession
                 }
-                throw VicuConnectTransport.makeConnectError(statusCode: httpResponse.statusCode, data: data)
+                throw VicuConnectTransport.makeConnectError(
+                    statusCode: httpResponse.statusCode,
+                    data: data,
+                    retryAfterHeader: httpResponse.value(forHTTPHeaderField: "Retry-After")
+                )
             }
         }
 
@@ -421,7 +454,16 @@ struct VicuConnectTransport: Sendable {
                 continue
             }
 
-            throw Self.makeConnectError(statusCode: httpResponse.statusCode, data: data)
+            let serverError = Self.makeConnectError(
+                statusCode: httpResponse.statusCode,
+                data: data,
+                retryAfterHeader: httpResponse.value(forHTTPHeaderField: "Retry-After")
+            )
+            if auth == .requiredAppSession,
+               serverError.tradingReason == .brokerOAuthRequired {
+                await sessionCoordinator.notifyGuestBrokerRequired()
+            }
+            throw serverError
         }
     }
 
@@ -558,7 +600,18 @@ struct VicuConnectTransport: Sendable {
                     continue
                 }
             }
-            throw Self.makeConnectError(statusCode: failure.statusCode, data: failure.body)
+            let retryAfter = (200..<300).contains(httpResponse.statusCode)
+                ? nil
+                : httpResponse.value(forHTTPHeaderField: "Retry-After")
+            let serverError = Self.makeConnectError(
+                statusCode: failure.statusCode,
+                data: failure.body,
+                retryAfterHeader: retryAfter
+            )
+            if serverError.tradingReason == .brokerOAuthRequired {
+                await sessionCoordinator.notifyGuestBrokerRequired()
+            }
+            throw serverError
         }
     }
 
@@ -584,25 +637,66 @@ struct VicuConnectTransport: Sendable {
         }
     }
 
-    static func makeConnectError(statusCode: Int, data: Data) -> VicuServerError {
+    static func makeConnectError(
+        statusCode: Int,
+        data: Data,
+        retryAfterHeader: String? = nil
+    ) -> VicuServerError {
+        let parsedRetryAfter = RetryAfterParser.parse(retryAfterHeader)
         if let envelope = VicuAuthErrorParser.parseConnectErrorEnvelope(data) {
             let cleanMessage = APIErrorMessageSanitizer.displayMessage(envelope.message)
                 ?? APIErrorMessageSanitizer.displayMessage(from: data)
+            var metadata = envelope.errorInfo?.metadata ?? [:]
+            if let parsedRetryAfter, metadata["retry_after"] == nil {
+                metadata["retry_after"] = String(Int(parsedRetryAfter))
+            }
             return .connectError(
                 statusCode: statusCode,
                 code: envelope.code,
                 message: cleanMessage,
                 reason: envelope.errorInfo?.reason,
-                metadata: envelope.errorInfo?.metadata ?? [:]
+                metadata: metadata
             )
+        }
+        var metadata: [String: String] = [:]
+        if let parsedRetryAfter {
+            metadata["retry_after"] = String(Int(parsedRetryAfter))
         }
         return .connectError(
             statusCode: statusCode,
             code: nil,
             message: APIErrorMessageSanitizer.displayMessage(from: data),
             reason: nil,
-            metadata: [:]
+            metadata: metadata
         )
+    }
+}
+
+enum RetryAfterParser {
+    private static let maxSeconds: TimeInterval = 300
+
+    static func parse(_ headerValue: String?, now: Date = Date()) -> TimeInterval? {
+        guard let trimmed = headerValue?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !trimmed.isEmpty else {
+            return nil
+        }
+
+        if let seconds = Double(trimmed), seconds.isFinite, seconds > 0 {
+            return min(max(ceil(seconds), 1), maxSeconds)
+        }
+
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
+        if let date = formatter.date(from: trimmed) {
+            let delta = date.timeIntervalSince(now)
+            if delta > 0 {
+                return min(max(ceil(delta), 1), maxSeconds)
+            }
+        }
+
+        return nil
     }
 }
 

@@ -242,7 +242,7 @@ final class MarketSearchStore {
 
     func resumePendingEnrichmentIfNeeded(query rawQuery: String, app: AppModel) {
         let query = rawQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty, app.hasCredentials else { return }
+        guard !query.isEmpty, app.canBrowseMarkets else { return }
 
         if activeQuery != query || results.isEmpty {
             updateQuery(query, app: app, immediate: true)
@@ -273,7 +273,7 @@ final class MarketSearchStore {
     }
 
     func refresh(app: AppModel) async {
-        guard app.hasCredentials else { return }
+        guard app.canBrowseMarkets else { return }
 
         serverSearchUnavailableUntil = nil
         syncRecentSymbols(app: app)
@@ -307,7 +307,7 @@ final class MarketSearchStore {
             serverSearchUnavailableUntil = nil
         }
 
-        guard !normalized.isEmpty, app.hasCredentials else {
+        guard !normalized.isEmpty, app.canBrowseMarkets else {
             activeSearchGeneration += 1
             results = []
             isSearching = false
@@ -413,7 +413,7 @@ final class MarketSearchStore {
         popularTask?.cancel()
         let sort = popularSort
 
-        guard app.hasCredentials else {
+        guard app.canBrowseMarkets else {
             popularSymbols = []
             isLoadingPopular = false
             hasLoadedPopularOnce = true
@@ -501,7 +501,7 @@ final class MarketSearchStore {
     }
 
     private func startCatalogWarmupIfNeeded(app: AppModel) {
-        guard app.hasCredentials else { return }
+        guard app.canBrowseMarkets else { return }
         guard indexWarmupTask == nil else { return }
 
         if app.searchIndexSnapshot() == nil {

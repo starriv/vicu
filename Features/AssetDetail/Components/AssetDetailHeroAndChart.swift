@@ -397,10 +397,12 @@ private struct AssetChartSection: View {
                             set: { store.selectChartMode($0) }
                         ),
                         supportsCandles: store.selectedRange != .oneDay,
-                        showsTradeMarkers: Binding(
-                            get: { app.showsChartTradeMarkers },
-                            set: { app.showsChartTradeMarkers = $0 }
-                        )
+                        showsTradeMarkers: app.isGuestSession
+                            ? nil
+                            : Binding(
+                                get: { app.showsChartTradeMarkers },
+                                set: { app.showsChartTradeMarkers = $0 }
+                            )
                     )
                 }
                 .opacity(isChartScrubbing ? 0 : 1)

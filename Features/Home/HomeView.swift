@@ -8,6 +8,30 @@ struct HomeView: View {
     @State private var activeNavigation: HomeNavigationRoute?
 
     var body: some View {
+        if app.isGuestSession {
+            guestBody
+        } else {
+            connectedBody
+        }
+    }
+
+    private var guestBody: some View {
+        BasicLayout(L10n.HomeAI.cockpitTitle, style: .list) {
+            BrokerLockedPreview(
+                title: L10n.Guest.portfolioTitle,
+                message: L10n.Guest.portfolioMessage
+            ) {
+                VStack(alignment: .leading, spacing: AppTheme.Spacing.section) {
+                    HomeHeroSkeleton()
+                    HomeOverviewMetricsSkeleton()
+                    HomeOrderRowsSkeleton(rowCount: 3, isNeutral: true)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var connectedBody: some View {
         let loadingState = HomeInitialLoadingState(
             portfolio: app.portfolio,
             credentialsStatus: app.credentialsStatus
@@ -123,6 +147,90 @@ struct HomeView: View {
         let next = await app.analyzePortfolioIntelligence()
         guard !Task.isCancelled else { return }
         intelligenceSnapshot = next
+    }
+}
+
+struct BrokerLockedPreview<Placeholder: View>: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    let title: LocalizedStringKey
+    let message: LocalizedStringKey
+    @ViewBuilder let placeholder: Placeholder
+
+    var body: some View {
+        ZStack {
+            placeholder
+                .redacted(reason: .placeholder)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .padding(.horizontal, AppTheme.Spacing.pageHorizontal)
+                .padding(.top, AppTheme.Spacing.pageTop)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .blur(radius: reduceTransparency ? 0 : 8)
+                .opacity(reduceTransparency ? 0.14 : 1)
+                .clipped()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+
+            AppTheme.ColorToken.pageBackground
+                .opacity(reduceTransparency ? 0.94 : 0.56)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    app.requireBrokerAccount()
+                }
+                .accessibilityHidden(true)
+
+            GeometryReader { proxy in
+                ScrollView {
+                    VStack(spacing: 12) {
+                        Image(systemName: "lock")
+                            .font(.title2.weight(.medium))
+                            .foregroundStyle(.primary)
+                            .frame(width: 64, height: 64)
+                            .background(Color(.tertiarySystemFill), in: Circle())
+                            .accessibilityHidden(true)
+
+                        Text(title)
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(.primary)
+                            .multilineTextAlignment(.center)
+                            .accessibilityAddTraits(.isHeader)
+
+                        Text(message)
+                            .font(AppTypography.detail)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+
+                        Button {
+                            app.requireBrokerAccount()
+                        } label: {
+                            Text(L10n.Broker.connectBrokerage)
+                                .font(.headline.weight(.semibold))
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.82)
+                                .multilineTextAlignment(.center)
+                                .foregroundStyle(AppTheme.ColorToken.actionPrimaryForeground)
+                                .padding(.horizontal, 28)
+                                .padding(.vertical, 12)
+                                .frame(minHeight: 50)
+                                .background(AppTheme.ColorToken.actionPrimary, in: Capsule())
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(AppSheetPressButtonStyle())
+                        .padding(.top, 8)
+                        .accessibilityIdentifier("guest.connectBrokerageButton")
+                    }
+                    .frame(maxWidth: 320)
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 24)
+                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollIndicators(.hidden)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

@@ -21,6 +21,11 @@ final class AppModel: AssetDetailServicing {
     var activeAccountContext: ActiveAccountContext?
     var expiredOAuthIdentity: VicuLinkedIdentity?
     var oauthReconnectPrompt: OAuthReconnectPrompt?
+    var brokerConnectPrompt: BrokerConnectPrompt?
+    @ObservationIgnored var lastServerBrokerPromptDismissedAt: Date?
+    @ObservationIgnored var isRenewingGuestSession = false
+    @ObservationIgnored var lastGuestRenewalAttemptAt: Date?
+    var isStartingGuestSession = false
     var isOAuthAuthorizing = false
 
     var appearanceMode: AppearanceMode = .system {
@@ -196,7 +201,7 @@ final class AppModel: AssetDetailServicing {
             return .loading
         }
 
-        guard hasCredentials else {
+        guard hasCredentials || isGuestSession else {
             return .requiresCredentials
         }
 

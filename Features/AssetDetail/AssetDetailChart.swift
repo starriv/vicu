@@ -307,49 +307,51 @@ struct AssetChartModePicker: View {
     }
 
     var body: some View {
-        Menu {
-            if supportsCandles {
-                Section {
-                    ForEach(AssetChartMode.allCases) { mode in
-                        Button {
-                            selection = mode
-                        } label: {
-                            if selection == mode {
-                                Label(mode.localizedTitle, systemImage: "checkmark")
-                            } else {
-                                Label(mode.localizedTitle, systemImage: mode.icon)
+        if supportsCandles || showsTradeMarkers != nil {
+            Menu {
+                if supportsCandles {
+                    Section {
+                        ForEach(AssetChartMode.allCases) { mode in
+                            Button {
+                                selection = mode
+                            } label: {
+                                if selection == mode {
+                                    Label(mode.localizedTitle, systemImage: "checkmark")
+                                } else {
+                                    Label(mode.localizedTitle, systemImage: mode.icon)
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            if let showsTradeMarkers {
-                Section {
-                    Toggle(isOn: showsTradeMarkers) {
-                        Label(L10n.Chart.tradeMarkers, systemImage: "arrow.up.arrow.down.circle")
+                if let showsTradeMarkers {
+                    Section {
+                        Toggle(isOn: showsTradeMarkers) {
+                            Label(L10n.Chart.tradeMarkers, systemImage: "arrow.up.arrow.down.circle")
+                        }
+                    }
+                }
+            } label: {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: displayedMode.icon)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 34, height: 32)
+                        .contentShape(Capsule())
+
+                    if showsTradeMarkers?.wrappedValue == true {
+                        Circle()
+                            .fill(AppTheme.ColorToken.positive)
+                            .frame(width: 5, height: 5)
+                            .offset(x: -6, y: 6)
                     }
                 }
             }
-        } label: {
-            ZStack(alignment: .topTrailing) {
-                Image(systemName: displayedMode.icon)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 34, height: 32)
-                    .contentShape(Capsule())
-
-                if showsTradeMarkers?.wrappedValue == true {
-                    Circle()
-                        .fill(AppTheme.ColorToken.positive)
-                        .frame(width: 5, height: 5)
-                        .offset(x: -6, y: 6)
-                }
-            }
+            .buttonStyle(.plain)
+            .background(Color(.secondarySystemFill).opacity(0.75), in: Capsule())
+            .accessibilityLabel(L10n.Chart.optionsAccessibility)
         }
-        .buttonStyle(.plain)
-        .background(Color(.secondarySystemFill).opacity(0.75), in: Capsule())
-        .accessibilityLabel(L10n.Chart.optionsAccessibility)
     }
 }
 

@@ -51,7 +51,7 @@ struct AssetNewsSheet: View {
 
     @ViewBuilder
     private var content: some View {
-        if !app.hasCredentials {
+        if !app.canBrowseMarkets {
             ContentUnavailableView(
                 L10n.PortfolioEmpty.connectAlpaca,
                 systemImage: AppIcon.More.alpaca,
@@ -110,7 +110,7 @@ struct AssetNewsSheet: View {
 
     @MainActor
     private func loadNews(reset: Bool, forceReload: Bool = false) async {
-        guard app.hasCredentials else {
+        guard app.canBrowseMarkets else {
             rows = []
             nextPageToken = nil
             hasLoadMoreError = false

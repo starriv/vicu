@@ -3,6 +3,7 @@ import SwiftUI
 struct MoreView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.locale) private var locale
+    @State private var isExitingGuest = false
 
     private var notificationsEnabledSummary: String {
         let prefs = app.notificationPreferences
@@ -14,44 +15,24 @@ struct MoreView: View {
 
     var body: some View {
         List {
-            Section {
-                NavigationLink {
-                    AccountView()
-                } label: {
-                    MoreAccountProfileRow(
-                        accountNumber: app.portfolio.account?.accountNumber,
-                        brokerName: app.activeBrokerDisplayName(locale: locale),
-                        fallbackLabel: app.activeBrokerAccountLabel(locale: locale)
-                    )
-                }
-                .accessibilityHint(L10n.More.accountHint)
+            if app.isGuestSession {
+                guestSection
+            } else {
+                accountSections
             }
 
             Section {
-                NavigationLink {
-                    BrokerSettingsView()
-                } label: {
-                    AppSettingsRow(
-                        title: app.activeBrokerDisplayName(locale: locale).map { LocalizedStringKey($0) } ?? L10n.Broker.brokerLabel,
-                        detail: app.activeBrokerAccountLabel(locale: locale),
-                        systemImage: AppIcon.More.alpaca,
-                        badgeColor: .teal
-                    )
-                }
-            } header: {
-                Text(L10n.More.brokerageSection)
-            }
-
-            Section {
-                NavigationLink {
-                    NotificationSettingsView()
-                } label: {
-                    AppSettingsRow(
-                        title: L10n.More.notificationsRowTitle,
-                        detail: notificationsEnabledSummary,
-                        systemImage: AppIcon.More.notifications,
-                        badgeColor: .red
-                    )
+                if !app.isGuestSession {
+                    NavigationLink {
+                        NotificationSettingsView()
+                    } label: {
+                        AppSettingsRow(
+                            title: L10n.More.notificationsRowTitle,
+                            detail: notificationsEnabledSummary,
+                            systemImage: AppIcon.More.notifications,
+                            badgeColor: .red
+                        )
+                    }
                 }
 
                 NavigationLink {
@@ -71,6 +52,69 @@ struct MoreView: View {
         .listStyle(.insetGrouped)
         .navigationTitle(L10n.More.title)
         .navigationBarTitleDisplayMode(.large)
+    }
+
+    @ViewBuilder
+    private var accountSections: some View {
+        Section {
+            NavigationLink {
+                AccountView()
+            } label: {
+                MoreAccountProfileRow(
+                    accountNumber: app.portfolio.account?.accountNumber,
+                    brokerName: app.activeBrokerDisplayName(locale: locale),
+                    fallbackLabel: app.activeBrokerAccountLabel(locale: locale)
+                )
+            }
+            .accessibilityHint(L10n.More.accountHint)
+        }
+
+        Section {
+            NavigationLink {
+                BrokerSettingsView()
+            } label: {
+                AppSettingsRow(
+                    title: app.activeBrokerDisplayName(locale: locale).map { LocalizedStringKey($0) } ?? L10n.Broker.brokerLabel,
+                    detail: app.activeBrokerAccountLabel(locale: locale),
+                    systemImage: AppIcon.More.alpaca,
+                    badgeColor: .teal
+                )
+            }
+        } header: {
+            Text(L10n.More.brokerageSection)
+        }
+    }
+
+    private var guestSection: some View {
+        Section {
+            Button {
+                app.requireBrokerAccount()
+            } label: {
+                AppSettingsRow(
+                    title: L10n.Broker.connectBrokerage,
+                    detail: L10n.Guest.status(locale: locale),
+                    systemImage: AppIcon.More.alpaca,
+                    badgeColor: .teal
+                )
+            }
+            .foregroundStyle(.primary)
+            .accessibilityIdentifier("more.guest.connectBrokerage")
+
+            Button(role: .destructive) {
+                guard !isExitingGuest else { return }
+                isExitingGuest = true
+                Task {
+                    await app.logoutVicuSession()
+                    isExitingGuest = false
+                }
+            } label: {
+                Text(L10n.Guest.exitGuestMode)
+            }
+            .disabled(isExitingGuest)
+            .accessibilityIdentifier("more.guest.exit")
+        } header: {
+            Text(L10n.More.brokerageSection)
+        }
     }
 }
 

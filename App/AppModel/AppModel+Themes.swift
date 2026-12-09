@@ -91,21 +91,28 @@ extension AppModel {
         if let index = themeCatalog.firstIndex(where: { $0.slug == slug }), themeCatalog[index] != incomingTheme {
             themeCatalog[index] = incomingTheme
         }
-        if var held = themeDetailRecords[slug], held.version > version {
-            if held.theme != incomingTheme {
-                held.theme = incomingTheme
-                themeDetailRecords[slug] = held
-            }
-            return
+        var members = detail.members
+        var recordVersion = version
+        if let held = themeDetailRecords[slug], held.version > version {
+            members = Self.members(members, keepingNewerQuotesFrom: held.members)
+            recordVersion = held.version
         }
-        let record = ThemeDetailRecord(theme: incomingTheme, members: detail.members, version: version)
+        let record = ThemeDetailRecord(theme: incomingTheme, members: members, version: recordVersion)
         if themeDetailRecords[slug] != record {
             themeDetailRecords[slug] = record
         }
     }
 
+    static func members(_ fetched: [ThemeMember], keepingNewerQuotesFrom held: [ThemeMember]) -> [ThemeMember] {
+        let heldQuotes = Dictionary(held.map { ($0.symbol, $0.quote) }, uniquingKeysWith: { first, _ in first })
+        return fetched.map { member in
+            guard let quote = heldQuotes[member.symbol] else { return member }
+            return member.withQuote(quote)
+        }
+    }
+
     func hydrateCachedThemesFromDisk() async {
-        guard let activeContext = activeAccountContext else {
+        guard let activeContext = marketContext else {
             return
         }
 
@@ -119,7 +126,7 @@ extension AppModel {
             }
         }
 
-        guard isCurrentAccountContext(activeContext) else {
+        guard isCurrentMarketContext(activeContext) else {
             return
         }
 
@@ -133,7 +140,7 @@ extension AppModel {
 
     @discardableResult
     func fetchInvestmentThemes(forceRefresh: Bool = false) async throws -> [InvestmentTheme] {
-        guard let activeContext = activeAccountContext else {
+        guard let activeContext = marketContext else {
             return []
         }
 
@@ -170,7 +177,7 @@ extension AppModel {
 
         do {
             let fetched = try await task.value
-            guard isCurrentAccountContext(activeContext), marketIntelGeneration == generation else {
+            guard isCurrentMarketContext(activeContext), marketIntelGeneration == generation else {
                 return fetched.themes
             }
 
@@ -190,7 +197,7 @@ extension AppModel {
         } catch where error.isRequestCancellation {
             throw error
         } catch {
-            if isCurrentAccountContext(activeContext), themeCatalog.isEmpty {
+            if isCurrentMarketContext(activeContext), themeCatalog.isEmpty {
                 investmentThemesError = error.localizedDescription
             }
             throw error
@@ -198,7 +205,7 @@ extension AppModel {
     }
 
     func hydrateCachedThemeDetailFromDisk(slug: String) async -> InvestmentThemeDetail? {
-        guard let activeContext = activeAccountContext else {
+        guard let activeContext = marketContext else {
             return nil
         }
 
@@ -219,7 +226,7 @@ extension AppModel {
             }
         }
 
-        guard isCurrentAccountContext(activeContext), let lookup else {
+        guard isCurrentMarketContext(activeContext), let lookup else {
             return nil
         }
 
@@ -230,7 +237,7 @@ extension AppModel {
     @discardableResult
     func fetchInvestmentThemeDetail(slug: String, forceRefresh: Bool = false) async throws -> InvestmentThemeDetail {
         let normalized = normalizedThemeSlug(slug)
-        guard let activeContext = activeAccountContext, !normalized.isEmpty else {
+        guard let activeContext = marketContext, !normalized.isEmpty else {
             throw VicuServerError.unauthenticatedSession
         }
 
@@ -257,13 +264,12 @@ extension AppModel {
         }
 
         let fetched = try await task.value
-        guard isCurrentAccountContext(activeContext) else {
+        guard isCurrentMarketContext(activeContext) else {
             return fetched
         }
 
         storeThemeDetail(fetched)
         themeDetailFetchedAtBySlug[normalized] = Date()
-        themeDetailRefreshRequestedFor[normalized] = nil
         let detail = themeDetail(for: normalized) ?? fetched
 
         let cacheKey = AppPageCacheKeys.marketThemeDetail(slug: normalized, context: activeContext)
@@ -335,16 +341,28 @@ extension AppModel {
             } else if framed != themeDetailRefreshRequestedFor[slug] {
                 themeDetailRefreshRequestedFor[slug] = framed
                 Task { [weak self] in
-                    guard let self else { return }
-                    do {
-                        _ = try await self.fetchInvestmentThemeDetail(slug: slug, forceRefresh: true)
-                    } catch {
-                        if self.themeDetailRefreshRequestedFor[slug] == framed {
-                            self.themeDetailRefreshRequestedFor[slug] = nil
-                        }
-                    }
+                    await self?.refreshThemeDetailMembers(slug: slug, expected: framed)
                 }
             }
+        }
+    }
+
+    static let themeMemberRefreshAttempts = 3
+    static let themeMemberRefreshBackoff: Duration = .milliseconds(500)
+
+    private func refreshThemeDetailMembers(slug: String, expected: [String]) async {
+        defer {
+            if themeDetailRefreshRequestedFor[slug] == expected {
+                themeDetailRefreshRequestedFor[slug] = nil
+            }
+        }
+        for attempt in 0..<Self.themeMemberRefreshAttempts {
+            if attempt > 0 {
+                try? await Task.sleep(for: Self.themeMemberRefreshBackoff * attempt)
+            }
+            guard themeDetailRefreshRequestedFor[slug] == expected else { return }
+            _ = try? await fetchInvestmentThemeDetail(slug: slug, forceRefresh: true)
+            if themeDetailRecords[slug]?.members.map(\.symbol) == expected { return }
         }
     }
 
@@ -383,7 +401,7 @@ extension AppModel {
             topicFollows[name] = follow
         }
         follow.count += 1
-        if follow.subscription == nil, activeAccountContext != nil {
+        if follow.subscription == nil, marketContext != nil {
             startTopicSubscription(follow)
         }
         defer {
@@ -429,7 +447,7 @@ extension AppModel {
     func restartActiveTopicSubscriptionsIfNeeded() {
         guard !topicFollows.isEmpty else { return }
         stopAllTopicSubscriptions()
-        guard activeAccountContext != nil else { return }
+        guard marketContext != nil else { return }
         for follow in topicFollows.values where follow.count > 0 {
             startTopicSubscription(follow)
         }
