@@ -101,6 +101,10 @@
     border-radius: 44px;
     background: #000;
   }
+  /* Two-phone posters: the same phone at three-quarter size, staggered, the second in front. */
+  .phone.duo { transform: scale(0.75); transform-origin: 0 0; }
+  .phone.duo.back { left: 40px; top: 640px; }
+  .phone.duo.front { left: 523px; top: 960px; }
   :lang(zh-Hans) body { font-family: "PingFang SC", -apple-system, sans-serif; }
   :lang(zh-Hans) h1 { font-weight: 600; letter-spacing: 0; line-height: 1.16; font-size: 108px; }
   :lang(zh-Hans) .sub { letter-spacing: 0; margin-top: 26px; }
@@ -140,7 +144,7 @@
   <div class="copy">
     <div class="brand"><img src="../../brand/vicu-app-icon-light.png" alt="">Vicu</div>
     <h1 data-zh="投资，|化繁为简">Investing, without the noise.</h1>
-    <p class="sub" data-zh="连接你的 Alpaca 或长桥证券账户。">Connect your Alpaca or Long Bridge account.</p>
+    <p class="sub" data-zh="连接你的 Alpaca 或长桥证券账户。">Works with Alpaca and Long Bridge.</p>
   </div>
   <div class="phone"><img src="../iphone/12-sign-in.png" data-zh-src="../iphone-zh-Hans/12-sign-in.png" alt=""></div>
   <p class="note" data-zh="独立第三方客户端，与 Alpaca、长桥证券均无隶属或背书关系。">Independent client. Not affiliated with or endorsed by Alpaca or Long Bridge.</p>
@@ -156,13 +160,21 @@
 
 <section class="poster " data-p="3">
   <div class="copy">
+    <h1 data-zh="每笔持仓，|占比清楚">See where your money sits.</h1>
+    <p class="sub" data-zh="按标的或按类别，期权按组合归并。">By holding or by category, options grouped as strategies.</p>
+  </div>
+  <div class="phone"><img src="../iphone/13-allocation.png" data-zh-src="../iphone-zh-Hans/13-allocation.png" alt=""></div>
+</section>
+
+<section class="poster " data-p="4">
+  <div class="copy">
     <h1 data-zh="市场全貌，|一屏看清">The whole market on one screen.</h1>
     <p class="sub" data-zh="交易时段、指数、市场温度和 AI 脉搏。">Session, indices, temperature and AI pulse.</p>
   </div>
   <div class="phone"><img src="../iphone/11-markets.png" data-zh-src="../iphone-zh-Hans/11-markets.png" alt=""></div>
 </section>
 
-<section class="poster " data-p="4">
+<section class="poster " data-p="5">
   <div class="copy">
     <h1 data-zh="看准行情，|随手下单">Live quotes, one tap from an order.</h1>
     <p class="sub" data-zh="图表、买卖报价和价差，都在一屏。">Bid, ask and spread under every chart.</p>
@@ -170,7 +182,7 @@
   <div class="phone"><img src="../iphone/02-asset.png" data-zh-src="../iphone-zh-Hans/02-asset.png" alt=""></div>
 </section>
 
-<section class="poster " data-p="5">
+<section class="poster " data-p="6">
   <div class="copy">
     <h1 data-zh="下单，|干净利落">A clean ticket for every order.</h1>
     <p class="sub" data-zh="市价或限价，按股数或按金额。">Market or limit, by shares or by dollars.</p>
@@ -178,7 +190,16 @@
   <div class="phone"><img src="../iphone/10-trade.png" data-zh-src="../iphone-zh-Hans/10-trade.png" alt=""></div>
 </section>
 
-<section class="poster " data-p="6">
+<section class="poster " data-p="7">
+  <div class="copy">
+    <h1 data-zh="期权组合，|结构清晰">Option strategies, made clear.</h1>
+    <p class="sub" data-zh="铁鹰式、价差自动归组，附到期盈亏曲线。">Iron condors and spreads, grouped, with the payoff at expiry.</p>
+  </div>
+  <div class="phone duo back"><img src="../iphone/14-strategies.png" data-zh-src="../iphone-zh-Hans/14-strategies.png" alt=""></div>
+  <div class="phone duo front"><img src="../iphone/15-strategy.png" data-zh-src="../iphone-zh-Hans/15-strategy.png" alt=""></div>
+</section>
+
+<section class="poster " data-p="8">
   <div class="copy">
     <h1 data-zh="跟踪主题，|不只是个股">Follow themes, not just tickers.</h1>
     <p class="sub" data-zh="哪些主题里有你的持仓，一目了然。">See which ones you already hold.</p>
@@ -186,28 +207,13 @@
   <div class="phone"><img src="../iphone/09-markets-themes.png" data-zh-src="../iphone-zh-Hans/09-markets-themes.png" alt=""></div>
 </section>
 
-<section class="poster " data-p="7">
-  <div class="copy">
-    <h1 data-zh="给市场|量个体温">Take the market’s temperature.</h1>
-    <p class="sub" data-zh="五个维度，汇成一个 0 到 100 的读数。">Five dimensions, one reading from 0 to 100.</p>
-  </div>
-  <div class="phone"><img src="../iphone/05-temperature.png" data-zh-src="../iphone-zh-Hans/05-temperature.png" alt=""></div>
-</section>
-
-<section class="poster " data-p="8">
-  <div class="copy">
-    <h1 data-zh="AI 市场简报，|三行读懂今天">The market, briefed by AI.</h1>
-    <p class="sub" data-zh="大盘、资金和主线，各一句话。">Indices, flows and themes, one line each.</p>
-  </div>
-  <div class="phone"><img src="../iphone/08-pulse.png" data-zh-src="../iphone-zh-Hans/08-pulse.png" alt=""></div>
-</section>
-
 <section class="poster " data-p="9">
   <div class="copy">
-    <h1 data-zh="个股 AI 速览，|用数据说话">AI insight, built on the numbers.</h1>
-    <p class="sub" data-zh="驱动因素、估值和关键价位。|不构成投资建议。">Drivers, valuation and key levels. Not investment advice.</p>
+    <h1 data-zh="AI 简报与速览，|用数据说话">AI briefs, built on the numbers.</h1>
+    <p class="sub" data-zh="每日市场脉搏与个股 AI 速览。|不构成投资建议。">Daily market pulse and per-stock insight. Not investment advice.</p>
   </div>
-  <div class="phone"><img src="../iphone/07-insight.png" data-zh-src="../iphone-zh-Hans/07-insight.png" alt=""></div>
+  <div class="phone duo back"><img src="../iphone/08-pulse.png" data-zh-src="../iphone-zh-Hans/08-pulse.png" alt=""></div>
+  <div class="phone duo front"><img src="../iphone/07-insight.png" data-zh-src="../iphone-zh-Hans/07-insight.png" alt=""></div>
 </section>
 
 <section class="poster dark" data-p="10">

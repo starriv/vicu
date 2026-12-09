@@ -21,15 +21,15 @@ A radically simple, private, full-featured, AI-native iOS client for your broker
 <p>
   <img src="assets/appstore/marketing/en/iphone-6.9/01.png" width="19%" alt="Investing, without the noise: choosing Alpaca or Long Bridge on the sign-in screen">
   <img src="assets/appstore/marketing/en/iphone-6.9/02.png" width="19%" alt="Your portfolio, at a glance: the portfolio home screen">
-  <img src="assets/appstore/marketing/en/iphone-6.9/03.png" width="19%" alt="The whole market on one screen: the Markets tab">
-  <img src="assets/appstore/marketing/en/iphone-6.9/04.png" width="19%" alt="Live quotes, one tap from an order: the asset detail screen">
-  <img src="assets/appstore/marketing/en/iphone-6.9/05.png" width="19%" alt="A clean ticket for every order: the order entry screen">
+  <img src="assets/appstore/marketing/en/iphone-6.9/03.png" width="19%" alt="See where your money sits: the holdings ring on the home screen">
+  <img src="assets/appstore/marketing/en/iphone-6.9/04.png" width="19%" alt="The whole market on one screen: the Markets tab">
+  <img src="assets/appstore/marketing/en/iphone-6.9/05.png" width="19%" alt="Live quotes, one tap from an order: the asset detail screen">
 </p>
 <p>
-  <img src="assets/appstore/marketing/en/iphone-6.9/06.png" width="19%" alt="Follow themes, not just tickers: investment themes on the Markets tab">
-  <img src="assets/appstore/marketing/en/iphone-6.9/07.png" width="19%" alt="Take the market's temperature: the Market Temperature screen">
-  <img src="assets/appstore/marketing/en/iphone-6.9/08.png" width="19%" alt="The market, briefed by AI: the Market Pulse screen">
-  <img src="assets/appstore/marketing/en/iphone-6.9/09.png" width="19%" alt="AI insight, built on the numbers: a per-stock AI insight">
+  <img src="assets/appstore/marketing/en/iphone-6.9/06.png" width="19%" alt="A clean ticket for every order: the order entry screen">
+  <img src="assets/appstore/marketing/en/iphone-6.9/07.png" width="19%" alt="Option strategies, made clear: grouped option positions and a strategy's payoff at expiration">
+  <img src="assets/appstore/marketing/en/iphone-6.9/08.png" width="19%" alt="Follow themes, not just tickers: investment themes on the Markets tab">
+  <img src="assets/appstore/marketing/en/iphone-6.9/09.png" width="19%" alt="AI briefs, built on the numbers: the Market Pulse screen and a per-stock AI insight">
   <img src="assets/appstore/marketing/en/iphone-6.9/10.png" width="19%" alt="No ads, no tracking: Vicu's privacy commitments">
 </p>
 
@@ -98,15 +98,15 @@ Screenshots use an Alpaca paper trading account. Vicu is an independent third-pa
 <p>
   <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/01.png" width="19%" alt="投资，化繁为简：登录页选择 Alpaca 或长桥证券">
   <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/02.png" width="19%" alt="你的组合，一目了然：投资组合首页">
-  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/03.png" width="19%" alt="市场全貌，一屏看清：市场页">
-  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/04.png" width="19%" alt="看准行情，随手下单：个股详情页">
-  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/05.png" width="19%" alt="下单，干净利落：下单页">
+  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/03.png" width="19%" alt="每笔持仓，占比清楚：首页持仓分布圆环">
+  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/04.png" width="19%" alt="市场全貌，一屏看清：市场页">
+  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/05.png" width="19%" alt="看准行情，随手下单：个股详情页">
 </p>
 <p>
-  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/06.png" width="19%" alt="跟踪主题，不只是个股：市场页的投资主题">
-  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/07.png" width="19%" alt="给市场量个体温：市场温度页">
-  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/08.png" width="19%" alt="AI 市场简报，三行读懂今天：市场脉搏页">
-  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/09.png" width="19%" alt="个股 AI 速览，用数据说话：个股 AI 速览页">
+  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/06.png" width="19%" alt="下单，干净利落：下单页">
+  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/07.png" width="19%" alt="期权组合，结构清晰：期权组合持仓与到期盈亏曲线">
+  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/08.png" width="19%" alt="跟踪主题，不只是个股：市场页的投资主题">
+  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/09.png" width="19%" alt="AI 简报与速览，用数据说话：市场脉搏页与个股 AI 速览">
   <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/10.png" width="19%" alt="无广告，无追踪：Vicu 的隐私承诺">
 </p>
 
