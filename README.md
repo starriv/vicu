@@ -19,8 +19,8 @@ A radically simple, private, full-featured, AI-native iOS client for your broker
 ## English
 
 <p>
-  <img src="assets/appstore/marketing/en/iphone-6.9/01.png" width="19%" alt="Bring your own API keys: the sign-in screen">
-  <img src="assets/appstore/marketing/en/iphone-6.9/02.png" width="19%" alt="Trade without the noise: the portfolio home screen">
+  <img src="assets/appstore/marketing/en/iphone-6.9/01.png" width="19%" alt="Investing, without the noise: choosing Alpaca or Long Bridge on the sign-in screen">
+  <img src="assets/appstore/marketing/en/iphone-6.9/02.png" width="19%" alt="Your portfolio, at a glance: the portfolio home screen">
   <img src="assets/appstore/marketing/en/iphone-6.9/03.png" width="19%" alt="The whole market on one screen: the Markets tab">
   <img src="assets/appstore/marketing/en/iphone-6.9/04.png" width="19%" alt="Live quotes, one tap from an order: the asset detail screen">
   <img src="assets/appstore/marketing/en/iphone-6.9/05.png" width="19%" alt="A clean ticket for every order: the order entry screen">
@@ -96,8 +96,8 @@ Screenshots use an Alpaca paper trading account. Vicu is an independent third-pa
 ## 简体中文
 
 <p>
-  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/01.png" width="19%" alt="自带 API 密钥，直接连接：登录页">
-  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/02.png" width="19%" alt="清爽看盘，安心交易：投资组合首页">
+  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/01.png" width="19%" alt="投资，化繁为简：登录页选择 Alpaca 或长桥证券">
+  <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/02.png" width="19%" alt="你的组合，一目了然：投资组合首页">
   <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/03.png" width="19%" alt="市场全貌，一屏看清：市场页">
   <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/04.png" width="19%" alt="看准行情，随手下单：个股详情页">
   <img src="assets/appstore/marketing/zh-Hans/iphone-6.9/05.png" width="19%" alt="下单，干净利落：下单页">
