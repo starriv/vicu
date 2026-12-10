@@ -118,7 +118,8 @@ struct VicuTradingClient: VicuTradingServicing {
         let response: GetAccountResponseDTO = try await sendTradingRPC(
             path: APIPaths.VicuServer.Trading.getAccount,
             body: TargetOnlyRequestDTO(target: target),
-            target: target
+            target: target,
+            retryPolicy: .onStaleConnection
         )
         guard let account = response.account else {
             throw APIClientError.invalidResponse
@@ -135,7 +136,8 @@ struct VicuTradingClient: VicuTradingServicing {
         let response: GetPortfolioHistoryResponseDTO = try await sendTradingRPC(
             path: APIPaths.VicuServer.Trading.getPortfolioHistory,
             body: request,
-            target: target
+            target: target,
+            retryPolicy: .onStaleConnection
         )
         return response.toPortfolioHistoryPoints()
     }
@@ -190,7 +192,8 @@ struct VicuTradingClient: VicuTradingServicing {
         let response: ListOrdersResponseDTO = try await sendTradingRPC(
             path: APIPaths.VicuServer.Trading.listOrders,
             body: request,
-            target: target
+            target: target,
+            retryPolicy: .onStaleConnection
         )
         return response.orders.map { $0.toAlpacaOrder() }
     }
@@ -200,7 +203,8 @@ struct VicuTradingClient: VicuTradingServicing {
         let response: OrderEnvelopeResponseDTO = try await sendTradingRPC(
             path: APIPaths.VicuServer.Trading.getOrder,
             body: request,
-            target: target
+            target: target,
+            retryPolicy: .onStaleConnection
         )
         guard let order = response.order else {
             throw APIClientError.invalidResponse
@@ -258,7 +262,8 @@ struct VicuTradingClient: VicuTradingServicing {
         let response: GetAssetResponseDTO = try await sendTradingRPC(
             path: APIPaths.VicuServer.Trading.getAsset,
             body: GetAssetRequestDTO(target: target, symbolOrAssetId: normalized),
-            target: target
+            target: target,
+            retryPolicy: .onStaleConnection
         )
         guard let asset = response.asset else {
             throw APIClientError.invalidResponse
@@ -278,7 +283,8 @@ struct VicuTradingClient: VicuTradingServicing {
                 startDate: VicuProtoJSON.nonEmptyString(startDate),
                 endDate: VicuProtoJSON.nonEmptyString(endDate)
             ),
-            target: target
+            target: target,
+            retryPolicy: .onStaleConnection
         )
         guard let clock = response.clock else {
             throw APIClientError.invalidResponse
@@ -294,7 +300,8 @@ struct VicuTradingClient: VicuTradingServicing {
         let response: ListWatchlistsResponseDTO = try await sendTradingRPC(
             path: APIPaths.VicuServer.Trading.listWatchlists,
             body: ListWatchlistsRequestDTO(target: target, includeAssets: includeAssets),
-            target: target
+            target: target,
+            retryPolicy: .onStaleConnection
         )
         return response.watchlists.map { $0.toAlpacaWatchlist() }
     }
@@ -303,7 +310,8 @@ struct VicuTradingClient: VicuTradingServicing {
         let response: WatchlistEnvelopeResponseDTO = try await sendTradingRPC(
             path: APIPaths.VicuServer.Trading.getWatchlist,
             body: WatchlistIDRequestDTO(target: target, watchlistId: watchlistID),
-            target: target
+            target: target,
+            retryPolicy: .onStaleConnection
         )
         guard let watchlist = response.watchlist else {
             throw APIClientError.invalidResponse
@@ -392,14 +400,16 @@ struct VicuTradingClient: VicuTradingServicing {
     private func sendTradingRPC<Request: Encodable & Sendable, Response: Decodable & Sendable>(
         path: String,
         body: Request,
-        target: VicuAccountTargetDTO
+        target: VicuAccountTargetDTO,
+        retryPolicy: VicuConnectTransport.RetryPolicy = .never
     ) async throws -> Response {
         try await connect.postBrokerRPC(
             path: path,
             body: body,
             environment: target.env == "ACCOUNT_ENV_PAPER" ? .paper : .live,
             identityID: target.identityId,
-            sessionCoordinator: sessionCoordinator
+            sessionCoordinator: sessionCoordinator,
+            retryPolicy: retryPolicy
         )
     }
 

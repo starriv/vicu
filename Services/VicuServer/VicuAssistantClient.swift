@@ -12,7 +12,8 @@ struct VicuAssistantClient: VicuAssistantServicing {
         let response: GetAssistantConfigResponseDTO = try await connect.post(
             path: APIPaths.VicuServer.Assistant.getAssistantConfig,
             body: GetAssistantConfigRequestDTO(scope: AssistantScopeDTO(scope), locale: Self.localeCode(locale)),
-            auth: .requiredAppSession
+            auth: .requiredAppSession,
+            retryPolicy: .onStaleConnection
         )
         return response.toDomain()
     }

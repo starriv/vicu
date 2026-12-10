@@ -100,7 +100,8 @@ struct VicuCompanyClient: VicuCompanyServicing {
                 symbols: sanitizedSymbols,
                 limit: limit
             ),
-            auth: .requiredAppSession
+            auth: .requiredAppSession,
+            retryPolicy: .onStaleConnection
         )
         return response.hits.compactMap { $0.toDomain() }
     }
@@ -124,7 +125,8 @@ struct VicuCompanyClient: VicuCompanyServicing {
                     symbols: batch,
                     locale: localeIdentifier
                 ),
-                auth: .requiredAppSession
+                auth: .requiredAppSession,
+                retryPolicy: .onStaleConnection
             )
             briefs.append(contentsOf: response.briefs.compactMap { $0.toDomain() })
         }

@@ -327,6 +327,64 @@ final class WatchlistsStoreTests: XCTestCase {
         XCTAssertNil(names["BTC/USD"])
     }
 
+    func testLoadFailureOnlySurfacesNoticeForManualRefreshWhenCachedWatchlistsExist() async {
+        let initial = makeWatchlist(id: "wl-1", name: "Core", symbols: ["AAPL"])
+        let watchlistsStub = StubWatchlistsService(initial: [initial])
+        let app = makeManagedApp(watchlists: watchlistsStub)
+        let store = WatchlistsStore()
+
+        await store.load(app: app, forceReload: true)
+        XCTAssertEqual(store.watchlists.map(\.id), ["wl-1"])
+        XCTAssertNil(store.loadError)
+        XCTAssertEqual(store.loadErrorNoticeID, 0)
+
+        await watchlistsStub.setFetchError(APIClientError.transport(URLError(.networkConnectionLost)))
+        await store.load(app: app, forceReload: true, isUserInitiated: false)
+        XCTAssertEqual(store.watchlists.map(\.id), ["wl-1"])
+        XCTAssertNil(store.loadError)
+        XCTAssertEqual(store.loadErrorNoticeID, 0)
+
+        await store.load(app: app, forceReload: true, isUserInitiated: true)
+        XCTAssertEqual(store.watchlists.map(\.id), ["wl-1"])
+        XCTAssertNotNil(store.loadError)
+        XCTAssertEqual(store.loadErrorNoticeID, 1)
+
+        await store.load(app: app, forceReload: true, isUserInitiated: true)
+        XCTAssertEqual(store.loadErrorNoticeID, 2)
+
+        let emptyStore = WatchlistsStore()
+        await emptyStore.load(app: app, forceReload: true, isUserInitiated: false)
+        XCTAssertTrue(emptyStore.watchlists.isEmpty)
+        XCTAssertNotNil(emptyStore.loadError)
+        XCTAssertEqual(emptyStore.loadErrorNoticeID, 0)
+    }
+
+    func testFavoriteSymbolsBackgroundFailureIsSilentOnlyAfterSuccessfulLoad() async {
+        let watchlistsStub = StubWatchlistsService(initial: [])
+        let app = makeManagedApp(watchlists: watchlistsStub)
+
+        await app.refreshFavoriteMarketSymbols(forceReload: true, isUserInitiated: false)
+        XCTAssertTrue(app.hasLoadedFavoriteMarketSymbols)
+        XCTAssertNil(app.favoriteMarketSymbolsError)
+
+        await watchlistsStub.setFetchError(APIClientError.transport(URLError(.networkConnectionLost)))
+        await app.refreshFavoriteMarketSymbols(forceReload: true, isUserInitiated: false)
+        XCTAssertNil(app.favoriteMarketSymbolsError)
+
+        await app.refreshFavoriteMarketSymbols(forceReload: true, isUserInitiated: true)
+        XCTAssertNotNil(app.favoriteMarketSymbolsError)
+    }
+
+    func testFavoriteSymbolsFailureBeforeFirstLoadSetsError() async {
+        let watchlistsStub = StubWatchlistsService(initial: [])
+        await watchlistsStub.setFetchError(APIClientError.transport(URLError(.networkConnectionLost)))
+        let app = makeManagedApp(watchlists: watchlistsStub)
+
+        await app.refreshFavoriteMarketSymbols(forceReload: true, isUserInitiated: false)
+        XCTAssertFalse(app.hasLoadedFavoriteMarketSymbols)
+        XCTAssertNotNil(app.favoriteMarketSymbolsError)
+    }
+
     private func makeManagedApp(
         markets: (any MarketsServicing)? = nil,
         watchlists: (any WatchlistsServicing)? = nil,
@@ -427,6 +485,7 @@ private actor RecordingMarketsService: MarketsServicing {
 private actor StubWatchlistsService: WatchlistsServicing {
     private var lists: [AlpacaWatchlist]
     private var fetchGate: AsyncGate?
+    private var fetchError: Error?
     private var nextUpdateError: Error?
     private(set) var callCounts = (addSymbol: 0, update: 0)
 
@@ -438,6 +497,10 @@ private actor StubWatchlistsService: WatchlistsServicing {
         fetchGate = gate
     }
 
+    func setFetchError(_ error: Error?) {
+        fetchError = error
+    }
+
     func setNextUpdateError(_ error: Error?) {
         nextUpdateError = error
     }
@@ -445,6 +508,9 @@ private actor StubWatchlistsService: WatchlistsServicing {
     func fetchWatchlists(context: ActiveAccountContext) async throws -> [AlpacaWatchlist] {
         if let fetchGate {
             await fetchGate.enterAndWait()
+        }
+        if let fetchError {
+            throw fetchError
         }
         return lists
     }

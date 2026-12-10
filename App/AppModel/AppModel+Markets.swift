@@ -540,10 +540,17 @@ extension AppModel {
         return nil
     }
 
-    func refreshFavoriteMarketSymbols(forceReload: Bool = false) async {
+    func refreshFavoriteMarketSymbols(
+        forceReload: Bool = false,
+        isUserInitiated: Bool = false
+    ) async {
         guard let activeContext = activeAccountContext else {
             resetFavoriteMarketSymbols()
             return
+        }
+
+        if isUserInitiated {
+            favoriteMarketSymbolsError = nil
         }
 
         if !hasLoadedFavoriteMarketSymbols {
@@ -567,7 +574,10 @@ extension AppModel {
 
         let task = Task { @MainActor [weak self] in
             guard let self else { return }
-            await self.performFavoriteMarketSymbolsRefresh(context: activeContext)
+            await self.performFavoriteMarketSymbolsRefresh(
+                context: activeContext,
+                isUserInitiated: isUserInitiated
+            )
         }
         inFlightFavoriteSymbolsTask = task
         await task.value
@@ -577,7 +587,8 @@ extension AppModel {
     }
 
     private func performFavoriteMarketSymbolsRefresh(
-        context activeContext: ActiveAccountContext
+        context activeContext: ActiveAccountContext,
+        isUserInitiated: Bool
     ) async {
         let revision = favoriteCacheRevision
         let mutationGeneration = favoriteMutationGeneration
@@ -614,7 +625,9 @@ extension AppModel {
             return
         } catch {
             guard revision == favoriteCacheRevision, isCurrentAccountContext(activeContext) else { return }
-            favoriteMarketSymbolsError = APIErrorDisplayMessage.message(for: error, locale: appLanguage.locale)
+            if isUserInitiated || !hasLoadedFavoriteMarketSymbols {
+                favoriteMarketSymbolsError = APIErrorDisplayMessage.message(for: error, locale: appLanguage.locale)
+            }
         }
     }
 

@@ -6,10 +6,11 @@ extension VicuConnectTransport {
         body: Request,
         environment: TradeEnvironment,
         identityID: String?,
-        sessionCoordinator: VicuSessionCoordinator
+        sessionCoordinator: VicuSessionCoordinator,
+        retryPolicy: RetryPolicy = .never
     ) async throws -> Response {
         do {
-            return try await post(path: path, body: body, auth: .requiredAppSession)
+            return try await post(path: path, body: body, auth: .requiredAppSession, retryPolicy: retryPolicy)
         } catch let serverError as VicuServerError {
             if let reason = serverError.tradingReason {
                 switch reason {
@@ -44,14 +45,16 @@ struct VicuBrokerRPC: BrokerRPCPosting {
     func post<Request: Encodable & Sendable, Response: Decodable & Sendable>(
         path: String,
         body: Request,
-        context: ActiveAccountContext
+        context: ActiveAccountContext,
+        retryOnStaleConnection: Bool
     ) async throws -> Response {
         try await connect.postBrokerRPC(
             path: path,
             body: body,
             environment: context.environment,
             identityID: context.identityID,
-            sessionCoordinator: sessionCoordinator
+            sessionCoordinator: sessionCoordinator,
+            retryPolicy: retryOnStaleConnection ? .onStaleConnection : .never
         )
     }
 }

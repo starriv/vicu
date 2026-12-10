@@ -240,7 +240,7 @@ struct MarketsView: View {
             }
         }
         .refreshable {
-            await refreshAll(forceRefresh: true)
+            await refreshAll(forceRefresh: true, isUserInitiated: true)
         }
     }
 
@@ -308,7 +308,7 @@ struct MarketsView: View {
                 Text(L10n.Markets.pullToRefresh)
             } actions: {
                 Button(L10n.Markets.retry) {
-                    Task { await refreshAll(forceRefresh: true) }
+                    Task { await refreshAll(forceRefresh: true, isUserInitiated: true) }
                 }
                 .buttonStyle(.bordered)
             }
@@ -352,12 +352,18 @@ struct MarketsView: View {
         await refreshAll(forceRefresh: false)
     }
 
-    private func refreshAll(forceRefresh: Bool) async {
-        async let overviewTask: Void = loadMarketData(forceRefresh: forceRefresh)
+    private func refreshAll(forceRefresh: Bool, isUserInitiated: Bool = false) async {
+        async let overviewTask: Void = loadMarketData(
+            forceRefresh: forceRefresh,
+            isUserInitiated: isUserInitiated
+        )
         async let themesTask: Void = loadInvestmentThemes(forceRefresh: forceRefresh)
         async let pulseTask: Void = app.fetchCloudMarketPulse(forceRefresh: forceRefresh)
         async let temperatureTask: Void = app.fetchCloudMarketTemperature(forceRefresh: forceRefresh)
-        async let favoritesTask: Void = app.refreshFavoriteMarketSymbols(forceReload: forceRefresh)
+        async let favoritesTask: Void = app.refreshFavoriteMarketSymbols(
+            forceReload: forceRefresh,
+            isUserInitiated: isUserInitiated
+        )
         async let searchRefreshTask: Void = refreshSearchIfNeeded(forceRefresh: forceRefresh)
         _ = await (overviewTask, themesTask, pulseTask, temperatureTask, favoritesTask, searchRefreshTask)
     }
@@ -376,7 +382,7 @@ struct MarketsView: View {
         await searchStore.refresh(app: app)
     }
 
-    private func loadMarketData(forceRefresh: Bool) async {
+    private func loadMarketData(forceRefresh: Bool, isUserInitiated: Bool = false) async {
         guard app.canBrowseMarkets else {
             return
         }
@@ -395,7 +401,9 @@ struct MarketsView: View {
             if app.cachedMarketOverview == nil {
                 hasLoadError = true
             }
-            toastCenter.showError(error, locale: app.appLanguage.locale)
+            if isUserInitiated {
+                toastCenter.showError(error, locale: app.appLanguage.locale)
+            }
         }
     }
 

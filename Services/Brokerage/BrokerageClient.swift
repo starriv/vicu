@@ -31,7 +31,8 @@ struct VicuBrokerageClient: BrokerageServicing {
             body: GetPortfolioRequestDTO(identityId: context.identityID),
             environment: context.environment,
             identityID: context.identityID,
-            sessionCoordinator: sessionCoordinator
+            sessionCoordinator: sessionCoordinator,
+            retryPolicy: .onStaleConnection
         )
         guard let account = response.account else {
             throw APIClientError.invalidResponse
@@ -50,7 +51,8 @@ struct VicuBrokerageClient: BrokerageServicing {
         let response: GetInstrumentResponseDTO = try await connect.post(
             path: APIPaths.VicuServer.Brokerage.getInstrument,
             body: GetInstrumentRequestDTO(symbol: normalized),
-            auth: .requiredAppSession
+            auth: .requiredAppSession,
+            retryPolicy: .onStaleConnection
         )
         guard let instrument = response.instrument else {
             throw APIClientError.emptyResponse
@@ -69,7 +71,8 @@ struct VicuBrokerageClient: BrokerageServicing {
                 startDate: VicuProtoJSON.nonEmptyString(startDate),
                 endDate: VicuProtoJSON.nonEmptyString(endDate)
             ),
-            auth: .requiredAppSession
+            auth: .requiredAppSession,
+            retryPolicy: .onStaleConnection
         )
         guard let clock = response.clock else {
             throw APIClientError.invalidResponse

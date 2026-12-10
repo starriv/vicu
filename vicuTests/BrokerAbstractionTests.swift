@@ -2834,7 +2834,7 @@ final class BrokerageAccountTests: XCTestCase {
 
 private struct UnusedBrokerRPC: BrokerRPCPosting {
     func post<Request: Encodable & Sendable, Response: Decodable & Sendable>(
-        path: String, body: Request, context: ActiveAccountContext
+        path: String, body: Request, context: ActiveAccountContext, retryOnStaleConnection: Bool
     ) async throws -> Response {
         throw URLError(.unsupportedURL)
     }
@@ -2982,7 +2982,8 @@ private actor RecordingOrderLimitsBrokerRPC: BrokerRPCPosting {
     func post<Request: Encodable & Sendable, Response: Decodable & Sendable>(
         path: String,
         body: Request,
-        context: ActiveAccountContext
+        context: ActiveAccountContext,
+        retryOnStaleConnection: Bool
     ) async throws -> Response {
         lastPath = path
         if let failure {

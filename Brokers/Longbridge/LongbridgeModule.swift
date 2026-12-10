@@ -45,7 +45,8 @@ final class LongbridgeBrokerSession: BrokerSession {
             let response: GetLongbridgeFundsResponseDTO = try await rpc.post(
                 path: LongbridgeAPIPaths.getFunds,
                 body: GetLongbridgeFundsRequestDTO(identityId: context.identityID),
-                context: context
+                context: context,
+                retryOnStaleConnection: true
             )
             guard let funds = response.funds else { throw APIClientError.invalidResponse }
             return funds.toModel()
@@ -82,7 +83,8 @@ final class LongbridgeBrokerSession: BrokerSession {
                 side: side,
                 price: price
             ),
-            context: context
+            context: context,
+            retryOnStaleConnection: true
         )
         return response.toModel()
     }

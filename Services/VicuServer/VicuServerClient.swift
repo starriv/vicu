@@ -53,6 +53,8 @@ enum VicuServerError: LocalizedError, Equatable, Sendable {
 }
 
 actor VicuSessionCoordinator {
+    private static let logger = Logger(subsystem: "com.starriv.vicu", category: "VicuSession")
+
     private struct RefreshPayload: Encodable {
         let refreshToken: String
     }
@@ -65,6 +67,7 @@ actor VicuSessionCoordinator {
     nonisolated let signer: VicuRequestSigner
     private let transport: any APITransport
     private let baseURL: URL
+    private let staleConnectionRetryDelays: [UInt64]
     private var inFlightRefreshTask: Task<VicuSession, Error>?
     private var sessionGeneration: UInt64 = 0
     private var sessionInvalidationHandler: (@Sendable () -> Void)?
@@ -74,12 +77,14 @@ actor VicuSessionCoordinator {
         sessionStore: any VicuSessionStoring,
         signer: VicuRequestSigner,
         transport: any APITransport = URLSession(configuration: .vicuAPI),
-        baseURL: URL = APIPaths.VicuServer.resolvedBaseURL
+        baseURL: URL = APIPaths.VicuServer.resolvedBaseURL,
+        staleConnectionRetryDelays: [UInt64] = VicuConnectTransport.defaultStaleConnectionRetryDelays
     ) {
         self.sessionStore = sessionStore
         self.signer = signer
         self.transport = transport
         self.baseURL = baseURL
+        self.staleConnectionRetryDelays = staleConnectionRetryDelays
     }
 
     func setSessionInvalidationHandler(_ handler: (@Sendable () -> Void)?) {
@@ -212,8 +217,13 @@ actor VicuSessionCoordinator {
 
         let body = try JSONEncoder().encode(RefreshPayload(refreshToken: current.refreshToken))
         let coordinator = VicuSigningErrorCoordinator(signer: signer)
+        var didAttemptSignatureRecovery = false
+        var staleConnectionRetries = 0
 
-        for attempt in 0..<2 {
+        while true {
+            guard !Task.isCancelled, sessionGeneration == expectedGeneration else {
+                throw APIClientError.cancelled
+            }
             var request = URLRequest(
                 url: baseURL.appendingPathComponent(APIPaths.VicuServer.Auth.refresh),
                 cachePolicy: .reloadIgnoringLocalCacheData,
@@ -240,7 +250,29 @@ actor VicuSessionCoordinator {
                 throw error
             }
 
-            let (data, response) = try await transport.data(for: signedRequest)
+            let (data, response): (Data, URLResponse)
+            do {
+                (data, response) = try await transport.data(for: signedRequest)
+            } catch is CancellationError {
+                throw APIClientError.cancelled
+            } catch let urlError as URLError where urlError.code == .cancelled {
+                throw APIClientError.cancelled
+            } catch let urlError as URLError
+                where VicuConnectTransport.isStaleConnection(urlError)
+                && staleConnectionRetries < VicuConnectTransport.maxStaleConnectionRetries {
+                guard !Task.isCancelled, sessionGeneration == expectedGeneration else {
+                    throw APIClientError.cancelled
+                }
+                staleConnectionRetries += 1
+                Self.logger.info("Retrying refresh after stale connection attempt=\(staleConnectionRetries, privacy: .public)")
+                try await VicuConnectTransport.sleepBeforeStaleConnectionRetry(
+                    attempt: staleConnectionRetries,
+                    delays: staleConnectionRetryDelays
+                )
+                continue
+            } catch let urlError as URLError {
+                throw APIClientError.transport(urlError)
+            }
             guard let httpResponse = response as? HTTPURLResponse else {
                 throw APIClientError.invalidResponse
             }
@@ -273,7 +305,8 @@ actor VicuSessionCoordinator {
 
             let recovery = coordinator.handleErrorResponse(statusCode: httpResponse.statusCode, body: data)
             switch recovery {
-            case .retryWithFreshSignature where attempt == 0:
+            case .retryWithFreshSignature where !didAttemptSignatureRecovery:
+                didAttemptSignatureRecovery = true
                 continue
             case .reauthenticate:
                 guard sessionGeneration == expectedGeneration else {
@@ -302,8 +335,6 @@ actor VicuSessionCoordinator {
                 )
             }
         }
-
-        throw VicuServerError.unauthenticatedSession
     }
 }
 
@@ -314,17 +345,53 @@ struct VicuConnectTransport: Sendable {
     let transport: any APITransport
     let signer: VicuRequestSigner
     let sessionCoordinator: VicuSessionCoordinator
+    let staleConnectionRetryDelays: [UInt64]
 
     init(
         baseURL: URL = APIPaths.VicuServer.resolvedBaseURL,
         transport: any APITransport = URLSession(configuration: .vicuAPI),
         signer: VicuRequestSigner,
-        sessionCoordinator: VicuSessionCoordinator
+        sessionCoordinator: VicuSessionCoordinator,
+        staleConnectionRetryDelays: [UInt64] = VicuConnectTransport.defaultStaleConnectionRetryDelays
     ) {
         self.baseURL = baseURL
         self.transport = transport
         self.signer = signer
         self.sessionCoordinator = sessionCoordinator
+        self.staleConnectionRetryDelays = staleConnectionRetryDelays
+    }
+
+    static let maxStaleConnectionRetries = 2
+    static let defaultStaleConnectionRetryDelays: [UInt64] = [100_000_000, 250_000_000]
+
+    static func isStaleConnection(_ error: URLError) -> Bool {
+        error.code == .networkConnectionLost
+    }
+
+    static func sleepBeforeStaleConnectionRetry(
+        attempt: Int,
+        delays: [UInt64]
+    ) async throws {
+        guard !Task.isCancelled else {
+            throw APIClientError.cancelled
+        }
+        guard attempt > 0, !delays.isEmpty else {
+            return
+        }
+        let delay = delays[min(attempt - 1, delays.count - 1)]
+        guard delay > 0 else {
+            return
+        }
+        do {
+            try await Task.sleep(nanoseconds: delay)
+        } catch {
+            throw APIClientError.cancelled
+        }
+    }
+
+    enum RetryPolicy: Sendable {
+        case never
+        case onStaleConnection
     }
 
     enum AuthMode: Sendable {
@@ -336,23 +403,30 @@ struct VicuConnectTransport: Sendable {
     func post<Request: Encodable & Sendable, Response: Decodable & Sendable>(
         path: String,
         body: Request,
-        auth: AuthMode
+        auth: AuthMode,
+        retryPolicy: RetryPolicy = .never
     ) async throws -> Response {
         let encoder = JSONEncoder()
         let bodyData = try encoder.encode(body)
-        return try await postRaw(path: path, bodyData: bodyData, auth: auth)
+        return try await postRaw(path: path, bodyData: bodyData, auth: auth, retryPolicy: retryPolicy)
     }
 
     func postRaw<Response: Decodable & Sendable>(
         path: String,
         bodyData: Data,
-        auth: AuthMode
+        auth: AuthMode,
+        retryPolicy: RetryPolicy = .never
     ) async throws -> Response {
         let errorCoordinator = VicuSigningErrorCoordinator(signer: signer)
         var didAttemptTokenRefreshAfter401 = false
         var didAttemptSignatureRecovery = false
+        var staleConnectionRetries = 0
+        let retriesStaleConnection = retryPolicy == .onStaleConnection
 
         while true {
+            guard !Task.isCancelled else {
+                throw APIClientError.cancelled
+            }
             let requestGeneration: UInt64? = auth == .requiredAppSession
                 ? await sessionCoordinator.currentGeneration()
                 : nil
@@ -405,6 +479,17 @@ struct VicuConnectTransport: Sendable {
                 throw APIClientError.cancelled
             } catch let urlError as URLError where urlError.code == .cancelled {
                 throw APIClientError.cancelled
+            } catch let urlError as URLError
+                where retriesStaleConnection
+                && Self.isStaleConnection(urlError)
+                && staleConnectionRetries < Self.maxStaleConnectionRetries {
+                staleConnectionRetries += 1
+                Self.logger.info("Retrying after stale connection path=\(path, privacy: .public) attempt=\(staleConnectionRetries, privacy: .public)")
+                try await Self.sleepBeforeStaleConnectionRetry(
+                    attempt: staleConnectionRetries,
+                    delays: staleConnectionRetryDelays
+                )
+                continue
             } catch let urlError as URLError {
                 throw APIClientError.transport(urlError)
             }

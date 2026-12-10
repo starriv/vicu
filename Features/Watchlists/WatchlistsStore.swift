@@ -9,6 +9,7 @@ final class WatchlistsStore {
     var isLoading = false
     var hasLoadedOnce = false
     var loadError: String?
+    var loadErrorNoticeID = 0
     private var mutatingWatchlistCounts: [String: Int] = [:]
     var mutatingSymbolIDs = Set<String>()
     var quotes: [String: MarketActiveSymbol] = [:]
@@ -52,7 +53,7 @@ final class WatchlistsStore {
         quotesFailed = false
     }
 
-    func load(app: AppModel, forceReload: Bool = false) async {
+    func load(app: AppModel, forceReload: Bool = false, isUserInitiated: Bool = false) async {
         guard forceReload || !isLoading else {
             return
         }
@@ -87,7 +88,13 @@ final class WatchlistsStore {
             guard generation == loadGeneration, scope == app.pageCacheScopeID else {
                 return
             }
-            loadError = APIErrorDisplayMessage.message(for: error, locale: app.appLanguage.locale)
+            let message = APIErrorDisplayMessage.message(for: error, locale: app.appLanguage.locale)
+            if watchlists.isEmpty {
+                loadError = message
+            } else if isUserInitiated {
+                loadError = message
+                loadErrorNoticeID &+= 1
+            }
         }
     }
 

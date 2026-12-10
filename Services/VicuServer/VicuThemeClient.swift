@@ -20,7 +20,8 @@ struct VicuThemeClient: VicuThemeServicing {
             let response: ListThemesResponseDTO = try await connect.post(
                 path: APIPaths.VicuServer.Themes.listThemes,
                 body: EmptyThemesRequestDTO(),
-                auth: .optionalSession
+                auth: .optionalSession,
+                retryPolicy: .onStaleConnection
             )
             let themes = response.themes.map { $0.toDomain() }
             Self.logger.info("ListThemes returned \(themes.count, privacy: .public) themes")
@@ -40,7 +41,8 @@ struct VicuThemeClient: VicuThemeServicing {
         let response: GetThemeResponseDTO = try await connect.post(
             path: APIPaths.VicuServer.Themes.getTheme,
             body: GetThemeRequestDTO(slug: normalizedSlug),
-            auth: .optionalSession
+            auth: .optionalSession,
+            retryPolicy: .onStaleConnection
         )
         guard let themeDTO = response.theme else {
             throw APIClientError.invalidResponse

@@ -82,8 +82,8 @@ struct WatchlistsView: View {
             .task(id: companyNamesTaskID) {
                 await store.loadCompanyNames(for: selectedSymbols, app: app)
             }
-            .onChange(of: store.loadError) { _, message in
-                guard let message, !store.watchlists.isEmpty else {
+            .onChange(of: store.loadErrorNoticeID) { _, _ in
+                guard let message = store.loadError, !store.watchlists.isEmpty else {
                     return
                 }
 
@@ -190,7 +190,7 @@ struct WatchlistsView: View {
                     style: .page
                 ) {
                     Button {
-                        Task { await store.load(app: app, forceReload: true) }
+                        Task { await store.load(app: app, forceReload: true, isUserInitiated: true) }
                     } label: {
                         AppEmptyStateActionButton(L10n.Common.retry, systemImage: "arrow.clockwise")
                     }
@@ -537,7 +537,7 @@ struct WatchlistsView: View {
     }
 
     private func refresh() async {
-        await store.load(app: app, forceReload: true)
+        await store.load(app: app, forceReload: true, isUserInitiated: true)
         async let quotesTask: Void = store.loadQuotes(for: selectedSymbols, app: app)
         async let namesTask: Void = store.loadCompanyNames(for: selectedSymbols, app: app)
         _ = await (quotesTask, namesTask)
@@ -551,7 +551,7 @@ struct WatchlistsView: View {
                 .padding(.bottom, AppTheme.Spacing.pageBottom)
         }
         .refreshable {
-            await store.load(app: app, forceReload: true)
+            await store.load(app: app, forceReload: true, isUserInitiated: true)
         }
     }
 

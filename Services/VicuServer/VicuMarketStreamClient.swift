@@ -646,7 +646,8 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
                     let response: VicuDepthResponseDTO = try await connect.post(
                         path: APIPaths.VicuServer.Market.getDepth,
                         body: VicuSingleSymbolRequestDTO(symbol: symbol),
-                        auth: .requiredAppSession
+                        auth: .requiredAppSession,
+                        retryPolicy: .onStaleConnection
                     )
                     let timestamp = VicuProtoJSON.formatTimestamp(connect.signer.clock.serverNow())
                     if let stockQuote = response.toBestStockQuote(symbol: symbol, timestamp: timestamp) {

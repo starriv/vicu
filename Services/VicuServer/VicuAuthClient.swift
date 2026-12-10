@@ -351,7 +351,8 @@ struct VicuAuthClient: VicuAuthServicing {
         let response: UserEnvelopeResponse = try await connect.post(
             path: APIPaths.VicuServer.Auth.getMe,
             body: EmptyRequest(),
-            auth: .requiredAppSession
+            auth: .requiredAppSession,
+            retryPolicy: .onStaleConnection
         )
         guard let user = response.user,
               let updated = try await sessionCoordinator.updateSessionUser(user)

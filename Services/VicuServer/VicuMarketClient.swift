@@ -246,7 +246,8 @@ struct VicuMarketClient: VicuMarketServicing {
         let response: VicuDepthResponseDTO = try await connect.post(
             path: APIPaths.VicuServer.Market.getDepth,
             body: VicuSingleSymbolRequestDTO(symbol: normalized),
-            auth: .requiredAppSession
+            auth: .requiredAppSession,
+            retryPolicy: .onStaleConnection
         )
         let timestamp = VicuProtoJSON.formatTimestamp(connect.signer.clock.serverNow())
         return response.toBestStockQuote(symbol: normalized, timestamp: timestamp)
@@ -271,7 +272,8 @@ struct VicuMarketClient: VicuMarketServicing {
             let expiries: GetOptionChainExpiriesResponseDTO = try await connect.post(
                 path: APIPaths.VicuServer.Market.getOptionChainExpiries,
                 body: VicuSingleSymbolRequestDTO(symbol: normalized),
-                auth: .requiredAppSession
+                auth: .requiredAppSession,
+                retryPolicy: .onStaleConnection
             )
             resolvedExpiry = expiries.expiryDates.first
         }
@@ -290,7 +292,8 @@ struct VicuMarketClient: VicuMarketServicing {
                 offset: max(0, offset),
                 limit: min(max(limit, 1), 250)
             ),
-            auth: .requiredAppSession
+            auth: .requiredAppSession,
+            retryPolicy: .onStaleConnection
         )
 
         let filteredContracts = chainResponse.contracts.filter { contract in
@@ -307,7 +310,8 @@ struct VicuMarketClient: VicuMarketServicing {
            let quotesResponse: GetOptionQuotesResponseDTO = try? await connect.post(
                path: APIPaths.VicuServer.Market.getOptionQuotes,
                body: SymbolsRequestDTO(symbols: quoteSymbols),
-               auth: .requiredAppSession
+               auth: .requiredAppSession,
+               retryPolicy: .onStaleConnection
            ) {
             for q in quotesResponse.quotes {
                 let key = VicuProtoJSON.nonEmptyString(q.occSymbol) ?? q.symbol
@@ -337,7 +341,8 @@ struct VicuMarketClient: VicuMarketServicing {
         let response: GetOptionQuotesResponseDTO = try await connect.post(
             path: APIPaths.VicuServer.Market.getOptionQuotes,
             body: SymbolsRequestDTO(symbols: Array(normalized.prefix(min(max(limit, 1), 100)))),
-            auth: .requiredAppSession
+            auth: .requiredAppSession,
+            retryPolicy: .onStaleConnection
         )
         let snapshots = response.quotes.map { quote in
             let occ = VicuProtoJSON.nonEmptyString(quote.occSymbol) ?? quote.symbol
@@ -363,7 +368,8 @@ struct VicuMarketClient: VicuMarketServicing {
         let response: GetOptionChainExpiriesResponseDTO = try await connect.post(
             path: APIPaths.VicuServer.Market.getOptionChainExpiries,
             body: VicuSingleSymbolRequestDTO(symbol: normalized),
-            auth: .requiredAppSession
+            auth: .requiredAppSession,
+            retryPolicy: .onStaleConnection
         )
         return response.expiryDates.sorted()
     }
@@ -407,7 +413,8 @@ struct VicuMarketClient: VicuMarketServicing {
         let response: GetQuotesResponseDTO = try await connect.post(
             path: APIPaths.VicuServer.Market.getQuotes,
             body: SymbolsRequestDTO(symbols: Array(normalized.prefix(100))),
-            auth: .requiredAppSession
+            auth: .requiredAppSession,
+            retryPolicy: .onStaleConnection
         )
         var bySymbol: [String: VicuStockQuoteDTO] = [:]
         for quote in response.quotes {
@@ -447,7 +454,8 @@ struct VicuMarketClient: VicuMarketServicing {
                 endDate: startDate != nil ? VicuProtoJSON.formatTimestamp(now) : nil,
                 tradeSession: range == .oneDay ? "CANDLESTICK_TRADE_SESSION_ALL" : "CANDLESTICK_TRADE_SESSION_REGULAR"
             ),
-            auth: .requiredAppSession
+            auth: .requiredAppSession,
+            retryPolicy: .onStaleConnection
         )
 
         return response.candlesticks.map { candle in

@@ -371,3 +371,363 @@ final class RequestSigningTests: XCTestCase {
 }
 
 
+
+final class StaleConnectionRetryTests: XCTestCase {
+    private actor ScriptedTransport: APITransport {
+        enum Outcome: Sendable {
+            case success(statusCode: Int, body: Data)
+            case failure(Error)
+        }
+
+        private var outcomes: [Outcome]
+        private let defaultOutcome: Outcome
+        private var gateFirstRequest: Bool
+        private var firstStartedContinuation: CheckedContinuation<Void, Never>?
+        private var firstGateContinuation: CheckedContinuation<Void, Never>?
+        private var firstDidStart = false
+        private(set) var requests: [URLRequest] = []
+
+        init(
+            outcomes: [Outcome],
+            defaultOutcome: Outcome = .success(statusCode: 200, body: Data(#"{"hits":[]}"#.utf8)),
+            gateFirstRequest: Bool = false
+        ) {
+            self.outcomes = outcomes
+            self.defaultOutcome = defaultOutcome
+            self.gateFirstRequest = gateFirstRequest
+        }
+
+        func waitForFirstRequest() async {
+            if firstDidStart { return }
+            await withCheckedContinuation { continuation in
+                firstStartedContinuation = continuation
+            }
+        }
+
+        func releaseFirstRequest() {
+            firstGateContinuation?.resume()
+            firstGateContinuation = nil
+        }
+
+        func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+            requests.append(request)
+            if gateFirstRequest && requests.count == 1 {
+                firstDidStart = true
+                firstStartedContinuation?.resume()
+                firstStartedContinuation = nil
+                await withCheckedContinuation { continuation in
+                    firstGateContinuation = continuation
+                }
+            }
+            let outcome = outcomes.isEmpty ? defaultOutcome : outcomes.removeFirst()
+            switch outcome {
+            case .failure(let error):
+                throw error
+            case .success(let statusCode, let body):
+                let response = HTTPURLResponse(
+                    url: request.url ?? URL(string: "https://api.vicu.trading")!,
+                    statusCode: statusCode,
+                    httpVersion: nil,
+                    headerFields: ["Content-Type": "application/json"]
+                )!
+                return (body, response)
+            }
+        }
+    }
+
+    private func makeSession(now: Date, accessToken: String = "valid-token", refreshToken: String = "valid-refresh") -> VicuSession {
+        VicuSession(
+            accessToken: accessToken,
+            accessExpiresAt: now.addingTimeInterval(600),
+            refreshToken: refreshToken,
+            refreshExpiresAt: now.addingTimeInterval(86_400),
+            userID: "u-1",
+            displayName: "User",
+            identities: []
+        )
+    }
+
+    private func makeStack(
+        transport: ScriptedTransport,
+        now: Date = Date(timeIntervalSince1970: 1_700_000_000),
+        session: VicuSession? = nil
+    ) throws -> (
+        connect: VicuConnectTransport,
+        coordinator: VicuSessionCoordinator,
+        sessionStore: InMemoryVicuSessionStore
+    ) {
+        let keyStore = InMemoryDeviceKeyStore()
+        try keyStore.generatePendingKey().commit()
+        let signer = VicuRequestSigner(keyStore: keyStore, clock: VicuSigningClock(nowProvider: { now }))
+        let sessionStore = InMemoryVicuSessionStore(
+            initialSession: session ?? makeSession(now: now)
+        )
+        let coordinator = VicuSessionCoordinator(
+            sessionStore: sessionStore,
+            signer: signer,
+            transport: transport,
+            staleConnectionRetryDelays: []
+        )
+        let connect = VicuConnectTransport(
+            transport: transport,
+            signer: signer,
+            sessionCoordinator: coordinator,
+            staleConnectionRetryDelays: []
+        )
+        return (connect, coordinator, sessionStore)
+    }
+
+    func testReadRequestIsResignedAndRetriedAfterStaleConnection() async throws {
+        let transport = ScriptedTransport(outcomes: [
+            .failure(URLError(.networkConnectionLost)),
+            .success(statusCode: 200, body: Data(#"{"hits":[]}"#.utf8))
+        ])
+        let (connect, _, _) = try makeStack(transport: transport)
+
+        let _: SearchCompaniesResponseDTO = try await connect.postRaw(
+            path: "vicu.app.v1.CompanyService/SearchCompanies",
+            bodyData: Data("{}".utf8),
+            auth: .requiredAppSession,
+            retryPolicy: .onStaleConnection
+        )
+
+        let requests = await transport.requests
+        XCTAssertEqual(requests.count, 2)
+        let nonces = requests.compactMap { $0.value(forHTTPHeaderField: VicuSignatureSpec.Header.nonce) }
+        let signatures = requests.compactMap { $0.value(forHTTPHeaderField: VicuSignatureSpec.Header.signature) }
+        XCTAssertEqual(nonces.count, 2)
+        XCTAssertEqual(signatures.count, 2)
+        XCTAssertNotEqual(nonces[0], nonces[1])
+        XCTAssertNotEqual(signatures[0], signatures[1])
+    }
+
+    func testReadRequestGivesUpAfterRetryBudget() async throws {
+        let transport = ScriptedTransport(
+            outcomes: Array(repeating: .failure(URLError(.networkConnectionLost)), count: 10)
+        )
+        let (connect, _, _) = try makeStack(transport: transport)
+
+        do {
+            let _: SearchCompaniesResponseDTO = try await connect.postRaw(
+                path: "vicu.app.v1.CompanyService/SearchCompanies",
+                bodyData: Data("{}".utf8),
+                auth: .requiredAppSession,
+                retryPolicy: .onStaleConnection
+            )
+            XCTFail("expected transport error")
+        } catch let error as APIClientError {
+            XCTAssertEqual(error, .transport(URLError(.networkConnectionLost)))
+        }
+
+        let count = await transport.requests.count
+        XCTAssertEqual(count, 1 + VicuConnectTransport.maxStaleConnectionRetries)
+    }
+
+    func testDefaultRetryPolicyNeverRetries() async throws {
+        let transport = ScriptedTransport(outcomes: [
+            .failure(URLError(.networkConnectionLost))
+        ])
+        let (connect, _, _) = try makeStack(transport: transport)
+
+        do {
+            let _: EmptyAPIResponse = try await connect.postRaw(
+                path: "vicu.app.v1.TradingService/GetAccount",
+                bodyData: Data("{}".utf8),
+                auth: .requiredAppSession
+            )
+            XCTFail("expected transport error")
+        } catch let error as APIClientError {
+            XCTAssertEqual(error, .transport(URLError(.networkConnectionLost)))
+        }
+
+        let count = await transport.requests.count
+        XCTAssertEqual(count, 1)
+    }
+
+    func testNonStaleTransportErrorsAreNotRetried() async throws {
+        for code in [URLError.Code.timedOut, .cannotConnectToHost] {
+            let transport = ScriptedTransport(outcomes: [
+                .failure(URLError(code)),
+                .success(statusCode: 200, body: Data(#"{"hits":[]}"#.utf8))
+            ])
+            let (connect, _, _) = try makeStack(transport: transport)
+
+            do {
+                let _: SearchCompaniesResponseDTO = try await connect.postRaw(
+                    path: "vicu.app.v1.CompanyService/SearchCompanies",
+                    bodyData: Data("{}".utf8),
+                    auth: .requiredAppSession,
+                    retryPolicy: .onStaleConnection
+                )
+                XCTFail("expected transport error for \(code)")
+            } catch let error as APIClientError {
+                XCTAssertEqual(error, .transport(URLError(code)))
+            }
+
+            let count = await transport.requests.count
+            XCTAssertEqual(count, 1)
+        }
+    }
+
+    func testCancellationIsNotRetried() async throws {
+        for error in [CancellationError() as Error, URLError(.cancelled) as Error] {
+            let transport = ScriptedTransport(outcomes: [
+                .failure(error),
+                .success(statusCode: 200, body: Data(#"{"hits":[]}"#.utf8))
+            ])
+            let (connect, _, _) = try makeStack(transport: transport)
+
+            do {
+                let _: SearchCompaniesResponseDTO = try await connect.postRaw(
+                    path: "vicu.app.v1.CompanyService/SearchCompanies",
+                    bodyData: Data("{}".utf8),
+                    auth: .requiredAppSession,
+                    retryPolicy: .onStaleConnection
+                )
+                XCTFail("expected cancellation error")
+            } catch let apiError as APIClientError {
+                XCTAssertEqual(apiError, .cancelled)
+            }
+
+            let count = await transport.requests.count
+            XCTAssertEqual(count, 1)
+        }
+    }
+
+    func testStaleConnectionAndSignatureRecoveryDoNotInterfere() async throws {
+        let clockSkewBody = Data(#"""
+        {"code":"unauthenticated","message":"clock skew","details":[{"type":"google.rpc.ErrorInfo","debug":{"reason":"CLOCK_SKEW","domain":"vicu.trading","metadata":{"server_time":"1700000600"}}}]}
+        """#.utf8)
+        let transport = ScriptedTransport(outcomes: [
+            .failure(URLError(.networkConnectionLost)),
+            .success(statusCode: 401, body: clockSkewBody),
+            .success(statusCode: 200, body: Data(#"{"hits":[]}"#.utf8))
+        ])
+        let (connect, _, _) = try makeStack(transport: transport)
+
+        let _: SearchCompaniesResponseDTO = try await connect.postRaw(
+            path: "vicu.app.v1.CompanyService/SearchCompanies",
+            bodyData: Data("{}".utf8),
+            auth: .requiredAppSession,
+            retryPolicy: .onStaleConnection
+        )
+
+        let requests = await transport.requests
+        XCTAssertEqual(requests.count, 3)
+        let nonces = requests.compactMap { $0.value(forHTTPHeaderField: VicuSignatureSpec.Header.nonce) }
+        XCTAssertEqual(Set(nonces).count, 3)
+        XCTAssertEqual(
+            requests[2].value(forHTTPHeaderField: VicuSignatureSpec.Header.timestamp),
+            "1700000600"
+        )
+    }
+
+    func testRefreshRetriesAfterStaleConnectionWithFreshNonce() async throws {
+        let refreshBody = Data(#"""
+        {"tokens":{"accessToken":"at-new","refreshToken":"rt-new"}}
+        """#.utf8)
+        let transport = ScriptedTransport(outcomes: [
+            .failure(URLError(.networkConnectionLost)),
+            .success(statusCode: 200, body: refreshBody)
+        ])
+        let (_, coordinator, sessionStore) = try makeStack(transport: transport)
+
+        let refreshed = try await coordinator.refreshSessionSingleFlight()
+        XCTAssertEqual(refreshed.accessToken, "at-new")
+        XCTAssertEqual(refreshed.refreshToken, "rt-new")
+        XCTAssertEqual(try sessionStore.load()?.refreshToken, "rt-new")
+
+        let requests = await transport.requests
+        XCTAssertEqual(requests.count, 2)
+        let nonces = requests.compactMap { $0.value(forHTTPHeaderField: VicuSignatureSpec.Header.nonce) }
+        XCTAssertEqual(nonces.count, 2)
+        XCTAssertNotEqual(nonces[0], nonces[1])
+
+        let exhaustedTransport = ScriptedTransport(
+            outcomes: Array(repeating: .failure(URLError(.networkConnectionLost)), count: 10)
+        )
+        let (_, exhaustedCoordinator, exhaustedStore) = try makeStack(transport: exhaustedTransport)
+
+        do {
+            _ = try await exhaustedCoordinator.refreshSessionSingleFlight()
+            XCTFail("expected transport error")
+        } catch let error as APIClientError {
+            XCTAssertEqual(error, .transport(URLError(.networkConnectionLost)))
+        }
+
+        let exhaustedCount = await exhaustedTransport.requests.count
+        XCTAssertEqual(exhaustedCount, 1 + VicuConnectTransport.maxStaleConnectionRetries)
+        XCTAssertEqual(try exhaustedStore.load()?.refreshToken, "valid-refresh")
+    }
+
+    func testRefreshDoesNotRetryAfterSessionGenerationChanges() async throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let transport = ScriptedTransport(
+            outcomes: [
+                .failure(URLError(.networkConnectionLost)),
+                .success(statusCode: 200, body: Data(#"{"tokens":{"accessToken":"at-stale","refreshToken":"rt-stale"}}"#.utf8))
+            ],
+            gateFirstRequest: true
+        )
+        let (_, coordinator, sessionStore) = try makeStack(transport: transport, now: now)
+        let newSession = VicuSession(
+            accessToken: "at-user-b",
+            accessExpiresAt: now.addingTimeInterval(600),
+            refreshToken: "rt-user-b",
+            refreshExpiresAt: now.addingTimeInterval(86_400),
+            userID: "u-2",
+            displayName: "User B",
+            identities: []
+        )
+
+        let refreshTask = Task {
+            try await coordinator.refreshSessionSingleFlight()
+        }
+        await transport.waitForFirstRequest()
+        try await coordinator.saveSession(newSession)
+        await transport.releaseFirstRequest()
+
+        do {
+            _ = try await refreshTask.value
+            XCTFail("expected cancelled error")
+        } catch let error as APIClientError {
+            XCTAssertEqual(error, .cancelled)
+        }
+
+        let count = await transport.requests.count
+        XCTAssertEqual(count, 1)
+        XCTAssertEqual(try sessionStore.load()?.userID, "u-2")
+        XCTAssertEqual(try sessionStore.load()?.refreshToken, "rt-user-b")
+    }
+
+    func testTradingClientRetriesReadsButNeverWrites() async throws {
+        let readTransport = ScriptedTransport(outcomes: [
+            .failure(URLError(.networkConnectionLost)),
+            .success(statusCode: 200, body: Data(#"{"account":{"id":"acct-1"}}"#.utf8))
+        ])
+        let (readConnect, readCoordinator, _) = try makeStack(transport: readTransport)
+        let readClient = VicuTradingClient(connect: readConnect, sessionCoordinator: readCoordinator)
+        let target = VicuAccountTargetDTO(environment: .live, identityID: "id-1")
+
+        let account = try await readClient.getAccount(target: target)
+        XCTAssertEqual(account.id, "acct-1")
+        let readCount = await readTransport.requests.count
+        XCTAssertEqual(readCount, 2)
+
+        let writeTransport = ScriptedTransport(outcomes: [
+            .failure(URLError(.networkConnectionLost)),
+            .success(statusCode: 200, body: Data("{}".utf8))
+        ])
+        let (writeConnect, writeCoordinator, _) = try makeStack(transport: writeTransport)
+        let writeClient = VicuTradingClient(connect: writeConnect, sessionCoordinator: writeCoordinator)
+
+        do {
+            try await writeClient.cancelOrder(target: target, orderID: "ord-1")
+            XCTFail("expected transport error")
+        } catch let error as APIClientError {
+            XCTAssertEqual(error, .transport(URLError(.networkConnectionLost)))
+        }
+        let writeCount = await writeTransport.requests.count
+        XCTAssertEqual(writeCount, 1)
+    }
+}
