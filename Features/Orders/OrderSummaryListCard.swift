@@ -4,6 +4,7 @@ struct OrderSummaryListCard: View {
     let orders: [AlpacaOrder]
     var usesLazyStack = false
     var allowsNavigation = true
+    @Environment(\.closingCombinationIDs) private var closingCombinationIDs
     @State private var selectedOrder: SelectedOrder?
 
     var body: some View {
@@ -33,17 +34,27 @@ struct OrderSummaryListCard: View {
         let lastOrderID = orders.last?.id
 
         ForEach(orders) { order in
+            let isClosingCombination = closingCombinationIDs.contains(order.id)
             if allowsNavigation {
                 Button {
                     selectedOrder = SelectedOrder(order: order)
                 } label: {
-                    OrderSummaryRow(order: order, siblingOrders: orders, showsDisclosure: true)
+                    OrderSummaryRow(
+                        order: order,
+                        siblingOrders: orders,
+                        showsDisclosure: true,
+                        isClosingCombination: isClosingCombination
+                    )
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             } else {
-                OrderSummaryRow(order: order, siblingOrders: orders)
+                OrderSummaryRow(
+                    order: order,
+                    siblingOrders: orders,
+                    isClosingCombination: isClosingCombination
+                )
             }
 
             if order.id != lastOrderID {
@@ -71,8 +82,27 @@ struct OrderSummaryRow: View {
     @Environment(\.locale) private var locale
 
     let order: AlpacaOrder
-    var siblingOrders: [AlpacaOrder] = []
-    var showsDisclosure = false
+    let siblingOrders: [AlpacaOrder]
+    let showsDisclosure: Bool
+    let isClosingCombination: Bool
+    private let resolvedStrategy: OrderOptionStrategy?
+
+    init(
+        order: AlpacaOrder,
+        siblingOrders: [AlpacaOrder] = [],
+        showsDisclosure: Bool = false,
+        isClosingCombination: Bool = false
+    ) {
+        self.order = order
+        self.siblingOrders = siblingOrders
+        self.showsDisclosure = showsDisclosure
+        self.isClosingCombination = isClosingCombination
+        self.resolvedStrategy = OrderOptionStrategy.resolve(order)
+    }
+
+    private var strategy: OrderOptionStrategy? {
+        resolvedStrategy?.closing(isClosingCombination)
+    }
 
     private var sideColor: Color {
         order.side?.lowercased() == "buy" ? AppTheme.ColorToken.positive : AppTheme.ColorToken.negative
@@ -90,15 +120,25 @@ struct OrderSummaryRow: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 6) {
-                    Text(order.symbol)
+                    Text(strategy?.underlying ?? order.symbol)
                         .font(.headline)
                         .foregroundStyle(.primary)
                         .lineLimit(1)
+                        .layoutPriority(1)
 
-                    Text(OrderDisplay.sideText(order.side, locale: locale))
-                        .font(AppTypography.badge)
-                        .foregroundStyle(sideColor)
-                        .lineLimit(1)
+                    if let strategy {
+                        Text(OrderStrategyDisplay.name(strategy, locale: locale))
+                            .font(AppTypography.badge)
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                            .truncationMode(.tail)
+                    } else {
+                        Text(OrderDisplay.sideText(order.side, locale: locale))
+                            .font(AppTypography.badge)
+                            .foregroundStyle(sideColor)
+                            .lineLimit(1)
+                    }
 
                     if let bracketRole {
                         OrderBracketRoleBadgeView(role: bracketRole, locale: locale)
@@ -107,7 +147,7 @@ struct OrderSummaryRow: View {
 
                 HStack(spacing: 7) {
                     Text(orderDetailText)
-                        .font(AppTypography.rowMeta)
+                        .font(AppTypography.rowMeta.monospacedDigit())
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -136,6 +176,7 @@ struct OrderSummaryRow: View {
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
             }
         }
         .padding(.vertical, AppTheme.Spacing.rowVertical)
@@ -143,6 +184,10 @@ struct OrderSummaryRow: View {
     }
 
     private var orderDetailText: String {
+        if let strategy {
+            let size = OrderStrategyDisplay.combinationsText(strategy, locale: locale) ?? AppFormatter.placeholder
+            return "\(size) · \(OrderStrategyDisplay.contractSummary(strategy))"
+        }
         let size = order.quantity.map { "\(L10n.Orders.quantityPrefix(locale: locale)) \(OrderQuantityFormatter.compactDisplay($0))" }
             ?? order.filledQuantity.flatMap { qty in
                 guard let value = NumberParser.decimal(from: qty), value > 0 else { return nil }
@@ -322,6 +367,10 @@ enum OrderBracketRole: Equatable, Sendable {
     }
 
     static func resolve(for order: AlpacaOrder, in siblingOrders: [AlpacaOrder] = []) -> OrderBracketRole? {
+        if order.isMultiLegOptionOrder {
+            return nil
+        }
+
         if let legs = order.legs, !legs.isEmpty {
             return .bracketEntry
         }
@@ -424,7 +473,7 @@ enum OrderBracketRole: Equatable, Sendable {
         let targetDate = creationDate(of: order)
 
         return siblingOrders.filter { candidate in
-            guard candidate.id != order.id else { return false }
+            guard candidate.id != order.id, !candidate.isMultiLegOptionOrder else { return false }
             guard candidate.symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() == targetSymbol else {
                 return false
             }

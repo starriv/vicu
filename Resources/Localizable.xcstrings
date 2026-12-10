@@ -86,13 +86,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Account activities from Alpaca Securities will appear here."
+            "value": "Account activity will appear here."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alpaca Securities 返回的账户活动会显示在这里。"
+            "value": "账户活动会显示在这里。"
           }
         }
       }
@@ -118,13 +118,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opens Alpaca Securities account activities."
+            "value": "Opens your account activity."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开 Alpaca Securities 账户活动记录。"
+            "value": "打开账户活动记录。"
           }
         }
       }
@@ -1479,13 +1479,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not decode Alpaca response: %@"
+            "value": "Could not read the server response: %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法解码 Alpaca 响应：%@"
+            "value": "无法解析服务器响应：%@"
           }
         }
       }
@@ -1581,13 +1581,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alpaca could not process this request. Check the input and try again."
+            "value": "This request couldn't be processed. Check the input and try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alpaca 无法处理本次请求，请检查输入后重试。"
+            "value": "请求无法处理，请检查输入后重试。"
           }
         }
       }
@@ -1598,13 +1598,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The requested Alpaca resource is unavailable."
+            "value": "The requested resource is unavailable."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请求的 Alpaca 资源暂不可用。"
+            "value": "请求的资源暂不可用。"
           }
         }
       }
@@ -1615,13 +1615,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alpaca is temporarily unavailable. Try again later."
+            "value": "The service is temporarily unavailable. Try again later."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alpaca 服务暂不可用，请稍后再试。"
+            "value": "服务暂不可用，请稍后再试。"
           }
         }
       }
@@ -1683,13 +1683,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alpaca returned an invalid response."
+            "value": "The server returned an invalid response."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alpaca 返回了无效响应。"
+            "value": "服务器返回了无效响应。"
           }
         }
       }
@@ -1700,13 +1700,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not build Alpaca API URL."
+            "value": "Could not build the request URL."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法构建 Alpaca API URL。"
+            "value": "无法构建请求地址。"
           }
         }
       }
@@ -1717,13 +1717,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alpaca request failed with HTTP %d: %@"
+            "value": "Request failed with HTTP %d: %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alpaca 请求失败，HTTP %d：%@"
+            "value": "请求失败，HTTP %d：%@"
           }
         }
       }
@@ -3571,13 +3571,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connect your Alpaca Securities account with OAuth to use your positions"
+            "value": "Connect a brokerage account to use your positions"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "通过 Alpaca Securities 授权连接账户后才能读取持仓"
+            "value": "连接券商账户后才能读取持仓"
           }
         }
       }
@@ -3877,13 +3877,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in with Alpaca Securities to use Vicu Assistant."
+            "value": "Connect a brokerage account to use Vicu Assistant."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "通过 Alpaca Securities 登录后即可使用 Vicu Assistant。"
+            "value": "连接券商账户后即可使用 Vicu Assistant。"
           }
         }
       }
@@ -7089,13 +7089,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Live market search and quotes will appear here after the Alpaca market data integration is selected."
+            "value": "Live market search and quotes will appear here once market data is connected."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择 Alpaca 市场数据集成后，实时市场搜索和报价会显示在这里。"
+            "value": "市场数据连接后，实时搜索和报价会显示在这里。"
           }
         }
       }
@@ -9367,13 +9367,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "All members are verified as tradable on Alpaca Securities."
+            "value": "All members are verified as tradable."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "所有成分股均经 Alpaca Securities 可交易性校验。"
+            "value": "所有成分股均已通过可交易性校验。"
           }
         }
       }
@@ -10398,6 +10398,38 @@
         }
       }
     },
+    "option_strategy.closing_format": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close · %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "平仓 · %@"
+          }
+        }
+      }
+    },
+    "option_strategy.credit_price_format": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ credit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "净收 %@"
+          }
+        }
+      }
+    },
     "option_strategy.days_format": {
       "localizations": {
         "en": {
@@ -10410,6 +10442,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 天"
+          }
+        }
+      }
+    },
+    "option_strategy.debit_price_format": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ debit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "净付 %@"
           }
         }
       }
@@ -10586,6 +10634,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "备兑看涨"
+          }
+        }
+      }
+    },
+    "option_strategy.kind.custom": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom combo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自定义组合"
           }
         }
       }
@@ -10874,6 +10938,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "净权利金支出"
+          }
+        }
+      }
+    },
+    "option_strategy.partial_units_format": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld/%2$lld sets"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld/%2$lld 组"
+          }
+        }
+      }
+    },
+    "option_strategy.per_set_format": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / set"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / 组"
           }
         }
       }
@@ -12167,6 +12263,23 @@
         }
       }
     },
+    "orders.detail.order_class.mleg": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Multi-leg"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "多腿组合"
+          }
+        }
+      }
+    },
     "orders.detail.order_class.oco": {
       "extractionState": "manual",
       "localizations": {
@@ -13178,13 +13291,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recent Alpaca Securities orders will appear here."
+            "value": "Recent orders will appear here."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "最近的 Alpaca Securities 订单会显示在这里。"
+            "value": "最近的订单会显示在这里。"
           }
         }
       }
@@ -14124,13 +14237,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Connect Alpaca Securities to keep your account value and history in sync."
+            "value": "Connect a brokerage account to keep your account value and history in sync."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "连接 Alpaca Securities 后会同步账户净值和历史走势。"
+            "value": "连接券商账户后会同步账户净值和历史走势。"
           }
         }
       }
@@ -18875,13 +18988,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search current or Alpaca Securities assets"
+            "value": "Search current or all assets"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "搜索当前或 Alpaca Securities 资产"
+            "value": "搜索当前或全部资产"
           }
         }
       }

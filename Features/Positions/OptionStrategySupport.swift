@@ -125,9 +125,13 @@ enum OptionStrategyDisplay {
         "\(group.underlying) \(L10n.OptionStrategy.kind(group.kind, locale: locale))"
     }
 
+    static func strikeText(_ strike: Decimal) -> String {
+        NSDecimalNumber(decimal: strike).stringValue
+    }
+
     static func contractText(_ leg: OptionStrategyLeg, showsExpiration: Bool) -> String {
         let right = leg.input.right == .call ? "Call" : "Put"
-        let strike = NSDecimalNumber(decimal: leg.input.strike).stringValue
+        let strike = strikeText(leg.input.strike)
         guard showsExpiration else {
             return "\(right) \(strike)"
         }
@@ -234,65 +238,98 @@ enum OptionStrategyDisplay {
     }
 
     static func payoffSpec(_ group: OptionStrategyGroup, underlyingPrice: Double?) -> OptionPayoffSpec? {
-        guard group.hasSingleExpiration, group.units > 0, !group.legs.isEmpty else {
-            return nil
-        }
-        let firstMultiplier = group.legs[0].input.multiplier
-        guard !firstMultiplier.isNaN, firstMultiplier > 0,
-              group.legs.allSatisfy({ $0.input.multiplier == firstMultiplier }) else {
-            return nil
-        }
-
-        var legs: [OptionPayoffLeg] = []
+        var premiums: [Decimal] = []
         for leg in group.legs {
             guard let averageCost = leg.input.averageCost, !averageCost.isNaN else {
                 return nil
             }
-            let absQuantity = abs(leg.quantity)
-            var copy = absQuantity
-            var rounded = Decimal()
-            NSDecimalRound(&rounded, &copy, 0, .plain)
-            guard rounded == absQuantity,
-                  rounded > 0,
-                  rounded <= Decimal(Int.max) else {
-                return nil
-            }
-            let contracts = NSDecimalNumber(decimal: rounded).intValue
-            guard contracts > 0, contracts % group.units == 0 else {
-                return nil
-            }
-            legs.append(
-                OptionPayoffLeg(
-                    right: leg.input.right,
-                    side: leg.isLong ? .long : .short,
-                    strike: leg.input.strike,
-                    premium: averageCost,
-                    ratio: contracts / group.units
-                )
-            )
+            premiums.append(averageCost)
         }
 
-        var stock: OptionPayoffStock?
+        let stockCostBasis: Decimal?
         if let stockLeg = group.stock {
             guard let averageCost = stockLeg.input.averageCost, !averageCost.isNaN else {
                 return nil
             }
-            stock = OptionPayoffStock(
-                costBasis: averageCost,
-                ratio: stockLeg.shares / (Decimal(group.units) * firstMultiplier)
-            )
+            stockCostBasis = averageCost
+        } else {
+            stockCostBasis = nil
         }
 
         let underlyingDecimal = underlyingPrice.flatMap { value -> Decimal? in
             guard value.isFinite, value > 0 else { return nil }
-            return Decimal(string: String(value)) ?? Decimal(value)
+            return Decimal(string: String(value), locale: NumberParser.apiLocale) ?? Decimal(value)
         }
-        let spec = OptionPayoffSpec(
-            legs: legs,
-            stock: stock,
-            contracts: group.units,
-            multiplier: firstMultiplier,
+        return payoffSpec(
+            legs: group.legs,
+            units: group.units,
+            premium: { index, _ in .perContract(premiums[index]) },
+            stockShares: group.stock?.shares,
+            stockCostBasis: { _ in stockCostBasis },
             underlyingPrice: underlyingDecimal
+        )
+    }
+
+    enum LegPremium {
+        case perContract(Decimal)
+        case perUnit(Decimal)
+    }
+
+    static func payoffSpec(
+        legs: [OptionStrategyLeg],
+        units: Int,
+        premium: (_ index: Int, _ ratio: Int) -> LegPremium,
+        stockShares: Decimal?,
+        stockCostBasis: (_ stockRatio: Decimal) -> Decimal?,
+        underlyingPrice: Decimal?
+    ) -> OptionPayoffSpec? {
+        guard units > 0,
+              let multiplier = legs.first?.input.multiplier,
+              !multiplier.isNaN,
+              multiplier > 0,
+              legs.allSatisfy({ $0.input.multiplier == multiplier }),
+              Set(legs.map(\.input.expiration)).count == 1 else {
+            return nil
+        }
+
+        var payoffLegs: [OptionPayoffLeg] = []
+        payoffLegs.reserveCapacity(legs.count + 1)
+        for (index, leg) in legs.enumerated() {
+            guard let contracts = OptionStrategyMatcher.wholePositiveCount(abs(leg.quantity)),
+                  contracts % units == 0 else {
+                return nil
+            }
+            let ratio = contracts / units
+            let side: OptionPayoffSide = leg.isLong ? .long : .short
+            func line(_ premium: Decimal, _ ratio: Int) -> OptionPayoffLeg {
+                OptionPayoffLeg(right: leg.input.right, side: side, strike: leg.input.strike, premium: premium, ratio: ratio)
+            }
+            switch premium(index, ratio) {
+            case .perContract(let value):
+                payoffLegs.append(line(value, ratio))
+            case .perUnit(let value) where value == 0 || ratio == 1:
+                payoffLegs.append(line(value, ratio))
+            case .perUnit(let value):
+                payoffLegs.append(line(value, 1))
+                payoffLegs.append(line(0, ratio - 1))
+            }
+        }
+
+        var stock: OptionPayoffStock?
+        if let stockShares {
+            let stockRatio = stockShares / (Decimal(units) * multiplier)
+            guard !stockRatio.isNaN, stockRatio > 0, let costBasis = stockCostBasis(stockRatio), !costBasis.isNaN else {
+                return nil
+            }
+            stock = OptionPayoffStock(costBasis: costBasis, ratio: stockRatio)
+        }
+
+        let spec = OptionPayoffSpec(
+            legs: payoffLegs,
+            stock: stock,
+            contracts: units,
+            multiplier: multiplier,
+            underlyingPrice: underlyingPrice
         )
         return spec.isValid ? spec : nil
     }
@@ -355,7 +392,7 @@ enum OptionStrategyDisplay {
 
     static func shortExpiration(_ expiration: Int) -> String {
         let parts = components(expiration)
-        return "\(parts.month)/\(parts.day)"
+        return String(format: "%02d/%02d", parts.month, parts.day)
     }
 
     static func daysToExpiration(_ expiration: Int, now: Date = Date()) -> Int? {

@@ -5,12 +5,18 @@ struct PortfolioState: Sendable {
     var positions: [Holding] = [] {
         didSet {
             rebuildOptionStrategyCache()
+            rebuildClosingCombinations()
         }
     }
     private(set) var optionStrategies: [OptionStrategyGroup] = []
     private(set) var optionStrategiesByID: [String: OptionStrategyGroup] = [:]
     private(set) var optionStrategiesByUnderlying: [String: [OptionStrategyGroup]] = [:]
-    var orders: [AlpacaOrder] = []
+    var orders: [AlpacaOrder] = [] {
+        didSet {
+            rebuildClosingCombinations()
+        }
+    }
+    private(set) var closingCombinationIDs: Set<String> = []
     var historyRange: PortfolioHistoryRange = .oneDay
     var isDailyHistory = false
     var history: [PortfolioHistoryPoint] = []
@@ -118,6 +124,22 @@ struct PortfolioState: Sendable {
 
     func optionStrategy(id: String) -> OptionStrategyGroup? {
         optionStrategiesByID[id]
+    }
+
+    private mutating func rebuildClosingCombinations() {
+        guard orders.contains(where: \.isMultiLegOptionOrder) else {
+            if !closingCombinationIDs.isEmpty {
+                closingCombinationIDs = []
+            }
+            return
+        }
+        let updated = OrderPositionEffect.closingCombinationIDs(
+            in: orders,
+            heldContracts: OrderPositionEffect.heldContracts(in: positions)
+        )
+        if closingCombinationIDs != updated {
+            closingCombinationIDs = updated
+        }
     }
 
     private mutating func rebuildOptionStrategyCache() {

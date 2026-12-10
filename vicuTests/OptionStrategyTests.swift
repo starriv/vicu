@@ -786,10 +786,10 @@ final class OptionStrategyTests: XCTestCase {
         let leftoverShort = try XCTUnwrap(payload.holdings.first { $0.title(locale: en) == "NVDA Put 130" })
         XCTAssertEqual(leftoverShort.entryPriceText, "$5.00")
         XCTAssertEqual(leftoverShort.latestPriceText, "$3.00")
-        XCTAssertEqual(leftoverShort.subtitle(locale: en), "1/15 · -1 contract")
+        XCTAssertEqual(leftoverShort.subtitle(locale: en), "01/15 · -1 contract")
 
         let singleContract = try XCTUnwrap(payload.holdings.first { $0.title(locale: en) == "TSLA Call 300" })
-        XCTAssertEqual(singleContract.subtitle(locale: en), "1/15 · +1 contract")
+        XCTAssertEqual(singleContract.subtitle(locale: en), "01/15 · +1 contract")
     }
 
     @MainActor
@@ -866,5 +866,1196 @@ final class OptionStrategyTests: XCTestCase {
                 )
             )
         }
+    }
+
+    private func order(
+        id: String = "combo",
+        symbol: String = "AAPL",
+        assetClass: String? = "us_option",
+        side: String?,
+        orderClass: String? = "mleg",
+        orderType: String = "limit",
+        quantity: String? = "10",
+        filledQuantity: String? = "0",
+        filledAveragePrice: String? = nil,
+        limitPrice: String? = nil,
+        stopPrice: String? = nil,
+        status: String = "new",
+        submittedAt: String? = "2026-12-09T15:52:00Z",
+        filledAt: String? = nil,
+        positionIntent: String? = nil,
+        legs: [AlpacaOrder]? = nil
+    ) -> AlpacaOrder {
+        AlpacaOrder(
+            id: id,
+            clientOrderID: nil,
+            createdAt: submittedAt,
+            updatedAt: nil,
+            submittedAt: submittedAt,
+            filledAt: filledAt,
+            expiredAt: nil,
+            canceledAt: nil,
+            failedAt: nil,
+            replacedAt: nil,
+            replacedBy: nil,
+            replaces: nil,
+            assetID: nil,
+            symbol: symbol,
+            assetClass: assetClass,
+            quantity: quantity,
+            filledQuantity: filledQuantity,
+            filledAveragePrice: filledAveragePrice,
+            notional: nil,
+            orderClass: orderClass,
+            orderType: orderType,
+            side: side,
+            type: orderType,
+            positionIntent: positionIntent,
+            timeInForce: "day",
+            limitPrice: limitPrice,
+            stopPrice: stopPrice,
+            status: status,
+            extendedHours: false,
+            legs: legs,
+            trailPercent: nil,
+            trailPrice: nil,
+            highWaterMark: nil,
+            subtag: nil,
+            source: nil,
+            expiresAt: nil
+        )
+    }
+
+    private func orderLeg(
+        _ symbol: String,
+        _ side: String,
+        assetClass: String? = "us_option",
+        qty: String? = "10",
+        filledQty: String? = "0",
+        filledAveragePrice: String? = nil,
+        positionIntent: String? = nil,
+        id: String = ""
+    ) -> AlpacaOrder {
+        order(
+            id: id,
+            symbol: symbol,
+            assetClass: assetClass,
+            side: side,
+            quantity: qty,
+            filledQuantity: filledQty,
+            filledAveragePrice: filledAveragePrice,
+            positionIntent: positionIntent,
+            legs: nil
+        )
+    }
+
+    private func holdingPosition(
+        symbol: String,
+        assetClass: String,
+        quantity: String,
+        side: String
+    ) -> Holding {
+        Holding(
+            assetID: symbol,
+            symbol: symbol,
+            exchange: "NASDAQ",
+            assetClass: assetClass,
+            assetMarginable: true,
+            quantity: quantity,
+            quantityAvailable: quantity,
+            averageEntryPrice: "10",
+            side: side,
+            marketValue: "100",
+            costBasis: "100",
+            unrealizedPL: "0",
+            unrealizedPLPC: "0",
+            unrealizedIntradayPL: "0",
+            unrealizedIntradayPLPC: "0",
+            currentPrice: "10",
+            lastDayPrice: "10",
+            changeToday: "0"
+        )
+    }
+
+    func testCombinationOrderIsRecognizedAsItsStrategy() throws {
+        let spread = order(
+            side: "sell",
+            limitPrice: "0.48",
+            legs: [orderLeg("AAPL270115P00195000", "buy"), orderLeg("AAPL270115P00200000", "sell")]
+        )
+
+        let strategy = try XCTUnwrap(OrderOptionStrategy.resolve(spread))
+        XCTAssertEqual(strategy.kind, .bullPutSpread)
+        XCTAssertEqual(strategy.underlying, "AAPL")
+        XCTAssertEqual(strategy.combinations, 10)
+        XCTAssertEqual(strategy.netPrice, Decimal(string: "0.48"))
+        XCTAssertTrue(strategy.isCredit)
+        XCTAssertEqual(strategy.legs.map(\.quantity), [10, -10])
+        XCTAssertEqual(OrderStrategyDisplay.contractSummary(strategy), "01/15 195/200P")
+    }
+
+    func testIronCondorOrderSummarizesBothSides() throws {
+        let condor = order(
+            side: "sell",
+            quantity: "2",
+            limitPrice: "1.15",
+            legs: [
+                orderLeg("SPY270115P00590000", "buy", qty: "2"),
+                orderLeg("SPY270115P00600000", "sell", qty: "2"),
+                orderLeg("SPY270115C00640000", "sell", qty: "2"),
+                orderLeg("SPY270115C00650000", "buy", qty: "2")
+            ]
+        )
+
+        let strategy = try XCTUnwrap(OrderOptionStrategy.resolve(condor))
+        XCTAssertEqual(strategy.kind, .ironCondor)
+        XCTAssertEqual(OrderStrategyDisplay.contractSummary(strategy), "01/15 590/600P 640/650C")
+    }
+
+    func testUnmatchedCombinationIsACustomCombo() throws {
+        let combo = order(
+            side: "buy",
+            limitPrice: "2.10",
+            legs: [orderLeg("AAPL270115C00200000", "buy"), orderLeg("AAPL270115P00190000", "sell")]
+        )
+
+        let strategy = try XCTUnwrap(OrderOptionStrategy.resolve(combo))
+        XCTAssertNil(strategy.kind)
+        XCTAssertEqual(strategy.legs.count, 2)
+        XCTAssertFalse(strategy.isCredit)
+        XCTAssertEqual(OrderStrategyDisplay.name(strategy, locale: Locale(identifier: "en")), "Custom combo")
+    }
+
+    func testOnlyCombinationOrdersWithReadableLegsResolve() {
+        XCTAssertNil(OrderOptionStrategy.resolve(order(side: "sell", legs: nil)))
+        XCTAssertNil(OrderOptionStrategy.resolve(order(
+            side: "buy",
+            orderClass: "bracket",
+            legs: [orderLeg("AAPL270115P00195000", "sell")]
+        )))
+        XCTAssertNil(OrderOptionStrategy.resolve(order(
+            side: "sell",
+            legs: [orderLeg("AAPL270115P00195000", "buy"), orderLeg("NOT-A-CONTRACT", "sell")]
+        )))
+    }
+
+    func testCreditSpreadPayoffUsesTheNetPrice() throws {
+        let spread = order(
+            side: "sell",
+            limitPrice: "0.48",
+            legs: [orderLeg("AAPL270115P00195000", "buy"), orderLeg("AAPL270115P00200000", "sell")]
+        )
+        let spec = try XCTUnwrap(OrderOptionStrategy.resolve(spread)?.payoffSpec(underlyingPrice: 230))
+        let metrics = OptionPayoffEngine.computeMetrics(for: spec)
+
+        assertBound(metrics.maxProfit, 480)
+        assertBound(metrics.maxLoss, -4520)
+        XCTAssertEqual(metrics.breakevensDecimal, [Decimal(string: "199.52")!])
+    }
+
+    func testCombinationOrdersStayOutOfStockFIFO() {
+        let stockBuy = order(
+            id: "stock",
+            assetClass: "us_equity",
+            side: "buy",
+            orderClass: "simple",
+            quantity: "10",
+            filledQuantity: "10",
+            filledAveragePrice: "200"
+        )
+        let combo = order(
+            side: "sell",
+            filledQuantity: "10",
+            filledAveragePrice: "0.48",
+            limitPrice: "0.48",
+            legs: [orderLeg("AAPL270115P00195000", "buy"), orderLeg("AAPL270115P00200000", "sell")]
+        )
+
+        XCTAssertNil(OrderPerformanceSnapshot.resolve(order: combo, symbolOrders: [stockBuy, combo], currentPrice: 230))
+        XCTAssertNil(OrderBracketRole.resolve(for: combo, in: [stockBuy, combo]))
+
+        let stockSnapshot = OrderPerformanceSnapshot.resolve(
+            order: stockBuy,
+            symbolOrders: [stockBuy, combo],
+            currentPrice: 230,
+            currentPositionQuantity: 10
+        )
+        guard case .unrealized(let metrics) = stockSnapshot else {
+            return XCTFail("Expected unrealized stock metrics unaffected by combo order")
+        }
+        XCTAssertEqual(metrics.openQuantity, 10)
+        XCTAssertEqual(metrics.pnlAmount, 300)
+    }
+
+    func testAlpacaMultiLegShapeResolvesWithEmptySymbolNilSideAndLegFillPrices() throws {
+        let openCredit = order(
+            symbol: "",
+            assetClass: nil,
+            side: nil,
+            quantity: "4",
+            limitPrice: "-0.48",
+            legs: [
+                orderLeg("AAPL270115P00195000", "buy", qty: "4"),
+                orderLeg("AAPL270115P00200000", "sell", qty: "4")
+            ]
+        )
+        let openStrategy = try XCTUnwrap(OrderOptionStrategy.resolve(openCredit))
+        XCTAssertEqual(openStrategy.underlying, "AAPL")
+        XCTAssertEqual(openStrategy.kind, .bullPutSpread)
+        XCTAssertTrue(openStrategy.isCredit)
+        XCTAssertEqual(openStrategy.netPrice, Decimal(string: "0.48"))
+
+        let filledFromLegs = order(
+            symbol: "",
+            assetClass: nil,
+            side: nil,
+            quantity: "2",
+            filledQuantity: "2",
+            filledAveragePrice: nil,
+            limitPrice: "-0.50",
+            status: "filled",
+            legs: [
+                orderLeg("AAPL270115P00195000", "buy", qty: "2", filledQty: "2", filledAveragePrice: "1.10"),
+                orderLeg("AAPL270115P00200000", "sell", qty: "2", filledQty: "2", filledAveragePrice: "1.65")
+            ]
+        )
+        let filledStrategy = try XCTUnwrap(OrderOptionStrategy.resolve(filledFromLegs))
+        XCTAssertTrue(filledStrategy.isCredit)
+        XCTAssertEqual(filledStrategy.netPrice, Decimal(string: "0.55"))
+    }
+
+    func testPartialFillZeroPriceAndFractionalDisplay() throws {
+        let partial = order(
+            side: "sell",
+            quantity: "10",
+            filledQuantity: "3",
+            filledAveragePrice: "0",
+            limitPrice: "0.50",
+            status: "partially_filled",
+            legs: [orderLeg("AAPL270115P00195000", "buy"), orderLeg("AAPL270115P00200000", "sell")]
+        )
+        let strategy = try XCTUnwrap(OrderOptionStrategy.resolve(partial))
+        XCTAssertEqual(strategy.filledCombinations, 3)
+        XCTAssertEqual(strategy.netPrice, 0)
+        XCTAssertEqual(OrderStrategyDisplay.combinationsText(strategy, locale: Locale(identifier: "en")), "3/10 sets")
+        XCTAssertEqual(OrderStrategyDisplay.combinationsText(strategy, locale: Locale(identifier: "zh-Hans")), "3/10 组")
+        XCTAssertEqual(OrderStrategyDisplay.netPriceWithDirectionText(strategy, locale: Locale(identifier: "en")), "$0.00")
+
+        XCTAssertEqual(
+            OrderStrategyDisplay.unitCountText(Decimal(string: "1.5")!, locale: Locale(identifier: "zh-Hans")),
+            "1.5"
+        )
+    }
+
+    func testRatioSpreadsButterflyAndExactNonDivisibleRatioPayoff() throws {
+        let butterfly = order(
+            side: "buy",
+            quantity: "2",
+            limitPrice: "1.20",
+            legs: [
+                orderLeg("AAPL270115C00190000", "buy", qty: "2"),
+                orderLeg("AAPL270115C00200000", "sell", qty: "4"),
+                orderLeg("AAPL270115C00210000", "buy", qty: "2")
+            ]
+        )
+        let butterflyStrategy = try XCTUnwrap(OrderOptionStrategy.resolve(butterfly))
+        XCTAssertEqual(butterflyStrategy.kind, .butterfly)
+        let butterflySpec = try XCTUnwrap(butterflyStrategy.payoffSpec(underlyingPrice: 200))
+        let butterflyMetrics = OptionPayoffEngine.computeMetrics(for: butterflySpec)
+        assertBound(butterflyMetrics.maxProfit, 1760)
+        assertBound(butterflyMetrics.maxLoss, -240)
+
+        let ratioCall = order(
+            side: "sell",
+            quantity: "1",
+            limitPrice: "1.00",
+            legs: [
+                orderLeg("AAPL270115C00200000", "buy", qty: "1"),
+                orderLeg("AAPL270115C00210000", "sell", qty: "3")
+            ]
+        )
+        let ratioStrategy = try XCTUnwrap(OrderOptionStrategy.resolve(ratioCall))
+        let ratioSpec = try XCTUnwrap(ratioStrategy.payoffSpec(underlyingPrice: 205))
+        let ratioMetrics = OptionPayoffEngine.computeMetrics(for: ratioSpec)
+        assertBound(ratioMetrics.maxProfit, 1100)
+        XCTAssertEqual(ratioMetrics.maxLoss, .unlimited)
+        XCTAssertEqual(ratioMetrics.breakevensDecimal, [Decimal(string: "215.5")!])
+    }
+
+    func testCalendarSpreadHasNoPayoffSpec() throws {
+        let calendar = order(
+            side: "buy",
+            quantity: "1",
+            limitPrice: "1.50",
+            legs: [
+                orderLeg("AAPL270115C00200000", "sell", qty: "1"),
+                orderLeg("AAPL270219C00200000", "buy", qty: "1")
+            ]
+        )
+        let strategy = try XCTUnwrap(OrderOptionStrategy.resolve(calendar))
+        XCTAssertEqual(strategy.kind, .calendarSpread)
+        XCTAssertFalse(strategy.hasSingleExpiration)
+        XCTAssertFalse(strategy.supportsPayoffChart)
+        XCTAssertNil(strategy.payoffSpec(underlyingPrice: 200))
+    }
+
+    func testZeroNetPriceAndSingleLegPayoffRules() throws {
+        let zeroSpread = order(
+            side: "buy",
+            quantity: "1",
+            limitPrice: "0",
+            legs: [
+                orderLeg("AAPL270115C00200000", "buy", qty: "1"),
+                orderLeg("AAPL270115C00210000", "sell", qty: "1")
+            ]
+        )
+        let zeroSpec = try XCTUnwrap(OrderOptionStrategy.resolve(zeroSpread)?.payoffSpec(underlyingPrice: 205))
+        XCTAssertEqual(zeroSpec.netPremiumPerShareDecimal, 0)
+
+        let zeroSingle = order(
+            side: "buy",
+            quantity: "1",
+            limitPrice: "0",
+            legs: [orderLeg("AAPL270115C00200000", "buy", qty: "1")]
+        )
+        XCTAssertNil(OrderOptionStrategy.resolve(zeroSingle)?.payoffSpec(underlyingPrice: 205))
+
+        let pricedSingle = order(
+            side: "buy",
+            quantity: "1",
+            limitPrice: "3.50",
+            legs: [orderLeg("AAPL270115C00200000", "buy", qty: "1")]
+        )
+        let singleSpec = try XCTUnwrap(OrderOptionStrategy.resolve(pricedSingle)?.payoffSpec(underlyingPrice: 205))
+        assertBound(OptionPayoffEngine.computeMetrics(for: singleSpec).maxLoss, -350)
+    }
+
+    func testTradeMarkersExcludeMultiLegAndPreserveEmptyIDPlainOrders() {
+        let stockOne = order(
+            id: "",
+            assetClass: "us_equity",
+            side: "buy",
+            orderClass: "simple",
+            quantity: "5",
+            filledQuantity: "5",
+            filledAveragePrice: "200",
+            status: "filled",
+            filledAt: "2026-12-09T15:52:00Z"
+        )
+        let stockTwo = order(
+            id: "",
+            assetClass: "us_equity",
+            side: "sell",
+            orderClass: "simple",
+            quantity: "2",
+            filledQuantity: "2",
+            filledAveragePrice: "210",
+            status: "filled",
+            filledAt: "2026-12-09T16:52:00Z"
+        )
+        let combo = order(
+            id: "combo-1",
+            side: "sell",
+            filledQuantity: "1",
+            filledAveragePrice: "0.48",
+            status: "filled",
+            filledAt: "2026-12-09T17:52:00Z",
+            legs: [
+                orderLeg("AAPL270115P00195000", "buy", qty: "1", filledQty: "1", filledAveragePrice: "1.00", id: ""),
+                orderLeg("AAPL270115P00200000", "sell", qty: "1", filledQty: "1", filledAveragePrice: "1.48", id: "")
+            ]
+        )
+
+        let executions = AssetTradeMarkerMapper.executions(from: [stockOne, stockTwo, combo], symbol: "AAPL")
+        XCTAssertEqual(executions.count, 2)
+        XCTAssertEqual(executions.map(\.side), [.buy, .sell])
+    }
+
+    func testBracketRoleAndActionCapabilitiesAndFilterAndExpiration() {
+        let entry = order(
+            id: "entry",
+            assetClass: "us_equity",
+            side: "buy",
+            orderClass: "bracket",
+            quantity: "10",
+            limitPrice: "200"
+        )
+        let tp = order(
+            id: "tp",
+            assetClass: "us_equity",
+            side: "sell",
+            orderClass: "oco",
+            quantity: "10",
+            limitPrice: "220",
+            status: "held"
+        )
+        let sl = order(
+            id: "sl",
+            assetClass: "us_equity",
+            side: "sell",
+            orderClass: "oco",
+            orderType: "stop",
+            quantity: "10",
+            stopPrice: "190",
+            status: "held"
+        )
+        let combo = order(
+            id: "combo",
+            symbol: "",
+            assetClass: nil,
+            side: nil,
+            quantity: "1",
+            limitPrice: "-0.48",
+            legs: [
+                orderLeg("AAPL270115P00195000", "buy", qty: "1"),
+                orderLeg("AAPL270115P00200000", "sell", qty: "1")
+            ]
+        )
+
+        let all = [entry, tp, sl, combo]
+        XCTAssertEqual(OrderBracketRole.resolve(for: entry, in: all), .bracketEntry)
+        XCTAssertEqual(OrderBracketRole.resolve(for: tp, in: all), .takeProfit)
+        XCTAssertEqual(OrderBracketRole.resolve(for: sl, in: all), .stopLoss)
+
+        XCTAssertFalse(combo.supportsPriceReplacement)
+        XCTAssertTrue(combo.supportsCancellation)
+
+        let filtered = OrdersFilterCriteria(timeRange: .all, symbols: ["AAPL"]).filteredOrders(from: [combo])
+        XCTAssertEqual(filtered.map(\.id), ["combo"])
+
+        let strategy = OrderOptionStrategy.resolve(combo)!
+        var nyCalendar = Calendar(identifier: .gregorian)
+        nyCalendar.timeZone = TimeZone(identifier: "America/New_York")!
+        let beforeExpiry = nyCalendar.date(from: DateComponents(year: 2027, month: 1, day: 15))!
+        let afterExpiry = nyCalendar.date(from: DateComponents(year: 2027, month: 1, day: 16))!
+        XCTAssertFalse(strategy.isExpired(now: beforeExpiry))
+        XCTAssertTrue(strategy.isExpired(now: afterExpiry))
+    }
+
+    func testStockOptionCombosResolveAndComputeExactPayoff() throws {
+        let coveredCallOrder = order(
+            symbol: "F",
+            side: "buy",
+            quantity: "1",
+            limitPrice: "11.20",
+            legs: [
+                orderLeg("F", "buy", assetClass: "us_equity", qty: "100"),
+                orderLeg("F260618C00021000", "sell", qty: "1")
+            ]
+        )
+        let coveredCall = try XCTUnwrap(OrderOptionStrategy.resolve(coveredCallOrder))
+        XCTAssertEqual(coveredCall.underlying, "F")
+        XCTAssertEqual(coveredCall.kind, .coveredCall)
+        XCTAssertEqual(coveredCall.stock?.shares, 100)
+        XCTAssertEqual(OrderStrategyDisplay.contractSummary(coveredCall), "06/18 21C")
+        let coveredCallSpec = try XCTUnwrap(coveredCall.payoffSpec(underlyingPrice: Decimal(string: "11.52")))
+        let coveredCallMetrics = OptionPayoffEngine.computeMetrics(for: coveredCallSpec)
+        assertBound(coveredCallMetrics.maxProfit, 980)
+        assertBound(coveredCallMetrics.maxLoss, -1120)
+        XCTAssertEqual(coveredCallMetrics.breakevens.count, 1)
+        XCTAssertEqual(coveredCallMetrics.breakevens[0], 11.20, accuracy: 0.001)
+
+        let coveredPutOrder = order(
+            symbol: "F",
+            side: "buy",
+            quantity: "1",
+            limitPrice: "12.00",
+            legs: [
+                orderLeg("F", "buy", assetClass: "us_equity", qty: "100"),
+                orderLeg("F260618P00007000", "buy", qty: "1")
+            ]
+        )
+        let coveredPut = try XCTUnwrap(OrderOptionStrategy.resolve(coveredPutOrder))
+        XCTAssertEqual(coveredPut.kind, .protectivePut)
+        XCTAssertEqual(coveredPut.stock?.shares, 100)
+        let coveredPutSpec = try XCTUnwrap(coveredPut.payoffSpec(underlyingPrice: Decimal(string: "11.52")))
+        let coveredPutMetrics = OptionPayoffEngine.computeMetrics(for: coveredPutSpec)
+        XCTAssertEqual(coveredPutMetrics.maxProfit, .unlimited)
+        assertBound(coveredPutMetrics.maxLoss, -500)
+        XCTAssertEqual(coveredPutMetrics.breakevensDecimal, [Decimal(string: "12.00")!])
+
+        let collarOrder = order(
+            symbol: "F",
+            side: "buy",
+            quantity: "1",
+            limitPrice: "11.50",
+            legs: [
+                orderLeg("F", "buy", assetClass: "us_equity", qty: "100"),
+                orderLeg("F260618P00007000", "buy", qty: "1"),
+                orderLeg("F260618C00021000", "sell", qty: "1")
+            ]
+        )
+        let collar = try XCTUnwrap(OrderOptionStrategy.resolve(collarOrder))
+        XCTAssertEqual(collar.kind, .collar)
+        XCTAssertEqual(collar.stock?.shares, 100)
+        let collarSpec = try XCTUnwrap(collar.payoffSpec(underlyingPrice: Decimal(string: "11.52")))
+        let collarMetrics = OptionPayoffEngine.computeMetrics(for: collarSpec)
+        assertBound(collarMetrics.maxProfit, 950)
+        assertBound(collarMetrics.maxLoss, -450)
+        XCTAssertEqual(collarMetrics.breakevens.count, 1)
+        XCTAssertEqual(collarMetrics.breakevens[0], 11.50, accuracy: 0.001)
+
+        let shortCoveredCallOrder = order(
+            symbol: "F",
+            side: "sell",
+            quantity: "1",
+            limitPrice: "11.20",
+            legs: [
+                orderLeg("F", "sell", assetClass: "us_equity", qty: "100"),
+                orderLeg("F260618C00021000", "buy", qty: "1")
+            ]
+        )
+        let shortCoveredCall = try XCTUnwrap(OrderOptionStrategy.resolve(shortCoveredCallOrder))
+        XCTAssertNil(shortCoveredCall.kind)
+        let shortStock = try XCTUnwrap(shortCoveredCall.stock)
+        XCTAssertEqual(shortStock.shares, -100)
+        XCTAssertFalse(shortCoveredCall.supportsPayoffChart)
+        XCTAssertNil(shortCoveredCall.payoffSpec(underlyingPrice: Decimal(string: "11.52")))
+        XCTAssertTrue(OrderStrategyDisplay.stockQuantityText(shortStock, locale: Locale(identifier: "en")).hasPrefix("−100"))
+
+        XCTAssertNil(OrderOptionStrategy.resolve(order(
+            symbol: "F",
+            side: "buy",
+            quantity: "1",
+            legs: [
+                orderLeg("MSFT", "buy", assetClass: "us_equity", qty: "100"),
+                orderLeg("F260618C00021000", "sell", qty: "1")
+            ]
+        )))
+        XCTAssertNil(OrderOptionStrategy.resolve(order(
+            symbol: "F",
+            side: "buy",
+            quantity: "1",
+            legs: [
+                orderLeg("F", "buy", assetClass: "us_equity", qty: "100")
+            ]
+        )))
+    }
+
+    func testStraddleStrangleAndSellCalendarResolve() throws {
+        let longStraddle = try XCTUnwrap(OrderOptionStrategy.resolve(order(
+            symbol: "F",
+            side: "buy",
+            quantity: "1",
+            limitPrice: "1.20",
+            legs: [
+                orderLeg("F261231C00013500", "buy", qty: "1"),
+                orderLeg("F261231P00013500", "buy", qty: "1")
+            ]
+        )))
+        XCTAssertEqual(longStraddle.kind, .longStraddle)
+
+        let shortStraddle = try XCTUnwrap(OrderOptionStrategy.resolve(order(
+            symbol: "F",
+            side: "sell",
+            quantity: "1",
+            limitPrice: "1.20",
+            legs: [
+                orderLeg("F261231C00013500", "sell", qty: "1"),
+                orderLeg("F261231P00013500", "sell", qty: "1")
+            ]
+        )))
+        XCTAssertEqual(shortStraddle.kind, .shortStraddle)
+
+        let longStrangle = try XCTUnwrap(OrderOptionStrategy.resolve(order(
+            symbol: "F",
+            side: "buy",
+            quantity: "1",
+            limitPrice: "0.80",
+            legs: [
+                orderLeg("F261231P00007000", "buy", qty: "1"),
+                orderLeg("F261231C00021000", "buy", qty: "1")
+            ]
+        )))
+        XCTAssertEqual(longStrangle.kind, .longStrangle)
+
+        let shortStrangle = try XCTUnwrap(OrderOptionStrategy.resolve(order(
+            symbol: "F",
+            side: "sell",
+            quantity: "1",
+            limitPrice: "0.80",
+            legs: [
+                orderLeg("F261231P00007000", "sell", qty: "1"),
+                orderLeg("F261231C00021000", "sell", qty: "1")
+            ]
+        )))
+        XCTAssertEqual(shortStrangle.kind, .shortStrangle)
+
+        let sellCalendarCall = try XCTUnwrap(OrderOptionStrategy.resolve(order(
+            symbol: "F",
+            side: "sell",
+            quantity: "1",
+            limitPrice: "0.40",
+            legs: [
+                orderLeg("F260618C00021000", "buy", qty: "1"),
+                orderLeg("F260918C00021000", "sell", qty: "1")
+            ]
+        )))
+        XCTAssertNil(sellCalendarCall.kind)
+        XCTAssertEqual(sellCalendarCall.closing(true).kind, .calendarSpread)
+        XCTAssertFalse(sellCalendarCall.hasSingleExpiration)
+        XCTAssertFalse(sellCalendarCall.supportsPayoffChart)
+        XCTAssertNil(sellCalendarCall.payoffSpec(underlyingPrice: Decimal(string: "11.52")))
+
+        let sellCalendarPut = try XCTUnwrap(OrderOptionStrategy.resolve(order(
+            symbol: "F",
+            side: "sell",
+            quantity: "1",
+            limitPrice: "0.35",
+            legs: [
+                orderLeg("F260618P00007000", "buy", qty: "1"),
+                orderLeg("F260918P00007000", "sell", qty: "1")
+            ]
+        )))
+        XCTAssertNil(sellCalendarPut.kind)
+        XCTAssertEqual(sellCalendarPut.closing(true).kind, .calendarSpread)
+        XCTAssertFalse(sellCalendarPut.supportsPayoffChart)
+        XCTAssertNil(sellCalendarPut.payoffSpec(underlyingPrice: Decimal(string: "11.52")))
+
+        let sellDiagonal = try XCTUnwrap(OrderOptionStrategy.resolve(order(
+            symbol: "F",
+            side: "sell",
+            quantity: "1",
+            limitPrice: "0.60",
+            legs: [
+                orderLeg("F260618C00021000", "buy", qty: "1"),
+                orderLeg("F260918C00020000", "sell", qty: "1")
+            ]
+        )))
+        XCTAssertNil(sellDiagonal.kind)
+        XCTAssertEqual(sellDiagonal.closing(true).kind, .diagonalSpread)
+        XCTAssertFalse(sellDiagonal.supportsPayoffChart)
+        XCTAssertNil(sellDiagonal.payoffSpec(underlyingPrice: Decimal(string: "11.52")))
+    }
+
+    func testClosingCombinationIsNamedAfterThePositionItCloses() throws {
+        let opening = order(
+            id: "open",
+            side: "sell",
+            quantity: "10",
+            filledQuantity: "10",
+            filledAveragePrice: "0.48",
+            limitPrice: "0.48",
+            status: "filled",
+            submittedAt: "2026-12-01T15:00:00Z",
+            filledAt: "2026-12-01T15:01:00Z",
+            legs: [
+                orderLeg("AAPL270115P00195000", "buy", filledQty: "10"),
+                orderLeg("AAPL270115P00200000", "sell", filledQty: "10")
+            ]
+        )
+        let closing = order(
+            id: "close",
+            side: "buy",
+            quantity: "10",
+            filledQuantity: "10",
+            filledAveragePrice: "0.03",
+            limitPrice: "0.03",
+            status: "filled",
+            submittedAt: "2026-12-08T15:00:00Z",
+            filledAt: "2026-12-08T15:01:00Z",
+            legs: [
+                orderLeg("AAPL270115P00195000", "sell", filledQty: "10"),
+                orderLeg("AAPL270115P00200000", "buy", filledQty: "10")
+            ]
+        )
+        let reopening = order(
+            id: "reopen",
+            side: "sell",
+            quantity: "5",
+            limitPrice: "0.50",
+            submittedAt: "2026-12-09T15:00:00Z",
+            legs: [
+                orderLeg("AAPL270115P00195000", "buy", qty: "5"),
+                orderLeg("AAPL270115P00200000", "sell", qty: "5")
+            ]
+        )
+
+        let ids = OrderPositionEffect.closingCombinationIDs(
+            in: [reopening, closing, opening],
+            heldContracts: [:]
+        )
+        XCTAssertEqual(ids, ["close"])
+
+        let strategy = try XCTUnwrap(OrderOptionStrategy.resolve(closing)).closing(ids.contains("close"))
+        XCTAssertTrue(strategy.closesPosition)
+        XCTAssertEqual(strategy.kind, .bullPutSpread)
+        XCTAssertNil(strategy.payoffSpec(underlyingPrice: Decimal(200)))
+        XCTAssertEqual(
+            OrderStrategyDisplay.name(strategy, locale: Locale(identifier: "zh-Hans")),
+            "平仓 · 牛市看跌价差"
+        )
+
+        let unknownHistory = try XCTUnwrap(OrderOptionStrategy.resolve(closing))
+        XCTAssertFalse(unknownHistory.closesPosition)
+        XCTAssertEqual(unknownHistory.kind, .bearPutSpread)
+    }
+
+    func testOpenCombinationClosesAgainstCurrentPositions() {
+        let pending = order(
+            id: "pending",
+            side: "buy",
+            quantity: "2",
+            limitPrice: "0.10",
+            legs: [
+                orderLeg("AAPL270115C00205000", "sell", qty: "2"),
+                orderLeg("AAPL270115C00200000", "buy", qty: "2")
+            ]
+        )
+        XCTAssertEqual(
+            OrderPositionEffect.closingCombinationIDs(
+                in: [pending],
+                heldContracts: ["AAPL270115C00205000": 2, "AAPL270115C00200000": -2]
+            ),
+            ["pending"]
+        )
+        XCTAssertEqual(
+            OrderPositionEffect.closingCombinationIDs(
+                in: [pending],
+                heldContracts: ["AAPL270115C00205000": 2]
+            ),
+            []
+        )
+    }
+
+    func testLegIntentsDecideOverHistory() throws {
+        let closing = order(
+            side: "buy",
+            limitPrice: "0.03",
+            legs: [
+                orderLeg("AAPL270115P00195000", "sell", positionIntent: "sell_to_close"),
+                orderLeg("AAPL270115P00200000", "buy", positionIntent: "buy_to_close")
+            ]
+        )
+        let strategy = try XCTUnwrap(OrderOptionStrategy.resolve(closing))
+        XCTAssertTrue(strategy.closesPosition)
+        XCTAssertTrue(strategy.closing(false).closesPosition)
+        XCTAssertEqual(strategy.kind, .bullPutSpread)
+
+        let opening = order(
+            side: "sell",
+            limitPrice: "0.48",
+            legs: [
+                orderLeg("AAPL270115P00195000", "buy", positionIntent: "buy_to_open"),
+                orderLeg("AAPL270115P00200000", "sell", positionIntent: "sell_to_open")
+            ]
+        )
+        XCTAssertFalse(try XCTUnwrap(OrderOptionStrategy.resolve(opening)).closing(true).closesPosition)
+    }
+
+    func testDetailPriceReadsAsNetPerSet() {
+        let zh = Locale(identifier: "zh-Hans")
+        let credit = OrderStrategyDisplay.signedPriceText("0.48", orderSide: "sell", locale: zh) ?? ""
+        XCTAssertEqual(L10n.OptionStrategy.perSet(credit, locale: zh), "净收 $0.48 / 组")
+        let debit = OrderStrategyDisplay.signedPriceText("0.03", orderSide: "buy", locale: zh) ?? ""
+        XCTAssertEqual(L10n.OptionStrategy.perSet(debit, locale: zh), "净付 $0.03 / 组")
+    }
+
+    func testPartialFillWithoutFillPricesDoesNotLeakLimitPriceAsFillPrice() throws {
+        let partial = order(
+            symbol: "",
+            assetClass: nil,
+            side: nil,
+            quantity: "5",
+            filledQuantity: "2",
+            filledAveragePrice: nil,
+            limitPrice: "-0.50",
+            status: "partially_filled",
+            legs: [
+                orderLeg("AAPL270115P00195000", "buy", qty: "5", filledQty: "2"),
+                orderLeg("AAPL270115P00200000", "sell", qty: "5", filledQty: "2")
+            ]
+        )
+        let strategy = try XCTUnwrap(OrderOptionStrategy.resolve(partial))
+        XCTAssertNil(strategy.filledNetPrice)
+        XCTAssertEqual(strategy.limitNetPrice, OrderOptionStrategy.NetPrice(amount: Decimal(string: "0.50")!, isCredit: true))
+        XCTAssertEqual(strategy.netPrice, Decimal(string: "0.50"))
+        XCTAssertTrue(strategy.isCredit)
+    }
+
+    func testLegFillPriceIgnoresZeroOrMissingLegFilledQtyOnPartialFill() throws {
+        let zeroLegFilled = order(
+            symbol: "",
+            assetClass: nil,
+            side: nil,
+            quantity: "5",
+            filledQuantity: "2",
+            filledAveragePrice: nil,
+            limitPrice: "-0.50",
+            status: "partially_filled",
+            legs: [
+                orderLeg("AAPL270115P00195000", "buy", qty: "5", filledQty: "0", filledAveragePrice: "1.10"),
+                orderLeg("AAPL270115P00200000", "sell", qty: "5", filledQty: "2", filledAveragePrice: "1.65")
+            ]
+        )
+        let strategyWithZero = try XCTUnwrap(OrderOptionStrategy.resolve(zeroLegFilled))
+        XCTAssertNil(strategyWithZero.filledNetPrice)
+
+        let nilLegFilled = order(
+            symbol: "",
+            assetClass: nil,
+            side: nil,
+            quantity: "5",
+            filledQuantity: "2",
+            filledAveragePrice: nil,
+            limitPrice: "-0.50",
+            status: "partially_filled",
+            legs: [
+                orderLeg("AAPL270115P00195000", "buy", qty: "5", filledQty: nil, filledAveragePrice: "1.10"),
+                orderLeg("AAPL270115P00200000", "sell", qty: "5", filledQty: "2", filledAveragePrice: "1.65")
+            ]
+        )
+        let strategyWithNil = try XCTUnwrap(OrderOptionStrategy.resolve(nilLegFilled))
+        XCTAssertNil(strategyWithNil.filledNetPrice)
+    }
+
+    func testMissingLegQuantityScalesFromPartialFill() throws {
+        let partialRatio = order(
+            side: "sell",
+            quantity: "10",
+            filledQuantity: "3",
+            limitPrice: "1.00",
+            status: "partially_filled",
+            legs: [
+                orderLeg("AAPL270115C00200000", "buy", qty: nil, filledQty: "3"),
+                orderLeg("AAPL270115C00210000", "sell", qty: nil, filledQty: "6")
+            ]
+        )
+        let strategy = try XCTUnwrap(OrderOptionStrategy.resolve(partialRatio))
+        XCTAssertEqual(strategy.legs.map(\.quantity), [10, -20])
+    }
+
+    func testClosingDetectionHandlesStockOptionCombosAndPreventsNakedOptionFalsePositive() {
+        let held = OrderPositionEffect.heldContracts(in: [
+            holdingPosition(symbol: "F", assetClass: "us_equity", quantity: "100", side: "long"),
+            holdingPosition(symbol: "F260618C00021000", assetClass: "us_option", quantity: "1", side: "short")
+        ])
+        XCTAssertEqual(held["F"], 100)
+        XCTAssertEqual(held["F260618C00021000"], -1)
+
+        let openCloseCoveredCall = order(
+            id: "open-close-cc",
+            symbol: "F",
+            side: "sell",
+            quantity: "1",
+            status: "new",
+            legs: [
+                orderLeg("F", "sell", assetClass: "us_equity", qty: "100"),
+                orderLeg("F260618C00021000", "buy", qty: "1")
+            ]
+        )
+        XCTAssertEqual(
+            OrderPositionEffect.closingCombinationIDs(in: [openCloseCoveredCall], heldContracts: held),
+            ["open-close-cc"]
+        )
+
+        let openCoveredCall = order(
+            id: "open-cc",
+            symbol: "F",
+            side: "buy",
+            quantity: "1",
+            filledQuantity: "1",
+            status: "filled",
+            submittedAt: "2026-12-01T15:00:00Z",
+            filledAt: "2026-12-01T15:01:00Z",
+            legs: [
+                orderLeg("F", "buy", assetClass: "us_equity", qty: "100", filledQty: "100"),
+                orderLeg("F260618C00021000", "sell", qty: "1", filledQty: "1")
+            ]
+        )
+        let filledCloseCoveredCall = order(
+            id: "close-cc",
+            symbol: "F",
+            side: "sell",
+            quantity: "1",
+            filledQuantity: "1",
+            status: "filled",
+            submittedAt: "2026-12-02T15:00:00Z",
+            filledAt: "2026-12-02T15:01:00Z",
+            legs: [
+                orderLeg("F", "sell", assetClass: "us_equity", qty: "100", filledQty: "100"),
+                orderLeg("F260618C00021000", "buy", qty: "1", filledQty: "1")
+            ]
+        )
+        XCTAssertEqual(
+            OrderPositionEffect.closingCombinationIDs(in: [filledCloseCoveredCall, openCoveredCall], heldContracts: [:]),
+            ["close-cc"]
+        )
+
+        let heldNakedCall = OrderPositionEffect.heldContracts(in: [
+            holdingPosition(symbol: "F260618C00021000", assetClass: "us_option", quantity: "1", side: "long")
+        ])
+        XCTAssertEqual(
+            OrderPositionEffect.closingCombinationIDs(
+                in: [order(
+                    id: "open-cc-against-naked-call",
+                    symbol: "F",
+                    side: "buy",
+                    quantity: "1",
+                    status: "new",
+                    legs: [
+                        orderLeg("F", "buy", assetClass: "us_equity", qty: "100"),
+                        orderLeg("F260618C00021000", "sell", qty: "1")
+                    ]
+                )],
+                heldContracts: heldNakedCall
+            ),
+            []
+        )
+    }
+
+    func testReversalOrderLargerThanHeldPositionIsNotClosing() {
+        let openReversal = order(
+            id: "open-rev",
+            side: "buy",
+            quantity: "10",
+            status: "new",
+            legs: [
+                orderLeg("AAPL270115P00195000", "sell", qty: "10"),
+                orderLeg("AAPL270115P00200000", "buy", qty: "10")
+            ]
+        )
+        XCTAssertEqual(
+            OrderPositionEffect.closingCombinationIDs(
+                in: [openReversal],
+                heldContracts: ["AAPL270115P00195000": 1, "AAPL270115P00200000": -1]
+            ),
+            []
+        )
+
+        let smallOpen = order(
+            id: "small-open",
+            side: "sell",
+            quantity: "1",
+            filledQuantity: "1",
+            status: "filled",
+            submittedAt: "2026-12-01T15:00:00Z",
+            filledAt: "2026-12-01T15:01:00Z",
+            legs: [
+                orderLeg("AAPL270115P00195000", "buy", qty: "1", filledQty: "1"),
+                orderLeg("AAPL270115P00200000", "sell", qty: "1", filledQty: "1")
+            ]
+        )
+        let bigReversal = order(
+            id: "big-rev",
+            side: "buy",
+            quantity: "10",
+            filledQuantity: "10",
+            status: "filled",
+            submittedAt: "2026-12-02T15:00:00Z",
+            filledAt: "2026-12-02T15:01:00Z",
+            legs: [
+                orderLeg("AAPL270115P00195000", "sell", qty: "10", filledQty: "10"),
+                orderLeg("AAPL270115P00200000", "buy", qty: "10", filledQty: "10")
+            ]
+        )
+        XCTAssertEqual(
+            OrderPositionEffect.closingCombinationIDs(in: [bigReversal, smallOpen], heldContracts: [:]),
+            []
+        )
+    }
+
+    func testPartiallyFilledOpenClosingOrderUsesRemainingQuantity() {
+        let partialClose = order(
+            id: "partial-close",
+            side: "buy",
+            quantity: "10",
+            filledQuantity: "3",
+            status: "partially_filled",
+            legs: [
+                orderLeg("AAPL270115P00195000", "sell", qty: "10", filledQty: "3"),
+                orderLeg("AAPL270115P00200000", "buy", qty: "10", filledQty: "3")
+            ]
+        )
+        XCTAssertEqual(
+            OrderPositionEffect.closingCombinationIDs(
+                in: [partialClose],
+                heldContracts: ["AAPL270115P00195000": 7, "AAPL270115P00200000": -7]
+            ),
+            ["partial-close"]
+        )
+    }
+
+    func testPreWindowOpenWithCloseAndReopenUsesHeldAnchorToPreventFalsePositive() {
+        let closePreWindow = order(
+            id: "close-pre",
+            side: "buy",
+            quantity: "10",
+            filledQuantity: "10",
+            status: "filled",
+            submittedAt: "2026-12-05T15:00:00Z",
+            filledAt: "2026-12-05T15:01:00Z",
+            legs: [
+                orderLeg("AAPL270115P00195000", "sell", qty: "10", filledQty: "10"),
+                orderLeg("AAPL270115P00200000", "buy", qty: "10", filledQty: "10")
+            ]
+        )
+        let reopenInWindow = order(
+            id: "reopen-in",
+            side: "sell",
+            quantity: "10",
+            filledQuantity: "10",
+            status: "filled",
+            submittedAt: "2026-12-06T15:00:00Z",
+            filledAt: "2026-12-06T15:01:00Z",
+            legs: [
+                orderLeg("AAPL270115P00195000", "buy", qty: "10", filledQty: "10"),
+                orderLeg("AAPL270115P00200000", "sell", qty: "10", filledQty: "10")
+            ]
+        )
+        XCTAssertEqual(
+            OrderPositionEffect.closingCombinationIDs(
+                in: [reopenInWindow, closePreWindow],
+                heldContracts: ["AAPL270115P00195000": 10, "AAPL270115P00200000": -10]
+            ),
+            ["close-pre"]
+        )
+
+        let expiredSpread = order(
+            id: "expired-open",
+            side: "sell",
+            quantity: "10",
+            filledQuantity: "10",
+            status: "filled",
+            submittedAt: "2026-12-01T15:00:00Z",
+            filledAt: "2026-12-01T15:01:00Z",
+            legs: [
+                orderLeg("AAPL270115P00195000", "buy", qty: "10", filledQty: "10"),
+                orderLeg("AAPL270115P00200000", "sell", qty: "10", filledQty: "10")
+            ]
+        )
+        XCTAssertEqual(
+            OrderPositionEffect.closingCombinationIDs(in: [expiredSpread], heldContracts: [:]),
+            []
+        )
+    }
+
+    func testExplicitCloseIntentClampsReplayPositionAtZero() {
+        let explicitClose = order(
+            id: "explicit-close",
+            side: "buy",
+            quantity: "10",
+            filledQuantity: "10",
+            status: "filled",
+            submittedAt: "2026-12-05T15:00:00Z",
+            filledAt: "2026-12-05T15:01:00Z",
+            legs: [
+                orderLeg("AAPL270115P00195000", "sell", qty: "10", filledQty: "10", positionIntent: "sell_to_close"),
+                orderLeg("AAPL270115P00200000", "buy", qty: "10", filledQty: "10", positionIntent: "buy_to_close")
+            ]
+        )
+        let laterReopen = order(
+            id: "later-reopen",
+            side: "sell",
+            quantity: "10",
+            filledQuantity: "10",
+            status: "filled",
+            submittedAt: "2026-12-06T15:00:00Z",
+            filledAt: "2026-12-06T15:01:00Z",
+            legs: [
+                orderLeg("AAPL270115P00195000", "buy", qty: "10", filledQty: "10"),
+                orderLeg("AAPL270115P00200000", "sell", qty: "10", filledQty: "10")
+            ]
+        )
+        XCTAssertEqual(
+            OrderPositionEffect.closingCombinationIDs(
+                in: [laterReopen, explicitClose],
+                heldContracts: ["AAPL270115P00195000": 10, "AAPL270115P00200000": -10]
+            ),
+            ["explicit-close"]
+        )
+    }
+
+    func testSameTimestampOrderingAndClockSkew() {
+        let firstLegSingle = order(
+            id: "single-open",
+            symbol: "AAPL270115P00195000",
+            side: "buy",
+            orderClass: "simple",
+            quantity: "5",
+            filledQuantity: "5",
+            status: "filled",
+            submittedAt: "2026-12-01T15:00:00Z",
+            filledAt: "2026-12-01T15:00:00Z"
+        )
+        let secondLegReplaced = order(
+            id: "single-replaced",
+            symbol: "AAPL270115P00200000",
+            side: "sell",
+            orderClass: "simple",
+            quantity: "10",
+            filledQuantity: "3",
+            status: "canceled",
+            submittedAt: "2026-12-01T15:00:00Z",
+            filledAt: "2026-12-01T15:01:00Z"
+        )
+        let secondLegRemainder = order(
+            id: "single-remainder",
+            symbol: "AAPL270115P00200000",
+            side: "sell",
+            orderClass: "simple",
+            quantity: "2",
+            filledQuantity: "2",
+            status: "filled",
+            submittedAt: "2026-12-01T15:01:00Z",
+            filledAt: "2026-12-01T15:02:00Z"
+        )
+        let sameTimestampClose = order(
+            id: "combo-close-at-fill",
+            side: "buy",
+            quantity: "5",
+            filledQuantity: "5",
+            status: "filled",
+            submittedAt: "2026-12-01T15:02:00Z",
+            filledAt: "2026-12-01T15:01:00Z",
+            legs: [
+                orderLeg("AAPL270115P00195000", "sell", qty: "5", filledQty: "5"),
+                orderLeg("AAPL270115P00200000", "buy", qty: "5", filledQty: "5")
+            ]
+        )
+        let pendingWithoutDate = order(
+            id: "pending-no-date",
+            side: "buy",
+            quantity: "2",
+            status: "new",
+            submittedAt: nil,
+            legs: [
+                orderLeg("AAPL270115P00195000", "sell", qty: "2"),
+                orderLeg("AAPL270115P00200000", "buy", qty: "2")
+            ]
+        )
+
+        let ids = OrderPositionEffect.closingCombinationIDs(
+            in: [pendingWithoutDate, sameTimestampClose, secondLegRemainder, secondLegReplaced, firstLegSingle],
+            heldContracts: ["AAPL270115P00195000": 2, "AAPL270115P00200000": -2]
+        )
+        XCTAssertEqual(ids, ["combo-close-at-fill", "pending-no-date"])
+    }
+
+    func testUnderlyingSymbolFastPathMatchesResolveAndPerSetFormatting() throws {
+        let alpacaCombo = order(
+            symbol: "",
+            assetClass: nil,
+            side: nil,
+            quantity: "2",
+            limitPrice: "-0.48",
+            legs: [
+                orderLeg("AAPL270115P00195000", "buy", qty: "2"),
+                orderLeg("AAPL270115P00200000", "sell", qty: "2")
+            ]
+        )
+        let strategy = try XCTUnwrap(OrderOptionStrategy.resolve(alpacaCombo))
+        XCTAssertEqual(OrderOptionStrategy.underlyingSymbol(of: alpacaCombo), strategy.underlying)
+
+        let en = Locale(identifier: "en")
+        let zh = Locale(identifier: "zh-Hans")
+        let enNet = try XCTUnwrap(OrderStrategyDisplay.netPriceWithDirectionText(strategy, locale: en))
+        let zhNet = try XCTUnwrap(OrderStrategyDisplay.netPriceWithDirectionText(strategy, locale: zh))
+        XCTAssertEqual(enNet, "$0.48 credit")
+        XCTAssertEqual(zhNet, "净收 $0.48")
+        XCTAssertEqual(L10n.OptionStrategy.perSet(enNet, locale: en), "$0.48 credit / set")
+        XCTAssertEqual(L10n.OptionStrategy.perSet(zhNet, locale: zh), "净收 $0.48 / 组")
+        XCTAssertEqual(OrderStrategyDisplay.name(strategy.closing(true), locale: en), "Close · Bear put spread")
+        XCTAssertEqual(OrderStrategyDisplay.name(strategy.closing(true), locale: zh), "平仓 · 熊市看跌价差")
     }
 }

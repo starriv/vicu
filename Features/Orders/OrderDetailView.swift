@@ -17,11 +17,13 @@ struct OrderDetailView: View {
     @State private var activeActionSheet: OrderDetailActionSheet?
     @State private var actionFeedbackCounter = 0
     @State private var performanceSnapshot: OrderPerformanceSnapshot?
+    @State private var resolvedStrategy: OrderOptionStrategy?
 
     init(order: AlpacaOrder) {
         _order = State(initialValue: order)
         _loadState = State(initialValue: .loaded(order))
         _hasRealOrder = State(initialValue: true)
+        _resolvedStrategy = State(initialValue: OrderOptionStrategy.resolve(order))
     }
 
     init(orderID: String, symbol: String? = nil) {
@@ -29,6 +31,7 @@ struct OrderDetailView: View {
         _order = State(initialValue: placeholder)
         _loadState = State(initialValue: .loading)
         _hasRealOrder = State(initialValue: false)
+        _resolvedStrategy = State(initialValue: nil)
     }
 
     private var locale: Locale {
@@ -38,6 +41,20 @@ struct OrderDetailView: View {
     private var resolvedCurrentPrice: Decimal? {
         if let liveMarketPrice, liveMarketPrice > 0 {
             return liveMarketPrice
+        }
+        if let strategy {
+            if strategy.isExpired() {
+                return nil
+            }
+            let underlying = OCCOptionSymbol.baseUnderlying(from: strategy.underlying)
+            if let position = app.portfolio.positions.first(where: {
+                $0.symbol.caseInsensitiveCompare(underlying) == .orderedSame
+            }),
+               let price = NumberParser.decimal(from: position.currentPrice),
+               price > 0 {
+                return price
+            }
+            return nil
         }
         if let position = app.portfolio.positions.first(where: {
             $0.symbol.caseInsensitiveCompare(order.symbol) == .orderedSame
@@ -108,7 +125,24 @@ struct OrderDetailView: View {
         return nil
     }
 
+    private var strategy: OrderOptionStrategy? {
+        resolvedStrategy?.closing(app.portfolio.closingCombinationIDs.contains(order.id))
+    }
+
+    private var strategyPayoffSpec: OrderPayoffContext? {
+        guard let strategy else {
+            return nil
+        }
+        guard let spec = strategy.payoffSpec(underlyingPrice: resolvedCurrentPrice) else {
+            return nil
+        }
+        return OrderPayoffContext(spec: spec, underlying: OCCOptionSymbol.baseUnderlying(from: strategy.underlying))
+    }
+
     private var performanceInputs: OrderPerformanceInputs? {
+        if order.isMultiLegOptionOrder {
+            return nil
+        }
         if hasFilledExecution {
             guard let orders = effectiveSymbolOrders else {
                 return nil
@@ -131,6 +165,9 @@ struct OrderDetailView: View {
     }
 
     private var expectsPerformanceCard: Bool {
+        if order.isMultiLegOptionOrder {
+            return false
+        }
         if hasFilledExecution {
             return true
         }
@@ -154,6 +191,9 @@ struct OrderDetailView: View {
     }
 
     private var assetNavigationSymbol: String {
+        if let strategy {
+            return strategy.underlying
+        }
         if isOptionOrder {
             let descriptor = OptionContractDescriptor(symbol: order.symbol)
             if !descriptor.underlyingSymbol.isEmpty {
@@ -198,11 +238,20 @@ struct OrderDetailView: View {
                         order: order,
                         companyName: resolvedCompanyName,
                         reservesCompanyNameLine: reservesCompanyNameLine,
-                        bracketRole: OrderBracketRole.resolve(for: order, in: mergedSymbolOrders),
+                        bracketRole: order.isMultiLegOptionOrder ? nil : OrderBracketRole.resolve(for: order, in: mergedSymbolOrders),
+                        strategy: strategy,
                         locale: locale
                     )
                     .padding(.top, 8)
                     .padding(.bottom, 4)
+
+                    if let strategyPayoffSpec {
+                        OptionPayoffChartCard(
+                            spec: strategyPayoffSpec.spec,
+                            underlyingSymbol: strategyPayoffSpec.underlying,
+                            showsScrubHint: false
+                        )
+                    }
 
                     if let performanceSnapshot {
                         OrderDetailPerformanceCard(
@@ -223,7 +272,9 @@ struct OrderDetailView: View {
 
                     OrderDetailCard(fields: primaryFields)
 
-                    if let legs = order.legs, !legs.isEmpty {
+                    if let strategy {
+                        OrderStrategyLegsCard(strategy: strategy, locale: locale)
+                    } else if !order.isMultiLegOptionOrder, let legs = order.legs, !legs.isEmpty {
                         OrderDetailLinkedLegsCard(
                             parentOrder: order,
                             legs: legs,
@@ -293,6 +344,7 @@ struct OrderDetailView: View {
             case .replacePrice(let draft):
                 OrderModificationSheet(draft: draft) { replacedOrder in
                     order = replacedOrder
+                    resolvedStrategy = OrderOptionStrategy.resolve(replacedOrder)
                     loadState = .loaded(replacedOrder)
                     actionFeedbackCounter += 1
                     Task { await loadOrder() }
@@ -301,6 +353,7 @@ struct OrderDetailView: View {
                 OrderCancellationConfirmationSheet(draft: draft) {
                     await cancelCurrentOrder(draft.order)
                 }
+                .environment(\.closingCombinationIDs, app.portfolio.closingCombinationIDs)
             }
         }
         .sensoryFeedback(.success, trigger: actionFeedbackCounter)
@@ -316,7 +369,8 @@ struct OrderDetailView: View {
         do {
             try await app.cancelOrder(targetOrder)
             actionFeedbackCounter += 1
-            toastCenter.show(L10n.Orders.cancelRequestedToast(symbol: targetOrder.symbol, locale: locale))
+            let symbol = OrderOptionStrategy.underlyingSymbol(of: targetOrder) ?? targetOrder.symbol
+            toastCenter.show(L10n.Orders.cancelRequestedToast(symbol: symbol, locale: locale))
             await loadOrder()
             return true
         } catch {
@@ -335,7 +389,9 @@ struct OrderDetailView: View {
         ]
 
         let assetClass = order.assetClass ?? "us_equity"
-        if let qty = NumberParser.decimal(from: order.quantity), qty > 0 {
+        if let strategy {
+            fields.append(contentsOf: strategyQuantityFields(strategy))
+        } else if let qty = NumberParser.decimal(from: order.quantity), qty > 0 {
             fields.append(OrderDetailField(
                 id: "quantity",
                 title: L10n.Orders.Detail.quantity,
@@ -349,7 +405,7 @@ struct OrderDetailView: View {
             ))
         }
 
-        if let filled = NumberParser.decimal(from: order.filledQuantity), filled > 0 {
+        if strategy == nil, let filled = NumberParser.decimal(from: order.filledQuantity), filled > 0 {
             fields.append(OrderDetailField(
                 id: "filledQuantity",
                 title: L10n.Orders.Detail.filledQuantity,
@@ -357,7 +413,15 @@ struct OrderDetailView: View {
             ))
         }
 
-        if let limitPrice = OrderDisplay.moneyIfPresent(order.limitPrice) {
+        if let strategy {
+            if let limitPrice = strategy.limitNetPrice.map({ OrderStrategyDisplay.netPriceText($0, locale: locale) }) {
+                fields.append(OrderDetailField(
+                    id: "limitPrice",
+                    title: L10n.Orders.Detail.limitPrice,
+                    value: L10n.OptionStrategy.perSet(limitPrice, locale: locale)
+                ))
+            }
+        } else if let limitPrice = OrderDisplay.moneyIfPresent(order.limitPrice) {
             fields.append(OrderDetailField(
                 id: "limitPrice",
                 title: L10n.Orders.Detail.limitPrice,
@@ -389,7 +453,15 @@ struct OrderDetailView: View {
             ))
         }
 
-        if let avgPrice = OrderDisplay.moneyIfPresent(order.filledAveragePrice) {
+        if let strategy {
+            if let avgPrice = strategy.filledNetPrice.map({ OrderStrategyDisplay.netPriceText($0, locale: locale) }) {
+                fields.append(OrderDetailField(
+                    id: "averageFillPrice",
+                    title: L10n.Orders.Detail.averageFillPrice,
+                    value: L10n.OptionStrategy.perSet(avgPrice, locale: locale)
+                ))
+            }
+        } else if let avgPrice = OrderDisplay.moneyIfPresent(order.filledAveragePrice) {
             fields.append(OrderDetailField(
                 id: "averageFillPrice",
                 title: L10n.Orders.Detail.averageFillPrice,
@@ -451,7 +523,50 @@ struct OrderDetailView: View {
         return fields
     }
 
+    private func strategyQuantityFields(_ strategy: OrderOptionStrategy) -> [OrderDetailField] {
+        var fields: [OrderDetailField] = []
+        if let combinations = strategy.combinations {
+            fields.append(OrderDetailField(
+                id: "quantity",
+                title: L10n.Orders.Detail.quantity,
+                value: OrderStrategyDisplay.unitCountText(combinations, locale: locale)
+            ))
+        }
+        if let filled = strategy.filledCombinations {
+            fields.append(OrderDetailField(
+                id: "filledQuantity",
+                title: L10n.Orders.Detail.filledQuantity,
+                value: OrderStrategyDisplay.unitCountText(filled, locale: locale)
+            ))
+        }
+        return fields
+    }
+
     private var computedAmountField: OrderDetailField? {
+        if let strategy {
+            guard let multiplier = strategy.legs.first?.input.multiplier,
+                  strategy.legs.allSatisfy({ $0.input.multiplier == multiplier }) else {
+                return nil
+            }
+            if let filled = strategy.filledCombinations, filled > 0,
+               let fillPrice = strategy.filledNetPrice?.amount {
+                return OrderDetailField(
+                    id: "filledAmount",
+                    title: L10n.Orders.Detail.filledAmount,
+                    value: AppFormatter.money(filled * fillPrice * multiplier)
+                )
+            }
+            if let total = strategy.combinations, total > 0,
+               let limitPrice = strategy.limitNetPrice?.amount {
+                return OrderDetailField(
+                    id: "orderAmount",
+                    title: L10n.Orders.Detail.orderAmount,
+                    value: AppFormatter.money(total * limitPrice * multiplier)
+                )
+            }
+            return nil
+        }
+
         let multiplier: Decimal = isOptionOrder ? 100 : 1
 
         if let filledQty = NumberParser.decimal(from: order.filledQuantity),
@@ -519,7 +634,7 @@ struct OrderDetailView: View {
     }
 
     private var attachedTakeProfitPrice: String? {
-        guard let legs = order.legs else { return nil }
+        guard !order.isMultiLegOptionOrder, let legs = order.legs else { return nil }
         for leg in legs {
             let legType = (leg.type ?? leg.orderType ?? "").lowercased()
             if legType == "limit", let price = OrderDisplay.moneyIfPresent(leg.limitPrice) {
@@ -530,7 +645,7 @@ struct OrderDetailView: View {
     }
 
     private var attachedStopLossPrice: String? {
-        guard let legs = order.legs else { return nil }
+        guard !order.isMultiLegOptionOrder, let legs = order.legs else { return nil }
         for leg in legs {
             let legType = (leg.type ?? leg.orderType ?? "").lowercased()
             if (legType == "stop" || legType == "stop_limit"),
@@ -637,9 +752,11 @@ struct OrderDetailView: View {
         do {
             let fetchedOrder = try await app.fetchOrderDetail(orderID: order.id)
             try Task.checkCancellation()
-            let previousSymbol = order.symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-            let fetchedSymbol = fetchedOrder.symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+            let previousSymbol = (resolvedStrategy?.underlying ?? order.symbol).trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+            let fetchedStrategy = OrderOptionStrategy.resolve(fetchedOrder)
+            let fetchedSymbol = (fetchedStrategy?.underlying ?? fetchedOrder.symbol).trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
             order = fetchedOrder
+            resolvedStrategy = fetchedStrategy
             hasRealOrder = true
             loadState = .loaded(fetchedOrder)
 
@@ -709,7 +826,7 @@ struct OrderDetailView: View {
         }
 
         let isFilled = (NumberParser.decimal(from: targetOrder.filledQuantity) ?? 0) > 0
-        guard isFilled else {
+        guard isFilled, !targetOrder.isMultiLegOptionOrder else {
             return nil
         }
 
@@ -717,20 +834,24 @@ struct OrderDetailView: View {
     }
 
     private func fetchCompanyName(for targetOrder: AlpacaOrder) async -> String? {
-        let rawSymbol = targetOrder.symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-        guard !rawSymbol.isEmpty, rawSymbol != AppFormatter.placeholder else {
-            return nil
-        }
-
-        let lookupSymbol: String = {
+        let lookupSymbol: String
+        if let underlying = OrderOptionStrategy.underlyingSymbol(of: targetOrder) {
+            lookupSymbol = underlying
+        } else {
+            let rawSymbol = targetOrder.symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+            guard !rawSymbol.isEmpty, rawSymbol != AppFormatter.placeholder else {
+                return nil
+            }
             if targetOrder.assetClass?.lowercased() == "us_option" || rawSymbol.count > 10 {
                 let descriptor = OptionContractDescriptor(symbol: rawSymbol)
-                if !descriptor.underlyingSymbol.isEmpty {
-                    return descriptor.underlyingSymbol
-                }
+                lookupSymbol = descriptor.underlyingSymbol.isEmpty ? rawSymbol : descriptor.underlyingSymbol
+            } else {
+                lookupSymbol = rawSymbol
             }
-            return rawSymbol
-        }()
+        }
+        guard !lookupSymbol.isEmpty, lookupSymbol != AppFormatter.placeholder else {
+            return nil
+        }
 
         guard let asset = try? await app.fetchInstrument(symbol: lookupSymbol),
               let name = asset.name?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -743,6 +864,22 @@ struct OrderDetailView: View {
     }
 
     private func fetchLiveMarketPrice(for targetOrder: AlpacaOrder) async -> Decimal? {
+        if let resolved = OrderOptionStrategy.resolve(targetOrder) {
+            let strategy = resolved.closing(app.portfolio.closingCombinationIDs.contains(targetOrder.id))
+            guard strategy.supportsPayoffChart, !strategy.isExpired() else {
+                return nil
+            }
+            let baseSymbol = OCCOptionSymbol.baseUnderlying(from: strategy.underlying)
+            guard !baseSymbol.isEmpty, baseSymbol != AppFormatter.placeholder else {
+                return nil
+            }
+            return await fetchEquityMarketPrice(symbol: baseSymbol)
+        }
+
+        guard !targetOrder.isMultiLegOptionOrder else {
+            return nil
+        }
+
         let cleanSymbol = targetOrder.symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         guard !cleanSymbol.isEmpty, cleanSymbol != AppFormatter.placeholder else {
             return nil
@@ -771,7 +908,11 @@ struct OrderDetailView: View {
             return nil
         }
 
-        guard let resolved = try? await app.fetchTradeSnapshot(symbol: cleanSymbol) else {
+        return await fetchEquityMarketPrice(symbol: cleanSymbol)
+    }
+
+    private func fetchEquityMarketPrice(symbol: String) async -> Decimal? {
+        guard let resolved = try? await app.fetchTradeSnapshot(symbol: symbol) else {
             return nil
         }
         let snapshot = resolved.snapshot
@@ -881,6 +1022,10 @@ enum OrderPerformanceSnapshot: Equatable {
         historyMayBeTruncated: Bool = false,
         now: Date = Date()
     ) -> OrderPerformanceSnapshot? {
+        guard !order.isMultiLegOptionOrder else {
+            return nil
+        }
+        let symbolOrders = symbolOrders.filter { !$0.isMultiLegOptionOrder }
         let isOption = order.assetClass?.lowercased() == "us_option" || order.symbol.count > 10
         let multiplier: Decimal = isOption ? 100 : 1
 
@@ -1355,11 +1500,17 @@ struct OrderPerformanceInputs: Equatable {
     }
 }
 
+private struct OrderPayoffContext {
+    let spec: OptionPayoffSpec
+    let underlying: String
+}
+
 private struct OrderDetailHeroHeader: View {
     let order: AlpacaOrder
     let companyName: String?
     let reservesCompanyNameLine: Bool
     var bracketRole: OrderBracketRole? = nil
+    var strategy: OrderOptionStrategy? = nil
     let locale: Locale
     var isPlaceholder: Bool = false
 
@@ -1384,6 +1535,9 @@ private struct OrderDetailHeroHeader: View {
     }
 
     private var primaryHeroText: String {
+        if let strategy, let combinations = OrderStrategyDisplay.combinationsText(strategy, locale: locale) {
+            return combinations
+        }
         let assetClass = order.assetClass ?? "us_equity"
         if let qty = NumberParser.decimal(from: order.quantity), qty > 0 {
             return PositionDisplay.quantityText(order.quantity, assetClass: assetClass, symbol: order.symbol, locale: locale)
@@ -1397,18 +1551,36 @@ private struct OrderDetailHeroHeader: View {
         return AppFormatter.placeholder
     }
 
+    private var heroSymbolText: String {
+        if let underlying = strategy?.underlying ?? OrderOptionStrategy.underlyingSymbol(of: order),
+           !underlying.isEmpty {
+            return underlying
+        }
+        return order.symbol.isEmpty ? AppFormatter.placeholder : order.symbol
+    }
+
     var body: some View {
         VStack(alignment: .center, spacing: 0) {
             HStack(spacing: 7) {
-                Text(order.symbol)
+                Text(heroSymbolText)
                     .font(.title2.weight(.bold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.72)
+                    .layoutPriority(1)
 
-                Text(OrderDisplay.sideText(order.side, locale: locale))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(isPlaceholder ? Color.secondary : OrderDisplay.sideTint(order.side))
+                if let strategy {
+                    Text(OrderStrategyDisplay.name(strategy, locale: locale))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .truncationMode(.tail)
+                } else {
+                    Text(OrderDisplay.sideText(order.side, locale: locale))
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(isPlaceholder ? Color.secondary : OrderDisplay.sideTint(order.side))
+                }
 
                 if let bracketRole, !isPlaceholder {
                     OrderBracketRoleBadgeView(role: bracketRole, locale: locale)
@@ -1447,6 +1619,7 @@ private struct OrderDetailHeroHeader: View {
                                 : (isFilled ? AppTheme.ColorToken.positive : AppTheme.ColorToken.warning)
                         )
                         .frame(width: 6, height: 6)
+                        .accessibilityHidden(true)
                 }
 
                 Text("\(OrderDisplay.statusText(order.status, locale: locale)) · \(OrderDisplay.orderTypeText(order.orderType ?? order.type, locale: locale))")
@@ -1876,7 +2049,7 @@ private struct OrderDetailLinkedLegsCard: View {
             AppSheetDivider()
 
             let orderedLegs = sortedLegs
-            ForEach(Array(orderedLegs.enumerated()), id: \.element.id) { index, leg in
+            ForEach(Array(orderedLegs.enumerated()), id: \.offset) { index, leg in
                 NavigationLink {
                     OrderDetailView(order: leg)
                 } label: {
@@ -2145,6 +2318,8 @@ enum OrderDisplay {
             return L10n.Orders.Detail.orderClassOCO(locale: locale)
         case "oto":
             return L10n.Orders.Detail.orderClassOTO(locale: locale)
+        case "mleg":
+            return L10n.Orders.Detail.orderClassMultiLeg(locale: locale)
         default:
             return apiValueIfPresent(cleaned)
         }

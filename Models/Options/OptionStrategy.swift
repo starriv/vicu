@@ -796,7 +796,7 @@ enum OptionStrategyMatcher {
         }
     }
 
-    private static func legOrder(_ lhs: OptionStrategyLegInput, _ rhs: OptionStrategyLegInput) -> Bool {
+    static func legOrder(_ lhs: OptionStrategyLegInput, _ rhs: OptionStrategyLegInput) -> Bool {
         let lhsRight = lhs.right == .put ? 0 : 1
         let rhsRight = rhs.right == .put ? 0 : 1
         if lhs.expiration != rhs.expiration {
@@ -809,6 +809,13 @@ enum OptionStrategyMatcher {
             return lhsRight < rhsRight
         }
         return lhs.symbol < rhs.symbol
+    }
+
+    static func wholePositiveCount(_ value: Decimal?) -> Int? {
+        guard let value, value > 0 else {
+            return nil
+        }
+        return wholeContracts(value)
     }
 
     private static func wholeContracts(_ quantity: Decimal) -> Int? {

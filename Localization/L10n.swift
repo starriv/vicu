@@ -579,6 +579,9 @@ enum L10n {
             }
             return L10n.string(key, locale: locale)
         }
+        static func customKind(locale: Locale) -> String {
+            L10n.string("option_strategy.kind.custom", locale: locale)
+        }
         static func buyShort(locale: Locale) -> String {
             L10n.string("option_strategy.buy_short", locale: locale)
         }
@@ -587,6 +590,21 @@ enum L10n {
         }
         static func units(_ count: Int, locale: Locale) -> String {
             L10n.format("option_strategy.units_format", locale: locale, count)
+        }
+        static func partialUnits(filled: Int, total: Int, locale: Locale) -> String {
+            L10n.format("option_strategy.partial_units_format", locale: locale, filled, total)
+        }
+        static func perSet(_ price: String, locale: Locale) -> String {
+            L10n.format("option_strategy.per_set_format", locale: locale, price)
+        }
+        static func closing(_ strategyName: String, locale: Locale) -> String {
+            L10n.format("option_strategy.closing_format", locale: locale, strategyName)
+        }
+        static func creditPrice(_ price: String, locale: Locale) -> String {
+            L10n.format("option_strategy.credit_price_format", locale: locale, price)
+        }
+        static func debitPrice(_ price: String, locale: Locale) -> String {
+            L10n.format("option_strategy.debit_price_format", locale: locale, price)
         }
         static func unitsTitle(locale: Locale) -> String {
             L10n.string("option_strategy.units", locale: locale)
@@ -1644,6 +1662,7 @@ enum L10n {
             static func orderClassBracket(locale: Locale) -> String { L10n.string("orders.detail.order_class.bracket", locale: locale) }
             static func orderClassOCO(locale: Locale) -> String { L10n.string("orders.detail.order_class.oco", locale: locale) }
             static func orderClassOTO(locale: Locale) -> String { L10n.string("orders.detail.order_class.oto", locale: locale) }
+            static func orderClassMultiLeg(locale: Locale) -> String { L10n.string("orders.detail.order_class.mleg", locale: locale) }
             static func statusExpired(locale: Locale) -> String { L10n.string("orders.detail.status.expired", locale: locale) }
             static func statusFailed(locale: Locale) -> String { L10n.string("orders.detail.status.failed", locale: locale) }
             static func orderTypeMarket(locale: Locale) -> String { L10n.string("orders.detail.order_type.market", locale: locale) }

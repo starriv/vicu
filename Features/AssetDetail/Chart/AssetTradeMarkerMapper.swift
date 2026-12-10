@@ -88,8 +88,8 @@ enum AssetTradeMarkerMapper {
         var seenIDs = Set<String>()
 
         func collect(_ list: [AlpacaOrder]) {
-            for order in list {
-                if seenIDs.insert(order.id).inserted {
+            for order in list where !order.isMultiLegOptionOrder {
+                if order.id.isEmpty || seenIDs.insert(order.id).inserted {
                     flattened.append(order)
                 }
                 if let legs = order.legs, !legs.isEmpty {

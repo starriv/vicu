@@ -27,7 +27,9 @@ struct OrdersView: View {
 
     private var ordersFingerprint: String {
         app.portfolio.orders
-            .map { "\($0.id)|\($0.summary)|\($0.createdAt ?? "")|\($0.submittedAt ?? "")|\($0.filledAt ?? "")" }
+            .map {
+                "\($0.id)|\($0.summary)|\($0.filledQuantity ?? "")|\($0.filledAveragePrice ?? "")|\($0.limitPrice ?? "")|\($0.updatedAt ?? "")|\($0.createdAt ?? "")|\($0.submittedAt ?? "")|\($0.filledAt ?? "")|\($0.legs?.count ?? 0)"
+            }
             .joined(separator: "\n")
     }
 
@@ -50,6 +52,7 @@ struct OrdersView: View {
         BasicLayout(L10n.Orders.title, style: .scroll(spacing: 14)) {
             content
         }
+        .environment(\.closingCombinationIDs, app.portfolio.closingCombinationIDs)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Menu {
@@ -198,7 +201,9 @@ struct OrdersView: View {
 
         do {
             try await app.cancelOrder(order)
-            toastCenter.show(L10n.Orders.cancelRequestedToast(symbol: order.symbol, locale: locale))
+            let symbol = OrderOptionStrategy.underlyingSymbol(of: order)
+                ?? (order.symbol.isEmpty ? AppFormatter.placeholder : order.symbol)
+            toastCenter.show(L10n.Orders.cancelRequestedToast(symbol: symbol, locale: locale))
             return true
         } catch {
             toastCenter.showError(error, locale: locale)
@@ -331,7 +336,19 @@ struct OrderCancellationConfirmationSheet: View {
     let draft: OrderCancellationDraft
     let onConfirm: () async -> Bool
 
+    @Environment(\.closingCombinationIDs) private var closingCombinationIDs
     @State private var isSubmitting = false
+    private let resolvedStrategy: OrderOptionStrategy?
+
+    init(draft: OrderCancellationDraft, onConfirm: @escaping () async -> Bool) {
+        self.draft = draft
+        self.onConfirm = onConfirm
+        self.resolvedStrategy = OrderOptionStrategy.resolve(draft.order)
+    }
+
+    private var strategy: OrderOptionStrategy? {
+        resolvedStrategy?.closing(closingCombinationIDs.contains(draft.order.id))
+    }
 
     private var order: AlpacaOrder { draft.order }
 
@@ -341,10 +358,11 @@ struct OrderCancellationConfirmationSheet: View {
             isSubmitting: isSubmitting,
             minHeight: 380,
             maxHeight: 660,
-            fallbackHeight: 290 + CGFloat(detailItems.count) * 46
+            fallbackHeight: 290 + CGFloat(detailItems.count) * 46,
+            allowsLargeDetent: true
         ) {
             VStack(spacing: 0) {
-                OrderCancellationHeroHeader(order: order)
+                OrderCancellationHeroHeader(order: order, strategy: strategy)
                     .padding(.top, 6)
                     .padding(.bottom, 22)
 
@@ -367,7 +385,14 @@ struct OrderCancellationConfirmationSheet: View {
     private var detailItems: [AppSheetInfoItem] {
         var items: [AppSheetInfoItem] = []
 
-        if let limitPrice = OrderDisplay.moneyIfPresent(order.limitPrice) {
+        if let strategy {
+            if let limitPrice = strategy.limitNetPrice.map({ OrderStrategyDisplay.netPriceText($0, locale: locale) }) {
+                items.append(AppSheetInfoItem(
+                    title: L10n.Orders.Detail.limitPrice,
+                    value: L10n.OptionStrategy.perSet(limitPrice, locale: locale)
+                ))
+            }
+        } else if let limitPrice = OrderDisplay.moneyIfPresent(order.limitPrice) {
             items.append(AppSheetInfoItem(
                 title: L10n.Orders.Detail.limitPrice,
                 value: limitPrice
@@ -381,7 +406,12 @@ struct OrderCancellationConfirmationSheet: View {
             ))
         }
 
-        if let filled = NumberParser.decimal(from: order.filledQuantity), filled > 0 {
+        if let strategy, let filled = strategy.filledCombinations {
+            items.append(AppSheetInfoItem(
+                title: L10n.Orders.Detail.filledQuantity,
+                value: OrderStrategyDisplay.unitCountText(filled, locale: locale)
+            ))
+        } else if let filled = NumberParser.decimal(from: order.filledQuantity), filled > 0 {
             items.append(AppSheetInfoItem(
                 title: L10n.Orders.Detail.filledQuantity,
                 value: AppFormatter.numberText(order.filledQuantity)
@@ -429,13 +459,14 @@ private struct OrderCancellationHeroHeader: View {
     @Environment(\.locale) private var locale
 
     let order: AlpacaOrder
+    let strategy: OrderOptionStrategy?
 
     var body: some View {
         VStack(alignment: .center, spacing: 0) {
             HStack(spacing: 6) {
                 AppSheetBadgePill(
                     title: sideOrderBadgeText,
-                    tint: OrderDisplay.sideTint(order.side)
+                    tint: strategy == nil ? OrderDisplay.sideTint(order.side) : .primary
                 )
 
                 AppSheetBadgePill(
@@ -444,6 +475,8 @@ private struct OrderCancellationHeroHeader: View {
                     horizontalPadding: 10,
                     backgroundOpacity: 0.14
                 )
+                .fixedSize(horizontal: true, vertical: false)
+                .layoutPriority(1)
             }
 
             Text(heroPrimaryText)
@@ -467,8 +500,11 @@ private struct OrderCancellationHeroHeader: View {
     }
 
     private var sideOrderBadgeText: String {
-        let side = OrderDisplay.sideText(order.side, locale: locale)
         let type = OrderDisplay.orderTypeText(order.type ?? order.orderType, locale: locale)
+        if let strategy {
+            return "\(OrderStrategyDisplay.name(strategy, locale: locale)) · \(type)"
+        }
+        let side = OrderDisplay.sideText(order.side, locale: locale)
         return "\(side) · \(type)"
     }
 
@@ -481,6 +517,11 @@ private struct OrderCancellationHeroHeader: View {
     }
 
     private var heroPrimaryText: String {
+        if let strategy {
+            return [strategy.underlying, OrderStrategyDisplay.combinationsText(strategy, locale: locale)]
+                .compactMap { $0 }
+                .joined(separator: " ")
+        }
         if hasNotional {
             return AppFormatter.money(order.notional)
         }
@@ -491,6 +532,9 @@ private struct OrderCancellationHeroHeader: View {
     }
 
     private var heroSubtitleText: String? {
+        if let strategy {
+            return OrderStrategyDisplay.contractSummary(strategy)
+        }
         if hasNotional {
             return order.symbol
         }
@@ -603,6 +647,7 @@ private struct OrderActionList: View {
     let orders: [AlpacaOrder]
     let onCancelRequested: (AlpacaOrder) -> Void
     let onReplacePrice: (AlpacaOrder, AlpacaOrderPriceField) -> Void
+    @Environment(\.closingCombinationIDs) private var closingCombinationIDs
     @State private var selectedOrder: SelectedActionOrder?
 
     private var hasActionableRow: Bool {
@@ -619,6 +664,7 @@ private struct OrderActionList: View {
                     order: order,
                     siblingOrders: orders,
                     reservesActionSlot: reservesActionSlot,
+                    isClosingCombination: closingCombinationIDs.contains(order.id),
                     onSelect: {
                         selectedOrder = SelectedActionOrder(order: order)
                     },
@@ -652,9 +698,34 @@ private struct OrderListRow: View {
     let order: AlpacaOrder
     let siblingOrders: [AlpacaOrder]
     let reservesActionSlot: Bool
+    let isClosingCombination: Bool
     let onSelect: () -> Void
     let onCancelRequested: () -> Void
     let onReplacePrice: (AlpacaOrderPriceField) -> Void
+    private let resolvedStrategy: OrderOptionStrategy?
+
+    init(
+        order: AlpacaOrder,
+        siblingOrders: [AlpacaOrder],
+        reservesActionSlot: Bool,
+        isClosingCombination: Bool,
+        onSelect: @escaping () -> Void,
+        onCancelRequested: @escaping () -> Void,
+        onReplacePrice: @escaping (AlpacaOrderPriceField) -> Void
+    ) {
+        self.order = order
+        self.siblingOrders = siblingOrders
+        self.reservesActionSlot = reservesActionSlot
+        self.isClosingCombination = isClosingCombination
+        self.onSelect = onSelect
+        self.onCancelRequested = onCancelRequested
+        self.onReplacePrice = onReplacePrice
+        self.resolvedStrategy = OrderOptionStrategy.resolve(order)
+    }
+
+    private var strategy: OrderOptionStrategy? {
+        resolvedStrategy?.closing(isClosingCombination)
+    }
 
     private var isOpenOrder: Bool {
         OrderStatusFilter.open.matches(order)
@@ -676,14 +747,17 @@ private struct OrderListRow: View {
         OrderBracketRole.resolve(for: order, in: siblingOrders)
     }
 
-    private var logoSymbol: String {
+    private var optionUnderlying: String? {
+        if let strategy {
+            return OCCOptionSymbol.baseUnderlying(from: strategy.underlying)
+        }
         if order.assetClass?.lowercased() == "us_option" || order.symbol.count > 10 {
             let descriptor = OptionContractDescriptor(symbol: order.symbol)
             if !descriptor.underlyingSymbol.isEmpty {
-                return descriptor.underlyingSymbol
+                return OCCOptionSymbol.baseUnderlying(from: descriptor.underlyingSymbol)
             }
         }
-        return order.symbol
+        return nil
     }
 
     var body: some View {
@@ -719,24 +793,34 @@ private struct OrderListRow: View {
     private var rowSummary: some View {
         HStack(alignment: .center, spacing: 12) {
             SymbolLogoView(
-                symbol: logoSymbol,
+                symbol: optionUnderlying ?? order.symbol,
                 size: 38,
-                assetClass: order.assetClass,
-                assetCategory: PositionAssetCategory(symbol: order.symbol, assetClass: order.assetClass)
+                assetClass: optionUnderlying != nil ? nil : order.assetClass,
+                assetCategory: optionUnderlying != nil ? .stock : PositionAssetCategory(symbol: order.symbol, assetClass: order.assetClass)
             )
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(order.symbol)
+                    Text(strategy?.underlying ?? order.symbol)
                         .font(.body.weight(.semibold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.76)
+                        .layoutPriority(1)
 
-                    Text(OrderDisplay.sideText(order.side, locale: locale))
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(sideTint)
-                        .lineLimit(1)
+                    if let strategy {
+                        Text(OrderStrategyDisplay.name(strategy, locale: locale))
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .truncationMode(.tail)
+                    } else {
+                        Text(OrderDisplay.sideText(order.side, locale: locale))
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(sideTint)
+                            .lineLimit(1)
+                    }
 
                     if let bracketRole {
                         OrderBracketRoleBadgeView(role: bracketRole, locale: locale)
@@ -753,30 +837,13 @@ private struct OrderListRow: View {
                         .foregroundStyle(isInactiveOrder ? .secondary : .primary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.78)
+                        .layoutPriority(1)
                 }
 
-                HStack(alignment: .center, spacing: 8) {
-                    Text(secondaryDetailText)
-                        .font(.footnote.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-
-                    Spacer(minLength: 6)
-
-                    HStack(spacing: 5) {
-                        if isOpenOrder {
-                            Circle()
-                                .fill(AppTheme.ColorToken.warning)
-                                .frame(width: 6, height: 6)
-                        }
-
-                        Text(statusAndTimeText)
-                            .font(.footnote.monospacedDigit())
-                            .foregroundStyle(isOpenOrder ? Color.primary.opacity(0.78) : Color.secondary)
-                            .lineLimit(1)
-                    }
-                    .fixedSize(horizontal: true, vertical: false)
+                ViewThatFits(in: .horizontal) {
+                    secondaryLine(statusAndTimeText, truncatesDetail: false)
+                    secondaryLine(statusAndDateText, truncatesDetail: false)
+                    secondaryLine(statusAndDateText, truncatesDetail: true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -785,6 +852,10 @@ private struct OrderListRow: View {
     }
 
     private var primaryValueText: String {
+        if let strategy, let combinations = OrderStrategyDisplay.combinationsText(strategy, locale: locale) {
+            return combinations
+        }
+
         let assetClass = order.assetClass ?? "us_equity"
 
         if let qty = NumberParser.decimal(from: order.quantity), qty > 0,
@@ -840,15 +911,71 @@ private struct OrderListRow: View {
         return typeText
     }
 
+    private func secondaryLine(_ statusText: String, truncatesDetail: Bool) -> some View {
+        HStack(alignment: .center, spacing: 8) {
+            if let strategy {
+                let typeText = OrderDisplay.orderTypeText(order.type ?? order.orderType, locale: locale)
+                let tail = OrderStrategyDisplay.netPriceWithDirectionText(strategy, locale: locale) ?? typeText
+                HStack(spacing: 4) {
+                    Text(OrderStrategyDisplay.contractSummary(strategy))
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .fixedSize(horizontal: !truncatesDetail, vertical: false)
+
+                    Text("· \(tail)")
+                        .font(.footnote.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+            } else {
+                Text(secondaryDetailText)
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .fixedSize(horizontal: !truncatesDetail, vertical: false)
+            }
+
+            Spacer(minLength: 6)
+
+            HStack(spacing: 5) {
+                if isOpenOrder {
+                    Circle()
+                        .fill(AppTheme.ColorToken.warning)
+                        .frame(width: 6, height: 6)
+                        .accessibilityHidden(true)
+                }
+
+                Text(statusText)
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(isOpenOrder ? Color.primary.opacity(0.78) : Color.secondary)
+                    .lineLimit(1)
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            .layoutPriority(1)
+        }
+    }
+
     private var statusAndTimeText: String {
+        statusText(time: orderTimeText(includesTimeOfDay: true))
+    }
+
+    private var statusAndDateText: String {
+        statusText(time: orderTimeText(includesTimeOfDay: false))
+    }
+
+    private func statusText(time: String?) -> String {
         let status = OrderDisplay.statusText(order.status, locale: locale)
-        guard let time = orderTimeText else {
+        guard let time else {
             return status
         }
         return "\(status) · \(time)"
     }
 
-    private var orderTimeText: String? {
+    private func orderTimeText(includesTimeOfDay: Bool) -> String? {
         guard let date = AlpacaDateParser.date(order.filledAt ?? order.submittedAt ?? order.createdAt) else {
             return nil
         }
@@ -857,8 +984,19 @@ private struct OrderListRow: View {
             return Self.todayTimeFormatter.string(from: date)
         }
 
-        return Self.monthDayTimeFormatter.string(from: date)
+        return includesTimeOfDay
+            ? Self.monthDayTimeFormatter.string(from: date)
+            : Self.monthDayFormatter.string(from: date)
     }
+
+    private static let monthDayFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.calendar = easternCalendar
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = OrderDisplay.easternTimeZone
+        formatter.dateFormat = "MM/dd"
+        return formatter
+    }()
 
     private static let easternCalendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)

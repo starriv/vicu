@@ -251,6 +251,7 @@ extension AlpacaOrder {
 
     var supportsPriceReplacement: Bool {
         guard isUSMarketTradable,
+              !isMultiLegOptionOrder,
               editablePriceField != nil,
               !isNotionalOrder,
               !isSupersededByReplacement,

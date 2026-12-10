@@ -68,11 +68,16 @@ struct OrdersFilterCriteria: Equatable, Sendable {
             return false
         }
 
-        if !symbols.isEmpty, !symbols.contains(order.symbol.uppercased()) {
+        if !symbols.isEmpty, !symbols.contains(Self.symbolKey(for: order)) {
             return false
         }
 
         return matchesDate(orderDate(order), now: now, calendar: calendar)
+    }
+
+    private static func symbolKey(for order: AlpacaOrder) -> String {
+        OrderOptionStrategy.underlyingSymbol(of: order)
+            ?? order.symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
     }
 
     private func matchesDate(_ date: Date?, now: Date, calendar: Calendar) -> Bool {
@@ -279,7 +284,11 @@ final class OrdersFilterPipeline {
     }
 
     private static func availableSymbols(from orders: [AlpacaOrder]) -> [String] {
-        Array(Set(orders.map { $0.symbol.uppercased() }))
-            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+        Array(Set(orders.compactMap { order in
+            let symbol = OrderOptionStrategy.underlyingSymbol(of: order)
+                ?? order.symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+            return symbol.isEmpty ? nil : symbol
+        }))
+        .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
     }
 }

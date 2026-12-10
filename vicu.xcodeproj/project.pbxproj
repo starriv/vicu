@@ -121,6 +121,7 @@
 		0A0000000000000000000163 /* Shared/Reactive/RxPolling.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000263 /* Shared/Reactive/RxPolling.swift */; };
 		0A0000000000000000000164 /* Features/Home/RecentOrdersSummaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000264 /* Features/Home/RecentOrdersSummaryView.swift */; };
 		0A0000000000000000000165 /* Features/Orders/OrderSummaryListCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000265 /* Features/Orders/OrderSummaryListCard.swift */; };
+		3F57D0BD0939F340C8749098 /* Features/Orders/OrderStrategyViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 756B25DA56FB755F45E01B41 /* Features/Orders/OrderStrategyViews.swift */; };
 		0A0000000000000000000166 /* Features/Orders/OrdersFilterState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000266 /* Features/Orders/OrdersFilterState.swift */; };
 		0A0000000000000000000167 /* Features/Orders/OrdersFilterSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000267 /* Features/Orders/OrdersFilterSheet.swift */; };
 		0A0000000000000000000168 /* Features/Home/AccountActivityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A0000000000000000000268 /* Features/Home/AccountActivityView.swift */; };
@@ -195,6 +196,7 @@
 		0A7777777777777777777704 /* Features/Watchlists/Skeletons/WatchlistsSkeletons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A7777777777777777777804 /* Features/Watchlists/Skeletons/WatchlistsSkeletons.swift */; };
 		0A7777777777777777777705 /* Features/OptionDetail/Skeletons/OptionDetailSkeletons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A7777777777777777777805 /* Features/OptionDetail/Skeletons/OptionDetailSkeletons.swift */; };
 		0A00000000000000000001FD /* Models/Orders/OrdersListRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000002FD /* Models/Orders/OrdersListRequest.swift */; };
+		02DAF9454BAC9D15D1CA93E7 /* Models/Orders/OrderOptionStrategy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6060B4D116F79737A0B19D02 /* Models/Orders/OrderOptionStrategy.swift */; };
 		0A00000000000000000001FE /* Models/Trade/TradeSubmitResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000002FE /* Models/Trade/TradeSubmitResult.swift */; };
 		0A00000000000000000001FF /* Shared/Utilities/APIClientError+Authentication.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A00000000000000000002FF /* Shared/Utilities/APIClientError+Authentication.swift */; };
 		0A90A90A90A90A90A90A9001 /* DesignSystem/Components/QuoteSizeRatioBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0A90A90A90A90A90A90A9002 /* DesignSystem/Components/QuoteSizeRatioBar.swift */; };
@@ -428,6 +430,7 @@
 		0A0000000000000000000263 /* Shared/Reactive/RxPolling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Reactive/RxPolling.swift; sourceTree = "<group>"; };
 		0A0000000000000000000264 /* Features/Home/RecentOrdersSummaryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Home/RecentOrdersSummaryView.swift; sourceTree = "<group>"; };
 		0A0000000000000000000265 /* Features/Orders/OrderSummaryListCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Orders/OrderSummaryListCard.swift; sourceTree = "<group>"; };
+		756B25DA56FB755F45E01B41 /* Features/Orders/OrderStrategyViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Orders/OrderStrategyViews.swift; sourceTree = "<group>"; };
 		0A0000000000000000000266 /* Features/Orders/OrdersFilterState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Orders/OrdersFilterState.swift; sourceTree = "<group>"; };
 		0A0000000000000000000267 /* Features/Orders/OrdersFilterSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Orders/OrdersFilterSheet.swift; sourceTree = "<group>"; };
 		0A0000000000000000000268 /* Features/Home/AccountActivityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Home/AccountActivityView.swift; sourceTree = "<group>"; };
@@ -499,6 +502,7 @@
 		0A7777777777777777777804 /* Features/Watchlists/Skeletons/WatchlistsSkeletons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/Watchlists/Skeletons/WatchlistsSkeletons.swift; sourceTree = "<group>"; };
 		0A7777777777777777777805 /* Features/OptionDetail/Skeletons/OptionDetailSkeletons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Features/OptionDetail/Skeletons/OptionDetailSkeletons.swift; sourceTree = "<group>"; };
 		0A00000000000000000002FD /* Models/Orders/OrdersListRequest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/Orders/OrdersListRequest.swift; sourceTree = "<group>"; };
+		6060B4D116F79737A0B19D02 /* Models/Orders/OrderOptionStrategy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/Orders/OrderOptionStrategy.swift; sourceTree = "<group>"; };
 		0A00000000000000000002FE /* Models/Trade/TradeSubmitResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models/Trade/TradeSubmitResult.swift; sourceTree = "<group>"; };
 		0A00000000000000000002FF /* Shared/Utilities/APIClientError+Authentication.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Shared/Utilities/APIClientError+Authentication.swift"; sourceTree = "<group>"; };
 		0A0000000000000000000301 /* vicu.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = vicu.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -632,6 +636,7 @@
 				0A00000000000000000002F5 /* Models/Credentials/CredentialModels.swift */,
 				0A00000000000000000002F6 /* Models/Caching/AppModelCacheKeys.swift */,
 				0A00000000000000000002FD /* Models/Orders/OrdersListRequest.swift */,
+				6060B4D116F79737A0B19D02 /* Models/Orders/OrderOptionStrategy.swift */,
 				0A00000000000000000002FE /* Models/Trade/TradeSubmitResult.swift */,
 				0A00000000000000000002FF /* Shared/Utilities/APIClientError+Authentication.swift */,
 				0A0000000000000000000203 /* Models/Navigation/AppTab.swift */,
@@ -739,6 +744,7 @@
 				0A0000000000000000000215 /* Features/Trade/TradeView.swift */,
 				0A0000000000000000000216 /* Features/Orders/OrdersView.swift */,
 				0A0000000000000000000265 /* Features/Orders/OrderSummaryListCard.swift */,
+				756B25DA56FB755F45E01B41 /* Features/Orders/OrderStrategyViews.swift */,
 				0A0000000000000000000266 /* Features/Orders/OrdersFilterState.swift */,
 				0A0000000000000000000267 /* Features/Orders/OrdersFilterSheet.swift */,
 				0A90A90A90A90A90A90A9014 /* Features/Orders/OrderModificationSheet.swift */,
@@ -1099,6 +1105,7 @@
 				0A00000000000000000001FC /* AppModel+Utilities.swift in Sources */,
 				0A7777777777777777777701 /* AppModel+Watchlists.swift in Sources */,
 				0A00000000000000000001FD /* Models/Orders/OrdersListRequest.swift in Sources */,
+				02DAF9454BAC9D15D1CA93E7 /* Models/Orders/OrderOptionStrategy.swift in Sources */,
 				0A00000000000000000001FE /* Models/Trade/TradeSubmitResult.swift in Sources */,
 				0A00000000000000000001FF /* Shared/Utilities/APIClientError+Authentication.swift in Sources */,
 				0A0000000000000000000103 /* Models/Navigation/AppTab.swift in Sources */,
@@ -1198,6 +1205,7 @@
 				0A0000000000000000000115 /* Features/Trade/TradeView.swift in Sources */,
 				0A0000000000000000000116 /* Features/Orders/OrdersView.swift in Sources */,
 				0A0000000000000000000165 /* Features/Orders/OrderSummaryListCard.swift in Sources */,
+				3F57D0BD0939F340C8749098 /* Features/Orders/OrderStrategyViews.swift in Sources */,
 				0A0000000000000000000166 /* Features/Orders/OrdersFilterState.swift in Sources */,
 				0A0000000000000000000167 /* Features/Orders/OrdersFilterSheet.swift in Sources */,
 				0A0000000000000000000190 /* Features/Orders/OrderDetailView.swift in Sources */,

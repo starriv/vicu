@@ -92,7 +92,7 @@ struct OrderModificationDraft: Identifiable, Sendable {
 
     var isMultiLegOrder: Bool {
         let orderClass = order.orderClass?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
-        return ["bracket", "oco", "oto"].contains(orderClass)
+        return ["bracket", "oco", "oto", "mleg"].contains(orderClass)
     }
 
     var isTrailingPercent: Bool {
