@@ -597,6 +597,9 @@ enum L10n {
         static func perSet(_ price: String, locale: Locale) -> String {
             L10n.format("option_strategy.per_set_format", locale: locale, price)
         }
+        static func perShare(_ price: String, locale: Locale) -> String {
+            L10n.format("option_strategy.per_share_format", locale: locale, price)
+        }
         static func closing(_ strategyName: String, locale: Locale) -> String {
             L10n.format("option_strategy.closing_format", locale: locale, strategyName)
         }

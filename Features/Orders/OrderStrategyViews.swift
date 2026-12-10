@@ -63,6 +63,12 @@ enum OrderStrategyDisplay {
             : L10n.OptionStrategy.debitPrice(money, locale: locale)
     }
 
+    static func unitPriceText(_ price: String, strategy: OrderOptionStrategy, locale: Locale) -> String {
+        strategy.stock == nil
+            ? L10n.OptionStrategy.perSet(price, locale: locale)
+            : L10n.OptionStrategy.perShare(price, locale: locale)
+    }
+
     static func netPriceWithDirectionText(_ strategy: OrderOptionStrategy, locale: Locale) -> String? {
         strategy.displayNetPrice.map { netPriceText($0, locale: locale) }
     }

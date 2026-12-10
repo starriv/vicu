@@ -1646,9 +1646,9 @@ final class OptionStrategyTests: XCTestCase {
     func testDetailPriceReadsAsNetPerSet() {
         let zh = Locale(identifier: "zh-Hans")
         let credit = OrderStrategyDisplay.signedPriceText("0.48", orderSide: "sell", locale: zh) ?? ""
-        XCTAssertEqual(L10n.OptionStrategy.perSet(credit, locale: zh), "净收 $0.48 / 组")
+        XCTAssertEqual(L10n.OptionStrategy.perSet(credit, locale: zh), "净收入 $0.48 / 组")
         let debit = OrderStrategyDisplay.signedPriceText("0.03", orderSide: "buy", locale: zh) ?? ""
-        XCTAssertEqual(L10n.OptionStrategy.perSet(debit, locale: zh), "净付 $0.03 / 组")
+        XCTAssertEqual(L10n.OptionStrategy.perSet(debit, locale: zh), "净支出 $0.03 / 组")
     }
 
     func testPartialFillWithoutFillPricesDoesNotLeakLimitPriceAsFillPrice() throws {
@@ -2052,10 +2052,34 @@ final class OptionStrategyTests: XCTestCase {
         let enNet = try XCTUnwrap(OrderStrategyDisplay.netPriceWithDirectionText(strategy, locale: en))
         let zhNet = try XCTUnwrap(OrderStrategyDisplay.netPriceWithDirectionText(strategy, locale: zh))
         XCTAssertEqual(enNet, "$0.48 credit")
-        XCTAssertEqual(zhNet, "净收 $0.48")
+        XCTAssertEqual(zhNet, "净收入 $0.48")
         XCTAssertEqual(L10n.OptionStrategy.perSet(enNet, locale: en), "$0.48 credit / set")
-        XCTAssertEqual(L10n.OptionStrategy.perSet(zhNet, locale: zh), "净收 $0.48 / 组")
+        XCTAssertEqual(L10n.OptionStrategy.perSet(zhNet, locale: zh), "净收入 $0.48 / 组")
         XCTAssertEqual(OrderStrategyDisplay.name(strategy.closing(true), locale: en), "Close · Bear put spread")
         XCTAssertEqual(OrderStrategyDisplay.name(strategy.closing(true), locale: zh), "平仓 · 熊市看跌价差")
+    }
+
+    func testStockAndOptionCombosQuotePerShare() throws {
+        let coveredCall = try XCTUnwrap(OrderOptionStrategy.resolve(order(
+            symbol: "F",
+            side: "buy",
+            quantity: "2",
+            limitPrice: "11.20",
+            legs: [
+                orderLeg("F", "buy", assetClass: "us_equity", qty: "200"),
+                orderLeg("F261231C00021000", "sell", qty: "2")
+            ]
+        )))
+        let zh = Locale(identifier: "zh-Hans")
+        let price = try XCTUnwrap(OrderStrategyDisplay.netPriceWithDirectionText(coveredCall, locale: zh))
+        XCTAssertEqual(OrderStrategyDisplay.unitPriceText(price, strategy: coveredCall, locale: zh), "净支出 $11.20 / 股")
+
+        let spread = try XCTUnwrap(OrderOptionStrategy.resolve(order(
+            side: "sell",
+            limitPrice: "0.48",
+            legs: [orderLeg("AAPL270115P00195000", "buy"), orderLeg("AAPL270115P00200000", "sell")]
+        )))
+        let spreadPrice = try XCTUnwrap(OrderStrategyDisplay.netPriceWithDirectionText(spread, locale: zh))
+        XCTAssertEqual(OrderStrategyDisplay.unitPriceText(spreadPrice, strategy: spread, locale: zh), "净收入 $0.48 / 组")
     }
 }

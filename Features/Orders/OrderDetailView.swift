@@ -418,7 +418,7 @@ struct OrderDetailView: View {
                 fields.append(OrderDetailField(
                     id: "limitPrice",
                     title: L10n.Orders.Detail.limitPrice,
-                    value: L10n.OptionStrategy.perSet(limitPrice, locale: locale)
+                    value: OrderStrategyDisplay.unitPriceText(limitPrice, strategy: strategy, locale: locale)
                 ))
             }
         } else if let limitPrice = OrderDisplay.moneyIfPresent(order.limitPrice) {
@@ -458,7 +458,7 @@ struct OrderDetailView: View {
                 fields.append(OrderDetailField(
                     id: "averageFillPrice",
                     title: L10n.Orders.Detail.averageFillPrice,
-                    value: L10n.OptionStrategy.perSet(avgPrice, locale: locale)
+                    value: OrderStrategyDisplay.unitPriceText(avgPrice, strategy: strategy, locale: locale)
                 ))
             }
         } else if let avgPrice = OrderDisplay.moneyIfPresent(order.filledAveragePrice) {

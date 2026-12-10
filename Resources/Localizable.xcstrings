@@ -10425,7 +10425,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "净收 %@"
+            "value": "净收入 %@"
           }
         }
       }
@@ -10457,7 +10457,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "净付 %@"
+            "value": "净支出 %@"
           }
         }
       }
@@ -10970,6 +10970,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ / 组"
+          }
+        }
+      }
+    },
+    "option_strategy.per_share_format": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / share"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ / 股"
           }
         }
       }

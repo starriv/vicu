@@ -389,7 +389,7 @@ struct OrderCancellationConfirmationSheet: View {
             if let limitPrice = strategy.limitNetPrice.map({ OrderStrategyDisplay.netPriceText($0, locale: locale) }) {
                 items.append(AppSheetInfoItem(
                     title: L10n.Orders.Detail.limitPrice,
-                    value: L10n.OptionStrategy.perSet(limitPrice, locale: locale)
+                    value: OrderStrategyDisplay.unitPriceText(limitPrice, strategy: strategy, locale: locale)
                 ))
             }
         } else if let limitPrice = OrderDisplay.moneyIfPresent(order.limitPrice) {
