@@ -8,6 +8,10 @@ enum BrokerProvider: String, Codable, Sendable, Equatable, CaseIterable, Identif
     var id: String { rawValue }
 
     var environments: [TradeEnvironment] {
+        [.live, .paper]
+    }
+
+    var authorizableEnvironments: [TradeEnvironment] {
         switch self {
         case .alpaca:
             [.live, .paper]
@@ -110,6 +114,33 @@ struct VicuSession: Codable, Sendable, Equatable {
 
     func brokerIdentities(of provider: BrokerProvider, for environment: TradeEnvironment) -> [VicuLinkedIdentity] {
         brokerIdentities(for: environment).filter { $0.brokerProvider == provider }
+    }
+
+    func environmentHoldingBrokerAccount(preferring environment: TradeEnvironment) -> TradeEnvironment {
+        guard brokerIdentities(for: environment).isEmpty else { return environment }
+        return latestBrokerIdentity(where: { _ in true })?.tradeEnvironment ?? environment
+    }
+
+    func authorizedEnvironment(for target: BrokerOAuthTarget) -> TradeEnvironment {
+        switch target {
+        case .alpaca(let environment):
+            environment
+        case .longbridge:
+            (latestBrokerIdentity(where: { $0.brokerProvider == .longbridge && $0.oauthConnected })
+                ?? latestBrokerIdentity(where: { $0.brokerProvider == .longbridge }))?.tradeEnvironment
+                ?? target.environment
+        }
+    }
+
+    private func latestBrokerIdentity(where matches: (VicuLinkedIdentity) -> Bool) -> VicuLinkedIdentity? {
+        identities
+            .filter { $0.brokerProvider != nil && $0.tradeEnvironment != nil && matches($0) }
+            .max { lhs, rhs in
+                if lhs.lastLoginAt != rhs.lastLoginAt {
+                    return lhs.lastLoginAt < rhs.lastLoginAt
+                }
+                return lhs.createdAt < rhs.createdAt
+            }
     }
 }
 

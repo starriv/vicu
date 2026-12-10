@@ -10,6 +10,7 @@ extension AppModel {
 
     func updateEnvironment(_ newEnvironment: TradeEnvironment) async {
         let generation = nextCredentialOperationGeneration()
+        dismissOAuthReconnectSheet()
         environment = newEnvironment
         await resetActiveSessionState()
         await loadAccountState(for: newEnvironment, generation: generation)
@@ -53,13 +54,19 @@ extension AppModel {
             completeCredentialBootstrapIfNeeded(completesBootstrap)
             return
         }
+        var resolvedEnvironment = environment
+        if let adopted = vicuSession?.environmentHoldingBrokerAccount(preferring: resolvedEnvironment),
+           adopted != resolvedEnvironment {
+            self.environment = adopted
+            resolvedEnvironment = adopted
+        }
 
         recomputeActiveAccountContext()
 
         if let activeContext = activeAccountContext {
             await hydrateCachedMarketsFromDisk()
             completeCredentialBootstrapIfNeeded(completesBootstrap)
-            guard isCurrentCredentialOperation(generation, environment: environment) else {
+            guard isCurrentCredentialOperation(generation, environment: resolvedEnvironment) else {
                 return
             }
             await verifyManagedAccountContext(activeContext, generation: generation)
@@ -81,7 +88,7 @@ extension AppModel {
             if expiredOAuthIdentity != nil {
                 setCredentialMessage(
                     L10n.VicuOAuth.reconnectRequiredError(
-                        environment: environment.titleText(locale: appLanguage.locale),
+                        environment: resolvedEnvironment.titleText(locale: appLanguage.locale),
                         locale: appLanguage.locale
                     )
                 )
@@ -139,12 +146,21 @@ extension AppModel {
 
         let startedAt = Date()
         let endpoint = Self.connectionCheckEndpoint
+        let refreshTask = Task<VicuSession?, Never> {
+            guard !Task.isCancelled else { return nil }
+            return try? await services.vicuAuth.fetchCurrentUser()
+        }
 
         do {
-            async let refreshUserTask: Void = refreshVicuUserSessionSilently()
             let account = try await services.portfolio.fetchAccount(context: context)
-            _ = await refreshUserTask
+            let refreshedSession = await refreshTask.value
 
+            guard isCurrentCredentialOperation(generation, environment: context.environment) else {
+                return
+            }
+            if let refreshedSession {
+                await applyRefreshedSession(refreshedSession)
+            }
             guard isCurrentCredentialOperation(generation, environment: context.environment) else {
                 return
             }
@@ -162,11 +178,27 @@ extension AppModel {
             prewarmMarketsIfNeeded()
             await refresh()
         } catch where error.isRequestCancellation {
+            refreshTask.cancel()
             guard isCurrentCredentialOperation(generation, environment: context.environment) else {
                 return
             }
             credentialsStatus = .untested(context.environment)
         } catch {
+            guard isCurrentCredentialOperation(generation, environment: context.environment) else {
+                refreshTask.cancel()
+                return
+            }
+            let refreshedSession = await refreshTask.value
+            guard isCurrentCredentialOperation(generation, environment: context.environment) else {
+                return
+            }
+            if let refreshedSession {
+                let adopted = refreshedSession.environmentHoldingBrokerAccount(preferring: context.environment)
+                await applyRefreshedSession(refreshedSession)
+                if adopted != context.environment {
+                    return
+                }
+            }
             guard isCurrentCredentialOperation(generation, environment: context.environment) else {
                 return
             }

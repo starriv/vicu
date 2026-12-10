@@ -743,6 +743,52 @@ final class TradeStoreEstimationTests: XCTestCase {
         XCTAssertNil(regularWire.extended_hours)
     }
 
+    func testTradeStoreDisablesExtendedHoursWhenUnsupported() throws {
+        let seed = TradeSeedContext(
+            account: makeAccount(buyingPower: "1000.00", cash: "1000.00", nonMarginableBuyingPower: "1000.00"),
+            asset: makeAsset(fractionable: true),
+            latestQuote: makeQuote(bid: 99.90, ask: 100.00),
+            latestTrade: makeTrade(price: 100.00)
+        )
+
+        let initDisabledStore = TradeStore(
+            symbol: "AAPL",
+            side: .buy,
+            orderType: .market,
+            extendedHours: true,
+            sizingMode: .shares,
+            supportsExtendedHoursTrading: false,
+            seed: seed
+        )
+        XCTAssertFalse(initDisabledStore.supportsExtendedHoursTrading)
+        XCTAssertFalse(initDisabledStore.draft.extendedHours)
+        XCTAssertFalse(initDisabledStore.usesMarketExtendedHoursExecution)
+
+        initDisabledStore.setExtendedHours(true)
+        XCTAssertFalse(initDisabledStore.draft.extendedHours)
+
+        let toggledStore = TradeStore(
+            symbol: "AAPL",
+            side: .buy,
+            orderType: .market,
+            extendedHours: true,
+            sizingMode: .shares,
+            seed: seed
+        )
+        XCTAssertTrue(toggledStore.draft.extendedHours)
+        toggledStore.setSimpleInputText("2")
+        toggledStore.setSupportsExtendedHoursTrading(false)
+        XCTAssertFalse(toggledStore.draft.extendedHours)
+        XCTAssertFalse(toggledStore.usesMarketExtendedHoursExecution)
+
+        var staleExtendedDraft = toggledStore.draft
+        staleExtendedDraft.extendedHours = true
+        let wire = try toggledStore.resolvedSubmissionDraft(for: staleExtendedDraft).requestPayload()
+        XCTAssertEqual(wire.type, "market")
+        XCTAssertNil(wire.limit_price)
+        XCTAssertNil(wire.extended_hours)
+    }
+
     func testOrderSessionKindDistinguishesPreMarketAfterHoursAndOvernight() throws {
         let preMarketDate = try XCTUnwrap(AlpacaDateParser.date("2026-11-26T10:30:00Z"))
         XCTAssertEqual(OrderSessionKind.resolve(at: preMarketDate, isFilled: true), .preMarket)

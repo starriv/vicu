@@ -126,8 +126,9 @@ extension AppModel {
         do {
             let previousSession = vicuSession
             let updatedSession = try await loginWithOAuth(target: target)
-            await applyAuthenticatedSession(updatedSession, target: target, previousSession: previousSession)
-            return .success(target.environment)
+            let authorizedEnvironment = updatedSession.authorizedEnvironment(for: target)
+            await applyAuthenticatedSession(updatedSession, environment: authorizedEnvironment, previousSession: previousSession)
+            return .success(authorizedEnvironment)
         } catch OAuthFlowCancellationError.userCancelled {
             return .cancelled
         } catch where error.isRequestCancellation {
@@ -149,9 +150,10 @@ extension AppModel {
             let previousSession = vicuSession
             let target = BrokerOAuthTarget(provider: prompt.provider, environment: prompt.environment)
             let updatedSession = try await loginWithOAuth(target: target)
-            await applyAuthenticatedSession(updatedSession, target: target, previousSession: previousSession)
+            let authorizedEnvironment = updatedSession.authorizedEnvironment(for: target)
+            await applyAuthenticatedSession(updatedSession, environment: authorizedEnvironment, previousSession: previousSession)
             dismissOAuthReconnectSheet()
-            return .success(prompt.environment)
+            return .success(authorizedEnvironment)
         } catch OAuthFlowCancellationError.userCancelled {
             return .cancelled
         } catch where error.isRequestCancellation {
@@ -196,14 +198,24 @@ extension AppModel {
 
     func refreshVicuUserSession() async throws {
         let updated = try await services.vicuAuth.fetchCurrentUser()
-        vicuSession = updated
-        recomputeActiveAccountContext()
+        await applyRefreshedSession(updated)
     }
 
     func refreshVicuUserSessionSilently() async {
-        guard vicuSession != nil else { return }
+        guard vicuSession != nil, !isOAuthAuthorizing else { return }
         if let updated = try? await services.vicuAuth.fetchCurrentUser() {
-            vicuSession = updated
+            await applyRefreshedSession(updated)
+        }
+    }
+
+    func applyRefreshedSession(_ updated: VicuSession) async {
+        guard vicuSession == nil || vicuSession?.userID == updated.userID else { return }
+        vicuSession = updated
+        let adopted = updated.environmentHoldingBrokerAccount(preferring: environment)
+        if adopted != environment {
+            dismissOAuthReconnectSheet()
+            await updateEnvironment(adopted)
+        } else {
             recomputeActiveAccountContext()
         }
     }
@@ -273,10 +285,9 @@ extension AppModel {
 
     private func applyAuthenticatedSession(
         _ updatedSession: VicuSession,
-        target: BrokerOAuthTarget,
+        environment targetEnvironment: TradeEnvironment,
         previousSession: VicuSession?
     ) async {
-        let targetEnvironment = target.environment
         let generation = nextCredentialOperationGeneration()
         await resetActiveSessionState()
         resetInvestmentThemesState()

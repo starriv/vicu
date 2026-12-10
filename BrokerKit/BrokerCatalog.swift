@@ -17,4 +17,9 @@ struct BrokerCatalog: Sendable {
         guard let module = modules[provider] else { return false }
         return module.features.contains(feature) && flags.isOn(feature)
     }
+
+    func isEnabled(_ feature: BrokerFeature, for provider: BrokerProvider, environment: TradeEnvironment) -> Bool {
+        guard let module = modules[provider] else { return false }
+        return module.features(for: environment).contains(feature) && flags.isOn(feature)
+    }
 }

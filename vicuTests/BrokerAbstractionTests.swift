@@ -47,12 +47,59 @@ final class BrokerAbstractionTests: XCTestCase {
         XCTAssertNotEqual(chosen.context?.cacheScopeID, alpacaChosen.context?.cacheScopeID)
     }
 
+    func testLongbridgePaperIdentityDecidesTheEnvironment() {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let longbridgePaper = VicuLinkedIdentity(
+            id: "id-lb-paper", provider: "longbridge", subject: "LBPT10006416", env: "paper", label: "Longbridge ••6416",
+            createdAt: now.addingTimeInterval(-600), lastLoginAt: now, oauthConnected: true
+        )
+        let alpacaLive = VicuLinkedIdentity(
+            id: "id-alp-live", provider: "alpaca", subject: "alpaca-live-1", env: "live", label: "Alpaca live ••9876",
+            createdAt: now.addingTimeInterval(-3600), lastLoginAt: now.addingTimeInterval(-1200), oauthConnected: true
+        )
+        let paperOnly = VicuSession(
+            accessToken: "at", accessExpiresAt: now.addingTimeInterval(600), refreshToken: "rt",
+            refreshExpiresAt: now.addingTimeInterval(86_400), userID: "user-1", displayName: "Trader",
+            identities: [longbridgePaper]
+        )
+        let mixed = VicuSession(
+            accessToken: "at", accessExpiresAt: now.addingTimeInterval(600), refreshToken: "rt",
+            refreshExpiresAt: now.addingTimeInterval(86_400), userID: "user-1", displayName: "Trader",
+            identities: [alpacaLive, longbridgePaper]
+        )
+
+        XCTAssertEqual(paperOnly.authorizedEnvironment(for: .longbridge), .paper)
+        XCTAssertEqual(paperOnly.environmentHoldingBrokerAccount(preferring: .live), .paper)
+        XCTAssertEqual(mixed.environmentHoldingBrokerAccount(preferring: .live), .live)
+        XCTAssertEqual(mixed.authorizedEnvironment(for: .alpaca(.live)), .live)
+
+        let disconnectedLive = VicuLinkedIdentity(
+            id: "id-lb-live-expired", provider: "longbridge", subject: "H10004573", env: "live", label: "Longbridge ••4573",
+            createdAt: now.addingTimeInterval(-3600), lastLoginAt: now.addingTimeInterval(600), oauthConnected: false
+        )
+        let mixedConnected = VicuSession(
+            accessToken: "at", accessExpiresAt: now.addingTimeInterval(600), refreshToken: "rt",
+            refreshExpiresAt: now.addingTimeInterval(86_400), userID: "user-1", displayName: "Trader",
+            identities: [disconnectedLive, longbridgePaper]
+        )
+        XCTAssertEqual(mixedConnected.authorizedEnvironment(for: .longbridge), .paper)
+
+        let context = AccountContextResolver.resolve(environment: .paper, session: paperOnly).context
+        XCTAssertEqual(context?.brokerProvider, .longbridge)
+        XCTAssertEqual(context?.environment, .paper)
+        XCTAssertEqual(
+            longbridgePaper.localizedDisplayLabel(locale: Locale(identifier: "zh-Hans")),
+            "长桥证券 模拟账户 ••6416"
+        )
+    }
+
     func testBrokerOAuthTargetAndRequestTarget() {
         XCTAssertEqual(BrokerOAuthTarget.longbridge.environment, .live)
         XCTAssertEqual(BrokerOAuthTarget.longbridge.provider, .longbridge)
         XCTAssertEqual(BrokerOAuthTarget(provider: .longbridge, environment: .paper), .longbridge)
         XCTAssertEqual(BrokerOAuthTarget(provider: .alpaca, environment: .paper), .alpaca(.paper))
-        XCTAssertEqual(BrokerProvider.longbridge.environments, [.live])
+        XCTAssertEqual(BrokerProvider.longbridge.environments, [.live, .paper])
+        XCTAssertEqual(BrokerProvider.longbridge.authorizableEnvironments, [.live])
 
         let target = VicuAccountTargetDTO(provider: .longbridge, environment: .live, identityID: "id-lb")
         XCTAssertEqual(target.provider, "BROKER_PROVIDER_LONGBRIDGE")
@@ -473,8 +520,8 @@ final class BrokerAbstractionTests: XCTestCase {
         )
         let zhHans = Locale(identifier: "zh-Hans")
         let enUS = Locale(identifier: "en_US")
-        XCTAssertEqual(longbridgeIdentity.localizedDisplayLabel(locale: zhHans), "长桥证券 ••0001")
-        XCTAssertEqual(longbridgeIdentity.localizedDisplayLabel(locale: enUS), "Long Bridge ••0001")
+        XCTAssertEqual(longbridgeIdentity.localizedDisplayLabel(locale: zhHans), "长桥证券 真实账户 ••0001")
+        XCTAssertEqual(longbridgeIdentity.localizedDisplayLabel(locale: enUS), "Long Bridge Live ••0001")
         XCTAssertEqual(alpacaIdentity.localizedDisplayLabel(locale: zhHans), "Alpaca Securities 模拟账户 ••1234")
         XCTAssertEqual(alpacaIdentity.localizedDisplayLabel(locale: enUS), "Alpaca Securities Paper ••1234")
 
@@ -522,7 +569,7 @@ final class BrokerAbstractionTests: XCTestCase {
 
         XCTAssertEqual(app.activeLinkedIdentity?.id, "id-lb")
         XCTAssertEqual(app.activeBrokerDisplayName(locale: zhHans), "长桥证券")
-        XCTAssertEqual(app.activeBrokerAccountLabel(locale: zhHans), "长桥证券 ••0001")
+        XCTAssertEqual(app.activeBrokerAccountLabel(locale: zhHans), "长桥证券 真实账户 ••0001")
         XCTAssertEqual(app.activeAccountContext?.brokerProvider, .longbridge)
 
         app.presentOAuthReconnectSheet(provider: .longbridge, targetEnvironment: .live)
@@ -1421,10 +1468,26 @@ final class BrokerAbstractionTests: XCTestCase {
         runtime.activate(longbridge)
         XCTAssertTrue(runtime.session is LongbridgeBrokerSession)
         XCTAssertFalse(runtime.isEnabled(.intradayPortfolioHistory))
+        XCTAssertTrue(runtime.isEnabled(.extendedHoursTrading))
+
+        let longbridgePaper = ActiveAccountContext(
+            environment: .paper,
+            brokerProvider: .longbridge,
+            identityID: "id-longbridge-paper",
+            brokerAccountID: "LBPT1",
+            displayLabel: "••LBPT1"
+        )
+        runtime.activate(longbridgePaper)
+        XCTAssertFalse(runtime.isEnabled(.extendedHoursTrading))
+        XCTAssertTrue(BrokerCatalog.app.isEnabled(.extendedHoursTrading, for: .alpaca, environment: .live))
+        XCTAssertTrue(BrokerCatalog.app.isEnabled(.extendedHoursTrading, for: .alpaca, environment: .paper))
+        XCTAssertTrue(BrokerCatalog.app.isEnabled(.extendedHoursTrading, for: .longbridge, environment: .live))
+        XCTAssertFalse(BrokerCatalog.app.isEnabled(.extendedHoursTrading, for: .longbridge, environment: .paper))
 
         runtime.activate(nil)
         XCTAssertNil(runtime.session)
         XCTAssertFalse(runtime.isEnabled(.remoteWatchlists))
+        XCTAssertFalse(runtime.isEnabled(.extendedHoursTrading))
     }
 
     @MainActor
@@ -3865,6 +3928,91 @@ final class GuestModeTests: XCTestCase {
         XCTAssertNotNil(app.credentialMessage)
         XCTAssertNil(try sessionStore.load())
         XCTAssertNil(try keyStore.loadSigningKey())
+    }
+
+    @MainActor
+    func testVerifyManagedAccountContextAutoSwitchesOnMigratedLongbridgePaperIdentity() async throws {
+        let now = Date()
+        let keyStore = InMemoryDeviceKeyStore()
+        let sessionStore = InMemoryVicuSessionStore()
+        let transport = PathRoutedConnectTransport()
+        let signer = VicuRequestSigner(keyStore: keyStore)
+        try keyStore.generatePendingKey().commit()
+        let coordinator = VicuSessionCoordinator(
+            sessionStore: sessionStore,
+            signer: signer,
+            transport: transport,
+            baseURL: APIPaths.VicuServer.defaultBaseURL
+        )
+        let connect = VicuConnectTransport(
+            baseURL: APIPaths.VicuServer.defaultBaseURL,
+            transport: transport,
+            signer: signer,
+            sessionCoordinator: coordinator
+        )
+        let authClient = VicuAuthClient(connect: connect, keyStore: keyStore, sessionCoordinator: coordinator)
+        let tradingClient = VicuTradingClient(connect: connect, sessionCoordinator: coordinator)
+
+        let staleLive = VicuLinkedIdentity(
+            id: "id-lb-1",
+            provider: "longbridge",
+            subject: "LBPT10006416",
+            env: "live",
+            label: "Longbridge ••6416",
+            createdAt: now.addingTimeInterval(-3600),
+            lastLoginAt: now,
+            oauthConnected: true
+        )
+        let initialSession = VicuSession(
+            accessToken: "at-1",
+            accessExpiresAt: now.addingTimeInterval(600),
+            refreshToken: "rt-1",
+            refreshExpiresAt: now.addingTimeInterval(86_400),
+            userID: "u-lb",
+            displayName: "LB Trader",
+            identities: [staleLive]
+        )
+        try sessionStore.save(initialSession)
+
+        await transport.setResponseSequence(
+            forPathSuffix: APIPaths.VicuServer.Trading.getAccount,
+            responses: [
+                PathRoutedConnectTransport.Response(
+                    statusCode: 400,
+                    data: Data(#"{"code":"failed_precondition","message":"account is not connected via OAuth","details":[{"type":"google.rpc.ErrorInfo","debug":{"reason":"BROKER_OAUTH_REQUIRED","domain":"vicu.trading","metadata":{"provider":"longbridge","env":"live"}}}]}"#.utf8)
+                ),
+                PathRoutedConnectTransport.Response(
+                    statusCode: 200,
+                    data: Data(#"{"account":{"id":"LBPT10006416","accountNumber":"LBPT10006416","status":"ACTIVE","currency":"USD","cash":"100000","buyingPower":"100000","equity":"100000","portfolioValue":"100000"}}"#.utf8)
+                ),
+            ]
+        )
+        await transport.setResponse(
+            forPathSuffix: APIPaths.VicuServer.Auth.getMe,
+            statusCode: 200,
+            json: #"{"user":{"id":"u-lb","displayName":"LB Trader","identities":[{"id":"id-lb-1","provider":"longbridge","subject":"LBPT10006416","env":"paper","label":"Longbridge ••6416","oauthConnected":true}]}}"#
+        )
+
+        let services = AppServices.testing(
+            vicuAuth: authClient,
+            vicuTrading: tradingClient,
+            vicuSessionStore: sessionStore,
+            deviceKeyStore: keyStore,
+            signer: signer,
+            sessionCoordinator: coordinator
+        )
+        let app = AppModel(services: services)
+        app.environment = TradeEnvironment.live
+        app.vicuSession = initialSession
+        app.recomputeActiveAccountContext()
+        let context = try XCTUnwrap(app.activeAccountContext)
+
+        await app.verifyManagedAccountContext(context, generation: app.credentialOperationGeneration)
+        try? await Task.sleep(for: .milliseconds(50))
+
+        XCTAssertEqual(app.environment, TradeEnvironment.paper)
+        XCTAssertEqual(app.activeAccountContext?.environment, TradeEnvironment.paper)
+        XCTAssertNil(app.oauthReconnectPrompt)
     }
 }
 

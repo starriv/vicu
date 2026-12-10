@@ -33,10 +33,12 @@ struct TradeView: View {
 
     var body: some View {
         let limitsRequest = store.orderLimitsRequest
+        let supportsExtendedHours = app.isBrokerFeatureEnabled(.extendedHoursTrading)
         TradeSimpleView(
             store: store,
             canUseAPI: app.canUseAlpacaAPI,
             environment: app.environment,
+            showsExtendedHours: supportsExtendedHours,
             showsCloseButton: showsCloseButton,
             close: { dismiss() },
             review: reviewOrder
@@ -65,6 +67,7 @@ struct TradeView: View {
             store.updateLocale(app.appLanguage.locale)
             store.setAllowsFractionalShares(app.allowsFractionalShares)
             store.setSupportsBracketOrders(app.isBrokerFeatureEnabled(.bracketOrders))
+            store.setSupportsExtendedHoursTrading(app.isBrokerFeatureEnabled(.extendedHoursTrading))
             store.setActiveAccountID(app.activeAccountContext?.identityID)
         }
         .onChange(of: app.appLanguage) { _, language in
@@ -75,6 +78,7 @@ struct TradeView: View {
         }
         .onChange(of: app.activeAccountContext) { _, nextContext in
             store.setSupportsBracketOrders(app.isBrokerFeatureEnabled(.bracketOrders))
+            store.setSupportsExtendedHoursTrading(app.isBrokerFeatureEnabled(.extendedHoursTrading))
             store.setActiveAccountID(nextContext?.identityID)
         }
         .onDisappear {
@@ -132,6 +136,7 @@ private struct TradeSimpleView: View {
     let store: TradeStore
     let canUseAPI: Bool
     let environment: TradeEnvironment
+    let showsExtendedHours: Bool
     let showsCloseButton: Bool
     let close: () -> Void
     let review: () -> Void
@@ -143,6 +148,7 @@ private struct TradeSimpleView: View {
             store: store,
             canUseAPI: canUseAPI,
             environment: environment,
+            showsExtendedHours: showsExtendedHours,
             review: review
         )
         .padding(.horizontal, 20)
@@ -172,6 +178,7 @@ private struct TradeOrderModeHost: View {
     let store: TradeStore
     let canUseAPI: Bool
     let environment: TradeEnvironment
+    let showsExtendedHours: Bool
     let review: () -> Void
 
     var body: some View {
@@ -182,6 +189,7 @@ private struct TradeOrderModeHost: View {
                     store: store,
                     canUseAPI: canUseAPI,
                     environment: environment,
+                    showsExtendedHours: showsExtendedHours,
                     review: review
                 )
                 .transition(.opacity)
@@ -189,6 +197,7 @@ private struct TradeOrderModeHost: View {
                 TradeLimitContentLayout(
                     store: store,
                     canUseAPI: canUseAPI,
+                    showsExtendedHours: showsExtendedHours,
                     review: review
                 )
                 .transition(.opacity)
@@ -301,6 +310,7 @@ private struct TradeMarketContentLayout: View {
     let store: TradeStore
     let canUseAPI: Bool
     let environment: TradeEnvironment
+    let showsExtendedHours: Bool
     let review: () -> Void
 
     @Environment(AppModel.self) private var app
@@ -315,7 +325,7 @@ private struct TradeMarketContentLayout: View {
 
             Spacer(minLength: 16)
 
-            TradeSimpleOrderCard(store: store)
+            TradeSimpleOrderCard(store: store, showsExtendedHours: showsExtendedHours)
                 .padding(.bottom, 12)
 
             TradeSimpleQuickFillSection(store: store)
@@ -569,6 +579,7 @@ private struct TradeSimpleHeroInput: View {
 
 private struct TradeSimpleOrderCard: View {
     let store: TradeStore
+    let showsExtendedHours: Bool
 
     @Environment(\.locale) private var locale
 
@@ -578,12 +589,14 @@ private struct TradeSimpleOrderCard: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 13)
 
-            AppSheetDivider()
-                .padding(.horizontal, 16)
+            if showsExtendedHours && store.supportsExtendedHoursTrading {
+                AppSheetDivider()
+                    .padding(.horizontal, 16)
 
-            extendedHoursRow
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
+                extendedHoursRow
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+            }
 
             if store.canToggleMarginMode {
                 AppSheetDivider()
@@ -861,6 +874,7 @@ private enum TradeLimitFocusedField: Hashable {
 private struct TradeLimitContentLayout: View {
     let store: TradeStore
     let canUseAPI: Bool
+    let showsExtendedHours: Bool
     let review: () -> Void
 
     @FocusState private var focusedField: TradeLimitFocusedField?
@@ -882,7 +896,7 @@ private struct TradeLimitContentLayout: View {
                     TradeLimitTakeProfitStopLossCard(store: store, focusedField: $focusedField)
                         .id("limitBracketCard")
 
-                    TradeLimitOptionsBar(store: store)
+                    TradeLimitOptionsBar(store: store, showsExtendedHours: showsExtendedHours)
 
                     TradeLimitStatusSection(store: store, canUseAPI: canUseAPI)
                 }
@@ -1600,6 +1614,7 @@ private struct TradeLimitBracketPriceRow: View {
 
 private struct TradeLimitOptionsBar: View {
     let store: TradeStore
+    let showsExtendedHours: Bool
 
     @Environment(\.locale) private var locale
 
@@ -1627,35 +1642,37 @@ private struct TradeLimitOptionsBar: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
 
-            AppSheetDivider()
-                .padding(.horizontal, 16)
+            if showsExtendedHours && store.supportsExtendedHoursTrading {
+                AppSheetDivider()
+                    .padding(.horizontal, 16)
 
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.Trade.limitExtendedHours(locale: locale))
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(store.draft.takeProfitStopLossEnabled ? .secondary : .primary)
-                        .lineLimit(1)
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L10n.Trade.limitExtendedHours(locale: locale))
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(store.draft.takeProfitStopLossEnabled ? .secondary : .primary)
+                            .lineLimit(1)
 
-                    if store.draft.takeProfitStopLossEnabled {
-                        Text(L10n.Trade.limitTakeProfitStopLossRegularHoursOnly(locale: locale))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
-                            .fixedSize(horizontal: false, vertical: true)
+                        if store.draft.takeProfitStopLossEnabled {
+                            Text(L10n.Trade.limitTakeProfitStopLossRegularHoursOnly(locale: locale))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
+
+                    Spacer(minLength: 8)
+
+                    Toggle("", isOn: extendedHoursBinding)
+                        .labelsHidden()
+                        .controlSize(.small)
+                        .disabled(store.draft.takeProfitStopLossEnabled)
+                        .accessibilityLabel(L10n.Trade.limitExtendedHours(locale: locale))
                 }
-
-                Spacer(minLength: 8)
-
-                Toggle("", isOn: extendedHoursBinding)
-                    .labelsHidden()
-                    .controlSize(.small)
-                    .disabled(store.draft.takeProfitStopLossEnabled)
-                    .accessibilityLabel(L10n.Trade.limitExtendedHours(locale: locale))
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
 
             if store.canToggleMarginMode {
                 AppSheetDivider()

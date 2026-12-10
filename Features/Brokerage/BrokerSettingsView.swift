@@ -414,13 +414,13 @@ struct BrokerConnectSheet: View {
                     }
                 }
 
-                if provider.environments.count > 1 {
+                if provider.authorizableEnvironments.count > 1 {
                     AppSheetDivider()
                         .padding(.horizontal, 18)
 
                     pickerRow(title: L10n.BrokerSettings.accountType) {
                         Picker(L10n.BrokerSettings.accountType, selection: environmentBinding) {
-                            ForEach(provider.environments) { env in
+                            ForEach(provider.authorizableEnvironments) { env in
                                 Text(env.title).tag(env)
                             }
                         }
@@ -557,7 +557,7 @@ struct BrokerConnectSheet: View {
         errorMessage = nil
         showsRetryHint = false
         Task {
-            let targetEnv = provider.environments.contains(activeEnvironment) ? activeEnvironment : .live
+            let targetEnv = provider.authorizableEnvironments.contains(activeEnvironment) ? activeEnvironment : .live
             let target = BrokerOAuthTarget(provider: provider, environment: targetEnv)
             switch await app.signInWithBrokerOAuth(target) {
             case .success(let environment):

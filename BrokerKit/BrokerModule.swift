@@ -6,6 +6,8 @@ protocol BrokerModule: Sendable {
     var brand: BrokerBrand { get }
     var environments: [TradeEnvironment] { get }
 
+    func features(for environment: TradeEnvironment) -> Set<BrokerFeature>
+
     func displayName(locale: Locale) -> String
     func disclosureGrant(locale: Locale) -> String
     func disclosureDisclaimer(locale: Locale) -> String
@@ -16,6 +18,7 @@ protocol BrokerModule: Sendable {
 
 extension BrokerModule {
     var environments: [TradeEnvironment] { provider.environments }
+    func features(for environment: TradeEnvironment) -> Set<BrokerFeature> { features }
     func displayName(locale: Locale) -> String { L10n.Broker.name(provider, locale: locale) }
     func disclosureGrant(locale: Locale) -> String { L10n.Broker.disclosureGrant(provider, locale: locale) }
     func disclosureDisclaimer(locale: Locale) -> String { L10n.Broker.disclosureDisclaimer(provider, locale: locale) }

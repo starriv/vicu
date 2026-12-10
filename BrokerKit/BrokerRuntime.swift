@@ -16,7 +16,7 @@ final class BrokerRuntime {
 
     func isEnabled(_ feature: BrokerFeature) -> Bool {
         guard let context else { return false }
-        return catalog.isEnabled(feature, for: context.brokerProvider)
+        return catalog.isEnabled(feature, for: context.brokerProvider, environment: context.environment)
     }
 
     func activate(_ newContext: ActiveAccountContext?) {

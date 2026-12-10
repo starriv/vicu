@@ -162,6 +162,13 @@ final class TradeStore {
             }
         }
     }
+    private(set) var supportsExtendedHoursTrading = true {
+        didSet {
+            if supportsExtendedHoursTrading != oldValue {
+                refreshDerivedState()
+            }
+        }
+    }
     var context: TradeContext? {
         didSet { refreshDerivedState() }
     }
@@ -207,16 +214,18 @@ final class TradeStore {
         extendedHours: Bool? = nil,
         sizingMode: TradeSizingMode? = nil,
         allowsFractionalShares: Bool = true,
+        supportsExtendedHoursTrading: Bool = true,
         seed: TradeSeedContext? = nil
     ) {
         self.allowsFractionalShares = allowsFractionalShares
+        self.supportsExtendedHoursTrading = supportsExtendedHoursTrading
         var draft = OrderDraft()
         if let symbol {
             draft.symbol = symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         }
         draft.side = side
         draft.orderType = orderType
-        draft.extendedHours = extendedHours ?? false
+        draft.extendedHours = supportsExtendedHoursTrading ? (extendedHours ?? false) : false
         feed = seed?.feed ?? .iex
         optimisticAccount = seed?.account
         optimisticAsset = seed?.asset
@@ -541,6 +550,18 @@ final class TradeStore {
         }
     }
 
+    func setSupportsExtendedHoursTrading(_ supported: Bool) {
+        guard supportsExtendedHoursTrading != supported else { return }
+        supportsExtendedHoursTrading = supported
+        if !supported, draft.extendedHours {
+            var nextDraft = draft
+            nextDraft.extendedHours = false
+            if draft != nextDraft {
+                draft = nextDraft
+            }
+        }
+    }
+
     var canUseTakeProfitStopLoss: Bool {
         guard supportsBracketOrders, draft.orderType == .limit else {
             return false
@@ -616,7 +637,7 @@ final class TradeStore {
     }
 
     var usesMarketExtendedHoursExecution: Bool {
-        draft.orderType == .market && draft.extendedHours
+        supportsExtendedHoursTrading && draft.orderType == .market && draft.extendedHours
     }
 
     var marketExtendedHoursLimitPrice: Decimal? {
@@ -636,6 +657,10 @@ final class TradeStore {
     }
 
     func resolvedSubmissionDraft(for orderDraft: OrderDraft) -> OrderDraft {
+        var orderDraft = orderDraft
+        if !supportsExtendedHoursTrading, orderDraft.extendedHours {
+            orderDraft.extendedHours = false
+        }
         if orderDraft.orderType == .market, orderDraft.extendedHours {
             var wire = orderDraft
             wire.orderType = .limit
@@ -1920,7 +1945,7 @@ final class TradeStore {
     }
 
     func setExtendedHours(_ enabled: Bool) {
-        if enabled, draft.takeProfitStopLossEnabled {
+        if enabled, (!supportsExtendedHoursTrading || draft.takeProfitStopLossEnabled) {
             return
         }
         message = nil
@@ -2161,8 +2186,12 @@ final class TradeStore {
             return .failure(L10n.Trade.simpleSubmitting(locale: locale))
         }
 
-        if draft != orderDraft {
-            draft = orderDraft
+        var sanitizedOrder = orderDraft
+        if !supportsExtendedHoursTrading, sanitizedOrder.extendedHours {
+            sanitizedOrder.extendedHours = false
+        }
+        if draft != sanitizedOrder {
+            draft = sanitizedOrder
         }
 
         let currentValidation = validation
@@ -2172,7 +2201,15 @@ final class TradeStore {
             return .failure(errorMessage)
         }
 
-        let wireDraft = submissionOrder ?? resolvedSubmissionDraft(for: orderDraft)
+        var wireDraft: OrderDraft
+        if !supportsExtendedHoursTrading, submissionOrder?.extendedHours == true {
+            wireDraft = resolvedSubmissionDraft(for: sanitizedOrder)
+        } else {
+            wireDraft = submissionOrder ?? resolvedSubmissionDraft(for: sanitizedOrder)
+        }
+        if !supportsExtendedHoursTrading, wireDraft.extendedHours {
+            wireDraft.extendedHours = false
+        }
 
         isSubmitting = true
         defer { isSubmitting = false }

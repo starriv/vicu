@@ -9,9 +9,18 @@ struct LongbridgeModule: BrokerModule {
 
     let brand = BrokerBrand(imageName: "BrokerLongbridge", roundsCorners: true)
 
-    let features: Set<BrokerFeature> = [.longbridgeFunds, .orderLimits]
+    let features: Set<BrokerFeature> = [.longbridgeFunds, .orderLimits, .extendedHoursTrading]
 
-    let environments: [TradeEnvironment] = [.live]
+    let environments: [TradeEnvironment] = [.live, .paper]
+
+    func features(for environment: TradeEnvironment) -> Set<BrokerFeature> {
+        switch environment {
+        case .live:
+            features
+        case .paper:
+            features.subtracting([.extendedHoursTrading])
+        }
+    }
 
     func displayName(locale: Locale) -> String {
         L10n.Broker.name(.longbridge, locale: locale)

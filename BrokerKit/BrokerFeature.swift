@@ -18,4 +18,5 @@ extension BrokerFeature {
     static let marketNews = BrokerFeature("core.market_news")
     static let optionCharts = BrokerFeature("core.option_charts")
     static let bracketOrders = BrokerFeature("core.bracket_orders")
+    static let extendedHoursTrading = BrokerFeature("core.extended_hours_trading")
 }
