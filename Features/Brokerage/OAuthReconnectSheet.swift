@@ -36,9 +36,11 @@ struct OAuthReconnectSheet: View {
         showDashboardRetryHint = false
         let result = await app.reconnectOAuth(prompt)
         switch result {
-        case .success:
+        case .success(let environment):
             successTrigger += 1
-            toastCenter.show(L10n.VicuOAuth.authorizedSuccessToast(locale: locale))
+            if !(prompt.provider == .longbridge && prompt.environment == .live && environment == .paper) {
+                toastCenter.show(L10n.VicuOAuth.authorizedSuccessToast(locale: locale))
+            }
         case .failure(let message):
             errorMessage = message
         case .cancelled:
@@ -160,6 +162,14 @@ struct BrokerAuthorizationDisclosureSheet: View {
                     in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
                 )
 
+                if provider == .longbridge && prompt?.environment != .paper {
+                    AppSheetWarningBanner(
+                        message: L10n.Broker.longbridgeLiveAccountHint(locale: locale),
+                        systemImage: "info.circle",
+                        tint: .secondary
+                    )
+                }
+
                 if let errorMessage {
                     AppSheetWarningBanner(
                         message: errorMessage,
@@ -269,5 +279,153 @@ struct DisclosureScopeRow: View {
         }
         .padding(.vertical, 13)
         .accessibilityElement(children: .combine)
+    }
+}
+
+struct PaperAccountConnectedSheet: View {
+    @Environment(AppModel.self) private var app
+    @Environment(AppToastCenter.self) private var toastCenter
+    @Environment(\.locale) private var locale
+
+    let prompt: PaperAccountConnectedPrompt
+
+    @State private var errorMessage: String?
+    @State private var successTrigger = 0
+
+    private var accountSummary: String {
+        let envTitle = TradeEnvironment.paper.titleText(locale: locale)
+        if let accountLabel = prompt.accountLabel, !accountLabel.isEmpty {
+            return "\(envTitle) · \(accountLabel)"
+        }
+        return envTitle
+    }
+
+    var body: some View {
+        AppActionSheetContainer(
+            title: L10n.Broker.longbridgePaperConnectedTitle(locale: locale),
+            isSubmitting: app.isOAuthAuthorizing,
+            minHeight: 320,
+            maxHeight: 560,
+            fallbackHeight: 380,
+            allowsLargeDetent: true
+        ) {
+            VStack(alignment: .leading, spacing: 16) {
+                AppSheetWarningBanner(
+                    message: L10n.Broker.longbridgePaperConnectedMessage(locale: locale),
+                    systemImage: "exclamationmark.triangle",
+                    tint: AppTheme.ColorToken.warning
+                )
+                .padding(.top, 2)
+
+                HStack(alignment: .center, spacing: 12) {
+                    Text(L10n.BrokerSettings.environment)
+                        .font(AppTypography.detail)
+                        .foregroundStyle(.secondary)
+
+                    Spacer(minLength: 8)
+
+                    Text(accountSummary)
+                        .font(AppTypography.detail.weight(.medium).monospacedDigit())
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    AppTheme.ColorToken.groupedSurface,
+                    in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
+                )
+                .accessibilityElement(children: .combine)
+
+                if let errorMessage {
+                    AppSheetWarningBanner(
+                        message: errorMessage,
+                        tint: AppTheme.ColorToken.negative
+                    )
+                }
+
+                HStack(spacing: 12) {
+                    Button {
+                        app.dismissPaperAccountConnectedPrompt()
+                        toastCenter.show(
+                            app.connectedAccountToastMessage(for: .paper, provider: prompt.provider, locale: locale),
+                            systemImage: "exclamationmark.triangle.fill",
+                            tone: .warning
+                        )
+                    } label: {
+                        Text(L10n.Broker.longbridgePaperConnectedKeepPaper)
+                            .font(.headline.weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.82)
+                            .foregroundStyle(.primary)
+                            .padding(.horizontal, 16)
+                            .frame(maxWidth: .infinity)
+                            .frame(minHeight: 50)
+                            .background(Color(.secondarySystemFill), in: Capsule())
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(AppSheetPressButtonStyle())
+                    .disabled(app.isOAuthAuthorizing)
+                    .accessibilityIdentifier("oauth.paper_connected.keep_paper")
+
+                    Button {
+                        Task {
+                            await switchToLive()
+                        }
+                    } label: {
+                        ZStack {
+                            Text(L10n.Broker.longbridgePaperConnectedSwitchLive)
+                                .font(.headline.weight(.semibold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.82)
+                                .opacity(app.isOAuthAuthorizing ? 0 : 1)
+
+                            if app.isOAuthAuthorizing {
+                                ProgressView()
+                                    .controlSize(.regular)
+                                    .tint(AppTheme.ColorToken.actionPrimaryForeground)
+                                    .frame(maxWidth: .infinity, alignment: .center)
+                            }
+                        }
+                        .foregroundStyle(AppTheme.ColorToken.actionPrimaryForeground)
+                        .padding(.horizontal, 16)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: 50)
+                        .background(AppTheme.ColorToken.actionPrimary, in: Capsule())
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(AppSheetPressButtonStyle())
+                    .disabled(app.isOAuthAuthorizing)
+                    .accessibilityLabel(
+                        app.isOAuthAuthorizing
+                            ? Text(L10n.VicuOAuth.authorizingAction)
+                            : Text(L10n.Broker.longbridgePaperConnectedSwitchLive)
+                    )
+                    .accessibilityIdentifier("oauth.paper_connected.switch_live")
+                }
+                .padding(.top, 4)
+                .padding(.bottom, 6)
+            }
+        }
+        .sensoryFeedback(.success, trigger: successTrigger)
+        .accessibilityIdentifier("oauth.paper_connected.sheet")
+    }
+
+    private func switchToLive() async {
+        errorMessage = nil
+        switch await app.signInWithBrokerOAuth(.longbridge) {
+        case .success(let environment):
+            if environment == .live {
+                successTrigger += 1
+                toastCenter.show(app.connectedAccountToastMessage(for: .live, provider: prompt.provider, locale: locale))
+                app.dismissPaperAccountConnectedPrompt()
+            }
+        case .failure(let message):
+            errorMessage = message
+        case .cancelled:
+            break
+        }
     }
 }

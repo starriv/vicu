@@ -242,3 +242,19 @@ struct BrokerConnectPrompt: Identifiable, Equatable, Sendable {
         self.id = id
     }
 }
+
+struct PaperAccountConnectedPrompt: Identifiable, Equatable, Sendable {
+    let id: UUID
+    let provider: BrokerProvider
+    let accountLabel: String?
+
+    init(
+        id: UUID = UUID(),
+        provider: BrokerProvider,
+        accountLabel: String? = nil
+    ) {
+        self.id = id
+        self.provider = provider
+        self.accountLabel = accountLabel
+    }
+}

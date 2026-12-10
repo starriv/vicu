@@ -22,6 +22,8 @@ final class AppModel: AssetDetailServicing {
     var expiredOAuthIdentity: VicuLinkedIdentity?
     var oauthReconnectPrompt: OAuthReconnectPrompt?
     var brokerConnectPrompt: BrokerConnectPrompt?
+    var paperAccountConnectedPrompt: PaperAccountConnectedPrompt?
+    @ObservationIgnored var pendingPaperAccountPrompt: PaperAccountConnectedPrompt?
     @ObservationIgnored var lastServerBrokerPromptDismissedAt: Date?
     @ObservationIgnored var isRenewingGuestSession = false
     @ObservationIgnored var lastGuestRenewalAttemptAt: Date?

@@ -60,7 +60,12 @@ struct OptionDetailView: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .sheet(isPresented: $showsBrokerConnectSheet) {
+        .sheet(
+            isPresented: $showsBrokerConnectSheet,
+            onDismiss: {
+                app.flushPendingPaperAccountPrompt()
+            }
+        ) {
             BrokerConnectSheet()
                 .inAppWebSheet()
         }

@@ -12,7 +12,6 @@ struct BrokerOnboardingView: View {
 
     @ScaledMetric(relativeTo: .title2) private var brandTitleSize: CGFloat = 22
     @ScaledMetric(relativeTo: .largeTitle) private var headlineSize: CGFloat = 40
-    @State private var isConnectSheetPresented = false
 
     private var onboardingLegalConsentText: AttributedString {
         let raw = L10n.string("alpaca.onboarding_legal_consent", locale: locale)
@@ -87,7 +86,7 @@ struct BrokerOnboardingView: View {
                     }
 
                     Button {
-                        isConnectSheetPresented = true
+                        app.presentBrokerConnectSheet()
                     } label: {
                         Text(L10n.Broker.connectBrokerage)
                             .font(.headline.weight(.semibold))
@@ -161,9 +160,6 @@ struct BrokerOnboardingView: View {
         .toolbar(.hidden, for: .navigationBar)
         .tint(.primary)
         .inAppWebSheet()
-        .sheet(isPresented: $isConnectSheetPresented) {
-            BrokerConnectSheet()
-        }
     }
 }
 
@@ -360,6 +356,18 @@ struct BrokerConnectSheet: View {
         .sensoryFeedback(.selection, trigger: provider)
         .sensoryFeedback(.selection, trigger: activeEnvironment)
         .sensoryFeedback(.success, trigger: successTrigger)
+        .onDisappear {
+            guard app.pendingPaperAccountPrompt != nil,
+                  app.brokerConnectPrompt == nil,
+                  app.oauthReconnectPrompt == nil
+            else {
+                return
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(350))
+                app.flushPendingPaperAccountPrompt()
+            }
+        }
     }
 
     private var chooseStep: some View {
@@ -451,6 +459,14 @@ struct BrokerConnectSheet: View {
                 AppTheme.ColorToken.groupedSurface,
                 in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
             )
+
+            if provider == .longbridge {
+                AppSheetWarningBanner(
+                    message: L10n.Broker.longbridgeLiveAccountHint(locale: locale),
+                    systemImage: "info.circle",
+                    tint: .secondary
+                )
+            }
 
             if let errorMessage {
                 AppSheetWarningBanner(message: errorMessage, tint: AppTheme.ColorToken.negative)
@@ -562,7 +578,9 @@ struct BrokerConnectSheet: View {
             switch await app.signInWithBrokerOAuth(target) {
             case .success(let environment):
                 successTrigger += 1
-                toastCenter.show(app.connectedAccountToastMessage(for: environment, provider: provider, locale: locale))
+                if !(provider == .longbridge && environment == .paper) {
+                    toastCenter.show(app.connectedAccountToastMessage(for: environment, provider: provider, locale: locale))
+                }
                 dismiss()
             case .failure(let message):
                 errorMessage = message

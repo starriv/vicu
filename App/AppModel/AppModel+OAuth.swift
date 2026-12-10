@@ -128,6 +128,11 @@ extension AppModel {
             let updatedSession = try await loginWithOAuth(target: target)
             let authorizedEnvironment = updatedSession.authorizedEnvironment(for: target)
             await applyAuthenticatedSession(updatedSession, environment: authorizedEnvironment, previousSession: previousSession)
+            if target.provider == .longbridge {
+                recordLongbridgePaperPromptIfNeeded(authorizedEnvironment: authorizedEnvironment)
+            } else {
+                dismissPaperAccountConnectedPrompt()
+            }
             return .success(authorizedEnvironment)
         } catch OAuthFlowCancellationError.userCancelled {
             return .cancelled
@@ -153,6 +158,11 @@ extension AppModel {
             let authorizedEnvironment = updatedSession.authorizedEnvironment(for: target)
             await applyAuthenticatedSession(updatedSession, environment: authorizedEnvironment, previousSession: previousSession)
             dismissOAuthReconnectSheet()
+            if prompt.provider == .longbridge && prompt.environment == .live {
+                recordLongbridgePaperPromptIfNeeded(authorizedEnvironment: authorizedEnvironment)
+            } else if prompt.provider == .longbridge && authorizedEnvironment == .live {
+                dismissPaperAccountConnectedPrompt()
+            }
             return .success(authorizedEnvironment)
         } catch OAuthFlowCancellationError.userCancelled {
             return .cancelled
@@ -326,6 +336,7 @@ extension AppModel {
     private func clearLocalSessionState(credentialMessage message: String?) async {
         dismissOAuthReconnectSheet()
         brokerConnectPrompt = nil
+        dismissPaperAccountConnectedPrompt()
         lastServerBrokerPromptDismissedAt = nil
         _ = nextCredentialOperationGeneration()
         vicuSession = nil
@@ -408,6 +419,52 @@ extension AppModel {
             && current.isGuest == context.isGuest
     }
 
+    func presentBrokerConnectSheet() {
+        guard !isOAuthAuthorizing, brokerConnectPrompt == nil else {
+            return
+        }
+        brokerConnectPrompt = BrokerConnectPrompt()
+    }
+
+    private func recordLongbridgePaperPromptIfNeeded(authorizedEnvironment: TradeEnvironment) {
+        if authorizedEnvironment == .paper {
+            let label = connectedAccountDisplayID(for: .paper, provider: .longbridge)
+            if let existing = paperAccountConnectedPrompt {
+                paperAccountConnectedPrompt = PaperAccountConnectedPrompt(
+                    id: existing.id,
+                    provider: .longbridge,
+                    accountLabel: label
+                )
+                pendingPaperAccountPrompt = nil
+            } else {
+                pendingPaperAccountPrompt = PaperAccountConnectedPrompt(
+                    provider: .longbridge,
+                    accountLabel: label
+                )
+            }
+        } else {
+            pendingPaperAccountPrompt = nil
+            paperAccountConnectedPrompt = nil
+        }
+    }
+
+    func flushPendingPaperAccountPrompt() {
+        guard let pending = pendingPaperAccountPrompt,
+              oauthReconnectPrompt == nil,
+              brokerConnectPrompt == nil,
+              paperAccountConnectedPrompt == nil
+        else {
+            return
+        }
+        pendingPaperAccountPrompt = nil
+        paperAccountConnectedPrompt = pending
+    }
+
+    func dismissPaperAccountConnectedPrompt() {
+        pendingPaperAccountPrompt = nil
+        paperAccountConnectedPrompt = nil
+    }
+
     func dismissBrokerConnectSheet() {
         brokerConnectPrompt = nil
         lastServerBrokerPromptDismissedAt = Date()
@@ -460,12 +517,31 @@ extension AppModel {
         case userCancelled
     }
 
+    private var resolvedOAuthConsentTheme: OAuthConsentTheme {
+        switch appearanceMode {
+        case .dark:
+            return .dark
+        case .light:
+            return .light
+        case .system:
+            let style = UIApplication.shared.connectedScenes
+                .compactMap { $0 as? UIWindowScene }
+                .first { $0.activationState == .foregroundActive }?
+                .traitCollection.userInterfaceStyle
+                ?? UITraitCollection.current.userInterfaceStyle
+            return style == .dark ? .dark : .light
+        }
+    }
+
     private func startOAuth(target: BrokerOAuthTarget) async throws -> AlpacaOAuthStartChallenge {
         switch target {
         case .alpaca(let environment):
             try await services.vicuAuth.startAlpacaOAuth(environment: environment)
         case .longbridge:
-            try await services.vicuAuth.startBrokerOAuth(provider: target.provider)
+            try await services.vicuAuth.startBrokerOAuth(
+                provider: target.provider,
+                theme: resolvedOAuthConsentTheme
+            )
         }
     }
 

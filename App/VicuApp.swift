@@ -56,7 +56,10 @@ private struct RootView: View {
                         app.oauthReconnectPrompt = nextValue
                     }
                 }
-            )
+            ),
+            onDismiss: {
+                app.flushPendingPaperAccountPrompt()
+            }
         ) { prompt in
             OAuthReconnectSheet(prompt: prompt)
                 .inAppWebSheet()
@@ -71,9 +74,27 @@ private struct RootView: View {
                         app.brokerConnectPrompt = nextValue
                     }
                 }
-            )
+            ),
+            onDismiss: {
+                app.flushPendingPaperAccountPrompt()
+            }
         ) { _ in
             BrokerConnectSheet()
+                .inAppWebSheet()
+        }
+        .sheet(
+            item: Binding(
+                get: { app.paperAccountConnectedPrompt },
+                set: { nextValue in
+                    if nextValue == nil {
+                        app.dismissPaperAccountConnectedPrompt()
+                    } else {
+                        app.paperAccountConnectedPrompt = nextValue
+                    }
+                }
+            )
+        ) { prompt in
+            PaperAccountConnectedSheet(prompt: prompt)
                 .inAppWebSheet()
         }
         .onOpenURL { url in

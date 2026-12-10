@@ -1271,8 +1271,23 @@ final class BrokerAbstractionTests: XCTestCase {
             statusCode: 200,
             json: #"{"authorizeUrl":"https://openapi.longbridge.com/oauth2/authorize?state=lb-s1","state":"lb-s1"}"#
         )
-        let start = try await client.startBrokerOAuth(provider: .longbridge)
+        let start = try await client.startBrokerOAuth(provider: .longbridge, theme: .dark)
         XCTAssertEqual(start.state, "lb-s1")
+        _ = try await client.startBrokerOAuth(provider: .longbridge, theme: .light)
+        _ = try await client.startBrokerOAuth(provider: .longbridge, theme: nil)
+
+        let startRequests = await transport.requests(forPathSuffix: APIPaths.VicuServer.Auth.startBrokerOAuth)
+        XCTAssertEqual(startRequests.count, 3)
+        let startBodies = try startRequests.map { request -> [String: Any] in
+            let body = try XCTUnwrap(request.httpBody)
+            return try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        }
+        XCTAssertEqual(startBodies[0]["broker"] as? String, "BROKER_KIND_LONGBRIDGE")
+        XCTAssertEqual(startBodies[0]["theme"] as? String, "CONSENT_THEME_DARK")
+        XCTAssertEqual(startBodies[1]["broker"] as? String, "BROKER_KIND_LONGBRIDGE")
+        XCTAssertEqual(startBodies[1]["theme"] as? String, "CONSENT_THEME_LIGHT")
+        XCTAssertEqual(startBodies[2]["broker"] as? String, "BROKER_KIND_LONGBRIDGE")
+        XCTAssertNil(startBodies[2]["theme"])
 
         let userJSON = """
         {"id":"u-lb","displayName":"LB User","identities":[{"id":"id-lb-1","provider":"longbridge","subject":"H10000001","env":"live","label":"Longbridge ••0001","oauthConnected":true}]}
@@ -1907,7 +1922,7 @@ private struct StubVicuAuthService: VicuAuthServicing {
     func loginWithAlpacaOAuth(code: String, state: String, deviceName: String) async throws -> VicuSession {
         returnedSession
     }
-    func startBrokerOAuth(provider: BrokerProvider) async throws -> AlpacaOAuthStartChallenge {
+    func startBrokerOAuth(provider: BrokerProvider, theme: OAuthConsentTheme?) async throws -> AlpacaOAuthStartChallenge {
         AlpacaOAuthStartChallenge(
             authorizeURL: URL(string: "https://openapi.longbridge.com/oauth2/authorize?state=state-1")!,
             state: "state-1"
@@ -2139,7 +2154,7 @@ private actor RecordingBrokerAuthSpy: VicuAuthServicing {
         return returnedSession
     }
 
-    func startBrokerOAuth(provider: BrokerProvider) async throws -> AlpacaOAuthStartChallenge {
+    func startBrokerOAuth(provider: BrokerProvider, theme: OAuthConsentTheme?) async throws -> AlpacaOAuthStartChallenge {
         startedBrokers.append(provider)
         return challenge
     }
@@ -2205,7 +2220,7 @@ private struct OfflineVicuAuthClient: VicuAuthServicing {
     func loginWithAlpacaOAuth(code: String, state: String, deviceName: String) async throws -> VicuSession {
         throw APIClientError.underlying("Offline test auth")
     }
-    func startBrokerOAuth(provider: BrokerProvider) async throws -> AlpacaOAuthStartChallenge {
+    func startBrokerOAuth(provider: BrokerProvider, theme: OAuthConsentTheme?) async throws -> AlpacaOAuthStartChallenge {
         throw APIClientError.underlying("Offline test auth")
     }
     func loginWithBrokerOAuth(provider: BrokerProvider, code: String, state: String, deviceName: String) async throws -> VicuSession {
@@ -2423,7 +2438,7 @@ final class OAuthSessionRefactorTests: XCTestCase {
             return nextSession
         }
 
-        func startBrokerOAuth(provider: BrokerProvider) async throws -> AlpacaOAuthStartChallenge {
+        func startBrokerOAuth(provider: BrokerProvider, theme: OAuthConsentTheme?) async throws -> AlpacaOAuthStartChallenge {
             brokerStartProviders.append(provider)
             return AlpacaOAuthStartChallenge(
                 authorizeURL: URL(string: "https://openapi.longbridge.com/oauth2/authorize?state=lb-state")!,
@@ -2689,6 +2704,59 @@ final class OAuthSessionRefactorTests: XCTestCase {
         XCTAssertEqual(concurrentResult, .cancelled)
         let startsAfterConcurrent = await authSpy.alpacaStartEnvs.count
         XCTAssertEqual(startsAfterConcurrent, startsBeforeConcurrent)
+    }
+
+    @MainActor
+    func testLongbridgePaperAccountPromptLifecycle() async {
+        let paperSession = makeSession(userID: "user-lb-paper", identityID: "id-lb-paper", provider: .longbridge, environment: .paper)
+        let liveSession = makeSession(userID: "user-lb-live", identityID: "id-lb-live", provider: .longbridge, environment: .live)
+        let authSpy = SequentialAuthSpy(nextSession: paperSession)
+        let oauth = CapturingOAuthCoordinator(outcomes: [
+            .success(.authorized(code: "lb-paper", state: "lb-state")),
+            .success(.authorized(code: "lb-live", state: "lb-state")),
+            .success(.authorized(code: "lb-reconnect-paper", state: "lb-state")),
+            .success(.authorized(code: "lb-reconnect-live", state: "lb-state"))
+        ])
+        let services = AppServices.testing(vicuAuth: authSpy, oauthCoordinator: oauth)
+        let app = AppModel(services: services)
+
+        app.presentBrokerConnectSheet()
+        XCTAssertNotNil(app.brokerConnectPrompt)
+
+        let paperResult = await app.signInWithBrokerOAuth(.longbridge)
+        XCTAssertEqual(paperResult, .success(.paper))
+        XCTAssertNil(app.brokerConnectPrompt)
+        XCTAssertEqual(app.pendingPaperAccountPrompt?.provider, .longbridge)
+        XCTAssertNil(app.paperAccountConnectedPrompt)
+
+        app.flushPendingPaperAccountPrompt()
+        XCTAssertNil(app.pendingPaperAccountPrompt)
+        XCTAssertEqual(app.paperAccountConnectedPrompt?.provider, .longbridge)
+
+        await authSpy.setNextSession(liveSession)
+        let liveResult = await app.signInWithBrokerOAuth(.longbridge)
+        XCTAssertEqual(liveResult, .success(.live))
+        XCTAssertNil(app.pendingPaperAccountPrompt)
+        XCTAssertNil(app.paperAccountConnectedPrompt)
+
+        await authSpy.setNextSession(paperSession)
+        app.presentOAuthReconnectSheet(provider: .longbridge, targetEnvironment: .live)
+        let livePrompt = try? XCTUnwrap(app.oauthReconnectPrompt)
+        XCTAssertNotNil(livePrompt)
+        let reconnectPaperResult = await app.reconnectOAuth(livePrompt!)
+        XCTAssertEqual(reconnectPaperResult, .success(.paper))
+        XCTAssertEqual(app.pendingPaperAccountPrompt?.provider, .longbridge)
+        app.flushPendingPaperAccountPrompt()
+        XCTAssertEqual(app.paperAccountConnectedPrompt?.provider, .longbridge)
+
+        await authSpy.setNextSession(liveSession)
+        app.presentOAuthReconnectSheet(provider: .longbridge, targetEnvironment: .live)
+        let secondLivePrompt = try? XCTUnwrap(app.oauthReconnectPrompt)
+        XCTAssertNotNil(secondLivePrompt)
+        let reconnectLiveResult = await app.reconnectOAuth(secondLivePrompt!)
+        XCTAssertEqual(reconnectLiveResult, .success(.live))
+        XCTAssertNil(app.pendingPaperAccountPrompt)
+        XCTAssertNil(app.paperAccountConnectedPrompt)
     }
 
     @MainActor

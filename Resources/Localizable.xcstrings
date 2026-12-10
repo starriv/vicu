@@ -3990,6 +3990,86 @@
         }
       }
     },
+    "broker.longbridge.live_account_hint": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Long Bridge lets you choose an account on the next page. Make sure your live account is selected unless you want to connect a paper account."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "授权页可切换账户，如需连接真实账户，请在长桥页面顶部确认已选中实盘账户（而非模拟账户）。"
+          }
+        }
+      }
+    },
+    "broker.longbridge.paper_connected.keep_paper": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep Paper"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续模拟"
+          }
+        }
+      }
+    },
+    "broker.longbridge.paper_connected.message": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You authorized a Long Bridge paper trading account. If you meant to use your live account, switch to it at the top of Long Bridge's authorization page."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前授权的是长桥证券模拟账户。如需使用实盘账户，请点击下方重新授权并在长桥页面顶部切换为真实账户。"
+          }
+        }
+      }
+    },
+    "broker.longbridge.paper_connected.switch_live": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch to Live"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换真实账户"
+          }
+        }
+      }
+    },
+    "broker.longbridge.paper_connected.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paper Account Connected"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已连接模拟账户"
+          }
+        }
+      }
+    },
     "broker.name.alpaca": {
       "extractionState": "manual",
       "localizations": {

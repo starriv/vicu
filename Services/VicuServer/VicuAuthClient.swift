@@ -142,15 +142,26 @@ enum BrokerOAuthTarget: Sendable, Equatable, Hashable {
     }
 }
 
+enum OAuthConsentTheme: String, Sendable {
+    case light
+    case dark
+}
+
 protocol VicuAuthServicing: Sendable {
     func startAlpacaOAuth(environment: TradeEnvironment) async throws -> AlpacaOAuthStartChallenge
     func loginWithAlpacaOAuth(code: String, state: String, deviceName: String) async throws -> VicuSession
-    func startBrokerOAuth(provider: BrokerProvider) async throws -> AlpacaOAuthStartChallenge
+    func startBrokerOAuth(provider: BrokerProvider, theme: OAuthConsentTheme?) async throws -> AlpacaOAuthStartChallenge
     func loginWithBrokerOAuth(provider: BrokerProvider, code: String, state: String, deviceName: String) async throws -> VicuSession
     func startGuestSession(deviceName: String) async throws -> VicuSession
     func fetchCurrentUser() async throws -> VicuSession
     func deleteAccount() async throws
     func logout() async
+}
+
+extension VicuAuthServicing {
+    func startBrokerOAuth(provider: BrokerProvider) async throws -> AlpacaOAuthStartChallenge {
+        try await startBrokerOAuth(provider: provider, theme: nil)
+    }
 }
 
 struct VicuAuthClient: VicuAuthServicing {
@@ -178,6 +189,7 @@ struct VicuAuthClient: VicuAuthServicing {
 
     private struct StartBrokerOAuthRequest: Encodable, Sendable {
         let broker: String
+        let theme: String?
     }
 
     private struct LoginWithBrokerOAuthRequest: Encodable, Sendable {
@@ -255,10 +267,16 @@ struct VicuAuthClient: VicuAuthServicing {
         return try await persistAuthenticatedSession(tokens: tokens, user: user, pendingKey: pendingKey)
     }
 
-    func startBrokerOAuth(provider: BrokerProvider) async throws -> AlpacaOAuthStartChallenge {
+    func startBrokerOAuth(
+        provider: BrokerProvider,
+        theme: OAuthConsentTheme?
+    ) async throws -> AlpacaOAuthStartChallenge {
         let response: StartOAuthResponse = try await connect.post(
             path: APIPaths.VicuServer.Auth.startBrokerOAuth,
-            body: StartBrokerOAuthRequest(broker: try Self.protoBrokerKind(for: provider)),
+            body: StartBrokerOAuthRequest(
+                broker: try Self.protoBrokerKind(for: provider),
+                theme: Self.protoConsentTheme(for: theme)
+            ),
             auth: .publicUnsigned
         )
         return try Self.makeChallenge(from: response)
@@ -396,6 +414,17 @@ struct VicuAuthClient: VicuAuthServicing {
             return "BROKER_KIND_LONGBRIDGE"
         case .alpaca:
             throw APIClientError.invalidResponse
+        }
+    }
+
+    private static func protoConsentTheme(for theme: OAuthConsentTheme?) -> String? {
+        switch theme {
+        case .light:
+            "CONSENT_THEME_LIGHT"
+        case .dark:
+            "CONSENT_THEME_DARK"
+        case nil:
+            nil
         }
     }
 

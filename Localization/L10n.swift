@@ -906,6 +906,21 @@ enum L10n {
                 L10n.string("broker.longbridge.disclosure_disclaimer", locale: locale)
             }
         }
+        static func longbridgeLiveAccountHint(locale: Locale = .current) -> String {
+            L10n.string("broker.longbridge.live_account_hint", locale: locale)
+        }
+        static func longbridgePaperConnectedTitle(locale: Locale = .current) -> String {
+            L10n.string("broker.longbridge.paper_connected.title", locale: locale)
+        }
+        static func longbridgePaperConnectedMessage(locale: Locale = .current) -> String {
+            L10n.string("broker.longbridge.paper_connected.message", locale: locale)
+        }
+        static var longbridgePaperConnectedKeepPaper: LocalizedStringKey {
+            "broker.longbridge.paper_connected.keep_paper"
+        }
+        static var longbridgePaperConnectedSwitchLive: LocalizedStringKey {
+            "broker.longbridge.paper_connected.switch_live"
+        }
     }
 
     enum Guest {
