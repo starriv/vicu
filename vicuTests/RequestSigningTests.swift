@@ -596,7 +596,7 @@ final class StaleConnectionRetryTests: XCTestCase {
 
     func testStaleConnectionAndSignatureRecoveryDoNotInterfere() async throws {
         let clockSkewBody = Data(#"""
-        {"code":"unauthenticated","message":"clock skew","details":[{"type":"google.rpc.ErrorInfo","debug":{"reason":"CLOCK_SKEW","domain":"vicu.trading","metadata":{"server_time":"1700000600"}}}]}
+        {"code":"unauthenticated","message":"clock skew","details":[{"type":"google.rpc.ErrorInfo","debug":{"reason":"CLOCK_SKEW","domain":"vicu.trading","metadata":{"server_time":"1700000060"}}}]}
         """#.utf8)
         let transport = ScriptedTransport(outcomes: [
             .failure(URLError(.networkConnectionLost)),
@@ -618,7 +618,7 @@ final class StaleConnectionRetryTests: XCTestCase {
         XCTAssertEqual(Set(nonces).count, 3)
         XCTAssertEqual(
             requests[2].value(forHTTPHeaderField: VicuSignatureSpec.Header.timestamp),
-            "1700000600"
+            "1700000060"
         )
     }
 
