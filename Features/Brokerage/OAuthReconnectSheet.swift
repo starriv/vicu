@@ -524,7 +524,7 @@ private struct LongbridgeNetworkPathDiagram: View {
         HStack(spacing: 8) {
             Text(verbatim: "Vicu")
             hop(isBlocked: false)
-            Text(L10n.Broker.longbridgeNetworkNoticeHopNetwork)
+            Text(L10n.Broker.longbridgeNetworkNoticeHopProvider)
             hop(isBlocked: true)
             Text(L10n.Broker.longbridgeNetworkNoticeHopLongbridge)
         }

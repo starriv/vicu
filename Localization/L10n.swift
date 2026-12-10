@@ -908,7 +908,7 @@ enum L10n {
         }
         static var longbridgeNetworkNoticeTitle: LocalizedStringKey { "broker.longbridge.network_notice.title" }
         static var longbridgeNetworkNoticeMessage: LocalizedStringKey { "broker.longbridge.network_notice.message" }
-        static var longbridgeNetworkNoticeHopNetwork: LocalizedStringKey { "broker.longbridge.network_notice.hop_network" }
+        static var longbridgeNetworkNoticeHopProvider: LocalizedStringKey { "broker.longbridge.network_notice.hop_provider" }
         static var longbridgeNetworkNoticeHopLongbridge: LocalizedStringKey { "broker.longbridge.network_notice.hop_longbridge" }
         static var longbridgeNetworkNoticeIllustrationLabel: LocalizedStringKey { "broker.longbridge.network_notice.illustration_label" }
         static var longbridgeNetworkNoticeConfirm: LocalizedStringKey { "broker.longbridge.network_notice.confirm" }

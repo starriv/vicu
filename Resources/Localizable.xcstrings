@@ -4040,7 +4040,7 @@
         }
       }
     },
-    "broker.longbridge.network_notice.hop_network" : {
+    "broker.longbridge.network_notice.hop_provider" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
