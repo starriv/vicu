@@ -296,6 +296,7 @@ struct BrokerConnectSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
 
+    @State private var longbridgeNetworkNoticeConfirmed = false
     @State private var provider: BrokerProvider?
     @State private var selectedEnvironment: TradeEnvironment?
     @State private var errorMessage: String?
@@ -337,7 +338,7 @@ struct BrokerConnectSheet: View {
                 : L10n.VicuOAuth.disclosureTitle(locale: locale),
             isSubmitting: app.isOAuthAuthorizing,
             minHeight: 220,
-            maxHeight: 640,
+            maxHeight: 780,
             fallbackHeight: provider == nil ? 240 : 460,
             allowsLargeDetent: true
         ) {
@@ -461,6 +462,8 @@ struct BrokerConnectSheet: View {
             )
 
             if provider == .longbridge {
+                LongbridgeNetworkNotice(isConfirmed: $longbridgeNetworkNoticeConfirmed, isDisabled: app.isOAuthAuthorizing)
+
                 AppSheetWarningBanner(
                     message: L10n.Broker.longbridgeLiveAccountHint(locale: locale),
                     systemImage: "info.circle",
@@ -530,7 +533,8 @@ struct BrokerConnectSheet: View {
                     .contentShape(Capsule())
                 }
                 .buttonStyle(AppSheetPressButtonStyle())
-                .disabled(app.isOAuthAuthorizing)
+                .disabled(app.isOAuthAuthorizing || (provider == .longbridge && !longbridgeNetworkNoticeConfirmed))
+                .opacity(provider == .longbridge && !longbridgeNetworkNoticeConfirmed ? 0.4 : 1)
                 .accessibilityLabel(
                     app.isOAuthAuthorizing ? Text(L10n.VicuOAuth.authorizingAction) : Text(L10n.VicuOAuth.disclosureAllow)
                 )

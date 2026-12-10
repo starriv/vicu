@@ -54,6 +54,7 @@ struct OAuthReconnectSheet: View {
 struct BrokerAuthorizationDisclosureSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
+    @State private var longbridgeNetworkNoticeConfirmed = false
 
     let provider: BrokerProvider
     let prompt: OAuthReconnectPrompt?
@@ -95,6 +96,10 @@ struct BrokerAuthorizationDisclosureSheet: View {
         return attributed
     }
 
+    private var requiresLongbridgeAcknowledgement: Bool {
+        provider == .longbridge && !longbridgeNetworkNoticeConfirmed
+    }
+
     private var targetAccountSummary: String? {
         guard let prompt else { return nil }
         let envTitle = prompt.environment.titleText(locale: locale)
@@ -109,7 +114,7 @@ struct BrokerAuthorizationDisclosureSheet: View {
             title: L10n.VicuOAuth.disclosureTitle(locale: locale),
             isSubmitting: isSubmitting,
             minHeight: prompt == nil ? 330 : 380,
-            maxHeight: 620,
+            maxHeight: 760,
             fallbackHeight: prompt == nil ? 370 : 440,
             allowsLargeDetent: true
         ) {
@@ -161,6 +166,10 @@ struct BrokerAuthorizationDisclosureSheet: View {
                     AppTheme.ColorToken.groupedSurface,
                     in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
                 )
+
+                if provider == .longbridge {
+                    LongbridgeNetworkNotice(isConfirmed: $longbridgeNetworkNoticeConfirmed, isDisabled: isSubmitting)
+                }
 
                 if provider == .longbridge && prompt?.environment != .paper {
                     AppSheetWarningBanner(
@@ -244,7 +253,8 @@ struct BrokerAuthorizationDisclosureSheet: View {
                         .contentShape(Capsule())
                     }
                     .buttonStyle(AppSheetPressButtonStyle())
-                    .disabled(isSubmitting)
+                    .disabled(isSubmitting || requiresLongbridgeAcknowledgement)
+                    .opacity(requiresLongbridgeAcknowledgement ? 0.4 : 1)
                     .accessibilityLabel(
                         isSubmitting
                             ? L10n.string("vicu_oauth.onboarding.authorizing", locale: locale)
@@ -427,5 +437,131 @@ struct PaperAccountConnectedSheet: View {
         case .cancelled:
             break
         }
+    }
+}
+
+struct LongbridgeNetworkNotice: View {
+    @State private var confirms = false
+
+    @Binding var isConfirmed: Bool
+    let isDisabled: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 10) {
+                Label {
+                    Text(L10n.Broker.longbridgeNetworkNoticeTitle)
+                        .font(AppTypography.detail.weight(.semibold))
+                        .foregroundStyle(.primary)
+                } icon: {
+                    Image(systemName: "exclamationmark.triangle")
+                        .font(AppTypography.detail.weight(.semibold))
+                        .foregroundStyle(AppTheme.ColorToken.warning)
+                }
+                .accessibilityAddTraits(.isHeader)
+
+                LongbridgeNetworkPathDiagram()
+
+                Text(L10n.Broker.longbridgeNetworkNoticeMessage)
+                    .font(AppTypography.detail)
+                    .foregroundStyle(.secondary)
+                    .lineSpacing(AppTypography.secondaryLineSpacing)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.vertical, 14)
+
+            AppSheetDivider()
+
+            Toggle(isOn: $confirms) {
+                Text(L10n.Broker.longbridgeNetworkNoticeConfirm)
+                    .font(AppTypography.detail)
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .toggleStyle(ConsentCheckboxToggleStyle())
+            .disabled(isDisabled)
+            .accessibilityIdentifier("oauth.disclosure.longbridge_network_notice.confirm")
+        }
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            AppTheme.ColorToken.groupedSurface,
+            in: RoundedRectangle(cornerRadius: AppTheme.CornerRadius.groupedSurface, style: .continuous)
+        )
+        .sensoryFeedback(.selection, trigger: confirms)
+        .onAppear { isConfirmed = confirms }
+        .onChange(of: confirms) { isConfirmed = confirms }
+    }
+}
+
+private struct ConsentCheckboxToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            configuration.isOn.toggle()
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Image(systemName: configuration.isOn ? "checkmark.circle.fill" : "circle")
+                    .font(AppTypography.detail)
+                    .imageScale(.large)
+                    .foregroundStyle(configuration.isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(Color(.tertiaryLabel)))
+                    .frame(width: 24)
+                    .accessibilityHidden(true)
+
+                configuration.label
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(minHeight: 44)
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(configuration.isOn ? .isSelected : [])
+    }
+}
+
+private struct LongbridgeNetworkPathDiagram: View {
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(verbatim: "Vicu")
+            hop(isBlocked: false)
+            Text(L10n.Broker.longbridgeNetworkNoticeHopNetwork)
+            hop(isBlocked: true)
+            Text(L10n.Broker.longbridgeNetworkNoticeHopLongbridge)
+        }
+        .font(AppTypography.caption)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+        .minimumScaleFactor(0.85)
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, minHeight: 32)
+        .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(L10n.Broker.longbridgeNetworkNoticeIllustrationLabel))
+    }
+
+    private func hop(isBlocked: Bool) -> some View {
+        ZStack {
+            HopLine()
+                .stroke(Color(.separator), style: StrokeStyle(lineWidth: 1, lineCap: .round, dash: isBlocked ? [3, 3] : []))
+                .frame(height: 1)
+
+            if isBlocked {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(AppTheme.ColorToken.warning)
+                    .padding(3)
+                    .background(Color(.secondarySystemGroupedBackground), in: Circle())
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+private struct HopLine: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+        return path
     }
 }

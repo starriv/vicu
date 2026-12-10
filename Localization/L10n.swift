@@ -906,6 +906,12 @@ enum L10n {
                 L10n.string("broker.longbridge.disclosure_disclaimer", locale: locale)
             }
         }
+        static var longbridgeNetworkNoticeTitle: LocalizedStringKey { "broker.longbridge.network_notice.title" }
+        static var longbridgeNetworkNoticeMessage: LocalizedStringKey { "broker.longbridge.network_notice.message" }
+        static var longbridgeNetworkNoticeHopNetwork: LocalizedStringKey { "broker.longbridge.network_notice.hop_network" }
+        static var longbridgeNetworkNoticeHopLongbridge: LocalizedStringKey { "broker.longbridge.network_notice.hop_longbridge" }
+        static var longbridgeNetworkNoticeIllustrationLabel: LocalizedStringKey { "broker.longbridge.network_notice.illustration_label" }
+        static var longbridgeNetworkNoticeConfirm: LocalizedStringKey { "broker.longbridge.network_notice.confirm" }
         static func longbridgeLiveAccountHint(locale: Locale = .current) -> String {
             L10n.string("broker.longbridge.live_account_hint", locale: locale)
         }

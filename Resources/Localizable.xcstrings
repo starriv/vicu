@@ -4006,6 +4006,108 @@
         }
       }
     },
+    "broker.longbridge.network_notice.confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I understand the above, I'm not currently in mainland China, and I'll use Long Bridge's services lawfully and in compliance with the rules that apply to me"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我已知悉上述情况，确认当前不在中国大陆地区，并将合法合规地使用长桥证券服务"
+          }
+        }
+      }
+    },
+    "broker.longbridge.network_notice.hop_longbridge" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Long Bridge"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "长桥授权页"
+          }
+        }
+      }
+    },
+    "broker.longbridge.network_notice.hop_network" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Internet provider"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "运营商"
+          }
+        }
+      }
+    },
+    "broker.longbridge.network_notice.illustration_label" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vicu opens Long Bridge's sign-in page through your internet provider. Some providers may block the step from the provider to Long Bridge."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vicu 经由运营商网络打开长桥授权页，部分运营商可能拦截从运营商到长桥这一步。"
+          }
+        }
+      }
+    },
+    "broker.longbridge.network_notice.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On some networks in mainland China, Long Bridge's official sign-in address, openapi.longbridge.com, may be blocked and redirected to a page flagging it as a suspected fraud site, so you can't finish signing in. That page doesn't come from Long Bridge or Vicu. You sign in on Long Bridge's own page, and Vicu never sees your Long Bridge password."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在中国大陆部分网络下，长桥官方授权地址 openapi.longbridge.com 可能被拦截，并跳转到「疑似诈骗网站」提示页，导致无法完成授权。该提示页并非长桥或 Vicu 提供。授权在长桥官方页面完成，Vicu 不会获取您的长桥登录密码。"
+          }
+        }
+      }
+    },
+    "broker.longbridge.network_notice.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The sign-in page may be blocked on some networks"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "授权页可能被网络拦截"
+          }
+        }
+      }
+    },
     "broker.longbridge.paper_connected.keep_paper": {
       "localizations": {
         "en": {
