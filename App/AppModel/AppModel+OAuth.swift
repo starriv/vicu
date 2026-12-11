@@ -11,7 +11,8 @@ extension AppModel {
         )
 
         activeAccountContext = resolution.context
-        brokerRuntime.activate(resolution.context)
+        syncActiveBrokerPrecision()
+        brokerRuntime.activate(resolution.context, precision: activeBrokerPrecision)
         expiredOAuthIdentity = resolution.expiredIdentity
         hasCredentials = resolution.context != nil
 
@@ -304,6 +305,9 @@ extension AppModel {
         environment = targetEnvironment
         vicuSession = updatedSession
         recomputeActiveAccountContext()
+        Task { @MainActor [weak self] in
+            await self?.refreshBrokerPrecisions()
+        }
         isCredentialBootstrapComplete = true
         brokerConnectPrompt = nil
         lastServerBrokerPromptDismissedAt = nil
@@ -367,7 +371,7 @@ extension AppModel {
         let matchedInMemory = trimmedIdentityID.flatMap { id in
             vicuSession?.identities.first(where: { $0.id == id })
         }
-        vicuSession = try? services.vicuSessionStore.load()
+        reloadPersistedSessionPreservingInMemory()
         recomputeActiveAccountContext()
 
         let matchedStored = trimmedIdentityID.flatMap { id in

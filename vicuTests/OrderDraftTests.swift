@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import vicu
 
@@ -276,14 +277,22 @@ final class OrderDraftTests: XCTestCase {
         }
     }
 
-    func testQuantityWithMoreThanSixDecimalPlacesThrows() {
+    func testQuantityWithMoreThanConfiguredDecimalPlacesThrows() {
         var draft = OrderDraft()
         draft.symbol = "AAPL"
-        draft.quantityText = "1.1234567"
+        draft.quantityText = "1.12345"
 
-        XCTAssertThrowsError(try draft.requestPayload()) { error in
+        XCTAssertThrowsError(try draft.requestPayload(precision: .alpacaDefault)) { error in
             guard case OrderDraftError.invalidQuantityFormat = error else {
                 XCTFail("Expected invalidQuantityFormat, got \(error)")
+                return
+            }
+        }
+
+        draft.quantityText = "1.5"
+        XCTAssertThrowsError(try draft.requestPayload(precision: .longbridgeDefault)) { error in
+            guard case OrderDraftError.invalidQuantityFormat = error else {
+                XCTFail("Expected invalidQuantityFormat for whole-share broker, got \(error)")
                 return
             }
         }
@@ -674,7 +683,7 @@ final class TradeStoreEstimationTests: XCTestCase {
 
         limitStore.fillQuickAmount(percent: Decimal(1))
 
-        XCTAssertEqual(limitStore.draft.quantityText, "66.666666")
+        XCTAssertEqual(limitStore.draft.quantityText, "66.6666")
         XCTAssertTrue(limitStore.validation.canSubmit, "Limit Max quick-fill must never trigger buyExceedsBuyingPower: \(limitStore.validation.errors)")
         XCTAssertLessThanOrEqual(limitStore.estimatedNotional ?? 0, Decimal(100))
 
@@ -686,13 +695,13 @@ final class TradeStoreEstimationTests: XCTestCase {
         XCTAssertTrue(marketStore.draft.extendedHours)
         XCTAssertEqual(marketStore.marketExtendedHoursLimitPrice, Decimal(string: "1.55"))
         marketStore.fillQuickAmount(percent: Decimal(1))
-        XCTAssertEqual(marketStore.draft.quantityText, "64.516129")
+        XCTAssertEqual(marketStore.draft.quantityText, "64.5161")
         let wirePayload = try? marketStore.resolvedSubmissionDraft(for: marketStore.draft).requestPayload()
         XCTAssertEqual(wirePayload?.type, "limit")
         XCTAssertEqual(wirePayload?.limit_price, "1.55")
         XCTAssertEqual(wirePayload?.extended_hours, true)
         XCTAssertEqual(wirePayload?.time_in_force, "day")
-        XCTAssertEqual(wirePayload?.qty, "64.516129")
+        XCTAssertEqual(wirePayload?.qty, "64.5161")
         XCTAssertNil(wirePayload?.notional)
         XCTAssertLessThanOrEqual((Decimal(string: marketStore.draft.quantityText) ?? 0) * Decimal(string: "1.55")!, Decimal(100))
         XCTAssertTrue(marketStore.validation.canSubmit)
@@ -724,7 +733,7 @@ final class TradeStoreEstimationTests: XCTestCase {
         XCTAssertEqual(buyWire.limit_price, "103")
         XCTAssertEqual(buyWire.extended_hours, true)
         XCTAssertNil(buyWire.notional)
-        XCTAssertEqual(buyWire.qty, "4.854368")
+        XCTAssertEqual(buyWire.qty, "4.8543")
 
         let sellStore = TradeStore(symbol: "AAPL", side: .sell, orderType: .market, extendedHours: true, sizingMode: .shares, seed: seed)
         XCTAssertTrue(sellStore.draft.extendedHours)
@@ -914,10 +923,10 @@ final class TradeStoreEstimationTests: XCTestCase {
         )
         let store = TradeStore(symbol: "QQQ", side: .sell, orderType: .market, sizingMode: .shares, seed: seed)
 
-        XCTAssertEqual(store.availableSellQuantity, Decimal(string: "133.860717"))
+        XCTAssertEqual(store.availableSellQuantity, Decimal(string: "133.8607"))
 
         store.fillQuickAmount(percent: Decimal(1))
-        XCTAssertEqual(store.draft.quantityText, "133.860717")
+        XCTAssertEqual(store.draft.quantityText, "133.8607")
         XCTAssertTrue(store.validation.canSubmit, "Max sell of available shares should be valid: \(store.validation.errors)")
 
         store.setSimpleInputText("200")
@@ -1774,12 +1783,12 @@ final class TradeStoreEstimationTests: XCTestCase {
         )
         let store = TradeStore(symbol: "AAPL", sizingMode: .shares, allowsFractionalShares: false, seed: seed)
         XCTAssertEqual(store.maxShareInputScale, 0)
-        XCTAssertEqual(store.manualShareInputScale, 6)
+        XCTAssertEqual(store.manualShareInputScale, 4)
         XCTAssertTrue(store.canEnableFractionalSharesByInput)
 
         store.setAllowsFractionalShares(true)
         store.setSimpleInputText("1.5")
-        XCTAssertEqual(store.maxShareInputScale, 6)
+        XCTAssertEqual(store.maxShareInputScale, 4)
         XCTAssertFalse(store.canEnableFractionalSharesByInput)
         XCTAssertTrue(store.validation.canSubmit)
 
@@ -2633,7 +2642,7 @@ final class OrderPerformanceLedgerTests: XCTestCase {
             "0.01"
         )
 
-        XCTAssertEqual(OrderPricePrecision.option.apiPriceText(Decimal(string: "0.425")!), "0.43")
+        XCTAssertEqual(OrderPricePrecision.option.apiPriceText(Decimal(string: "0.425")!), "0.42")
         XCTAssertEqual(OrderPricePrecision.option.sanitize("0.4251"), "0.42")
         XCTAssertEqual(OrderPricePrecision.option.sanitize("12345"), "1234")
         XCTAssertEqual(OptionTradeStore.sanitizeLimitPriceText("12345.678"), "1234.67")
@@ -2814,5 +2823,490 @@ private final class ScriptedOrderLimitsSession: BrokerSession {
             throw failure
         }
         return capturedResponse
+    }
+}
+
+@MainActor
+final class BrokerPrecisionTruncationTests: XCTestCase {
+    func testSubDollarPriceInputKeepsLeadingZerosWhileTyping() {
+        let alpaca = BrokerPrecision.alpacaDefault
+        XCTAssertEqual(OrderPricePrecision.equity.maxFractionDigits(for: Decimal.zero, brokerPrecision: alpaca), 4)
+        XCTAssertEqual(OrderPricePrecision.equity.sanitize("0.000", brokerPrecision: alpaca), "0.000")
+        XCTAssertEqual(OrderPricePrecision.equity.sanitize("0.0001", brokerPrecision: alpaca), "0.0001")
+        XCTAssertEqual(OrderPricePrecision.equity.sanitize("0.00012", brokerPrecision: alpaca), "0.0001")
+        XCTAssertEqual(OrderPricePrecision.equity.sanitize("1.005", brokerPrecision: alpaca), "1.00")
+        XCTAssertEqual(OrderPricePrecision.equity.sanitize("0.9999", brokerPrecision: alpaca), "0.9999")
+        XCTAssertEqual(
+            OrderPriceStepping.stepPrice(
+                currentText: "1",
+                fallbackReference: nil,
+                steps: -1,
+                precision: .equity,
+                brokerPrecision: alpaca
+            ),
+            "0.99"
+        )
+        XCTAssertEqual(
+            OrderPriceStepping.stepPrice(
+                currentText: "0.9999",
+                fallbackReference: nil,
+                steps: 1,
+                precision: .equity,
+                brokerPrecision: alpaca
+            ),
+            "1"
+        )
+        XCTAssertEqual(
+            OrderPriceStepping.stepPrice(
+                currentText: "0.0001",
+                fallbackReference: nil,
+                steps: -5,
+                precision: .equity,
+                brokerPrecision: alpaca
+            ),
+            "0.0001"
+        )
+    }
+
+    func testProfitLossTintFollowsTruncatedDisplaySign() {
+        let alpaca = BrokerPrecision.alpacaDefault
+        let positive = AppTheme.ColorToken.positive
+        let negative = AppTheme.ColorToken.negative
+
+        XCTAssertEqual(AppFormatter.signedMoney("-0.004", precision: alpaca), "+$0.00")
+        XCTAssertEqual(PositionDisplay.tint(for: "-0.004", precision: alpaca), positive)
+        XCTAssertEqual(PositionDisplay.tint(for: "-0.01", precision: alpaca), negative)
+        XCTAssertEqual(PositionDisplay.tint(for: Decimal(string: "-0.0099"), precision: alpaca), positive)
+        XCTAssertEqual(PositionDisplay.tint(for: -0.004 as Double?, precision: alpaca), positive)
+
+        XCTAssertEqual(AppFormatter.signedPercent("-0.00009", precision: alpaca), "+0.00%")
+        XCTAssertEqual(PositionDisplay.tint(for: "-0.00009", as: .percentRatio, precision: alpaca), positive)
+        XCTAssertEqual(PositionDisplay.tint(for: "-0.0001", as: .percentRatio, precision: alpaca), negative)
+        XCTAssertEqual(PositionDisplay.tint(for: "-0.004", as: .percentRatio, precision: alpaca), negative)
+        XCTAssertEqual(PositionDisplay.tint(for: nil as String?, precision: alpaca), Color.secondary)
+
+        XCTAssertEqual(OptionStrategyDisplay.tint(for: Decimal(string: "-0.004")), positive)
+        XCTAssertEqual(OptionStrategyDisplay.tint(for: Decimal(string: "-0.02")), negative)
+    }
+
+    func testNonFiniteDoublesFormatAsPlaceholder() {
+        XCTAssertEqual(AppFormatter.percent(Double.nan), AppFormatter.placeholder)
+        XCTAssertEqual(AppFormatter.percent(Double.infinity), AppFormatter.placeholder)
+        XCTAssertEqual(AppFormatter.signedPercent(Double.nan), AppFormatter.placeholder)
+        XCTAssertEqual(AppFormatter.money(Double.nan), AppFormatter.placeholder)
+        XCTAssertEqual(AppFormatter.price(-Double.infinity), AppFormatter.placeholder)
+        XCTAssertNil(AppPrecision.decimal(from: Double.nan))
+        XCTAssertEqual(AppPrecision.decimal(from: 0.1 + 0.2), Decimal(string: "0.3"))
+        XCTAssertEqual(AppPrecision.truncate(Decimal(string: "-0.00009")!, scale: 4), 0)
+    }
+
+    func testDustTruncationEliminatesUltraLongDecimalsForLongAndShortPositions() {
+        let zhLocale = Locale(identifier: "zh-Hans")
+        let enLocale = Locale(identifier: "en_US")
+
+        XCTAssertEqual(
+            PositionDisplay.quantityText(
+                "96.00000037",
+                assetClass: "us_equity",
+                symbol: "AAPL",
+                locale: zhLocale,
+                precision: .alpacaDefault
+            ),
+            "96 股"
+        )
+        XCTAssertEqual(
+            PositionDisplay.quantityText(
+                "96.00000037",
+                assetClass: "us_equity",
+                symbol: "AAPL",
+                locale: zhLocale,
+                precision: .longbridgeDefault
+            ),
+            "96 股"
+        )
+        XCTAssertEqual(
+            PositionDisplay.quantityText(
+                "1.00000037",
+                assetClass: "us_equity",
+                symbol: "AAPL",
+                locale: enLocale,
+                precision: .alpacaDefault
+            ),
+            "1 share"
+        )
+        XCTAssertEqual(
+            PositionDisplay.quantityText(
+                "96.123499",
+                assetClass: "us_equity",
+                symbol: "AAPL",
+                locale: zhLocale,
+                precision: .alpacaDefault
+            ),
+            "96.1234 股"
+        )
+        XCTAssertEqual(
+            PositionDisplay.quantityText(
+                "96.123499",
+                assetClass: "us_equity",
+                symbol: "AAPL",
+                locale: zhLocale,
+                precision: .longbridgeDefault
+            ),
+            "96 股"
+        )
+        XCTAssertEqual(
+            AppPrecision.truncate(Decimal(string: "-96.00000037")!, scale: 0),
+            Decimal(-96)
+        )
+        XCTAssertEqual(
+            AppPrecision.truncate(Decimal(string: "-96.987654")!, scale: 4),
+            Decimal(string: "-96.9876")
+        )
+    }
+
+    func testMoneyPriceAndPercentUseUnifiedTruncationTowardZero() {
+        let alpaca = BrokerPrecision.alpacaDefault
+        XCTAssertEqual(AppFormatter.money("99.999", precision: alpaca), "$99.99")
+        XCTAssertEqual(AppFormatter.signedMoney("-12.349", precision: alpaca), "-$12.34")
+        XCTAssertEqual(AppFormatter.signedMoney("-0.004", precision: alpaca), "+$0.00")
+        XCTAssertEqual(AppFormatter.price("119.359", category: .stock, precision: alpaca), "$119.35")
+        XCTAssertEqual(AppFormatter.price("0.12349", category: .stock, precision: alpaca), "$0.1234")
+        XCTAssertEqual(AppFormatter.price("3.459", category: .option, precision: alpaca), "$3.45")
+        XCTAssertEqual(AppFormatter.signedPercent("0.00059", precision: alpaca), "+0.05%")
+        XCTAssertEqual(AppFormatter.signedPercent("-0.00059", precision: alpaca), "-0.05%")
+        XCTAssertEqual(AppFormatter.signedPercent("-0.00009", precision: alpaca), "+0.00%")
+    }
+
+    func testTradeStoreAndCustomConsolePrecisionTruncateHoldingsAndSizingUniformly() throws {
+        let dustPosition = Holding(
+            assetID: "asset-1",
+            symbol: "AAPL",
+            exchange: "NASDAQ",
+            assetClass: "us_equity",
+            assetMarginable: true,
+            quantity: "96.00000037",
+            quantityAvailable: "96.00000037",
+            averageEntryPrice: "119.35",
+            side: "long",
+            marketValue: "11462.40",
+            costBasis: "11457.80",
+            unrealizedPL: "4.60",
+            unrealizedPLPC: "0.0004",
+            unrealizedIntradayPL: "5.76",
+            unrealizedIntradayPLPC: "0.0005",
+            currentPrice: "119.40",
+            lastDayPrice: "119.34",
+            changeToday: "0.0005"
+        )
+        let account = AlpacaAccount(
+            id: "acct-1",
+            accountNumber: "PA1",
+            createdAt: nil,
+            status: "ACTIVE",
+            currency: "USD",
+            buyingPower: "10000.00",
+            regtBuyingPower: nil,
+            daytradingBuyingPower: nil,
+            effectiveBuyingPower: nil,
+            nonMarginableBuyingPower: "10000.00",
+            optionsBuyingPower: nil,
+            bodDtbp: nil,
+            cash: "10000.00",
+            accruedFees: nil,
+            portfolioValue: "21462.40",
+            patternDayTrader: false,
+            tradingBlocked: false,
+            transfersBlocked: false,
+            accountBlocked: false,
+            tradeSuspendedByUser: false,
+            multiplier: "1",
+            shortingEnabled: false,
+            equity: "21462.40",
+            lastEquity: "21456.64",
+            longMarketValue: nil,
+            shortMarketValue: nil,
+            positionMarketValue: nil,
+            initialMargin: nil,
+            maintenanceMargin: nil,
+            lastMaintenanceMargin: nil,
+            sma: nil,
+            daytradeCount: 0,
+            balanceAsOf: nil,
+            cryptoStatus: nil,
+            optionsApprovedLevel: nil,
+            optionsTradingLevel: nil,
+            cryptoTier: nil,
+            intradayAdjustments: nil,
+            pendingRegTAFFees: nil
+        )
+        let asset = AlpacaAsset(
+            id: "asset-1",
+            assetClass: "us_equity",
+            exchange: "NASDAQ",
+            symbol: "AAPL",
+            name: "Apple Inc.",
+            status: "active",
+            tradable: true,
+            marginable: true,
+            maintenanceMarginRequirement: nil,
+            marginRequirementLong: nil,
+            marginRequirementShort: nil,
+            shortable: true,
+            easyToBorrow: true,
+            borrowStatus: nil,
+            fractionable: true,
+            attributes: nil
+        )
+        let seed = TradeSeedContext(account: account, asset: asset, position: dustPosition)
+        let store = TradeStore(
+            symbol: "AAPL",
+            side: .sell,
+            orderType: .market,
+            sizingMode: .shares,
+            precision: .alpacaDefault,
+            seed: seed
+        )
+        XCTAssertEqual(store.positionQuantity, Decimal(96))
+        XCTAssertEqual(store.availableSellQuantity, Decimal(96))
+        XCTAssertEqual(store.ledgerAvailableSellQuantity, Decimal(string: "96.00000037"))
+        store.fillQuickAmount(percent: Decimal(1))
+        XCTAssertEqual(store.draft.quantityText, "96")
+        XCTAssertTrue(store.validation.canSubmit)
+        let sweptPayload = try store.resolvedSubmissionDraft(for: store.draft).requestPayload(precision: .alpacaDefault)
+        XCTAssertEqual(sweptPayload.qty, "96.00000037")
+
+        store.setSimpleInputText("96")
+        let manualPayload = try store.resolvedSubmissionDraft(for: store.draft).requestPayload(precision: .alpacaDefault)
+        XCTAssertEqual(manualPayload.qty, "96")
+
+        let zhLocale = Locale(identifier: "zh-Hans")
+        let enLocale = Locale(identifier: "en_US")
+        XCTAssertEqual(
+            PositionDisplay.quantityText(
+                "0.00000037",
+                assetClass: "us_equity",
+                symbol: "AAPL",
+                locale: zhLocale,
+                precision: .alpacaDefault
+            ),
+            "<0.0001 股"
+        )
+        XCTAssertEqual(
+            PositionDisplay.quantityText(
+                "0.00000037",
+                assetClass: "us_equity",
+                symbol: "AAPL",
+                locale: enLocale,
+                precision: .alpacaDefault
+            ),
+            "<0.0001 shares"
+        )
+        XCTAssertEqual(
+            AppFormatter.price("0.00004", category: .stock, precision: .alpacaDefault),
+            "$0.00"
+        )
+
+        let binaryPriceDelta: Double = 101.13 - 100.0
+        let binaryPercentDelta: Double = (101.13 - 100.0) / 100.0
+        XCTAssertEqual(AppFormatter.signedMoney(binaryPriceDelta, precision: .alpacaDefault), "+$1.13")
+        XCTAssertEqual(AppFormatter.signedPercent(binaryPercentDelta, precision: .alpacaDefault), "+1.13%")
+        XCTAssertEqual(AppFormatter.money(Double(99.999), precision: .alpacaDefault), "$99.99")
+        XCTAssertEqual(AppFormatter.signedPercent(Double(0.00059), precision: .alpacaDefault), "+0.05%")
+
+        var customConsoleRule = BrokerPrecision.alpacaDefault
+        customConsoleRule.shareQuantityDecimals = 2
+        store.setSimpleInputText("12.3456")
+        store.setPrecision(customConsoleRule)
+        XCTAssertEqual(store.draft.quantityText, "12.34")
+
+        let protoJSON = Data("""
+        {
+          "precisions": [
+            {
+              "provider": "BROKER_PROVIDER_ALPACA",
+              "precision": {
+                "shareQuantityDecimals": 0
+              }
+            },
+            {
+              "provider": "BROKER_PROVIDER_LONGBRIDGE",
+              "precision": {}
+            }
+          ]
+        }
+        """.utf8)
+        let decoded = try JSONDecoder().decode(GetBrokerPrecisionsResponseDTO.self, from: protoJSON)
+        let entries = Dictionary(uniqueKeysWithValues: (decoded.precisions ?? []).compactMap { $0.toEntry() })
+        XCTAssertEqual(entries[.alpaca]?.shareQuantityDecimals, 0)
+        XCTAssertEqual(entries[.alpaca]?.equityPriceDecimals, 2)
+        XCTAssertEqual(entries[.alpaca]?.subDollarPriceDecimals, 4)
+        XCTAssertEqual(entries[.longbridge]?.shareQuantityDecimals, 0)
+        XCTAssertEqual(entries[.longbridge]?.equityPriceDecimals, 2)
+        XCTAssertEqual(entries[.longbridge]?.moneyDecimals, 2)
+    }
+
+    func testOrderModificationAllowsPriceEditOnPartiallyFilledDustOrderAndEnforcesRawFilledFloor() {
+        let partialDustOrder = AlpacaOrder(
+            id: "ord-dust-partial",
+            clientOrderID: nil,
+            createdAt: nil,
+            updatedAt: nil,
+            submittedAt: nil,
+            filledAt: nil,
+            expiredAt: nil,
+            canceledAt: nil,
+            failedAt: nil,
+            replacedAt: nil,
+            replacedBy: nil,
+            replaces: nil,
+            assetID: nil,
+            symbol: "AAPL",
+            assetClass: "us_equity",
+            quantity: "96.00000037",
+            filledQuantity: "96.00000010",
+            filledAveragePrice: "200.00",
+            notional: nil,
+            orderClass: "simple",
+            orderType: "limit",
+            side: "sell",
+            type: "limit",
+            positionIntent: nil,
+            timeInForce: "day",
+            limitPrice: "201.00",
+            stopPrice: nil,
+            status: "partially_filled",
+            extendedHours: false,
+            legs: nil,
+            trailPercent: nil,
+            trailPrice: nil,
+            highWaterMark: nil,
+            subtag: nil,
+            source: nil,
+            expiresAt: nil
+        )
+        let partialDraft = OrderModificationDraft(order: partialDustOrder, field: .limitPrice)
+        XCTAssertEqual(partialDraft.initialQuantityText, "96")
+        XCTAssertNil(
+            partialDraft.validationError(
+                priceText: "202.00",
+                quantityText: partialDraft.initialQuantityText,
+                timeInForce: .day,
+                locale: Locale(identifier: "en_US")
+            )
+        )
+        let priceOnlyReplace = partialDraft.makeReplaceRequest(
+            priceText: "202.00",
+            quantityText: partialDraft.initialQuantityText,
+            timeInForce: .day
+        )
+        XCTAssertEqual(priceOnlyReplace?.limit_price, "202")
+        XCTAssertNil(priceOnlyReplace?.qty)
+        XCTAssertNotNil(
+            partialDraft.validationError(
+                priceText: "202.00",
+                quantityText: "95",
+                timeInForce: .day,
+                locale: Locale(identifier: "en_US")
+            )
+        )
+
+        let pureDustOrder = AlpacaOrder(
+            id: "ord-dust-only",
+            clientOrderID: nil,
+            createdAt: nil,
+            updatedAt: nil,
+            submittedAt: nil,
+            filledAt: nil,
+            expiredAt: nil,
+            canceledAt: nil,
+            failedAt: nil,
+            replacedAt: nil,
+            replacedBy: nil,
+            replaces: nil,
+            assetID: nil,
+            symbol: "AAPL",
+            assetClass: "us_equity",
+            quantity: "0.000037",
+            filledQuantity: "0",
+            filledAveragePrice: nil,
+            notional: nil,
+            orderClass: "simple",
+            orderType: "limit",
+            side: "sell",
+            type: "limit",
+            positionIntent: nil,
+            timeInForce: "day",
+            limitPrice: "201.00",
+            stopPrice: nil,
+            status: "new",
+            extendedHours: false,
+            legs: nil,
+            trailPercent: nil,
+            trailPrice: nil,
+            highWaterMark: nil,
+            subtag: nil,
+            source: nil,
+            expiresAt: nil
+        )
+        let dustDraft = OrderModificationDraft(order: pureDustOrder, field: .limitPrice)
+        XCTAssertEqual(dustDraft.initialQuantityText, "0.000037")
+        XCTAssertNil(
+            dustDraft.validationError(
+                priceText: "202.00",
+                quantityText: dustDraft.initialQuantityText,
+                timeInForce: .day,
+                locale: Locale(identifier: "en_US")
+            )
+        )
+    }
+
+    func testSubUnitWholeShareQuantityDeltaDisplayAndSetPrecisionPriceClamping() {
+        let zhLocale = Locale(identifier: "zh-Hans")
+        let enLocale = Locale(identifier: "en_US")
+        XCTAssertEqual(
+            PositionDisplay.quantityText(
+                "0.5",
+                assetClass: "us_equity",
+                symbol: "AAPL",
+                locale: zhLocale,
+                precision: .longbridgeDefault
+            ),
+            "<1 股"
+        )
+        XCTAssertEqual(
+            PositionDisplay.quantityText(
+                "0.5",
+                assetClass: "us_equity",
+                symbol: "AAPL",
+                locale: enLocale,
+                precision: .longbridgeDefault
+            ),
+            "<1 shares"
+        )
+
+        var oneDecimalPercent = BrokerPrecision.alpacaDefault
+        oneDecimalPercent.percentDecimals = 1
+        XCTAssertNil(
+            OrderPriceStepping.deltaDisplay(
+                priceText: "99.98",
+                referencePrice: Decimal(100),
+                locale: enLocale,
+                brokerPrecision: oneDecimalPercent
+            )
+        )
+
+        let store = TradeStore(symbol: "AAPL", side: .buy, orderType: .limit, sizingMode: .shares)
+        store.draft.limitPriceText = "100.1234"
+        store.draft.takeProfitPriceText = "110.5678"
+        store.draft.stopLossPriceText = "90.9876"
+        store.draft.notionalText = "50.123"
+        var tightened = BrokerPrecision.alpacaDefault
+        tightened.equityPriceDecimals = 1
+        tightened.moneyDecimals = 1
+        store.setPrecision(tightened)
+        XCTAssertEqual(store.draft.limitPriceText, "100.1")
+        XCTAssertEqual(store.draft.takeProfitPriceText, "110.5")
+        XCTAssertEqual(store.draft.stopLossPriceText, "90.9")
+        XCTAssertEqual(store.draft.notionalText, "50.1")
     }
 }

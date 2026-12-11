@@ -392,14 +392,22 @@ struct OrderCancellationConfirmationSheet: View {
                     value: OrderStrategyDisplay.unitPriceText(limitPrice, strategy: strategy, locale: locale)
                 ))
             }
-        } else if let limitPrice = OrderDisplay.moneyIfPresent(order.limitPrice) {
+        } else if let limitPrice = OrderDisplay.priceIfPresent(
+            order.limitPrice,
+            assetClass: order.assetClass,
+            symbol: order.symbol
+        ) {
             items.append(AppSheetInfoItem(
                 title: L10n.Orders.Detail.limitPrice,
                 value: limitPrice
             ))
         }
 
-        if let stopPrice = OrderDisplay.moneyIfPresent(order.stopPrice) {
+        if let stopPrice = OrderDisplay.priceIfPresent(
+            order.stopPrice,
+            assetClass: order.assetClass,
+            symbol: order.symbol
+        ) {
             items.append(AppSheetInfoItem(
                 title: L10n.Orders.Detail.stopPrice,
                 value: stopPrice
@@ -412,9 +420,10 @@ struct OrderCancellationConfirmationSheet: View {
                 value: OrderStrategyDisplay.unitCountText(filled, locale: locale)
             ))
         } else if let filled = NumberParser.decimal(from: order.filledQuantity), filled > 0 {
+            let category = PositionAssetCategory(symbol: order.symbol, assetClass: order.assetClass)
             items.append(AppSheetInfoItem(
                 title: L10n.Orders.Detail.filledQuantity,
-                value: AppFormatter.numberText(order.filledQuantity)
+                value: AppFormatter.quantity(order.filledQuantity, category: category)
             ))
         }
 
@@ -526,7 +535,8 @@ private struct OrderCancellationHeroHeader: View {
             return AppFormatter.money(order.notional)
         }
         if hasQuantity, order.symbol.count <= 10 {
-            return "\(AppFormatter.numberText(order.quantity)) \(order.symbol)"
+            let category = PositionAssetCategory(symbol: order.symbol, assetClass: order.assetClass)
+            return "\(AppFormatter.quantity(order.quantity, category: category)) \(order.symbol)"
         }
         return order.symbol
     }
@@ -539,7 +549,8 @@ private struct OrderCancellationHeroHeader: View {
             return order.symbol
         }
         if hasQuantity, order.symbol.count > 10 {
-            return "\(L10n.Orders.quantityPrefix(locale: locale)) \(AppFormatter.numberText(order.quantity))"
+            let category = PositionAssetCategory(symbol: order.symbol, assetClass: order.assetClass)
+            return "\(L10n.Orders.quantityPrefix(locale: locale)) \(AppFormatter.quantity(order.quantity, category: category))"
         }
         return nil
     }
@@ -857,24 +868,24 @@ private struct OrderListRow: View {
         }
 
         let assetClass = order.assetClass ?? "us_equity"
+        let category = PositionAssetCategory(symbol: order.symbol, assetClass: assetClass)
 
-        if let qty = NumberParser.decimal(from: order.quantity), qty > 0,
-           let compactQty = OrderQuantityFormatter.compactNumeric(order.quantity) {
+        if let qty = NumberParser.decimal(from: order.quantity), qty > 0 {
             if let filled = NumberParser.decimal(from: order.filledQuantity),
                filled > 0,
                filled < qty,
-               let compactFilled = OrderQuantityFormatter.compactNumeric(order.filledQuantity) {
+               let compactFilled = OrderQuantityFormatter.compactNumeric(order.filledQuantity, category: category) {
                 let totalWithUnit = PositionDisplay.quantityText(
-                    compactQty,
+                    order.quantity,
                     assetClass: assetClass,
                     symbol: order.symbol,
                     locale: locale
                 )
-                return "\(AppFormatter.numberText(compactFilled))/\(totalWithUnit)"
+                return "\(compactFilled)/\(totalWithUnit)"
             }
 
             return PositionDisplay.quantityText(
-                compactQty,
+                order.quantity,
                 assetClass: assetClass,
                 symbol: order.symbol,
                 locale: locale
@@ -882,10 +893,9 @@ private struct OrderListRow: View {
         }
 
         if let filled = NumberParser.decimal(from: order.filledQuantity),
-           filled > 0,
-           let compactFilled = OrderQuantityFormatter.compactNumeric(order.filledQuantity) {
+           filled > 0 {
             return PositionDisplay.quantityText(
-                compactFilled,
+                order.filledQuantity,
                 assetClass: assetClass,
                 symbol: order.symbol,
                 locale: locale
@@ -901,9 +911,9 @@ private struct OrderListRow: View {
 
     private var secondaryDetailText: String {
         let typeText = OrderDisplay.orderTypeText(order.type ?? order.orderType, locale: locale)
-        let priceText = OrderDisplay.moneyIfPresent(order.filledAveragePrice)
-            ?? OrderDisplay.moneyIfPresent(order.limitPrice)
-            ?? OrderDisplay.moneyIfPresent(order.stopPrice)
+        let priceText = OrderDisplay.priceIfPresent(order.filledAveragePrice, assetClass: order.assetClass, symbol: order.symbol)
+            ?? OrderDisplay.priceIfPresent(order.limitPrice, assetClass: order.assetClass, symbol: order.symbol)
+            ?? OrderDisplay.priceIfPresent(order.stopPrice, assetClass: order.assetClass, symbol: order.symbol)
 
         if let priceText {
             return "\(typeText) · \(priceText)"

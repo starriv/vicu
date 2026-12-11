@@ -358,8 +358,19 @@ private struct OptionSharePayoffPanel: View {
     }
 
     static func priceText(_ value: Double) -> String {
-        let fractionLength = abs(value) > 0 && abs(value) < 1 ? 4 : 2
-        return value.formatted(.number.precision(.fractionLength(fractionLength)).grouping(.never).locale(Locale(identifier: "en_US_POSIX")))
+        guard let decimal = AppPrecision.decimal(from: value) else {
+            return AppFormatter.placeholder
+        }
+        let precision = AppPrecision.current
+        let initialScale = precision.priceDecimals(for: decimal, category: .stock)
+        let truncated = AppPrecision.truncate(decimal, scale: initialScale)
+        let resolvedScale = precision.priceDecimals(for: truncated, category: .stock)
+        return truncated.formatted(
+            .number
+                .precision(.fractionLength(resolvedScale))
+                .grouping(.never)
+                .locale(Locale(identifier: "en_US_POSIX"))
+        )
     }
 }
 
@@ -655,7 +666,7 @@ private struct OptionShareTimelinePanel: View {
                 ),
                 .init(
                     title: baseSymbol,
-                    value: AppFormatter.money(underlyingPrice)
+                    value: AppFormatter.price(underlyingPrice, category: .stock)
                 )
             ], style: style)
         }

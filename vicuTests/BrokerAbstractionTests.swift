@@ -188,11 +188,11 @@ final class BrokerAbstractionTests: XCTestCase {
         qtyDraft.symbol = "AAPL"
         qtyDraft.side = .buy
         qtyDraft.orderType = .market
-        qtyDraft.quantityText = "12.345678"
+        qtyDraft.quantityText = "12.3456"
 
         let qtyDTO = try PlaceOrderRequestDTO(target: target, payload: try qtyDraft.requestPayload(clientOrderID: "cid-1"))
         let qtyJSON = try JSONSerialization.jsonObject(with: JSONEncoder().encode(qtyDTO)) as? [String: Any]
-        XCTAssertEqual(qtyJSON?["qty"] as? String, "12.345678")
+        XCTAssertEqual(qtyJSON?["qty"] as? String, "12.3456")
         XCTAssertNil(qtyJSON?["notional"], "Protobuf oneof size must never emit notional when qty is set")
 
         var notionalDraft = OrderDraft()

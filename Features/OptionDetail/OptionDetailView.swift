@@ -191,7 +191,7 @@ private struct OptionPriceHeroSection: View {
         VStack(alignment: .leading, spacing: 4) {
             AppPriceText(
                 displayPrice,
-                fractionLength: OptionValueText.moneyFractionLength(for: displayPrice),
+                priceCategory: .option,
                 font: .system(size: 44, weight: .medium, design: .rounded),
                 minimumScaleFactor: 0.72,
                 isAnimated: true,

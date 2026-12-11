@@ -67,6 +67,12 @@ enum AppConfigurationKeys {
             name: "allows_fractional_shares",
             defaultValue: true
         )
+
+        static let brokerPrecisions = AppConfigurationKey<[String: BrokerPrecision]>(
+            namespace: "trading",
+            name: "broker_precisions",
+            defaultValue: [:]
+        )
     }
 
     enum Integrations {

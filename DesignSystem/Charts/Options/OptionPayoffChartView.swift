@@ -595,19 +595,21 @@ private enum OptionPayoffHaptics {
 
 private enum OptionPayoffFormat {
     static func price(_ value: Double, currencyCode: String) -> String {
-        let fractionLength = abs(value) > 0 && abs(value) < 1 ? 4 : 2
-        return AppFormatter.money(value, currencyCode: currencyCode, fractionLength: fractionLength)
+        AppFormatter.price(value, category: .stock, currencyCode: currencyCode)
     }
 
     static func compactPrice(_ value: Double) -> String {
         if value >= 1000 {
             return AppFormatter.money(value, fractionLength: 0)
         }
-        return AppFormatter.money(value, fractionLength: value < 1 ? 3 : 2)
+        return AppFormatter.price(value, category: .stock)
     }
 
     static func strike(_ value: Double) -> String {
-        value.formatted(.number.precision(.fractionLength(0...2)).grouping(.never))
+        guard let decimal = AppPrecision.decimal(from: value) else {
+            return AppFormatter.placeholder
+        }
+        return AppPrecision.plainDecimalString(decimal, scale: 2)
     }
 
     static func breakevens(_ values: [Double], currencyCode: String) -> String {
@@ -621,10 +623,13 @@ private enum OptionPayoffFormat {
     }
 
     static func signedMoney(_ value: Double, currencyCode: String) -> String {
-        if abs(value) < 0.005 {
-            return AppFormatter.money(0.0, currencyCode: currencyCode)
+        guard let decimal = AppPrecision.decimal(from: value) else {
+            return AppFormatter.placeholder
         }
-        return AppFormatter.signedCompactMoney(value, currencyCode: currencyCode, threshold: 100_000)
+        if AppPrecision.truncateMoney(decimal) == 0 {
+            return AppFormatter.money(Decimal.zero, currencyCode: currencyCode)
+        }
+        return AppFormatter.signedCompactMoney(decimal, currencyCode: currencyCode, threshold: 100_000)
     }
 
     static func bound(_ bound: OptionPayoffBound, currencyCode: String, locale: Locale) -> String {
@@ -632,13 +637,17 @@ private enum OptionPayoffFormat {
         case .unlimited:
             return L10n.Trade.optionPayoffUnlimited(locale: locale)
         case .finite(let value):
-            if abs(value) < 0.005 {
-                return AppFormatter.money(0.0, currencyCode: currencyCode)
+            guard let decimal = AppPrecision.decimal(from: value) else {
+                return AppFormatter.placeholder
             }
-            if value > 0 {
-                return "+\(AppFormatter.compactMoney(value, currencyCode: currencyCode, threshold: 100_000))"
+            let truncated = AppPrecision.truncateMoney(decimal)
+            if truncated == 0 {
+                return AppFormatter.money(Decimal.zero, currencyCode: currencyCode)
             }
-            return AppFormatter.compactMoney(value, currencyCode: currencyCode, threshold: 100_000)
+            if truncated > 0 {
+                return "+\(AppFormatter.compactMoney(truncated, currencyCode: currencyCode, threshold: 100_000))"
+            }
+            return AppFormatter.compactMoney(truncated, currencyCode: currencyCode, threshold: 100_000)
         }
     }
 }

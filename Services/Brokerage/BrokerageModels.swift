@@ -16,6 +16,7 @@ struct BrokerageAccount: Sendable, Equatable {
     let initialMargin: Decimal?
     let maintenanceMargin: Decimal?
     let canTrade: Bool
+    var precision: BrokerPrecision? = nil
 
     var hasMargin: Bool {
         [initialMargin, maintenanceMargin].contains { ($0 ?? 0) != 0 }
@@ -128,11 +129,13 @@ struct BrokerageAccountDTO: Decodable, Sendable {
     var initialMargin: String?
     var maintenanceMargin: String?
     var canTrade: Bool?
+    var precision: BrokerPrecisionDTO?
 
     func toModel() -> BrokerageAccount {
-        BrokerageAccount(
+        let resolvedProvider = Self.provider(provider)
+        return BrokerageAccount(
             identityID: identityId ?? "",
-            provider: Self.provider(provider),
+            provider: resolvedProvider,
             environment: Self.environment(env),
             accountNumber: accountNumber?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "",
             currency: currency?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased().nilIfEmpty ?? "USD",
@@ -145,11 +148,12 @@ struct BrokerageAccountDTO: Decodable, Sendable {
             unrealizedProfitLoss: NumberParser.decimal(from: unrealizedProfitLoss),
             initialMargin: NumberParser.decimal(from: initialMargin),
             maintenanceMargin: NumberParser.decimal(from: maintenanceMargin),
-            canTrade: canTrade ?? false
+            canTrade: canTrade ?? false,
+            precision: precision?.toModel(for: resolvedProvider)
         )
     }
 
-    private static func provider(_ value: String?) -> BrokerProvider? {
+    fileprivate static func provider(_ value: String?) -> BrokerProvider? {
         guard let value else { return nil }
         return BrokerProvider(rawValue: value.replacingOccurrences(of: "BROKER_PROVIDER_", with: "").lowercased())
     }
@@ -205,6 +209,46 @@ struct BrokerageInstrumentDTO: Decodable, Sendable {
         case "ASSET_CLASS_CRYPTO": "crypto"
         default: nil
         }
+    }
+}
+
+struct GetBrokerPrecisionsRequestDTO: Encodable, Sendable {}
+
+struct GetBrokerPrecisionsResponseDTO: Decodable, Sendable {
+    let precisions: [BrokerPrecisionEntryDTO]?
+}
+
+struct BrokerPrecisionEntryDTO: Decodable, Sendable {
+    var provider: String?
+    var precision: BrokerPrecisionDTO?
+
+    func toEntry() -> (BrokerProvider, BrokerPrecision)? {
+        guard let brokerProvider = BrokerageAccountDTO.provider(provider),
+              let precision else {
+            return nil
+        }
+        return (brokerProvider, precision.toModel(for: brokerProvider))
+    }
+}
+
+struct BrokerPrecisionDTO: Decodable, Sendable {
+    var shareQuantityDecimals: Int?
+    var equityPriceDecimals: Int?
+    var subDollarPriceDecimals: Int?
+    var optionPriceDecimals: Int?
+    var moneyDecimals: Int?
+    var percentDecimals: Int?
+
+    func toModel(for provider: BrokerProvider? = nil) -> BrokerPrecision {
+        let fallback = BrokerPrecision.defaultPrecision(for: provider)
+        return BrokerPrecision(
+            shareQuantityDecimals: shareQuantityDecimals ?? fallback.shareQuantityDecimals,
+            equityPriceDecimals: equityPriceDecimals ?? fallback.equityPriceDecimals,
+            subDollarPriceDecimals: subDollarPriceDecimals ?? fallback.subDollarPriceDecimals,
+            optionPriceDecimals: optionPriceDecimals ?? fallback.optionPriceDecimals,
+            moneyDecimals: moneyDecimals ?? fallback.moneyDecimals,
+            percentDecimals: percentDecimals ?? fallback.percentDecimals
+        ).normalized()
     }
 }
 

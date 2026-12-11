@@ -65,6 +65,7 @@ struct TradeView: View {
         }
         .onAppear {
             store.updateLocale(app.appLanguage.locale)
+            store.setPrecision(app.activeBrokerPrecision)
             store.setAllowsFractionalShares(app.allowsFractionalShares)
             store.setSupportsBracketOrders(app.isBrokerFeatureEnabled(.bracketOrders))
             store.setSupportsExtendedHoursTrading(app.isBrokerFeatureEnabled(.extendedHoursTrading))
@@ -77,9 +78,13 @@ struct TradeView: View {
             store.setAllowsFractionalShares(enabled)
         }
         .onChange(of: app.activeAccountContext) { _, nextContext in
+            store.setPrecision(app.activeBrokerPrecision)
             store.setSupportsBracketOrders(app.isBrokerFeatureEnabled(.bracketOrders))
             store.setSupportsExtendedHoursTrading(app.isBrokerFeatureEnabled(.extendedHoursTrading))
             store.setActiveAccountID(nextContext?.identityID)
+        }
+        .onChange(of: app.brokerPrecisions) { _, _ in
+            store.setPrecision(app.activeBrokerPrecision)
         }
         .onDisappear {
             guard confirmation == nil else {
@@ -2305,21 +2310,14 @@ private struct TradeNumberPadKeyLabel: View {
 
 private enum TradeFormat {
     static func price(_ value: Decimal?, currency: String) -> String {
-        guard let value else {
-            return AppFormatter.placeholder
-        }
-
-        let absValue = abs(NSDecimalNumber(decimal: value).doubleValue)
-        let fractionLength = absValue > 0 && absValue < 1 ? 4 : 2
-        return AppFormatter.money(value, currencyCode: currency, fractionLength: fractionLength)
+        AppFormatter.price(value, category: .stock, currencyCode: currency)
     }
 
     static func quantity(_ value: Decimal) -> String {
-        var copy = value
-        var rounded = Decimal()
-        NSDecimalRound(&rounded, &copy, 6, .down)
-        let text = NSDecimalNumber(decimal: rounded).stringValue
-        let normalized = NumberText.trimTrailingZeros(text)
+        let normalized = AppPrecision.plainDecimalString(
+            value,
+            scale: AppPrecision.current.shareQuantityDecimals
+        )
         return normalized.isEmpty ? "0" : normalized
     }
 }
@@ -2386,18 +2384,14 @@ enum TradeInputFormat {
     }
 
     static func sanitizePrice(_ value: String) -> String {
-        let normalized = value.replacingOccurrences(of: ",", with: ".")
-        let maxFractionDigits: Int
-        if let decimal = NumberParser.decimal(from: normalized), decimal >= 1 {
-            maxFractionDigits = 2
-        } else {
-            maxFractionDigits = 4
-        }
-        return sanitize(
-            normalized,
-            maxIntegerDigits: TradeInputLimit.priceMaxIntegerDigits,
-            maxFractionDigits: maxFractionDigits
-        )
+        OrderPricePrecision.equity.sanitize(value)
+    }
+
+    static func sanitizePrice(
+        _ value: String,
+        precision: BrokerPrecision
+    ) -> String {
+        OrderPricePrecision.equity.sanitize(value, brokerPrecision: precision)
     }
 
     static func sanitize(

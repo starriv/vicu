@@ -1030,15 +1030,24 @@ private struct WatchlistQuoteRow: View {
         .accessibilityElement(children: .combine)
     }
 
+    private func animationPriceValue(_ price: Double) -> Double {
+        guard let decimal = AppPrecision.decimal(from: price) else {
+            return 0
+        }
+        let truncated = AppPrecision.truncatePrice(decimal, category: .stock)
+        return NSDecimalNumber(decimal: truncated).doubleValue
+    }
+
     @ViewBuilder
     private var trailing: some View {
         if let quote, let price = quote.price {
+            let animatedPrice = animationPriceValue(price)
             Button(action: toggleChange) {
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(AppFormatter.money(price))
+                    Text(AppFormatter.price(price, category: .stock))
                         .font(AppTypography.rowTitle.weight(.medium).monospacedDigit())
                         .foregroundStyle(.primary)
-                        .contentTransition(.numericText(value: price))
+                        .contentTransition(.numericText(value: animatedPrice))
 
                     Text(changeText(for: quote))
                         .font(.footnote.weight(.medium).monospacedDigit())
@@ -1048,7 +1057,7 @@ private struct WatchlistQuoteRow: View {
                 .lineLimit(1)
                 .frame(minWidth: 72, minHeight: 44, alignment: .trailing)
                 .contentShape(Rectangle())
-                .animation(.easeOut(duration: 0.16), value: price)
+                .animation(.easeOut(duration: 0.16), value: animatedPrice)
             }
             .buttonStyle(.plain)
             .accessibilityHint(L10n.Watchlists.changeToggleHint)

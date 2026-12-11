@@ -125,10 +125,11 @@ enum NotificationPresentation {
     }
 
     private static func orderPriceDetail(for order: AlpacaOrder, locale: Locale) -> String {
-        if let limitPrice = formattedPrice(order.limitPrice) {
+        let category = PositionAssetCategory(symbol: order.symbol, assetClass: order.assetClass)
+        if let limitPrice = formattedPrice(order.limitPrice, category: category) {
             return L10n.LiveActivity.detailLimitPrice(limitPrice, locale: locale)
         }
-        if let stopPrice = formattedPrice(order.stopPrice) {
+        if let stopPrice = formattedPrice(order.stopPrice, category: category) {
             return L10n.LiveActivity.detailPrice(stopPrice, locale: locale)
         }
         return ""
@@ -136,6 +137,7 @@ enum NotificationPresentation {
 
     private static func tradeEventBody(for event: AlpacaTradeEvent, locale: Locale) -> String {
         let order = event.order
+        let category = PositionAssetCategory(symbol: order.symbol, assetClass: order.assetClass)
         var parts: [String] = []
 
         if event.normalizedEvent == "partial_fill",
@@ -143,11 +145,11 @@ enum NotificationPresentation {
             parts.append(ratio)
         }
 
-        if let executionPrice = formattedPrice(event.price ?? order.filledAveragePrice) {
+        if let executionPrice = formattedPrice(event.price ?? order.filledAveragePrice, category: category) {
             parts.append(L10n.LiveActivity.detailAveragePrice(executionPrice, locale: locale))
-        } else if let limitPrice = formattedPrice(order.limitPrice) {
+        } else if let limitPrice = formattedPrice(order.limitPrice, category: category) {
             parts.append(L10n.LiveActivity.detailLimitPrice(limitPrice, locale: locale))
-        } else if let stopPrice = formattedPrice(order.stopPrice) {
+        } else if let stopPrice = formattedPrice(order.stopPrice, category: category) {
             parts.append(L10n.LiveActivity.detailPrice(stopPrice, locale: locale))
         }
 
@@ -155,8 +157,9 @@ enum NotificationPresentation {
     }
 
     private static func fillRatioText(for order: AlpacaOrder) -> String? {
-        let filled = AppFormatter.numberText(order.filledQuantity, placeholder: "")
-        let total = AppFormatter.numberText(order.quantity, placeholder: "")
+        let category = PositionAssetCategory(symbol: order.symbol, assetClass: order.assetClass)
+        let filled = AppFormatter.quantity(order.filledQuantity, category: category, placeholder: "")
+        let total = AppFormatter.quantity(order.quantity, category: category, placeholder: "")
         guard !filled.isEmpty, !total.isEmpty else {
             return nil
         }
@@ -164,11 +167,17 @@ enum NotificationPresentation {
     }
 
     private static func quantityLabel(for order: AlpacaOrder, locale: Locale) -> String? {
-        let qty = AppFormatter.numberText(order.quantity, placeholder: "")
-        if !qty.isEmpty {
-            return L10n.LiveActivity.quantityShares(qty, locale: locale)
+        let assetClass = order.assetClass ?? (PositionAssetCategory(symbol: order.symbol) == .option ? "us_option" : "us_equity")
+        let formatted = PositionDisplay.quantityText(
+            order.quantity,
+            assetClass: assetClass,
+            symbol: order.symbol,
+            locale: locale
+        )
+        if formatted != AppFormatter.placeholder {
+            return formatted
         }
-        if let notional = formattedPrice(order.notional) {
+        if let notional = formattedMoney(order.notional) {
             return notional
         }
         return nil
@@ -249,11 +258,19 @@ enum NotificationPresentation {
 
     private static func accountActivityDetail(for event: AlpacaActivityEvent, locale: Locale) -> String {
         if event.activityType.uppercased() == "TRD" {
+            let symbol = event.symbol
+            let category = PositionAssetCategory(symbol: symbol ?? "")
+            let assetClass = category == .option ? "us_option" : "us_equity"
             let side = sideLabel(event.side, locale: locale)
-            let qty = AppFormatter.numberText(event.quantity, placeholder: "")
-            let qtyText = qty.isEmpty ? nil : L10n.LiveActivity.quantityShares(qty, locale: locale)
+            let formattedQty = PositionDisplay.quantityText(
+                event.quantity,
+                assetClass: assetClass,
+                symbol: symbol,
+                locale: locale
+            )
+            let qtyText = formattedQty == AppFormatter.placeholder ? nil : formattedQty
             let sideAndQty = [side, qtyText].compactMap { nonEmpty($0) }.joined(separator: " ")
-            let price = formattedPrice(event.price, currencyCode: event.currency ?? "USD")
+            let price = formattedPrice(event.price, category: category, currencyCode: event.currency ?? "USD")
                 .map { L10n.LiveActivity.detailPrice($0, locale: locale) }
             return joined([sideAndQty, price])
         }
@@ -265,27 +282,39 @@ enum NotificationPresentation {
         return ""
     }
 
-    static func formattedPrice(_ raw: String?, currencyCode: String = "USD") -> String? {
-        guard let raw, let value = NumberParser.double(from: raw), value > 0 else {
+    static func formattedPrice(
+        _ raw: String?,
+        category: PositionAssetCategory = .stock,
+        currencyCode: String = "USD"
+    ) -> String? {
+        guard let decimal = NumberParser.decimal(from: raw), decimal > 0 else {
             return nil
         }
 
-        let fractionLength = value < 1 ? 4 : 2
-        let formatted = AppFormatter.money(
-            value,
-            currencyCode: currencyCode,
-            fractionLength: fractionLength
+        let formatted = AppFormatter.price(
+            decimal,
+            category: category,
+            currencyCode: currencyCode
         )
         return nonEmpty(formatted)
     }
 
+    private static func formattedMoney(_ raw: String?, currencyCode: String = "USD") -> String? {
+        guard let decimal = NumberParser.decimal(from: raw), decimal > 0 else {
+            return nil
+        }
+
+        let formatted = AppFormatter.money(decimal, currencyCode: currencyCode)
+        return nonEmpty(formatted)
+    }
+
     private static func formattedSignedAmount(for event: AlpacaActivityEvent) -> String? {
-        guard let raw = event.netAmount, let value = NumberParser.double(from: raw) else {
+        guard let decimal = NumberParser.decimal(from: event.netAmount) else {
             return nil
         }
 
         let currency = event.currency ?? "USD"
-        let formatted = AppFormatter.signedMoney(value, currencyCode: currency)
+        let formatted = AppFormatter.signedMoney(decimal, currencyCode: currency)
         return nonEmpty(formatted)
     }
 

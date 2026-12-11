@@ -45,7 +45,7 @@ struct MarketSearchRowModel: Identifiable, Equatable, Sendable {
             isExactMatch: record.symbol == queryUpper,
             price: price,
             percentChange: percentChange,
-            priceText: price.map { AppFormatter.money($0) },
+            priceText: price.map { AppFormatter.price($0, category: .stock) },
             percentChangeText: percentChange.map { AppFormatter.signedPercent($0) },
             isPositive: quote?.isPositive ?? true
         )
@@ -72,7 +72,7 @@ struct MarketSearchRowModel: Identifiable, Equatable, Sendable {
             isExactMatch: hit.symbol == queryUpper,
             price: price,
             percentChange: percentChange,
-            priceText: price.map { AppFormatter.money($0) },
+            priceText: price.map { AppFormatter.price($0, category: .stock) },
             percentChangeText: percentChange.map { AppFormatter.signedPercent($0) },
             isPositive: quote?.isPositive ?? true
         )
@@ -101,7 +101,7 @@ struct MarketSearchRowModel: Identifiable, Equatable, Sendable {
             isExactMatch: isExactMatch,
             price: quote.price,
             percentChange: quote.percentChange,
-            priceText: quote.price.map { AppFormatter.money($0) },
+            priceText: quote.price.map { AppFormatter.price($0, category: .stock) },
             percentChangeText: quote.percentChange.map { AppFormatter.signedPercent($0) },
             isPositive: quote.isPositive
         )

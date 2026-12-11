@@ -188,10 +188,13 @@ struct OrderSummaryRow: View {
             let size = OrderStrategyDisplay.combinationsText(strategy, locale: locale) ?? AppFormatter.placeholder
             return "\(size) · \(OrderStrategyDisplay.contractSummary(strategy))"
         }
-        let size = order.quantity.map { "\(L10n.Orders.quantityPrefix(locale: locale)) \(OrderQuantityFormatter.compactDisplay($0))" }
+        let category = PositionAssetCategory(symbol: order.symbol, assetClass: order.assetClass)
+        let size = order.quantity.map {
+            "\(L10n.Orders.quantityPrefix(locale: locale)) \(OrderQuantityFormatter.compactDisplay($0, category: category))"
+        }
             ?? order.filledQuantity.flatMap { qty in
                 guard let value = NumberParser.decimal(from: qty), value > 0 else { return nil }
-                return "\(L10n.Orders.quantityPrefix(locale: locale)) \(OrderQuantityFormatter.compactDisplay(qty))"
+                return "\(L10n.Orders.quantityPrefix(locale: locale)) \(OrderQuantityFormatter.compactDisplay(qty, category: category))"
             }
             ?? order.notional.map { "\(L10n.Orders.notionalPrefix(locale: locale)) \(AppFormatter.money($0))" }
             ?? AppFormatter.placeholder
@@ -206,41 +209,33 @@ struct OrderSummaryRow: View {
 }
 
 enum OrderQuantityFormatter {
-    static func compactNumeric(_ value: String?) -> String? {
+    static func compactNumeric(
+        _ value: String?,
+        category: PositionAssetCategory = .stock,
+        precision: BrokerPrecision = AppPrecision.current
+    ) -> String? {
         guard let decimal = NumberParser.decimal(from: value), decimal > 0 else {
             return nil
         }
 
-        var wholeCopy = decimal
-        var wholeRounded = Decimal()
-        NSDecimalRound(&wholeRounded, &wholeCopy, 0, .down)
-        let isWhole = wholeRounded == decimal
-
-        let scale: Int
-        if isWhole {
-            scale = 0
-        } else if decimal >= 100 {
-            scale = 2
-        } else if decimal >= 1 {
-            scale = 3
-        } else if decimal >= Decimal(string: "0.0001")! {
-            scale = 4
-        } else {
-            scale = 6
-        }
-
-        var copy = decimal
-        var rounded = Decimal()
-        NSDecimalRound(&rounded, &copy, scale, .plain)
-        let text = NumberText.trimTrailingZeros(NSDecimalNumber(decimal: rounded).stringValue)
+        let text = AppFormatter.quantity(
+            decimal,
+            category: category,
+            precision: precision,
+            placeholder: ""
+        )
         return text.isEmpty ? nil : text
     }
 
-    static func compactDisplay(_ value: String?) -> String {
-        guard let numeric = compactNumeric(value) else {
+    static func compactDisplay(
+        _ value: String?,
+        category: PositionAssetCategory = .stock,
+        precision: BrokerPrecision = AppPrecision.current
+    ) -> String {
+        guard let numeric = compactNumeric(value, category: category, precision: precision) else {
             return AppFormatter.placeholder
         }
-        return AppFormatter.numberText(numeric)
+        return numeric
     }
 }
 

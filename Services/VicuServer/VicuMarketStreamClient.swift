@@ -10,6 +10,7 @@ enum VicuMarketTopicEvent: Sendable {
 protocol VicuMarketStreaming: Sendable {
     func stream(symbol: String, includeDepth: Bool) -> Observable<AssetRealtimeEvent>
     func topic(_ name: String) -> Observable<VicuMarketTopicEvent>
+    func setSuspended(_ suspended: Bool)
     func reset()
 }
 
@@ -17,6 +18,8 @@ extension VicuMarketStreaming {
     func stream(symbol: String) -> Observable<AssetRealtimeEvent> {
         stream(symbol: symbol, includeDepth: false)
     }
+
+    func setSuspended(_ suspended: Bool) {}
 }
 
 struct NoopVicuMarketStreamClient: VicuMarketStreaming {
@@ -116,6 +119,7 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
     private var subscribedSymbols = Set<String>()
     private var connectionGeneration = 0
     private var depthGeneration = 0
+    private var isSuspended = false
     private var lastDepthBySymbol: [String: (signature: DepthSignature, quote: AlpacaRealtimeQuote)] = [:]
 
     init(
@@ -172,6 +176,56 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
         }
     }
 
+    func setSuspended(_ suspended: Bool) {
+        if suspended {
+            let (taskToCancel, depthTaskToCancel, hasSubscribers): (URLSessionWebSocketTask?, Task<Void, Never>?, Bool) = lock.withLock {
+                guard !isSuspended else {
+                    return (nil, nil, false)
+                }
+                isSuspended = true
+                connectionGeneration += 1
+                depthGeneration += 1
+                subscribedSymbols.removeAll()
+                subscribedTopics.removeAll()
+                receiveLoopTask?.cancel()
+                receiveLoopTask = nil
+                pingLoopTask?.cancel()
+                pingLoopTask = nil
+                let depthTask = depthPollTask
+                depthPollTask = nil
+                let task = activeTask
+                activeTask = nil
+                let hasActive = !subscribers.isEmpty || !topicSubscribers.isEmpty
+                return (task, depthTask, hasActive)
+            }
+            depthTaskToCancel?.cancel()
+            taskToCancel?.cancel(with: .normalClosure, reason: nil)
+            if hasSubscribers {
+                broadcast(.connection(.disconnected))
+            }
+        } else {
+            let (shouldStartSocket, shouldStartDepth): (Bool, Bool) = lock.withLock {
+                guard isSuspended else {
+                    return (false, false)
+                }
+                isSuspended = false
+                let wantsSocket = !(subscribers.isEmpty && topicSubscribers.isEmpty)
+                    && activeTask == nil
+                    && receiveLoopTask == nil
+                let wantsDepth = subscribers.values.contains(where: \.includeDepth)
+                    && depthPollTask == nil
+                return (wantsSocket, wantsDepth)
+            }
+            if shouldStartSocket {
+                broadcast(.connection(.connecting))
+                startSocketIfNeeded()
+            }
+            if shouldStartDepth {
+                startDepthPollLoop()
+            }
+        }
+    }
+
     func reset() {
         let (taskToCancel, depthTaskToCancel, hasSubscribers): (URLSessionWebSocketTask?, Task<Void, Never>?, Bool) = lock.withLock {
             connectionGeneration += 1
@@ -216,6 +270,16 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
             includeDepth: includeDepth,
             observer: observer
         )
+        if isSuspended {
+            if includeDepth {
+                cachedDepthQuote = lastDepthBySymbol[symbol]?.quote
+            }
+            lock.unlock()
+            if let cachedDepthQuote {
+                observer.onNext(.quote(cachedDepthQuote))
+            }
+            return
+        }
         if activeTask == nil && receiveLoopTask == nil {
             shouldStartSocket = true
         } else if let task = activeTask {
@@ -295,6 +359,10 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
 
         lock.lock()
         topicSubscribers[entry.id] = entry
+        if isSuspended {
+            lock.unlock()
+            return
+        }
         if activeTask == nil && receiveLoopTask == nil {
             shouldStartSocket = true
         } else if let task = activeTask {
@@ -339,10 +407,25 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
         }
     }
 
+    private func isCurrentConnection(generation: Int) -> Bool {
+        guard !Task.isCancelled else {
+            return false
+        }
+        return lock.withLock {
+            !isSuspended && connectionGeneration == generation && !(subscribers.isEmpty && topicSubscribers.isEmpty)
+        }
+    }
+
     private func startSocketIfNeeded() {
-        let generation: Int = lock.withLock {
+        let generation: Int? = lock.withLock {
+            guard !isSuspended else {
+                return nil
+            }
             connectionGeneration += 1
             return connectionGeneration
+        }
+        guard let generation else {
+            return
         }
 
         let loopTask = Task { [weak self] in
@@ -350,9 +433,16 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
             await self.runConnectionLoop(generation: generation)
         }
 
-        lock.withLock {
+        let accepted: Bool = lock.withLock {
+            guard !isSuspended, connectionGeneration == generation else {
+                return false
+            }
             receiveLoopTask?.cancel()
             receiveLoopTask = loopTask
+            return true
+        }
+        if !accepted {
+            loopTask.cancel()
         }
     }
 
@@ -372,13 +462,10 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
         }
 
         var backoffNanoseconds: UInt64 = 1_000_000_000
+        var didReconnectImmediatelyAfterRefresh = false
 
         while !Task.isCancelled {
-            let wantsAnything: Bool = lock.withLock {
-                connectionGeneration == generation && !(subscribers.isEmpty && topicSubscribers.isEmpty)
-            }
-
-            guard wantsAnything else {
+            guard isCurrentConnection(generation: generation) else {
                 return
             }
 
@@ -387,7 +474,7 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
                 let wsTask = urlSession.webSocketTask(with: signedRequest)
 
                 let accepted = lock.withLock { () -> (symbols: [String], topics: [String])? in
-                    guard connectionGeneration == generation, !(subscribers.isEmpty && topicSubscribers.isEmpty) else {
+                    guard !isSuspended, connectionGeneration == generation, !(subscribers.isEmpty && topicSubscribers.isEmpty) else {
                         return nil
                     }
                     activeTask = wsTask
@@ -414,13 +501,16 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
 
                 try await receiveMessages(from: wsTask, generation: generation) { [weak self] in
                     backoffNanoseconds = 1_000_000_000
+                    didReconnectImmediatelyAfterRefresh = false
                     self?.broadcast(.connection(.live))
                 }
             } catch VicuServerError.unauthenticatedSession {
-                broadcast(.connection(.reconnecting(VicuServerError.unauthenticatedSession.localizedDescription)))
+                if isCurrentConnection(generation: generation) {
+                    broadcast(.connection(.reconnecting(VicuServerError.unauthenticatedSession.localizedDescription)))
+                }
                 return
             } catch {
-                if Task.isCancelled {
+                if !isCurrentConnection(generation: generation) {
                     return
                 }
                 let (pingToCancel, failedTask): (Task<Void, Never>?, URLSessionWebSocketTask?) = lock.withLock {
@@ -437,7 +527,32 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
                 let resolvedResponse = failedTask?.response as? HTTPURLResponse
                 failedTask?.cancel(with: .normalClosure, reason: nil)
                 Self.logger.debug("Vicu market WS disconnected: \(error.localizedDescription, privacy: .public)")
-                if resolvedResponse?.statusCode == 429 {
+                if resolvedResponse?.statusCode == 401 {
+                    var didRefresh = false
+                    do {
+                        _ = try await connect.sessionCoordinator.refreshSessionSingleFlight()
+                        didRefresh = true
+                    } catch VicuServerError.unauthenticatedSession {
+                        if isCurrentConnection(generation: generation) {
+                            broadcast(.connection(.reconnecting(VicuServerError.unauthenticatedSession.localizedDescription)))
+                        }
+                        return
+                    } catch {
+                        if !isCurrentConnection(generation: generation) {
+                            return
+                        }
+                    }
+                    guard isCurrentConnection(generation: generation) else {
+                        return
+                    }
+                    broadcast(.connection(.reconnecting(error.localizedDescription)))
+                    if didRefresh, !didReconnectImmediatelyAfterRefresh {
+                        didReconnectImmediatelyAfterRefresh = true
+                        continue
+                    }
+                    try? await Task.sleep(nanoseconds: backoffNanoseconds)
+                    backoffNanoseconds = min(backoffNanoseconds * 2, 15_000_000_000)
+                } else if resolvedResponse?.statusCode == 429 {
                     let retrySeconds = RetryAfterParser.parse(resolvedResponse?.value(forHTTPHeaderField: "Retry-After")) ?? 30
                     let delayNanos = max(backoffNanoseconds, UInt64(retrySeconds * 1_000_000_000))
                     broadcast(.connection(.reconnecting(L10n.API.rateLimited(locale: AppLocale.current))))
@@ -464,9 +579,16 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
                 await self.sendFrame(OutboundFrame(action: "ping"), on: wsTask)
             }
         }
-        lock.withLock {
+        let accepted: Bool = lock.withLock {
+            guard !isSuspended, connectionGeneration == generation, activeTask === wsTask else {
+                return false
+            }
             pingLoopTask?.cancel()
             pingLoopTask = task
+            return true
+        }
+        if !accepted {
+            task.cancel()
         }
     }
 
@@ -599,9 +721,15 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
     }
 
     private func startDepthPollLoop() {
-        let generation: Int = lock.withLock {
+        let generation: Int? = lock.withLock {
+            guard !isSuspended else {
+                return nil
+            }
             depthGeneration += 1
             return depthGeneration
+        }
+        guard let generation else {
+            return
         }
 
         let task = Task { [weak self] in
@@ -609,33 +737,44 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
             await self.runDepthPollLoop(generation: generation)
         }
 
-        lock.withLock {
+        let accepted: Bool = lock.withLock {
+            guard !isSuspended, depthGeneration == generation else {
+                return false
+            }
             depthPollTask?.cancel()
             depthPollTask = task
+            return true
+        }
+        if !accepted {
+            task.cancel()
         }
     }
 
     private func runDepthPollLoop(generation: Int) async {
+        defer {
+            lock.withLock {
+                if depthGeneration == generation {
+                    depthPollTask = nil
+                }
+            }
+        }
+
         while !Task.isCancelled {
             let wantedSymbols: [String] = lock.withLock {
-                guard depthGeneration == generation else {
+                guard !isSuspended, depthGeneration == generation else {
                     return []
                 }
                 return Array(Set(subscribers.values.filter(\.includeDepth).map(\.symbol))).sorted()
             }
 
             guard !wantedSymbols.isEmpty else {
-                lock.withLock {
-                    if depthGeneration == generation {
-                        depthPollTask = nil
-                    }
-                }
                 return
             }
 
             for symbol in wantedSymbols {
                 let stillActive = lock.withLock {
-                    depthGeneration == generation &&
+                    !isSuspended &&
+                        depthGeneration == generation &&
                         subscribers.values.contains { $0.symbol == symbol && $0.includeDepth }
                 }
                 guard stillActive, !Task.isCancelled else {
@@ -654,11 +793,6 @@ final class VicuMarketStreamClient: VicuMarketStreaming, @unchecked Sendable {
                         emitDepthQuoteIfChanged(symbol: symbol, quote: stockQuote, generation: generation)
                     }
                 } catch VicuServerError.unauthenticatedSession {
-                    lock.withLock {
-                        if depthGeneration == generation {
-                            depthPollTask = nil
-                        }
-                    }
                     return
                 } catch where error.isRequestCancellation {
                     return

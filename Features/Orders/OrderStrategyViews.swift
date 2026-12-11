@@ -34,8 +34,7 @@ enum OrderStrategyDisplay {
         if let whole = OptionStrategyMatcher.wholePositiveCount(value) {
             return L10n.OptionStrategy.units(whole, locale: locale)
         }
-        let raw = NSDecimalNumber(decimal: value).stringValue
-        return OrderQuantityFormatter.compactDisplay(raw)
+        return AppFormatter.quantity(value, maxFractionDigits: 4)
     }
 
     static func combinationsText(_ strategy: OrderOptionStrategy, locale: Locale) -> String? {
@@ -47,7 +46,7 @@ enum OrderStrategyDisplay {
                let filledWhole = OptionStrategyMatcher.wholePositiveCount(filled) {
                 return L10n.OptionStrategy.partialUnits(filled: filledWhole, total: totalWhole, locale: locale)
             }
-            let filledText = OrderQuantityFormatter.compactDisplay(NSDecimalNumber(decimal: filled).stringValue)
+            let filledText = AppFormatter.quantity(filled, maxFractionDigits: 4)
             return "\(filledText)/\(unitCountText(total, locale: locale))"
         }
         return unitCountText(total, locale: locale)

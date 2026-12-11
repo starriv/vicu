@@ -14,6 +14,7 @@ struct OrderDraft: Equatable, Sendable {
     var takeProfitStopLossEnabled = false
     var takeProfitPriceText = ""
     var stopLossPriceText = ""
+    var allowsLedgerDustSweep = false
 
     var normalizedSymbol: String {
         symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
@@ -47,12 +48,19 @@ struct OrderDraft: Equatable, Sendable {
         }
     }
 
-    func requestPayload(clientOrderID: String? = nil) throws -> AlpacaOrderRequest {
+    func requestPayload(
+        clientOrderID: String? = nil,
+        precision: BrokerPrecision = AppPrecision.current
+    ) throws -> AlpacaOrderRequest {
         let cleanSymbol = normalizedSymbol
         guard !cleanSymbol.isEmpty else {
             throw OrderDraftError.missingSymbol
         }
 
+        let isOptionContract = PositionAssetCategory(symbol: cleanSymbol) == .option
+        let maxQuantityScale = isOptionContract
+            ? 0
+            : (allowsLedgerDustSweep ? BrokerPrecision.maxShareQuantityDecimals : max(0, precision.shareQuantityDecimals))
         let quantity = Self.normalizedSizeText(quantityText)
         let notional = Self.normalizedSizeText(notionalText)
         let limitPrice = orderType.requiresLimitPrice ? NumberText.trimTrailingZeros(limitPriceText) : ""
@@ -67,7 +75,14 @@ struct OrderDraft: Equatable, Sendable {
 
         if !quantity.isEmpty {
             try Self.requirePositiveDecimal(quantity, error: .invalidQuantity)
-            try Self.requireValidStockQuantity(quantity)
+            if takeProfitStopLossEnabled,
+               orderType == .limit,
+               !extendedHours,
+               (timeInForce == .day || timeInForce == .gtc),
+               Self.isFractionalQuantityText(quantity) {
+                throw OrderDraftError.takeProfitStopLossRequiresWholeShares
+            }
+            try Self.requireValidStockQuantity(quantity, maxFractionDigits: maxQuantityScale)
         }
 
         if !notional.isEmpty {
@@ -83,7 +98,12 @@ struct OrderDraft: Equatable, Sendable {
 
         if !limitPrice.isEmpty {
             try Self.requirePositiveDecimal(limitPrice, error: .invalidLimitPrice)
-            try Self.requireValidPriceIncrement(limitPrice, error: .invalidLimitPriceIncrement)
+            try Self.requireValidPriceIncrement(
+                limitPrice,
+                isOption: isOptionContract,
+                precision: precision,
+                error: .invalidLimitPriceIncrement
+            )
         }
 
         if extendedHours, orderType != .limit || !(timeInForce == .day || timeInForce == .gtc) {
@@ -122,7 +142,12 @@ struct OrderDraft: Equatable, Sendable {
 
             if !takeProfitText.isEmpty {
                 try Self.requirePositiveDecimal(takeProfitText, error: .invalidTakeProfitPrice)
-                try Self.requireValidPriceIncrement(takeProfitText, error: .invalidTakeProfitPriceIncrement)
+                try Self.requireValidPriceIncrement(
+                    takeProfitText,
+                    isOption: isOptionContract,
+                    precision: precision,
+                    error: .invalidTakeProfitPriceIncrement
+                )
                 if let limitPriceValue, let takeProfitValue = NumberParser.decimal(from: takeProfitText) {
                     switch side {
                     case .buy:
@@ -140,7 +165,12 @@ struct OrderDraft: Equatable, Sendable {
 
             if !stopLossText.isEmpty {
                 try Self.requirePositiveDecimal(stopLossText, error: .invalidStopLossPrice)
-                try Self.requireValidPriceIncrement(stopLossText, error: .invalidStopLossPriceIncrement)
+                try Self.requireValidPriceIncrement(
+                    stopLossText,
+                    isOption: isOptionContract,
+                    precision: precision,
+                    error: .invalidStopLossPriceIncrement
+                )
                 if let limitPriceValue, let stopLossValue = NumberParser.decimal(from: stopLossText) {
                     switch side {
                     case .buy:
@@ -187,10 +217,7 @@ struct OrderDraft: Equatable, Sendable {
         guard let value = NumberParser.decimal(from: text) else {
             return false
         }
-        var magnitude = value < 0 ? -value : value
-        var truncated = Decimal()
-        NSDecimalRound(&truncated, &magnitude, 0, .down)
-        return truncated != magnitude
+        return AppPrecision.truncate(value, scale: 0) != value
     }
 
     private static func requirePositiveDecimal(_ text: String, error: OrderDraftError) throws {
@@ -207,7 +234,7 @@ struct OrderDraft: Equatable, Sendable {
         return ""
     }
 
-    private static func requireValidStockQuantity(_ text: String) throws {
+    private static func requireValidStockQuantity(_ text: String, maxFractionDigits: Int) throws {
         guard !text.isEmpty else {
             throw OrderDraftError.invalidQuantityFormat
         }
@@ -230,7 +257,7 @@ struct OrderDraft: Equatable, Sendable {
         }
 
         if index < bytes.count {
-            guard bytes[index] == UInt8(ascii: ".") else {
+            guard maxFractionDigits > 0, bytes[index] == UInt8(ascii: ".") else {
                 throw OrderDraftError.invalidQuantityFormat
             }
             index += 1
@@ -239,13 +266,18 @@ struct OrderDraft: Equatable, Sendable {
                 index += 1
             }
             let fractionCount = index - fractionStart
-            guard index == bytes.count, fractionCount >= 1, fractionCount <= 6 else {
+            guard index == bytes.count, fractionCount >= 1, fractionCount <= maxFractionDigits else {
                 throw OrderDraftError.invalidQuantityFormat
             }
         }
     }
 
-    private static func requireValidPriceIncrement(_ text: String, error: OrderDraftError) throws {
+    private static func requireValidPriceIncrement(
+        _ text: String,
+        isOption: Bool = false,
+        precision: BrokerPrecision = AppPrecision.current,
+        error: OrderDraftError
+    ) throws {
         guard let value = NumberParser.decimal(from: text) else {
             throw error
         }
@@ -257,11 +289,11 @@ struct OrderDraft: Equatable, Sendable {
             fractionLength = 0
         }
 
-        if value >= 1, fractionLength > 2 {
-            throw error
-        }
-
-        if value < 1, fractionLength > 4 {
+        let maxAllowed = precision.priceDecimals(
+            for: value,
+            category: isOption ? .option : .stock
+        )
+        if fractionLength > maxAllowed {
             throw error
         }
     }

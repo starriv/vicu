@@ -559,8 +559,8 @@ final class OptionTradeStore {
         let base = limitPrice ?? defaultLimitReferencePrice ?? marketReferencePrice
         guard let base, base > 0 else { return }
 
-        let tick = Decimal(string: "0.01")!
-        let next = max(tick, base + tick * Decimal(steps))
+        let tick = OrderPricePrecision.option.tick(for: base)
+        let next = max(OrderPricePrecision.option.minimumPrice, base + tick * Decimal(steps))
         let formatted = Self.apiPriceNumber(next)
 
         if intent.side == .buy {
@@ -922,10 +922,8 @@ final class OptionTradeStore {
 
     private static func flooredWholeInt(_ value: Decimal) -> Int {
         guard value > 0 else { return 0 }
-        var copy = value
-        var rounded = Decimal()
-        NSDecimalRound(&rounded, &copy, 0, .down)
-        return max(0, NSDecimalNumber(decimal: rounded).intValue)
+        let truncated = AppPrecision.truncate(value, scale: 0)
+        return max(0, NSDecimalNumber(decimal: truncated).intValue)
     }
 
     private static func apiPriceNumber(_ value: Decimal) -> String {
@@ -933,10 +931,7 @@ final class OptionTradeStore {
     }
 
     private static func displayWholeNumber(_ value: Decimal) -> String {
-        var value = value
-        var rounded = Decimal()
-        NSDecimalRound(&rounded, &value, 0, .down)
-        return NSDecimalNumber(decimal: rounded).stringValue
+        AppPrecision.plainDecimalString(value, scale: 0)
     }
 
     private static func unique(_ issues: [TradeValidationIssue]) -> [TradeValidationIssue] {
@@ -1608,23 +1603,11 @@ private enum OptionTradeConfirmationFeedback {
 
 private enum OptionTradeFormat {
     static func optionPrice(_ value: Decimal?) -> String {
-        guard let value else {
-            return AppFormatter.placeholder
-        }
-
-        return AppFormatter.money(value, fractionLength: optionPriceFractionLength(value))
+        AppFormatter.price(value, category: .option)
     }
 
     static func wholeNumber(_ value: Decimal) -> String {
-        var copy = value
-        var rounded = Decimal()
-        NSDecimalRound(&rounded, &copy, 0, .down)
-        return NSDecimalNumber(decimal: rounded).stringValue
-    }
-
-    private static func optionPriceFractionLength(_ value: Decimal) -> Int {
-        let doubleValue = NSDecimalNumber(decimal: value).doubleValue
-        return OptionValueText.moneyFractionLength(for: doubleValue)
+        AppPrecision.plainDecimalString(value, scale: 0)
     }
 }
 

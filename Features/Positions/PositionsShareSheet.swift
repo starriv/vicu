@@ -681,12 +681,16 @@ struct PositionsShareHolding: Identifiable {
     var entryPriceText: String {
         switch kind {
         case .position(let position), .option(let position, _):
-            AppFormatter.money(position.averageEntryPrice, currencyCode: position.currencyCode)
+            AppFormatter.price(
+                position.averageEntryPrice,
+                category: position.assetCategory,
+                currencyCode: position.currencyCode
+            )
         case .strategy(let group):
             if group.kind.isSingleLeg, let leg = group.legs.first {
-                AppFormatter.money(leg.input.averageCost, currencyCode: currencyCode)
+                AppFormatter.price(leg.input.averageCost, category: .option, currencyCode: currencyCode)
             } else {
-                AppFormatter.money(Self.perShare(group.netCost, group: group), currencyCode: currencyCode)
+                AppFormatter.price(Self.perShare(group.netCost, group: group), category: .option, currencyCode: currencyCode)
             }
         }
     }
@@ -694,12 +698,16 @@ struct PositionsShareHolding: Identifiable {
     var latestPriceText: String {
         switch kind {
         case .position(let position), .option(let position, _):
-            AppFormatter.money(position.currentPrice, currencyCode: position.currencyCode)
+            AppFormatter.price(
+                position.currentPrice,
+                category: position.assetCategory,
+                currencyCode: position.currencyCode
+            )
         case .strategy(let group):
             if group.kind.isSingleLeg, let leg = group.legs.first {
-                AppFormatter.money(leg.input.price, currencyCode: currencyCode)
+                AppFormatter.price(leg.input.price, category: .option, currencyCode: currencyCode)
             } else {
-                AppFormatter.money(Self.perShare(group.marketValue, group: group), currencyCode: currencyCode)
+                AppFormatter.price(Self.perShare(group.marketValue, group: group), category: .option, currencyCode: currencyCode)
             }
         }
     }
@@ -718,8 +726,8 @@ struct PositionsShareHolding: Identifiable {
     }
 
     private static func contractSubtitle(expiration: Int, quantity: Decimal, locale: Locale) -> String {
-        let magnitude = abs(quantity)
-        let count = NSDecimalNumber(decimal: magnitude).stringValue
+        let magnitude = AppPrecision.truncateQuantity(abs(quantity), category: .option)
+        let count = AppFormatter.quantity(magnitude, category: .option)
         let signed = quantity < 0 ? "-\(count)" : "+\(count)"
         let unit = magnitude == 1
             ? L10n.PositionDetail.quantityUnitContract(locale: locale)

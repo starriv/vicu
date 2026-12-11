@@ -84,7 +84,7 @@ struct OptionStrategyDetailView: View {
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
 
-                    Text(underlyingPrice.map { "\(baseUnderlying) \(AppFormatter.money($0))" } ?? " ")
+                    Text(underlyingPrice.map { "\(baseUnderlying) \(AppFormatter.price($0, category: .stock))" } ?? " ")
                         .font(.caption.monospacedDigit())
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -281,13 +281,13 @@ private struct OptionStrategyLegsSection: View {
 
     @ViewBuilder
     private func stockLink(_ stock: OptionStrategyStockLeg) -> some View {
-        let averageCost = AppFormatter.money(stock.input.averageCost)
+        let averageCost = AppFormatter.price(stock.input.averageCost, category: .stock)
         let label = row(
             side: L10n.OptionStrategy.holdShort(locale: locale),
             sideTint: .secondary,
             name: L10n.OptionStrategy.shares(locale: locale),
             detail: "\(OptionStrategyDisplay.signedShares(stock)) · \(L10n.OptionStrategy.averageCost(averageCost, locale: locale))",
-            price: AppFormatter.money(stock.input.price),
+            price: AppFormatter.price(stock.input.price, category: .stock),
             profitLoss: stock.unrealizedProfitLoss,
             showsChevron: stockPosition != nil
         )

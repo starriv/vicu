@@ -421,7 +421,11 @@ struct OrderDetailView: View {
                     value: OrderStrategyDisplay.unitPriceText(limitPrice, strategy: strategy, locale: locale)
                 ))
             }
-        } else if let limitPrice = OrderDisplay.moneyIfPresent(order.limitPrice) {
+        } else if let limitPrice = OrderDisplay.priceIfPresent(
+            order.limitPrice,
+            assetClass: assetClass,
+            symbol: order.symbol
+        ) {
             fields.append(OrderDetailField(
                 id: "limitPrice",
                 title: L10n.Orders.Detail.limitPrice,
@@ -429,7 +433,11 @@ struct OrderDetailView: View {
             ))
         }
 
-        if let stopPrice = OrderDisplay.moneyIfPresent(order.stopPrice) {
+        if let stopPrice = OrderDisplay.priceIfPresent(
+            order.stopPrice,
+            assetClass: assetClass,
+            symbol: order.symbol
+        ) {
             fields.append(OrderDetailField(
                 id: "stopPrice",
                 title: L10n.Orders.Detail.stopPrice,
@@ -461,7 +469,11 @@ struct OrderDetailView: View {
                     value: OrderStrategyDisplay.unitPriceText(avgPrice, strategy: strategy, locale: locale)
                 ))
             }
-        } else if let avgPrice = OrderDisplay.moneyIfPresent(order.filledAveragePrice) {
+        } else if let avgPrice = OrderDisplay.priceIfPresent(
+            order.filledAveragePrice,
+            assetClass: assetClass,
+            symbol: order.symbol
+        ) {
             fields.append(OrderDetailField(
                 id: "averageFillPrice",
                 title: L10n.Orders.Detail.averageFillPrice,
@@ -637,7 +649,12 @@ struct OrderDetailView: View {
         guard !order.isMultiLegOptionOrder, let legs = order.legs else { return nil }
         for leg in legs {
             let legType = (leg.type ?? leg.orderType ?? "").lowercased()
-            if legType == "limit", let price = OrderDisplay.moneyIfPresent(leg.limitPrice) {
+            if legType == "limit",
+               let price = OrderDisplay.priceIfPresent(
+                leg.limitPrice,
+                assetClass: leg.assetClass ?? order.assetClass,
+                symbol: leg.symbol.isEmpty ? order.symbol : leg.symbol
+               ) {
                 return price
             }
         }
@@ -649,7 +666,11 @@ struct OrderDetailView: View {
         for leg in legs {
             let legType = (leg.type ?? leg.orderType ?? "").lowercased()
             if (legType == "stop" || legType == "stop_limit"),
-               let price = OrderDisplay.moneyIfPresent(leg.stopPrice) {
+               let price = OrderDisplay.priceIfPresent(
+                leg.stopPrice,
+                assetClass: leg.assetClass ?? order.assetClass,
+                symbol: leg.symbol.isEmpty ? order.symbol : leg.symbol
+               ) {
                 return price
             }
         }
@@ -1655,8 +1676,9 @@ private struct OrderDetailPerformanceCard: View {
 
     private func plTint(for amount: Decimal) -> Color {
         if isPlaceholder { return .primary }
-        if amount > 0 { return AppTheme.ColorToken.positive }
-        if amount < 0 { return AppTheme.ColorToken.negative }
+        let displayed = AppPrecision.truncateMoney(amount)
+        if displayed > 0 { return AppTheme.ColorToken.positive }
+        if displayed < 0 { return AppTheme.ColorToken.negative }
         return .secondary
     }
 
@@ -1667,11 +1689,15 @@ private struct OrderDetailPerformanceCard: View {
             .accessibilityHidden(isPlaceholder)
     }
 
+    private var orderCategory: PositionAssetCategory {
+        PositionAssetCategory(symbol: order.symbol, assetClass: assetClass)
+    }
+
     @ViewBuilder
     private var cardContent: some View {
+        let category = orderCategory
         switch snapshot {
         case .realized(let metrics):
-            let pnlDouble = NSDecimalNumber(decimal: metrics.pnlAmount).doubleValue
             let tint = plTint(for: metrics.pnlAmount)
             let isPartialMatch = (metrics.orderFilledQuantity - metrics.matchedQuantity) > (Decimal(string: "0.0001") ?? 0)
 
@@ -1692,7 +1718,7 @@ private struct OrderDetailPerformanceCard: View {
                     }
 
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text(AppFormatter.signedMoney(pnlDouble))
+                        Text(AppFormatter.signedMoney(metrics.pnlAmount))
                             .font(.system(size: 28, weight: .bold, design: .rounded).monospacedDigit())
                             .foregroundStyle(tint)
                             .lineLimit(1)
@@ -1710,12 +1736,12 @@ private struct OrderDetailPerformanceCard: View {
                 HStack(spacing: 12) {
                     metric(
                         title: metrics.isShort ? L10n.Orders.Detail.avgEntryPrice : L10n.Orders.Detail.avgBuyPrice,
-                        value: AppFormatter.money(metrics.avgEntryPrice),
+                        value: AppFormatter.price(metrics.avgEntryPrice, category: category),
                         alignment: .leading
                     )
                     metric(
                         title: metrics.isShort ? L10n.Orders.Detail.avgExitPrice : L10n.Orders.Detail.avgSellPrice,
-                        value: AppFormatter.money(metrics.avgExitPrice),
+                        value: AppFormatter.price(metrics.avgExitPrice, category: category),
                         alignment: .leading
                     )
                     metric(
@@ -1728,7 +1754,6 @@ private struct OrderDetailPerformanceCard: View {
             .appSheetCard(horizontalPadding: 18, verticalPadding: 16, cornerRadius: 20)
 
         case .unrealized(let metrics):
-            let pnlDouble = NSDecimalNumber(decimal: metrics.pnlAmount).doubleValue
             let tint = plTint(for: metrics.pnlAmount)
 
             VStack(alignment: .leading, spacing: 14) {
@@ -1738,7 +1763,7 @@ private struct OrderDetailPerformanceCard: View {
                         .foregroundStyle(.secondary)
 
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text(AppFormatter.signedMoney(pnlDouble))
+                        Text(AppFormatter.signedMoney(metrics.pnlAmount))
                             .font(.system(size: 28, weight: .bold, design: .rounded).monospacedDigit())
                             .foregroundStyle(tint)
                             .lineLimit(1)
@@ -1756,12 +1781,12 @@ private struct OrderDetailPerformanceCard: View {
                 HStack(spacing: 12) {
                     metric(
                         title: metrics.isShort ? L10n.Orders.Detail.avgEntryPrice : L10n.Orders.Detail.avgBuyPrice,
-                        value: AppFormatter.money(metrics.entryPrice),
+                        value: AppFormatter.price(metrics.entryPrice, category: category),
                         alignment: .leading
                     )
                     metric(
                         title: L10n.Orders.Detail.livePrice,
-                        value: AppFormatter.money(metrics.currentPrice),
+                        value: AppFormatter.price(metrics.currentPrice, category: category),
                         alignment: .leading
                     )
                     metric(
@@ -1774,7 +1799,6 @@ private struct OrderDetailPerformanceCard: View {
             .appSheetCard(horizontalPadding: 18, verticalPadding: 16, cornerRadius: 20)
 
         case let .mixed(realized, unrealized):
-            let realizedDouble = NSDecimalNumber(decimal: realized.pnlAmount).doubleValue
             let realizedTint = plTint(for: realized.pnlAmount)
 
             VStack(alignment: .leading, spacing: 14) {
@@ -1792,7 +1816,7 @@ private struct OrderDetailPerformanceCard: View {
                     }
 
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text(AppFormatter.signedMoney(realizedDouble))
+                        Text(AppFormatter.signedMoney(realized.pnlAmount))
                             .font(.system(size: 26, weight: .bold, design: .rounded).monospacedDigit())
                             .foregroundStyle(realizedTint)
                             .lineLimit(1)
@@ -1806,7 +1830,6 @@ private struct OrderDetailPerformanceCard: View {
                 }
 
                 if let unrealized {
-                    let unrealizedDouble = NSDecimalNumber(decimal: unrealized.pnlAmount).doubleValue
                     let unrealizedTint = plTint(for: unrealized.pnlAmount)
 
                     AppSheetDivider()
@@ -1825,7 +1848,7 @@ private struct OrderDetailPerformanceCard: View {
                         }
 
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            Text(AppFormatter.signedMoney(unrealizedDouble))
+                            Text(AppFormatter.signedMoney(unrealized.pnlAmount))
                                 .font(.system(size: 22, weight: .bold, design: .rounded).monospacedDigit())
                                 .foregroundStyle(unrealizedTint)
                                 .lineLimit(1)
@@ -1844,18 +1867,18 @@ private struct OrderDetailPerformanceCard: View {
                 HStack(spacing: 12) {
                     metric(
                         title: realized.isShort ? L10n.Orders.Detail.avgEntryPrice : L10n.Orders.Detail.avgBuyPrice,
-                        value: AppFormatter.money(realized.avgEntryPrice),
+                        value: AppFormatter.price(realized.avgEntryPrice, category: category),
                         alignment: .leading
                     )
                     metric(
                         title: realized.isShort ? L10n.Orders.Detail.avgExitPrice : L10n.Orders.Detail.avgSellPrice,
-                        value: AppFormatter.money(realized.avgExitPrice),
+                        value: AppFormatter.price(realized.avgExitPrice, category: category),
                         alignment: .leading
                     )
                     if let unrealized {
                         metric(
                             title: L10n.Orders.Detail.livePrice,
-                            value: AppFormatter.money(unrealized.currentPrice),
+                            value: AppFormatter.price(unrealized.currentPrice, category: category),
                             alignment: .trailing
                         )
                     } else {
@@ -1879,13 +1902,13 @@ private struct OrderDetailPerformanceCard: View {
             HStack(spacing: 12) {
                 metric(
                     title: isLimit ? L10n.Orders.Detail.limitPrice : L10n.Orders.Detail.stopPrice,
-                    value: AppFormatter.money(targetPrice),
+                    value: AppFormatter.price(targetPrice, category: category),
                     alignment: .leading
                 )
 
                 metric(
                     title: L10n.Orders.Detail.livePrice,
-                    value: AppFormatter.money(currentPrice),
+                    value: AppFormatter.price(currentPrice, category: category),
                     alignment: .leading
                 )
 
@@ -2465,11 +2488,11 @@ enum OrderDisplay {
     }
 
     static func percentTextIfPresent(_ value: String?) -> String? {
-        guard let double = NumberParser.double(from: value) else {
+        guard let decimal = NumberParser.decimal(from: value) else {
             return nil
         }
 
-        return AppFormatter.percent(double / 100)
+        return AppFormatter.percent(decimal / Decimal(100))
     }
 
     static func moneyIfPresent(_ value: String?) -> String? {
@@ -2478,6 +2501,20 @@ enum OrderDisplay {
         }
 
         return AppFormatter.money(value)
+    }
+
+    static func priceIfPresent(
+        _ value: String?,
+        assetClass: String?,
+        symbol: String?,
+        precision: BrokerPrecision = AppPrecision.current
+    ) -> String? {
+        guard let decimal = NumberParser.decimal(from: value) else {
+            return nil
+        }
+
+        let category = PositionAssetCategory(symbol: symbol ?? "", assetClass: assetClass)
+        return AppFormatter.price(decimal, category: category, precision: precision)
     }
 
     static func sideTint(_ side: String?) -> Color {

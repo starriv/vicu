@@ -429,12 +429,20 @@ struct PositionListCard: View {
 
             PositionListMetric(
                 title: L10n.PositionDetail.averageEntryPriceShort,
-                value: AppFormatter.compactMoney(position.averageEntryPrice, currencyCode: position.currencyCode)
+                value: AppFormatter.compactPrice(
+                    position.averageEntryPrice,
+                    category: position.assetCategory,
+                    currencyCode: position.currencyCode
+                )
             )
 
             PositionListMetric(
                 title: L10n.PositionDetail.currentPrice,
-                value: AppFormatter.compactMoney(position.currentPrice, currencyCode: position.currencyCode)
+                value: AppFormatter.compactPrice(
+                    position.currentPrice,
+                    category: position.assetCategory,
+                    currencyCode: position.currencyCode
+                )
             )
 
             PositionListMetric(

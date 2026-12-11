@@ -169,6 +169,13 @@ final class TradeStore {
             }
         }
     }
+    private(set) var precision: BrokerPrecision = AppPrecision.current {
+        didSet {
+            if precision != oldValue {
+                refreshDerivedState()
+            }
+        }
+    }
     var context: TradeContext? {
         didSet { refreshDerivedState() }
     }
@@ -215,10 +222,12 @@ final class TradeStore {
         sizingMode: TradeSizingMode? = nil,
         allowsFractionalShares: Bool = true,
         supportsExtendedHoursTrading: Bool = true,
+        precision: BrokerPrecision = AppPrecision.current,
         seed: TradeSeedContext? = nil
     ) {
         self.allowsFractionalShares = allowsFractionalShares
         self.supportsExtendedHoursTrading = supportsExtendedHoursTrading
+        self.precision = precision.normalized()
         var draft = OrderDraft()
         if let symbol {
             draft.symbol = symbol.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
@@ -255,6 +264,46 @@ final class TradeStore {
 
         self.locale = resolvedLocale
         refreshDerivedState()
+    }
+
+    func setPrecision(_ nextPrecision: BrokerPrecision) {
+        let normalized = nextPrecision.normalized()
+        guard precision != normalized else {
+            return
+        }
+        precision = normalized
+        var nextDraft = draft
+        let allowedScale = maxShareInputScale
+        if let qty = Self.positiveSizeDecimal(from: nextDraft.quantityText) {
+            let truncated = AppPrecision.truncate(qty, scale: allowedScale)
+            if truncated != qty {
+                nextDraft.quantityText = truncated > 0 ? AppPrecision.plainDecimalString(truncated, scale: allowedScale) : ""
+            }
+        }
+        let moneyScale = max(0, normalized.moneyDecimals)
+        if let notional = Self.positiveSizeDecimal(from: nextDraft.notionalText) {
+            let truncated = AppPrecision.truncate(notional, scale: moneyScale)
+            if truncated != notional {
+                nextDraft.notionalText = truncated > 0 ? AppPrecision.plainDecimalString(truncated, scale: moneyScale) : ""
+            }
+        }
+        func clampPriceField(_ text: String) -> String {
+            guard let price = NumberParser.decimal(from: NumberText.trimTrailingZeros(text)), price > 0 else {
+                return text
+            }
+            let scale = normalized.priceDecimals(for: price, category: .stock)
+            let truncated = AppPrecision.truncate(price, scale: scale)
+            guard truncated != price else {
+                return text
+            }
+            return truncated > 0 ? AppPrecision.plainDecimalString(truncated, scale: scale) : ""
+        }
+        nextDraft.limitPriceText = clampPriceField(nextDraft.limitPriceText)
+        nextDraft.takeProfitPriceText = clampPriceField(nextDraft.takeProfitPriceText)
+        nextDraft.stopLossPriceText = clampPriceField(nextDraft.stopLossPriceText)
+        if nextDraft != draft {
+            draft = nextDraft
+        }
     }
 
     var normalizedSymbol: String {
@@ -422,8 +471,27 @@ final class TradeStore {
         NumberParser.decimal(from: currentAccount?.cash)
     }
 
+    var ledgerPositionQuantity: Decimal {
+        guard let raw = NumberParser.decimal(from: currentPosition?.quantity) else {
+            return 0
+        }
+        return AppPrecision.truncate(raw, scale: BrokerPrecision.maxShareQuantityDecimals)
+    }
+
+    var ledgerAvailableSellQuantity: Decimal {
+        let pos = ledgerPositionQuantity
+        guard pos > 0 else {
+            return 0
+        }
+        if let rawAvailable = NumberParser.decimal(from: currentPosition?.quantityAvailable) {
+            let available = AppPrecision.truncate(rawAvailable, scale: BrokerPrecision.maxShareQuantityDecimals)
+            return max(min(available, pos), 0)
+        }
+        return pos
+    }
+
     var positionQuantity: Decimal {
-        NumberParser.decimal(from: currentPosition?.quantity) ?? 0
+        AppPrecision.truncate(ledgerPositionQuantity, scale: precision.shareQuantityDecimals)
     }
 
     var isClosingShortPosition: Bool {
@@ -433,13 +501,7 @@ final class TradeStore {
     }
 
     var availableSellQuantity: Decimal {
-        guard positionQuantity > 0 else {
-            return 0
-        }
-        if let available = NumberParser.decimal(from: currentPosition?.quantityAvailable) {
-            return max(min(available, positionQuantity), 0)
-        }
-        return positionQuantity
+        AppPrecision.truncate(ledgerAvailableSellQuantity, scale: precision.shareQuantityDecimals)
     }
 
     var positionMarketValue: Decimal {
@@ -478,9 +540,10 @@ final class TradeStore {
     }
 
     var canLiquidateFractionalPositionOnSellMax: Bool {
-        guard draft.side == .sell,
+        guard precision.shareQuantityDecimals > 0,
+              draft.side == .sell,
               availableSellQuantity > 0,
-              availableSellQuantity.isFractional,
+              ledgerAvailableSellQuantity.isFractional,
               assetSupportsFractionalShares,
               !draft.takeProfitStopLossEnabled,
               draft.timeInForce == .day else {
@@ -525,7 +588,7 @@ final class TradeStore {
     }
 
     private var orderShareInputScale: Int {
-        guard assetSupportsFractionalShares else { return 0 }
+        guard precision.shareQuantityDecimals > 0, assetSupportsFractionalShares else { return 0 }
         if draft.takeProfitStopLossEnabled {
             return 0
         }
@@ -535,7 +598,7 @@ final class TradeStore {
         if draft.extendedHours && !assetSupportsExtendedHoursFractionalShares {
             return 0
         }
-        return 6
+        return max(0, precision.shareQuantityDecimals)
     }
 
     func setSupportsBracketOrders(_ supported: Bool) {
@@ -646,14 +709,49 @@ final class TradeStore {
         }
         return Self.protectiveMarketLimitPrice(
             referencePrice: estimatedExecutionPrice,
-            side: draft.side
+            side: draft.side,
+            precision: precision
         )
     }
 
     var usesWholeShareNotionalConversion: Bool {
-        !allowsFractionalShares
+        (!allowsFractionalShares || precision.shareQuantityDecimals == 0)
             && draft.orderType == .market
             && Self.positiveSizeDecimal(from: draft.notionalText) != nil
+    }
+
+    private func shouldSweepLedgerDust(for orderDraft: OrderDraft) -> Bool {
+        guard precision.shareQuantityDecimals > 0,
+              orderDraft.side == .sell,
+              activeQuickFillPercent.map({ $0 >= 1 }) == true,
+              availableSellQuantity > 0,
+              ledgerAvailableSellQuantity > availableSellQuantity,
+              assetSupportsFractionalShares,
+              !orderDraft.takeProfitStopLossEnabled,
+              orderDraft.timeInForce == .day else {
+            return false
+        }
+        if orderDraft.extendedHours, !assetSupportsExtendedHoursFractionalShares {
+            return false
+        }
+        if let qty = Self.positiveSizeDecimal(from: orderDraft.quantityText) {
+            return qty == availableSellQuantity
+        }
+        return false
+    }
+
+    private func applyingLedgerDustSweepIfNeeded(_ wire: OrderDraft, sourceDraft: OrderDraft) -> OrderDraft {
+        guard shouldSweepLedgerDust(for: sourceDraft) || shouldSweepLedgerDust(for: wire) else {
+            return wire
+        }
+        var swept = wire
+        swept.notionalText = ""
+        swept.quantityText = AppPrecision.plainDecimalString(
+            ledgerAvailableSellQuantity,
+            scale: BrokerPrecision.maxShareQuantityDecimals
+        )
+        swept.allowsLedgerDustSweep = true
+        return swept
     }
 
     func resolvedSubmissionDraft(for orderDraft: OrderDraft) -> OrderDraft {
@@ -669,51 +767,54 @@ final class TradeStore {
 
             guard let limitPrice = Self.protectiveMarketLimitPrice(
                 referencePrice: estimatedExecutionPrice,
-                side: orderDraft.side
+                side: orderDraft.side,
+                precision: precision
             ) else {
                 wire.limitPriceText = ""
                 return wire
             }
 
-            wire.limitPriceText = Self.apiPriceNumber(limitPrice)
+            wire.limitPriceText = Self.apiPriceNumber(limitPrice, precision: precision)
 
             if let notional = Self.positiveSizeDecimal(from: orderDraft.notionalText) {
-                let scale = (allowsFractionalShares && assetSupportsExtendedHoursFractionalShares) ? 6 : 0
+                let scale = (allowsFractionalShares && assetSupportsExtendedHoursFractionalShares)
+                    ? max(0, precision.shareQuantityDecimals)
+                    : 0
                 let conversionPrice = orderDraft.side == .buy ? limitPrice : (estimatedExecutionPrice ?? limitPrice)
-                var qty = conversionPrice > 0 ? Self.rounded(notional / conversionPrice, scale: scale, mode: .down) : 0
+                var qty = conversionPrice > 0 ? AppPrecision.truncate(notional / conversionPrice, scale: scale) : 0
                 if orderDraft.side == .buy, qty * limitPrice > notional {
                     qty = max(qty - Self.decimalStep(scale: scale), 0)
                 } else if orderDraft.side == .sell, availableSellQuantity > 0, qty > availableSellQuantity {
-                    qty = Self.rounded(availableSellQuantity, scale: scale, mode: .down)
+                    qty = AppPrecision.truncate(availableSellQuantity, scale: scale)
                 }
                 wire.notionalText = ""
-                wire.quantityText = qty > 0 ? Self.apiNumber(qty, scale: scale, mode: .down) : ""
+                wire.quantityText = qty > 0 ? AppPrecision.plainDecimalString(qty, scale: scale) : ""
             }
 
-            return wire
+            return applyingLedgerDustSweepIfNeeded(wire, sourceDraft: orderDraft)
         }
 
-        if !allowsFractionalShares,
+        if (!allowsFractionalShares || precision.shareQuantityDecimals == 0),
            orderDraft.orderType == .market,
            let notional = Self.positiveSizeDecimal(from: orderDraft.notionalText) {
             var wire = orderDraft
             wire.notionalText = ""
             let conversionPrice = orderDraft.side == .buy
-                ? Self.protectiveMarketLimitPrice(referencePrice: estimatedExecutionPrice, side: .buy)
+                ? Self.protectiveMarketLimitPrice(referencePrice: estimatedExecutionPrice, side: .buy, precision: precision)
                 : estimatedExecutionPrice
             if let price = conversionPrice, price > 0 {
-                var qty = Self.rounded(notional / price, scale: 0, mode: .down)
+                var qty = AppPrecision.truncate(notional / price, scale: 0)
                 if orderDraft.side == .sell, availableSellQuantity > 0, qty > availableSellQuantity {
-                    qty = Self.rounded(availableSellQuantity, scale: 0, mode: .down)
+                    qty = AppPrecision.truncate(availableSellQuantity, scale: 0)
                 }
-                wire.quantityText = qty > 0 ? Self.apiNumber(qty, scale: 0, mode: .down) : ""
+                wire.quantityText = qty > 0 ? AppPrecision.plainDecimalString(qty, scale: 0) : ""
             } else {
                 wire.quantityText = ""
             }
             return wire
         }
 
-        return orderDraft
+        return applyingLedgerDustSweepIfNeeded(orderDraft, sourceDraft: orderDraft)
     }
 
     var marketReferencePrice: Decimal? {
@@ -1090,19 +1191,19 @@ final class TradeStore {
             return nil
         }
 
-        let scale = allowsFractionalShares ? 6 : 0
+        let scale = allowsFractionalShares ? max(0, precision.shareQuantityDecimals) : 0
         let conversionPrice: Decimal
-        if !allowsFractionalShares,
+        if scale == 0,
            draft.orderType == .market,
            draft.side == .buy,
-           let protectiveLimit = Self.protectiveMarketLimitPrice(referencePrice: executionPrice, side: .buy) {
+           let protectiveLimit = Self.protectiveMarketLimitPrice(referencePrice: executionPrice, side: .buy, precision: precision) {
             conversionPrice = protectiveLimit
         } else {
             conversionPrice = executionPrice
         }
-        var qty = Self.rounded(notional / conversionPrice, scale: scale, mode: .down)
+        var qty = AppPrecision.truncate(notional / conversionPrice, scale: scale)
         if draft.side == .sell, availableSellQuantity > 0, qty > availableSellQuantity {
-            qty = Self.rounded(availableSellQuantity, scale: scale, mode: .down)
+            qty = AppPrecision.truncate(availableSellQuantity, scale: scale)
         }
         return qty
     }
@@ -1158,7 +1259,7 @@ final class TradeStore {
         let submissionDraft = resolvedSubmissionDraft(for: draft)
 
         do {
-            _ = try submissionDraft.requestPayload()
+            _ = try submissionDraft.requestPayload(precision: precision)
         } catch let error as OrderDraftError {
             if usesMarketExtendedHoursExecution, error == .missingLimitPrice {
                 issues.append(.generic(L10n.Trade.executionPriceUnavailable(locale: locale)))
@@ -1592,21 +1693,22 @@ final class TradeStore {
         case .notional:
             var nextDraft = draft
             nextDraft.quantityText = ""
+            let moneyScale = max(0, precision.moneyDecimals)
             if preserveValue {
                 if hadInput, let previousNotional, previousNotional > 0 {
-                    var roundedNotional = Self.rounded(previousNotional, scale: 2, mode: .down)
+                    var roundedNotional = AppPrecision.truncate(previousNotional, scale: moneyScale)
                     if draft.side == .buy, let buyBP = effectiveBuyingPower {
                         let maxNotional = effectiveBuyMaxNotional(buyingPower: buyBP, price: buyQuickFillSharePrice)
                         if roundedNotional > maxNotional {
-                            roundedNotional = Self.rounded(maxNotional, scale: 2, mode: .down)
+                            roundedNotional = AppPrecision.truncate(maxNotional, scale: moneyScale)
                         }
                     } else if draft.side == .sell, availableSellQuantity > 0, availableSellMarketValue > 0 {
-                        let maxNotional = Self.rounded(availableSellMarketValue, scale: 2, mode: .down)
+                        let maxNotional = AppPrecision.truncate(availableSellMarketValue, scale: moneyScale)
                         if roundedNotional > maxNotional {
                             roundedNotional = maxNotional
                         }
                     }
-                    nextDraft.notionalText = roundedNotional > 0 ? Self.apiNumber(roundedNotional, scale: 2, mode: .down) : ""
+                    nextDraft.notionalText = roundedNotional > 0 ? AppPrecision.plainDecimalString(roundedNotional, scale: moneyScale) : ""
                 } else {
                     nextDraft.notionalText = ""
                 }
@@ -1893,18 +1995,18 @@ final class TradeStore {
             return nil
         }
 
-        let minimumPrice = Decimal(string: "0.0001")!
+        let minimumPrice = AppPrecision.step(forScale: max(precision.equityPriceDecimals, precision.subDollarPriceDecimals))
         switch draft.side {
         case .buy:
             let raw = base * (1 + percent)
-            let scale = raw >= 1 ? 2 : 4
+            let scale = precision.priceDecimals(for: raw, category: .stock)
             let rounded = Self.rounded(raw, scale: scale, mode: .up)
-            return rounded > base ? rounded : Self.steppedPrice(from: base, steps: 1)
+            return rounded > base ? rounded : Self.steppedPrice(from: base, steps: 1, precision: precision)
         case .sell:
             let raw = max(minimumPrice, base * (1 - percent))
-            let scale = raw >= 1 ? 2 : 4
-            let rounded = Self.rounded(raw, scale: scale, mode: .down)
-            return rounded < base ? max(minimumPrice, rounded) : Self.steppedPrice(from: base, steps: -1)
+            let scale = precision.priceDecimals(for: raw, category: .stock)
+            let rounded = AppPrecision.truncate(raw, scale: scale)
+            return rounded < base ? max(minimumPrice, rounded) : Self.steppedPrice(from: base, steps: -1, precision: precision)
         }
     }
 
@@ -1915,32 +2017,38 @@ final class TradeStore {
             return nil
         }
 
-        let minimumPrice = Decimal(string: "0.0001")!
+        let minimumPrice = AppPrecision.step(forScale: max(precision.equityPriceDecimals, precision.subDollarPriceDecimals))
         switch draft.side {
         case .buy:
             let raw = max(minimumPrice, base * (1 - percent))
-            let scale = raw >= 1 ? 2 : 4
-            let rounded = Self.rounded(raw, scale: scale, mode: .down)
-            return rounded < base ? max(minimumPrice, rounded) : Self.steppedPrice(from: base, steps: -1)
+            let scale = precision.priceDecimals(for: raw, category: .stock)
+            let rounded = AppPrecision.truncate(raw, scale: scale)
+            return rounded < base ? max(minimumPrice, rounded) : Self.steppedPrice(from: base, steps: -1, precision: precision)
         case .sell:
             let raw = base * (1 + percent)
-            let scale = raw >= 1 ? 2 : 4
+            let scale = precision.priceDecimals(for: raw, category: .stock)
             let rounded = Self.rounded(raw, scale: scale, mode: .up)
-            return rounded > base ? rounded : Self.steppedPrice(from: base, steps: 1)
+            return rounded > base ? rounded : Self.steppedPrice(from: base, steps: 1, precision: precision)
         }
     }
 
-    private static func steppedPrice(from base: Decimal, steps: Int) -> Decimal {
+    private static func steppedPrice(
+        from base: Decimal,
+        steps: Int,
+        precision: BrokerPrecision = AppPrecision.current
+    ) -> Decimal {
+        let standardTick = AppPrecision.step(forScale: precision.equityPriceDecimals)
+        let subDollarTick = AppPrecision.step(forScale: precision.subDollarPriceDecimals)
         let tick: Decimal
         if base > 1 || (base == 1 && steps > 0) {
-            tick = Decimal(string: "0.01")!
+            tick = standardTick
         } else if base == 1 && steps < 0 {
-            tick = Decimal(string: "0.01")!
+            tick = standardTick
         } else {
-            tick = Decimal(string: "0.0001")!
+            tick = subDollarTick
         }
 
-        let minimumPrice = Decimal(string: "0.0001")!
+        let minimumPrice = min(standardTick, subDollarTick)
         return max(minimumPrice, base + tick * Decimal(steps))
     }
 
@@ -2081,7 +2189,7 @@ final class TradeStore {
         case .sell:
             if availableSellQuantity > 0 {
                 if clampedPercent >= 1, canLiquidateFractionalPositionOnSellMax {
-                    scale = 6
+                    scale = max(0, precision.shareQuantityDecimals)
                     rawQuantity = availableSellQuantity
                 } else {
                     scale = maxShareInputScale
@@ -2143,17 +2251,18 @@ final class TradeStore {
         }
 
         guard let base, base > 0 else { return false }
-        var floored = Self.rounded(base * clampedPercent, scale: 2, mode: .down)
+        let moneyScale = max(0, precision.moneyDecimals)
+        var floored = AppPrecision.truncate(base * clampedPercent, scale: moneyScale)
         if draft.side == .buy, let buyBP = effectiveBuyingPower {
             let maxNotional = effectiveBuyMaxNotional(buyingPower: buyBP, price: buyQuickFillSharePrice)
             if floored > maxNotional {
-                floored = Self.rounded(maxNotional, scale: 2, mode: .down)
+                floored = AppPrecision.truncate(maxNotional, scale: moneyScale)
             }
         } else if draft.side == .sell,
                   availableSellQuantity > 0,
                   let price = estimatedExecutionPrice,
                   price > 0 {
-            let maxNotional = Self.rounded(availableSellQuantity * price, scale: 2, mode: .down)
+            let maxNotional = AppPrecision.truncate(availableSellQuantity * price, scale: moneyScale)
             if floored > maxNotional {
                 floored = maxNotional
             }
@@ -2166,7 +2275,7 @@ final class TradeStore {
         sizingMode = .notional
         var nextDraft = draft
         nextDraft.quantityText = ""
-        nextDraft.notionalText = Self.apiNumber(floored, scale: 2, mode: .down)
+        nextDraft.notionalText = AppPrecision.plainDecimalString(floored, scale: moneyScale)
         if draft != nextDraft {
             draft = nextDraft
         }
@@ -2227,21 +2336,25 @@ final class TradeStore {
         }
     }
 
-    static func protectiveMarketLimitPrice(referencePrice: Decimal?, side: OrderSide) -> Decimal? {
+    static func protectiveMarketLimitPrice(
+        referencePrice: Decimal?,
+        side: OrderSide,
+        precision: BrokerPrecision = AppPrecision.current
+    ) -> Decimal? {
         guard let referencePrice, referencePrice > 0 else {
             return nil
         }
 
-        let minimumPrice = Decimal(string: "0.0001")!
+        let minimumPrice = AppPrecision.step(forScale: max(precision.equityPriceDecimals, precision.subDollarPriceDecimals))
         switch side {
         case .buy:
             let raw = referencePrice * marketBuySharesCollar
-            let scale = raw >= 1 ? 2 : 4
+            let scale = precision.priceDecimals(for: raw, category: .stock)
             return max(minimumPrice, rounded(raw, scale: scale, mode: .up))
         case .sell:
             let raw = referencePrice * marketSellCollar
-            let scale = raw >= 1 ? 2 : 4
-            return max(minimumPrice, rounded(raw, scale: scale, mode: .down))
+            let scale = precision.priceDecimals(for: raw, category: .stock)
+            return max(minimumPrice, AppPrecision.truncate(raw, scale: scale))
         }
     }
 
@@ -2284,14 +2397,21 @@ final class TradeStore {
     private static func apiNumber(
         _ value: Decimal,
         scale: Int,
-        mode: NSDecimalNumber.RoundingMode = .plain
+        mode: NSDecimalNumber.RoundingMode = .down
     ) -> String {
+        if mode == .down {
+            return AppPrecision.plainDecimalString(value, scale: scale)
+        }
         let result = rounded(value, scale: scale, mode: mode)
         return NumberText.trimTrailingZeros(NSDecimalNumber(decimal: result).stringValue)
     }
 
-    private static func apiPriceNumber(_ value: Decimal) -> String {
-        apiNumber(value, scale: value >= 1 ? 2 : 4, mode: .plain)
+    private static func apiPriceNumber(
+        _ value: Decimal,
+        precision: BrokerPrecision = AppPrecision.current
+    ) -> String {
+        let scale = precision.priceDecimals(for: value, category: .stock)
+        return AppPrecision.plainDecimalString(value, scale: scale)
     }
 
     private static func positiveSizeDecimal(from text: String) -> Decimal? {

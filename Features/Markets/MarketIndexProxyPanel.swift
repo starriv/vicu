@@ -280,6 +280,7 @@ private struct IndexProxyTile: Equatable, View {
 
                 AppPriceText(
                     quote.price,
+                    priceCategory: .stock,
                     font: .system(size: 16, weight: .bold, design: .rounded),
                     minimumScaleFactor: 0.72,
                     isAnimated: true

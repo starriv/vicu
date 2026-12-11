@@ -90,6 +90,12 @@ extension AppModel {
                     lastError = nil
                     didReceiveValue = true
                 case .portfolio(let corePortfolio):
+                    if let remotePrecision = corePortfolio.account.precision {
+                        applyBrokerPrecision(
+                            remotePrecision,
+                            for: corePortfolio.account.provider ?? activeContext.brokerProvider
+                        )
+                    }
                     portfolio.applyPositions(corePortfolio.holdings)
                     accountStore.apply(
                         corePortfolio.account,

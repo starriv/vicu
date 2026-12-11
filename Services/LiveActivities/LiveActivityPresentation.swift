@@ -39,25 +39,26 @@ enum LiveActivityPresentation {
     }
 
     private static func detailLine(for order: AlpacaOrder, locale: Locale) -> String {
-        let hasFill = (NumberParser.double(from: order.filledQuantity) ?? 0) > 0
+        let category = PositionAssetCategory(symbol: order.symbol, assetClass: order.assetClass)
+        let hasFill = (NumberParser.decimal(from: order.filledQuantity) ?? 0) > 0
 
         if hasFill, let averagePrice = order.filledAveragePrice {
             return L10n.LiveActivity.detailAveragePrice(
-                AppFormatter.money(averagePrice),
+                AppFormatter.price(averagePrice, category: category),
                 locale: locale
             )
         }
 
         if let limitPrice = order.limitPrice, !limitPrice.isEmpty {
             return L10n.LiveActivity.detailLimitPrice(
-                AppFormatter.money(limitPrice),
+                AppFormatter.price(limitPrice, category: category),
                 locale: locale
             )
         }
 
         if let stopPrice = order.stopPrice, !stopPrice.isEmpty {
             return L10n.LiveActivity.detailPrice(
-                AppFormatter.money(stopPrice),
+                AppFormatter.price(stopPrice, category: category),
                 locale: locale
             )
         }
@@ -73,10 +74,11 @@ enum LiveActivityPresentation {
     }
 
     private static func fillRatioText(for order: AlpacaOrder) -> String {
-        let filled = compactQuantityText(order.filledQuantity, placeholder: "0")
+        let category = PositionAssetCategory(symbol: order.symbol, assetClass: order.assetClass)
+        let filled = compactQuantityText(order.filledQuantity, category: category, placeholder: "0")
 
         if let quantity = order.quantity, !quantity.isEmpty {
-            return "\(filled)/\(compactQuantityText(quantity, placeholder: AppFormatter.placeholder))"
+            return "\(filled)/\(compactQuantityText(quantity, category: category, placeholder: AppFormatter.placeholder))"
         }
 
         if let notional = order.notional, !notional.isEmpty {
@@ -86,16 +88,12 @@ enum LiveActivityPresentation {
         return filled
     }
 
-    private static func compactQuantityText(_ raw: String?, placeholder: String) -> String {
-        guard let raw, let value = NumberParser.double(from: raw) else {
-            return AppFormatter.numberText(raw, placeholder: placeholder)
-        }
-
-        if abs(value.rounded() - value) < 0.00001 {
-            return String(Int(value.rounded()))
-        }
-
-        return value.formatted(.number.precision(.fractionLength(0...4)).grouping(.never))
+    private static func compactQuantityText(
+        _ raw: String?,
+        category: PositionAssetCategory,
+        placeholder: String
+    ) -> String {
+        AppFormatter.quantity(raw, category: category, placeholder: placeholder)
     }
 
     private static func sideLabel(_ side: String?, locale: Locale) -> String {

@@ -49,7 +49,7 @@ extension AppModel {
         generation: Int,
         completesBootstrap: Bool = false
     ) async {
-        vicuSession = try? services.vicuSessionStore.load()
+        reloadPersistedSessionPreservingInMemory()
         guard isCurrentCredentialOperation(generation, environment: environment) else {
             completeCredentialBootstrapIfNeeded(completesBootstrap)
             return
@@ -62,6 +62,11 @@ extension AppModel {
         }
 
         recomputeActiveAccountContext()
+        if vicuSession != nil {
+            Task { @MainActor [weak self] in
+                await self?.refreshBrokerPrecisions()
+            }
+        }
 
         if let activeContext = activeAccountContext {
             await hydrateCachedMarketsFromDisk()
@@ -212,7 +217,7 @@ extension AppModel {
                 failureMessage: message
             )
             if error.isAuthenticationFailure {
-                vicuSession = try? services.vicuSessionStore.load()
+                reloadPersistedSessionPreservingInMemory()
                 recomputeActiveAccountContext()
                 credentialsStatus = .failed(context.environment, message: message)
             } else {

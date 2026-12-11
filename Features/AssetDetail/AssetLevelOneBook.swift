@@ -88,7 +88,7 @@ struct AssetLevelOneQuoteContent: View {
         spread: Double?,
         sizeUnit: String = "shares",
         isLive: Bool = true,
-        priceFormatter: @escaping (Double?) -> String = { AppFormatter.money($0) }
+        priceFormatter: @escaping (Double?) -> String = { AppFormatter.price($0, category: .stock) }
     ) {
         self.bidPrice = bidPrice
         self.askPrice = askPrice

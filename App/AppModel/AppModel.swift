@@ -83,6 +83,7 @@ final class AppModel: AssetDetailServicing {
             )
         }
     }
+    var brokerPrecisions: [BrokerProvider: BrokerPrecision] = BrokerPrecision.defaultMap
     var favoriteMarketSymbols: [String] = []
     var favoriteMarketAssetBySymbol: [String: AlpacaAsset] = [:]
     var favoriteMarketQuotesBySymbol: [String: MarketActiveSymbol] = [:]
@@ -161,9 +162,23 @@ final class AppModel: AssetDetailServicing {
         self.isLogoDevEnabled = configurationStore.value(for: AppConfigurationKeys.Integrations.isLogoDevEnabled)
         self.showsChartTradeMarkers = configurationStore.value(for: AppConfigurationKeys.Chart.showsTradeMarkers)
         self.allowsFractionalShares = configurationStore.value(for: AppConfigurationKeys.Trading.allowsFractionalShares)
+        self.brokerPrecisions = Self.loadBrokerPrecisions(from: configurationStore)
         self.notificationPreferences = AppNotificationPreferences.load(from: configurationStore)
         self.liveActivitySettings = LiveActivitySettings.load(from: configurationStore)
         self.vicuSession = try? services.vicuSessionStore.load()
+        let initialResolution = AccountContextResolver.resolve(
+            environment: self.environment,
+            session: self.vicuSession
+        )
+        AppPrecision.update(
+            activeProvider: initialResolution.context?.brokerProvider,
+            precisions: self.brokerPrecisions,
+            ownerID: ObjectIdentifier(self)
+        )
+        self.brokerRuntime.setPrecision(
+            self.brokerPrecisions[initialResolution.context?.brokerProvider ?? .alpaca]
+                ?? BrokerPrecision.defaultPrecision(for: initialResolution.context?.brokerProvider)
+        )
 
         if let notificationCenter = services.appNotifier as? AppNotificationCenter {
             notificationCenter.setResponseHandler { [weak self] route in
@@ -214,7 +229,91 @@ final class AppModel: AssetDetailServicing {
         logoDevAPIKey.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    func reloadPersistedSessionPreservingInMemory() {
+        do {
+            vicuSession = try services.vicuSessionStore.load()
+        } catch {
+            return
+        }
+    }
+
     var preferredLocale: Locale {
         appLanguage.locale
+    }
+
+    var activeBrokerPrecision: BrokerPrecision {
+        let provider = activeAccountContext?.brokerProvider ?? .alpaca
+        return brokerPrecisions[provider] ?? BrokerPrecision.defaultPrecision(for: provider)
+    }
+
+    func precision(for provider: BrokerProvider?) -> BrokerPrecision {
+        let resolved = provider ?? activeAccountContext?.brokerProvider ?? .alpaca
+        return brokerPrecisions[resolved] ?? BrokerPrecision.defaultPrecision(for: resolved)
+    }
+
+    deinit {
+        AppPrecision.resetIfOwned(by: ObjectIdentifier(self))
+    }
+
+    func syncActiveBrokerPrecision() {
+        AppPrecision.update(
+            activeProvider: activeAccountContext?.brokerProvider,
+            precisions: brokerPrecisions,
+            ownerID: ObjectIdentifier(self)
+        )
+        brokerRuntime.setPrecision(activeBrokerPrecision)
+    }
+
+    func applyBrokerPrecisions(_ remote: [BrokerProvider: BrokerPrecision]) {
+        guard !remote.isEmpty else {
+            return
+        }
+        var next = brokerPrecisions
+        var changed = false
+        for (provider, rule) in remote {
+            let normalized = rule.normalized()
+            if next[provider] != normalized {
+                next[provider] = normalized
+                changed = true
+            }
+        }
+        guard changed else {
+            return
+        }
+        brokerPrecisions = next
+        persistBrokerPrecisions(next)
+        syncActiveBrokerPrecision()
+    }
+
+    func applyBrokerPrecision(_ rule: BrokerPrecision, for provider: BrokerProvider) {
+        applyBrokerPrecisions([provider: rule])
+    }
+
+    func refreshBrokerPrecisions() async {
+        guard vicuSession != nil else {
+            return
+        }
+        if let fetched = try? await services.brokerage.getBrokerPrecisions(), !fetched.isEmpty {
+            applyBrokerPrecisions(fetched)
+        }
+    }
+
+    private static func loadBrokerPrecisions(from store: any AppConfigurationStoring) -> [BrokerProvider: BrokerPrecision] {
+        let stored = store.value(for: AppConfigurationKeys.Trading.brokerPrecisions)
+        var merged = BrokerPrecision.defaultMap
+        for (rawProvider, rule) in stored {
+            if let provider = BrokerProvider(rawValue: rawProvider) {
+                merged[provider] = rule.normalized()
+            }
+        }
+        return merged
+    }
+
+    private func persistBrokerPrecisions(_ map: [BrokerProvider: BrokerPrecision]) {
+        var raw: [String: BrokerPrecision] = [:]
+        for (provider, rule) in map {
+            raw[provider.rawValue] = rule.normalized()
+        }
+        services.configurationStore.setValue(raw, for: AppConfigurationKeys.Trading.brokerPrecisions)
     }
 }

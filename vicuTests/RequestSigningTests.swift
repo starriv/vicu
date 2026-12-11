@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import RxSwift
 import XCTest
 @testable import vicu
 
@@ -303,7 +304,7 @@ final class RequestSigningTests: XCTestCase {
         XCTAssertNotNil(try store.loadSigningKey())
     }
 
-    func testCoordinatorClearsKeyOnSessionEndedWebSocketError() throws {
+    func testCoordinatorReturnsReauthenticateWithoutPrematurelyWipingKey() throws {
         let store = InMemoryDeviceKeyStore(initialKey: SoftwareDeviceSigningKey())
         let signer = VicuRequestSigner(keyStore: store)
         let coordinator = VicuSigningErrorCoordinator(signer: signer)
@@ -320,7 +321,7 @@ final class RequestSigningTests: XCTestCase {
             action,
             .reauthenticate(VicuAuthErrorInfo(reason: .sessionEnded, metadata: [:]))
         )
-        XCTAssertNil(try store.loadSigningKey())
+        XCTAssertNotNil(try store.loadSigningKey())
     }
 
     func testCoordinatorHandlesUnavailableAndNonceReplayed() {
@@ -729,5 +730,572 @@ final class StaleConnectionRetryTests: XCTestCase {
         }
         let writeCount = await writeTransport.requests.count
         XCTAssertEqual(writeCount, 1)
+    }
+
+    func testRefreshRetriesOnTimeoutAndRecoversChainedSignatureErrors() async throws {
+        let nonceReplayedBody = Data(#"""
+        {"code":"unauthenticated","message":"replayed","details":[{"type":"google.rpc.ErrorInfo","debug":{"reason":"NONCE_REPLAYED","domain":"vicu.trading"}}]}
+        """#.utf8)
+        let clockSkewBody = Data(#"""
+        {"code":"unauthenticated","message":"clock skew","details":[{"type":"google.rpc.ErrorInfo","debug":{"reason":"CLOCK_SKEW","domain":"vicu.trading","metadata":{"server_time":"1700000120"}}}]}
+        """#.utf8)
+        let refreshOKBody = Data(#"""
+        {"tokens":{"accessToken":"at-recovered","refreshToken":"rt-recovered"}}
+        """#.utf8)
+
+        let transport = ScriptedTransport(outcomes: [
+            .failure(URLError(.timedOut)),
+            .success(statusCode: 401, body: nonceReplayedBody),
+            .success(statusCode: 401, body: clockSkewBody),
+            .success(statusCode: 200, body: refreshOKBody)
+        ])
+        let (_, coordinator, sessionStore) = try makeStack(transport: transport)
+
+        let refreshed = try await coordinator.refreshSessionSingleFlight()
+        XCTAssertEqual(refreshed.accessToken, "at-recovered")
+        XCTAssertEqual(refreshed.refreshToken, "rt-recovered")
+        XCTAssertEqual(try sessionStore.load()?.refreshToken, "rt-recovered")
+
+        let requests = await transport.requests
+        XCTAssertEqual(requests.count, 4)
+        let nonces = requests.compactMap { $0.value(forHTTPHeaderField: VicuSignatureSpec.Header.nonce) }
+        XCTAssertEqual(Set(nonces).count, 4)
+        XCTAssertEqual(requests[3].value(forHTTPHeaderField: VicuSignatureSpec.Header.timestamp), "1700000120")
+    }
+
+    func testRefreshPreservesSessionOnNonTerminal401AndClearsOnlyOnConfirmedSessionDeath() async throws {
+        let sigInvalidBody = Data(#"""
+        {"code":"unauthenticated","message":"invalid signature","details":[{"type":"google.rpc.ErrorInfo","debug":{"reason":"SIGNATURE_INVALID","domain":"vicu.trading"}}]}
+        """#.utf8)
+        let proxyHTML401 = Data("<html><body>401 Unauthorized</body></html>".utf8)
+
+        let nonTerminalTransport = ScriptedTransport(outcomes: [
+            .success(statusCode: 401, body: sigInvalidBody),
+            .success(statusCode: 401, body: proxyHTML401)
+        ])
+        let (_, coordinator, sessionStore) = try makeStack(transport: nonTerminalTransport)
+
+        do {
+            _ = try await coordinator.refreshSessionSingleFlight()
+            XCTFail("expected connect error for SIGNATURE_INVALID")
+        } catch let error as VicuServerError {
+            if case .unauthenticatedSession = error {
+                XCTFail("SIGNATURE_INVALID must not destroy local session")
+            }
+        }
+        XCTAssertEqual(try sessionStore.load()?.refreshToken, "valid-refresh")
+        XCTAssertNotNil(try coordinator.signer.keyStore.loadSigningKey())
+
+        do {
+            _ = try await coordinator.refreshSessionSingleFlight()
+            XCTFail("expected connect error for proxy HTML 401")
+        } catch let error as VicuServerError {
+            if case .unauthenticatedSession = error {
+                XCTFail("Proxy HTML 401 must not destroy local session")
+            }
+        }
+        XCTAssertEqual(try sessionStore.load()?.refreshToken, "valid-refresh")
+        XCTAssertNotNil(try coordinator.signer.keyStore.loadSigningKey())
+
+        XCTAssertFalse(VicuConnectTransport.isPermanentSigningKeyLoss(DeviceKeyError.secureEnclaveUnavailable("busy")))
+        XCTAssertFalse(VicuConnectTransport.isPermanentSigningKeyLoss(DeviceKeyError.keychainFailure(-25308)))
+        XCTAssertTrue(VicuConnectTransport.isPermanentSigningKeyLoss(DeviceKeyError.missingSigningKey))
+
+        let invalidRefreshBody = Data(#"{"code":"unauthenticated","message":"invalid refresh token"}"#.utf8)
+        let deadTransport = ScriptedTransport(outcomes: [
+            .success(statusCode: 401, body: invalidRefreshBody)
+        ])
+        let (_, deadCoordinator, deadStore) = try makeStack(transport: deadTransport)
+        do {
+            _ = try await deadCoordinator.refreshSessionSingleFlight()
+            XCTFail("expected unauthenticatedSession")
+        } catch let error as VicuServerError {
+            XCTAssertEqual(error, .unauthenticatedSession)
+        }
+        XCTAssertNil(try deadStore.load())
+        XCTAssertNil(try deadCoordinator.signer.keyStore.loadSigningKey())
+    }
+
+    func testStaleGenerationSessionEndedDoesNotWipeNewlySavedDeviceKeyAndUnaryRecoversChainedSignatureErrors() async throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let sessionEndedBody = Data(#"""
+        {"code":"unauthenticated","message":"session ended","details":[{"type":"google.rpc.ErrorInfo","debug":{"reason":"SESSION_ENDED","domain":"vicu.trading"}}]}
+        """#.utf8)
+        let gatedTransport = ScriptedTransport(
+            outcomes: [
+                .success(statusCode: 401, body: sessionEndedBody)
+            ],
+            gateFirstRequest: true
+        )
+        let (connect, coordinator, sessionStore) = try makeStack(transport: gatedTransport, now: now)
+        let client = VicuTradingClient(connect: connect, sessionCoordinator: coordinator)
+        let target = VicuAccountTargetDTO(environment: .live, identityID: "id-1")
+
+        let inFlightRead = Task {
+            try await client.getAccount(target: target)
+        }
+        await gatedTransport.waitForFirstRequest()
+
+        let pendingNewKey = try coordinator.signer.keyStore.generatePendingKey()
+        try pendingNewKey.commit()
+        let newKeyID = pendingNewKey.keyID
+        let newSession = VicuSession(
+            accessToken: "at-gen-2",
+            accessExpiresAt: now.addingTimeInterval(3600),
+            refreshToken: "rt-gen-2",
+            refreshExpiresAt: now.addingTimeInterval(86_400),
+            userID: "u-2",
+            displayName: "User Gen 2",
+            identities: []
+        )
+        try await coordinator.saveSession(newSession)
+        await gatedTransport.releaseFirstRequest()
+
+        do {
+            _ = try await inFlightRead.value
+            XCTFail("expected unauthenticatedSession from stale request")
+        } catch let error as VicuServerError {
+            XCTAssertEqual(error, .unauthenticatedSession)
+        }
+
+        XCTAssertEqual(try sessionStore.load()?.refreshToken, "rt-gen-2")
+        XCTAssertEqual(try coordinator.signer.keyStore.loadSigningKey()?.keyID, newKeyID)
+
+        let nonceReplayedBody = Data(#"""
+        {"code":"unauthenticated","message":"replayed","details":[{"type":"google.rpc.ErrorInfo","debug":{"reason":"NONCE_REPLAYED","domain":"vicu.trading"}}]}
+        """#.utf8)
+        let clockSkewBody = Data(#"""
+        {"code":"unauthenticated","message":"clock skew","details":[{"type":"google.rpc.ErrorInfo","debug":{"reason":"CLOCK_SKEW","domain":"vicu.trading","metadata":{"server_time":"1700000180"}}}]}
+        """#.utf8)
+        let chainedUnaryTransport = ScriptedTransport(outcomes: [
+            .success(statusCode: 401, body: nonceReplayedBody),
+            .success(statusCode: 401, body: clockSkewBody),
+            .success(statusCode: 200, body: Data(#"{"account":{"id":"acct-ok"}}"#.utf8))
+        ])
+        let (chainedConnect, chainedCoordinator, _) = try makeStack(transport: chainedUnaryTransport, now: now)
+        let chainedClient = VicuTradingClient(connect: chainedConnect, sessionCoordinator: chainedCoordinator)
+        let recoveredAccount = try await chainedClient.getAccount(target: target)
+        XCTAssertEqual(recoveredAccount.id, "acct-ok")
+    }
+
+    func testPublicRequestSessionEndedDoesNotWipeExistingSessionOrDeviceKey() async throws {
+        let sessionEndedBody = Data(#"""
+        {"code":"unauthenticated","message":"session ended","details":[{"type":"google.rpc.ErrorInfo","debug":{"reason":"SESSION_ENDED","domain":"vicu.trading"}}]}
+        """#.utf8)
+        let transport = ScriptedTransport(outcomes: [
+            .success(statusCode: 401, body: sessionEndedBody)
+        ])
+        let (connect, coordinator, sessionStore) = try makeStack(transport: transport)
+
+        do {
+            let _: SearchCompaniesResponseDTO = try await connect.postRaw(
+                path: "vicu.app.v1.AuthService/SignIn",
+                bodyData: Data("{}".utf8),
+                auth: .publicUnsigned
+            )
+            XCTFail("expected connect error")
+        } catch let error as VicuServerError {
+            XCTAssertNotEqual(error, .unauthenticatedSession)
+            XCTAssertEqual(error.statusCode, 401)
+        }
+
+        XCTAssertEqual(try sessionStore.load()?.refreshToken, "valid-refresh")
+        XCTAssertNotNil(try coordinator.signer.keyStore.loadSigningKey())
+        let requestCount = await transport.requests.count
+        XCTAssertEqual(requestCount, 1)
+    }
+
+    func testOptionalSessionStaleGenerationSessionEndedKeepsNewSession() async throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let sessionEndedBody = Data(#"""
+        {"code":"unauthenticated","message":"session ended","details":[{"type":"google.rpc.ErrorInfo","debug":{"reason":"SESSION_ENDED","domain":"vicu.trading"}}]}
+        """#.utf8)
+        let gatedTransport = ScriptedTransport(
+            outcomes: [
+                .success(statusCode: 401, body: sessionEndedBody)
+            ],
+            gateFirstRequest: true
+        )
+        let (connect, coordinator, sessionStore) = try makeStack(transport: gatedTransport, now: now)
+
+        let inFlight = Task {
+            let _: SearchCompaniesResponseDTO = try await connect.postRaw(
+                path: "vicu.app.v1.ThemeService/ListThemes",
+                bodyData: Data("{}".utf8),
+                auth: .optionalSession
+            )
+        }
+        await gatedTransport.waitForFirstRequest()
+
+        let replacement = VicuSession(
+            accessToken: "at-gen-2",
+            accessExpiresAt: now.addingTimeInterval(3600),
+            refreshToken: "rt-gen-2",
+            refreshExpiresAt: now.addingTimeInterval(86_400),
+            userID: "u-2",
+            displayName: "User Gen 2",
+            identities: []
+        )
+        try await coordinator.saveSession(replacement)
+        await gatedTransport.releaseFirstRequest()
+
+        do {
+            try await inFlight.value
+            XCTFail("expected unauthenticatedSession from stale request")
+        } catch let error as VicuServerError {
+            XCTAssertEqual(error, .unauthenticatedSession)
+        }
+
+        XCTAssertEqual(try sessionStore.load()?.refreshToken, "rt-gen-2")
+        XCTAssertNotNil(try coordinator.signer.keyStore.loadSigningKey())
+    }
+
+    func testSecureEnclaveFailureTrackerNeedsRepeatedFailuresAcrossMinimumSpan() {
+        let start = Date(timeIntervalSince1970: 1_700_000_000)
+        let tracker = SecureEnclaveFailureTracker(threshold: 3, minimumSpan: 10)
+
+        XCTAssertFalse(tracker.recordFailure(at: start))
+        XCTAssertFalse(tracker.recordFailure(at: start.addingTimeInterval(0.01)))
+        XCTAssertFalse(tracker.recordFailure(at: start.addingTimeInterval(0.02)))
+        XCTAssertFalse(tracker.recordFailure(at: start.addingTimeInterval(9.9)))
+        XCTAssertTrue(tracker.recordFailure(at: start.addingTimeInterval(10)))
+
+        tracker.reset()
+        XCTAssertFalse(tracker.recordFailure(at: start.addingTimeInterval(11)))
+        XCTAssertFalse(tracker.recordFailure(at: start.addingTimeInterval(30)))
+        XCTAssertTrue(tracker.recordFailure(at: start.addingTimeInterval(31)))
+    }
+
+    func testPersistentSecureEnclaveFailureEndsSessionOnlyInForegroundAfterThreshold() async throws {
+        func makeFailingStack(
+            isForeground: Bool
+        ) throws -> (VicuConnectTransport, InMemoryVicuSessionStore, FlakySecureEnclaveKeyStore, ScriptedTransport) {
+            let now = Date(timeIntervalSince1970: 1_700_000_000)
+            let keyStore = FlakySecureEnclaveKeyStore()
+            try keyStore.generatePendingKey().commit()
+            let signer = VicuRequestSigner(keyStore: keyStore, clock: VicuSigningClock(nowProvider: { now }))
+            let sessionStore = InMemoryVicuSessionStore(initialSession: makeSession(now: now))
+            let transport = ScriptedTransport(outcomes: [])
+            let coordinator = VicuSessionCoordinator(
+                sessionStore: sessionStore,
+                signer: signer,
+                transport: transport,
+                staleConnectionRetryDelays: [],
+                signingKeyFailures: SecureEnclaveFailureTracker(threshold: 3, minimumSpan: 0),
+                isForegroundActive: { isForeground }
+            )
+            let connect = VicuConnectTransport(
+                transport: transport,
+                signer: signer,
+                sessionCoordinator: coordinator,
+                staleConnectionRetryDelays: []
+            )
+            return (connect, sessionStore, keyStore, transport)
+        }
+
+        func attempt(_ connect: VicuConnectTransport) async -> Error? {
+            do {
+                let _: SearchCompaniesResponseDTO = try await connect.postRaw(
+                    path: "vicu.app.v1.CompanyService/SearchCompanies",
+                    bodyData: Data("{}".utf8),
+                    auth: .requiredAppSession
+                )
+                return nil
+            } catch {
+                return error
+            }
+        }
+
+        let (backgroundConnect, backgroundStore, backgroundKeys, _) = try makeFailingStack(isForeground: false)
+        backgroundKeys.setUnavailable(true)
+        for _ in 0..<5 {
+            let error = await attempt(backgroundConnect)
+            XCTAssertEqual(error as? DeviceKeyError, .secureEnclaveUnavailable("busy"))
+        }
+        XCTAssertEqual(try backgroundStore.load()?.refreshToken, "valid-refresh")
+
+        let (connect, sessionStore, keyStore, transport) = try makeFailingStack(isForeground: true)
+        keyStore.setUnavailable(true)
+        for _ in 0..<2 {
+            let error = await attempt(connect)
+            XCTAssertEqual(error as? DeviceKeyError, .secureEnclaveUnavailable("busy"))
+        }
+        XCTAssertEqual(try sessionStore.load()?.refreshToken, "valid-refresh")
+
+        keyStore.setUnavailable(false)
+        let recovered = await attempt(connect)
+        XCTAssertNil(recovered)
+        let sentAfterRecovery = await transport.requests.count
+        XCTAssertEqual(sentAfterRecovery, 1)
+
+        keyStore.setUnavailable(true)
+        for _ in 0..<2 {
+            let error = await attempt(connect)
+            XCTAssertEqual(error as? DeviceKeyError, .secureEnclaveUnavailable("busy"))
+        }
+        XCTAssertEqual(try sessionStore.load()?.refreshToken, "valid-refresh")
+
+        let terminal = await attempt(connect)
+        XCTAssertEqual(terminal as? VicuServerError, .unauthenticatedSession)
+        XCTAssertNil(try sessionStore.load())
+        XCTAssertFalse(keyStore.hasStoredKey)
+    }
+
+    func testMarketStreamStaysSuspendedAcrossResetAndReconnectsOnResume() async throws {
+        let keyStore = InMemoryDeviceKeyStore()
+        try keyStore.generatePendingKey().commit()
+        let signer = VicuRequestSigner(keyStore: keyStore)
+        let transport = ScriptedTransport(outcomes: [])
+        let coordinator = VicuSessionCoordinator(
+            sessionStore: InMemoryVicuSessionStore(initialSession: nil),
+            signer: signer,
+            transport: transport,
+            staleConnectionRetryDelays: []
+        )
+        let connect = VicuConnectTransport(
+            transport: transport,
+            signer: signer,
+            sessionCoordinator: coordinator,
+            staleConnectionRetryDelays: []
+        )
+        let client = VicuMarketStreamClient(connect: connect)
+        let recorder = ConnectionStatusRecorder()
+
+        client.setSuspended(true)
+        client.reset()
+        let subscription = client.stream(symbol: "AAPL").subscribe(onNext: { event in
+            if case .connection(let status) = event {
+                recorder.append(status)
+            }
+        })
+        defer { subscription.dispose() }
+
+        try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertEqual(recorder.statuses, [.connecting])
+
+        client.setSuspended(false)
+        let expectedReconnect = AssetRealtimeConnectionStatus.reconnecting(
+            VicuServerError.unauthenticatedSession.localizedDescription
+        )
+        let deadline = Date().addingTimeInterval(5)
+        while !recorder.statuses.contains(expectedReconnect), Date() < deadline {
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+        XCTAssertEqual(recorder.statuses, [.connecting, .connecting, expectedReconnect])
+
+        client.setSuspended(true)
+        client.setSuspended(true)
+        XCTAssertEqual(recorder.statuses.last, .disconnected)
+        let requestCount = await transport.requests.count
+        XCTAssertEqual(requestCount, 0)
+    }
+
+    func testSaveSessionResetsSecureEnclaveFailureTrackerAndWebSocketUpgradeEscalates() async throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let keyStore = FlakySecureEnclaveKeyStore()
+        try keyStore.generatePendingKey().commit()
+        let signer = VicuRequestSigner(keyStore: keyStore, clock: VicuSigningClock(nowProvider: { now }))
+        let sessionStore = InMemoryVicuSessionStore(initialSession: makeSession(now: now))
+        let transport = ScriptedTransport(outcomes: [])
+        let coordinator = VicuSessionCoordinator(
+            sessionStore: sessionStore,
+            signer: signer,
+            transport: transport,
+            staleConnectionRetryDelays: [],
+            signingKeyFailures: SecureEnclaveFailureTracker(threshold: 3, minimumSpan: 0),
+            isForegroundActive: { true }
+        )
+        let connect = VicuConnectTransport(
+            transport: transport,
+            signer: signer,
+            sessionCoordinator: coordinator,
+            staleConnectionRetryDelays: []
+        )
+
+        keyStore.setUnavailable(true)
+        for _ in 0..<2 {
+            do {
+                _ = try await connect.signedWebSocketUpgradeRequest()
+                XCTFail("expected secureEnclaveUnavailable")
+            } catch let error as DeviceKeyError {
+                XCTAssertEqual(error, .secureEnclaveUnavailable("busy"))
+            }
+        }
+        XCTAssertNotNil(try sessionStore.load())
+
+        try await coordinator.saveSession(makeSession(now: now))
+        do {
+            _ = try await connect.signedWebSocketUpgradeRequest()
+            XCTFail("expected secureEnclaveUnavailable after reset")
+        } catch let error as DeviceKeyError {
+            XCTAssertEqual(error, .secureEnclaveUnavailable("busy"))
+        }
+        XCTAssertNotNil(try sessionStore.load())
+
+        do {
+            _ = try await connect.signedWebSocketUpgradeRequest()
+            XCTFail("expected second secureEnclaveUnavailable")
+        } catch let error as DeviceKeyError {
+            XCTAssertEqual(error, .secureEnclaveUnavailable("busy"))
+        }
+        do {
+            _ = try await connect.signedWebSocketUpgradeRequest()
+            XCTFail("expected unauthenticatedSession on third foreground failure")
+        } catch let error as VicuServerError {
+            XCTAssertEqual(error, .unauthenticatedSession)
+        }
+        XCTAssertNil(try sessionStore.load())
+        XCTAssertFalse(keyStore.hasStoredKey)
+    }
+
+    func testOptionalSessionFallsBackToUnsignedWhenSigningFailsAndIgnoresReauthenticateWithoutAuth() async throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let sessionEndedBody = Data(#"""
+        {"code":"unauthenticated","message":"session ended","details":[{"type":"google.rpc.ErrorInfo","debug":{"reason":"SESSION_ENDED","domain":"vicu.trading"}}]}
+        """#.utf8)
+        let keyStore = FlakySecureEnclaveKeyStore()
+        try keyStore.generatePendingKey().commit()
+        keyStore.setUnavailable(true)
+        let signer = VicuRequestSigner(keyStore: keyStore, clock: VicuSigningClock(nowProvider: { now }))
+        let sessionStore = InMemoryVicuSessionStore(initialSession: makeSession(now: now))
+        let transport = ScriptedTransport(outcomes: [
+            .success(statusCode: 401, body: sessionEndedBody)
+        ])
+        let coordinator = VicuSessionCoordinator(
+            sessionStore: sessionStore,
+            signer: signer,
+            transport: transport,
+            staleConnectionRetryDelays: []
+        )
+        let connect = VicuConnectTransport(
+            transport: transport,
+            signer: signer,
+            sessionCoordinator: coordinator,
+            staleConnectionRetryDelays: []
+        )
+
+        do {
+            let _: SearchCompaniesResponseDTO = try await connect.postRaw(
+                path: "vicu.app.v1.ThemeService/ListThemes",
+                bodyData: Data("{}".utf8),
+                auth: .optionalSession
+            )
+            XCTFail("expected connect error")
+        } catch let error as VicuServerError {
+            XCTAssertNotEqual(error, .unauthenticatedSession)
+            XCTAssertEqual(error.statusCode, 401)
+        }
+
+        let requests = await transport.requests
+        XCTAssertEqual(requests.count, 1)
+        XCTAssertNil(requests.first?.value(forHTTPHeaderField: "Authorization"))
+        XCTAssertEqual(try sessionStore.load()?.refreshToken, "valid-refresh")
+        XCTAssertTrue(keyStore.hasStoredKey)
+    }
+
+    func testRefreshRetries409AbortedRotation() async throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let conflictBody = Data(#"{"code":"aborted","message":"rotation in progress"}"#.utf8)
+        let refreshOKBody = Data(#"""
+        {"tokens":{"accessToken":"at-after-409","refreshToken":"rt-after-409"}}
+        """#.utf8)
+
+        let transport = ScriptedTransport(outcomes: [
+            .success(statusCode: 409, body: conflictBody),
+            .success(statusCode: 200, body: refreshOKBody)
+        ])
+        let (_, coordinator, sessionStore) = try makeStack(transport: transport, now: now)
+
+        let refreshed = try await coordinator.refreshSessionSingleFlight()
+        XCTAssertEqual(refreshed.accessToken, "at-after-409")
+        XCTAssertEqual(refreshed.refreshToken, "rt-after-409")
+        XCTAssertEqual(try sessionStore.load()?.refreshToken, "rt-after-409")
+        let requestCount = await transport.requests.count
+        XCTAssertEqual(requestCount, 2)
+    }
+
+    func testRefreshContinuesWithNewTokenWhen401MeetsExpiredExternallyRotatedSession() async throws {
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let invalidRefreshBody = Data(#"{"code":"unauthenticated","message":"invalid refresh token"}"#.utf8)
+        let refreshOKBody = Data(#"""
+        {"tokens":{"accessToken":"at-final","refreshToken":"rt-final"}}
+        """#.utf8)
+
+        let gatedTransport = ScriptedTransport(
+            outcomes: [
+                .success(statusCode: 401, body: invalidRefreshBody),
+                .success(statusCode: 200, body: refreshOKBody)
+            ],
+            gateFirstRequest: true
+        )
+        let (_, coordinator, sessionStore) = try makeStack(transport: gatedTransport, now: now)
+
+        let refreshTask = Task {
+            try await coordinator.refreshSessionSingleFlight()
+        }
+        await gatedTransport.waitForFirstRequest()
+
+        let externallyRotatedExpired = VicuSession(
+            accessToken: "at-ext-expired",
+            accessExpiresAt: now.addingTimeInterval(-30),
+            refreshToken: "rt-external-2",
+            refreshExpiresAt: now.addingTimeInterval(86_400),
+            userID: "u-1",
+            displayName: "User",
+            identities: []
+        )
+        try sessionStore.save(externallyRotatedExpired)
+        await gatedTransport.releaseFirstRequest()
+
+        let refreshed = try await refreshTask.value
+        XCTAssertEqual(refreshed.accessToken, "at-final")
+        XCTAssertEqual(refreshed.refreshToken, "rt-final")
+        let requests = await gatedTransport.requests
+        XCTAssertEqual(requests.count, 2)
+        let lastBody = try XCTUnwrap(requests.last?.httpBody)
+        let lastJSON = try XCTUnwrap(JSONSerialization.jsonObject(with: lastBody) as? [String: String])
+        XCTAssertEqual(lastJSON["refreshToken"], "rt-external-2")
+    }
+}
+
+private final class ConnectionStatusRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage: [AssetRealtimeConnectionStatus] = []
+
+    var statuses: [AssetRealtimeConnectionStatus] {
+        lock.withLock { storage }
+    }
+
+    func append(_ status: AssetRealtimeConnectionStatus) {
+        lock.withLock { storage.append(status) }
+    }
+}
+
+private final class FlakySecureEnclaveKeyStore: DeviceKeyStoring, @unchecked Sendable {
+    private let inner = InMemoryDeviceKeyStore()
+    private let lock = NSLock()
+    private var isUnavailable = false
+
+    var hasStoredKey: Bool {
+        (try? inner.loadSigningKey()) != nil
+    }
+
+    func setUnavailable(_ unavailable: Bool) {
+        lock.withLock { isUnavailable = unavailable }
+    }
+
+    func generatePendingKey() throws -> PendingDeviceKey {
+        try inner.generatePendingKey()
+    }
+
+    func loadSigningKey() throws -> (any DeviceSigningKey)? {
+        if lock.withLock({ isUnavailable }) {
+            throw DeviceKeyError.secureEnclaveUnavailable("busy")
+        }
+        return try inner.loadSigningKey()
+    }
+
+    func clear() throws {
+        try inner.clear()
     }
 }

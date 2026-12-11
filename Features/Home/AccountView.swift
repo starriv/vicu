@@ -244,15 +244,18 @@ private enum AccountRowIcon {
 enum AccountMoney {
     static func signed(_ value: Decimal?, currency: String) -> String {
         guard let value else { return AppFormatter.placeholder }
-        let magnitude = AppFormatter.money(abs(value), currencyCode: currency)
-        if value > 0 { return "+\(magnitude)" }
-        if value < 0 { return "\u{2212}\(magnitude)" }
+        let truncated = AppPrecision.truncateMoney(value)
+        let magnitude = AppFormatter.money(abs(truncated), currencyCode: currency)
+        if truncated > 0 { return "+\(magnitude)" }
+        if truncated < 0 { return "\u{2212}\(magnitude)" }
         return magnitude
     }
 
     static func tint(_ value: Decimal?) -> Color {
-        guard let value, value != 0 else { return .secondary }
-        return value > 0 ? AppTheme.ColorToken.positive : AppTheme.ColorToken.negative
+        guard let value else { return .secondary }
+        let truncated = AppPrecision.truncateMoney(value)
+        guard truncated != 0 else { return .secondary }
+        return truncated > 0 ? AppTheme.ColorToken.positive : AppTheme.ColorToken.negative
     }
 }
 

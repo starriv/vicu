@@ -237,7 +237,11 @@ private struct AssetPositionShareCard: View {
         HStack(spacing: 0) {
             AssetPositionSharePriceColumn(
                 title: L10n.AssetPositionShare.entryPrice(locale: locale),
-                value: AppFormatter.money(payload.position.averageEntryPrice, currencyCode: payload.position.currencyCode),
+                value: AppFormatter.price(
+                    payload.position.averageEntryPrice,
+                    category: payload.position.assetCategory,
+                    currencyCode: payload.position.currencyCode
+                ),
                 style: style
             )
 
@@ -248,7 +252,11 @@ private struct AssetPositionShareCard: View {
 
             AssetPositionSharePriceColumn(
                 title: L10n.AssetPositionShare.latestPrice(locale: locale),
-                value: AppFormatter.money(payload.position.currentPrice, currencyCode: payload.position.currencyCode),
+                value: AppFormatter.price(
+                    payload.position.currentPrice,
+                    category: payload.position.assetCategory,
+                    currencyCode: payload.position.currencyCode
+                ),
                 style: style
             )
         }
@@ -309,12 +317,13 @@ struct AssetPositionSharePerformance {
         guard position.assetCategory != .option,
               let currentPrice = NumberParser.decimal(from: position.currentPrice),
               let lastDayPrice = NumberParser.decimal(from: position.lastDayPrice),
-              let quantity = NumberParser.decimal(from: position.quantity) else {
+              let rawQuantity = NumberParser.decimal(from: position.quantity) else {
             return nil
         }
 
+        let quantity = AppPrecision.truncateQuantity(abs(rawQuantity), category: position.assetCategory)
         let direction = positionDirection(position)
-        return (currentPrice - lastDayPrice) * abs(quantity) * direction
+        return (currentPrice - lastDayPrice) * quantity * direction
     }
 
     private static func calculatedIntradayPercent(position: Holding) -> Decimal? {

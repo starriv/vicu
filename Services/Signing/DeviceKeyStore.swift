@@ -62,6 +62,7 @@ enum DeviceKeyError: LocalizedError, Equatable, Sendable {
     case invalidStoredKey
     case keychainFailure(OSStatus)
     case missingSigningKey
+    case secureEnclaveUnavailable(String)
 
     var errorDescription: String? {
         switch self {
@@ -73,6 +74,8 @@ enum DeviceKeyError: LocalizedError, Equatable, Sendable {
             "Keychain operation for device key failed with status \(status)."
         case .missingSigningKey:
             "No active device signing key is available."
+        case .secureEnclaveUnavailable(let message):
+            "Secure Enclave signing key is temporarily unavailable: \(message)"
         }
     }
 }
@@ -197,7 +200,7 @@ final class KeychainDeviceKeyStore: DeviceKeyStoring, @unchecked Sendable {
                 return try SecureEnclaveDeviceSigningKey(dataRepresentation: envelope.representation)
             } catch {
                 Self.logger.error("Failed to reconstruct Secure Enclave signing key: \(error.localizedDescription, privacy: .public)")
-                throw DeviceKeyError.invalidStoredKey
+                throw DeviceKeyError.secureEnclaveUnavailable(error.localizedDescription)
             }
         case .softwareKeychain:
             do {

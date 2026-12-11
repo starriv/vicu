@@ -287,28 +287,21 @@ struct AssetOptionRowModel: Equatable, Identifiable {
 }
 
 enum OptionValueText {
-    static func moneyFractionLength(for value: Double?) -> Int {
-        guard let value, value.isFinite else {
-            return 2
-        }
-
-        return value >= 10 ? 2 : 3
-    }
-
     static func money(_ value: Double?) -> String {
         guard let value, value.isFinite, value >= 0 else {
             return AppFormatter.placeholder
         }
 
-        return AppFormatter.money(value, fractionLength: moneyFractionLength(for: value))
+        return AppFormatter.price(value, category: .option)
     }
 
     static func strike(_ value: Double?) -> String {
-        guard let value else {
+        guard let decimal = AppPrecision.decimal(from: value) else {
             return AppFormatter.placeholder
         }
 
-        return AppFormatter.money(value, fractionLength: value.rounded() == value ? 0 : 2)
+        let isWhole = AppPrecision.truncate(decimal, scale: 0) == decimal
+        return AppFormatter.money(decimal, fractionLength: isWhole ? 0 : 2)
     }
 
     static func percent(_ value: Double?) -> String {
@@ -316,15 +309,15 @@ enum OptionValueText {
             return AppFormatter.placeholder
         }
 
-        return AppFormatter.percent(value, fractionLength: 2)
+        return AppFormatter.percent(value)
     }
 
     static func decimal(_ value: Double?) -> String {
-        guard let value, value.isFinite else {
+        guard let decimal = AppPrecision.decimal(from: value) else {
             return AppFormatter.placeholder
         }
 
-        return value.formatted(.number.precision(.fractionLength(0...4)))
+        return AppPrecision.plainDecimalString(decimal, scale: 4)
     }
 
     static func size(_ value: Double?) -> String {

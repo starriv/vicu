@@ -126,10 +126,10 @@ struct StockInsightDetailView: View {
 
     private func trendFigures(_ m: StockInsightMetrics) -> [Figure] {
         [
-            figure("price", L10n.Markets.insightFigurePrice, m.price.map { AppFormatter.money($0) }),
+            figure("price", L10n.Markets.insightFigurePrice, m.price.map { AppFormatter.price($0, category: .stock) }),
             figure("dayChange", L10n.Markets.insightFigureDayChange, percentPoints(m.changePercent)),
-            figure("ma20", L10n.Markets.insightFigureMA20, m.ma20.map { AppFormatter.money($0) }),
-            figure("ma50", L10n.Markets.insightFigureMA50, m.ma50.map { AppFormatter.money($0) }),
+            figure("ma20", L10n.Markets.insightFigureMA20, m.ma20.map { AppFormatter.price($0, category: .stock) }),
+            figure("ma50", L10n.Markets.insightFigureMA50, m.ma50.map { AppFormatter.price($0, category: .stock) }),
             figure("range20", L10n.Markets.insightFigureRange20, range(m.low20d, m.high20d)),
             figure("range60", L10n.Markets.insightFigureRange60, range(m.low60d, m.high60d)),
             figure("change5", L10n.Markets.insightFigureChange5, percentPoints(m.change5dPercent)),
@@ -160,7 +160,7 @@ struct StockInsightDetailView: View {
 
     private func range(_ low: Double?, _ high: Double?) -> String? {
         guard let low, let high else { return nil }
-        return "\(AppFormatter.money(low)) – \(AppFormatter.money(high))"
+        return "\(AppFormatter.price(low, category: .stock)) – \(AppFormatter.price(high, category: .stock))"
     }
 
     private func percentPoints(_ value: Double?) -> String? {

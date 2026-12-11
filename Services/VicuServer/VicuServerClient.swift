@@ -1,5 +1,68 @@
 import Foundation
+import os
 import OSLog
+#if canImport(UIKit)
+import UIKit
+#endif
+
+@MainActor
+private final class RefreshBackgroundGuard {
+    #if canImport(UIKit)
+    private var identifier: UIBackgroundTaskIdentifier = .invalid
+    #endif
+
+    static func begin() -> RefreshBackgroundGuard {
+        let guardBox = RefreshBackgroundGuard()
+        #if canImport(UIKit)
+        guardBox.identifier = UIApplication.shared.beginBackgroundTask(withName: "com.starriv.vicu.auth-refresh") { [weak guardBox] in
+            guardBox?.end()
+        }
+        #endif
+        return guardBox
+    }
+
+    func end() {
+        #if canImport(UIKit)
+        guard identifier != .invalid else {
+            return
+        }
+        let activeIdentifier = identifier
+        identifier = .invalid
+        UIApplication.shared.endBackgroundTask(activeIdentifier)
+        #endif
+    }
+}
+
+final class SecureEnclaveFailureTracker: Sendable {
+    private struct State: Sendable {
+        var count = 0
+        var firstFailureAt: Date?
+    }
+
+    private let threshold: Int
+    private let minimumSpan: TimeInterval
+    private let state = OSAllocatedUnfairLock(initialState: State())
+
+    init(threshold: Int = 3, minimumSpan: TimeInterval = 10) {
+        self.threshold = max(1, threshold)
+        self.minimumSpan = max(0, minimumSpan)
+    }
+
+    func recordFailure(at date: Date = Date()) -> Bool {
+        state.withLock { current in
+            let first = current.firstFailureAt ?? date
+            current.firstFailureAt = first
+            current.count += 1
+            return current.count >= threshold && date.timeIntervalSince(first) >= minimumSpan
+        }
+    }
+
+    func reset() {
+        state.withLock { current in
+            current = State()
+        }
+    }
+}
 
 enum VicuServerError: LocalizedError, Equatable, Sendable {
     case unauthenticatedSession
@@ -68,6 +131,8 @@ actor VicuSessionCoordinator {
     private let transport: any APITransport
     private let baseURL: URL
     private let staleConnectionRetryDelays: [UInt64]
+    nonisolated let signingKeyFailures: SecureEnclaveFailureTracker
+    private let isForegroundActive: @Sendable () async -> Bool
     private var inFlightRefreshTask: Task<VicuSession, Error>?
     private var sessionGeneration: UInt64 = 0
     private var sessionInvalidationHandler: (@Sendable () -> Void)?
@@ -78,13 +143,42 @@ actor VicuSessionCoordinator {
         signer: VicuRequestSigner,
         transport: any APITransport = URLSession(configuration: .vicuAPI),
         baseURL: URL = APIPaths.VicuServer.resolvedBaseURL,
-        staleConnectionRetryDelays: [UInt64] = VicuConnectTransport.defaultStaleConnectionRetryDelays
+        staleConnectionRetryDelays: [UInt64] = VicuConnectTransport.defaultStaleConnectionRetryDelays,
+        signingKeyFailures: SecureEnclaveFailureTracker = SecureEnclaveFailureTracker(),
+        isForegroundActive: @escaping @Sendable () async -> Bool = VicuSessionCoordinator.applicationIsActive
     ) {
         self.sessionStore = sessionStore
         self.signer = signer
         self.transport = transport
         self.baseURL = baseURL
         self.staleConnectionRetryDelays = staleConnectionRetryDelays
+        self.signingKeyFailures = signingKeyFailures
+        self.isForegroundActive = isForegroundActive
+    }
+
+    static let applicationIsActive: @Sendable () async -> Bool = {
+        #if canImport(UIKit)
+        await MainActor.run { UIApplication.shared.applicationState == .active }
+        #else
+        true
+        #endif
+    }
+
+    func signingFailureEndsSession(_ error: Error) async -> Bool {
+        if VicuConnectTransport.isPermanentSigningKeyLoss(error) {
+            return true
+        }
+        guard case DeviceKeyError.secureEnclaveUnavailable = error else {
+            return false
+        }
+        guard await isForegroundActive() else {
+            return false
+        }
+        let escalates = signingKeyFailures.recordFailure()
+        if escalates {
+            Self.logger.error("Secure Enclave signing key stayed unavailable in the foreground; ending session")
+        }
+        return escalates
     }
 
     func setSessionInvalidationHandler(_ handler: (@Sendable () -> Void)?) {
@@ -108,6 +202,7 @@ actor VicuSessionCoordinator {
         inFlightRefreshTask?.cancel()
         inFlightRefreshTask = nil
         try sessionStore.save(session)
+        signingKeyFailures.reset()
     }
 
     func updateSessionUser(_ user: VicuUserDTO) throws -> VicuSession? {
@@ -162,6 +257,7 @@ actor VicuSessionCoordinator {
         inFlightRefreshTask = nil
         try? sessionStore.clear()
         try? signer.keyStore.clear()
+        signingKeyFailures.reset()
         if notifyInvalidation {
             sessionInvalidationHandler?()
         }
@@ -207,27 +303,47 @@ actor VicuSessionCoordinator {
     }
 
     private func performRefresh(expectedGeneration: UInt64) async throws -> VicuSession {
-        guard let current = try sessionStore.load(), !current.refreshToken.isEmpty else {
+        let backgroundGuard = await RefreshBackgroundGuard.begin()
+        defer {
+            Task { @MainActor in
+                backgroundGuard.end()
+            }
+        }
+
+        var current: VicuSession
+        guard let loaded = try sessionStore.load(), !loaded.refreshToken.isEmpty else {
             guard sessionGeneration == expectedGeneration else {
                 throw APIClientError.cancelled
             }
             clearSessionAndDeviceKey(expectedGeneration: expectedGeneration, notifyInvalidation: true)
             throw VicuServerError.unauthenticatedSession
         }
+        current = loaded
 
-        let body = try JSONEncoder().encode(RefreshPayload(refreshToken: current.refreshToken))
         let coordinator = VicuSigningErrorCoordinator(signer: signer)
-        var didAttemptSignatureRecovery = false
+        var signatureRecoveryAttempts = 0
         var staleConnectionRetries = 0
+        var abortedRotationRetries = 0
 
         while true {
             guard !Task.isCancelled, sessionGeneration == expectedGeneration else {
                 throw APIClientError.cancelled
             }
+            if let latest = try? sessionStore.load(),
+               !latest.refreshToken.isEmpty,
+               latest.refreshToken != current.refreshToken {
+                let remaining = latest.accessExpiresAt.timeIntervalSince(signer.clock.serverNow())
+                if remaining >= 60 {
+                    return latest
+                }
+                current = latest
+            }
+
+            let body = try JSONEncoder().encode(RefreshPayload(refreshToken: current.refreshToken))
             var request = URLRequest(
                 url: baseURL.appendingPathComponent(APIPaths.VicuServer.Auth.refresh),
                 cachePolicy: .reloadIgnoringLocalCacheData,
-                timeoutInterval: 30
+                timeoutInterval: 15
             )
             request.httpMethod = HTTPMethod.post.rawValue
             request.httpBody = body
@@ -239,8 +355,9 @@ actor VicuSessionCoordinator {
             let signedRequest: URLRequest
             do {
                 signedRequest = try signer.sign(request)
+                signingKeyFailures.reset()
             } catch {
-                if VicuConnectTransport.isPermanentSigningKeyLoss(error) {
+                if await signingFailureEndsSession(error) {
                     guard sessionGeneration == expectedGeneration else {
                         throw APIClientError.cancelled
                     }
@@ -258,13 +375,13 @@ actor VicuSessionCoordinator {
             } catch let urlError as URLError where urlError.code == .cancelled {
                 throw APIClientError.cancelled
             } catch let urlError as URLError
-                where VicuConnectTransport.isStaleConnection(urlError)
+                where VicuConnectTransport.isRetryableRefreshTransportError(urlError)
                 && staleConnectionRetries < VicuConnectTransport.maxStaleConnectionRetries {
                 guard !Task.isCancelled, sessionGeneration == expectedGeneration else {
                     throw APIClientError.cancelled
                 }
                 staleConnectionRetries += 1
-                Self.logger.info("Retrying refresh after stale connection attempt=\(staleConnectionRetries, privacy: .public)")
+                Self.logger.info("Retrying refresh after transient network error attempt=\(staleConnectionRetries, privacy: .public)")
                 try await VicuConnectTransport.sleepBeforeStaleConnectionRetry(
                     attempt: staleConnectionRetries,
                     delays: staleConnectionRetryDelays
@@ -286,10 +403,12 @@ actor VicuSessionCoordinator {
                 }
 
                 guard sessionGeneration == expectedGeneration,
-                      let latest = try? sessionStore.load(),
-                      latest.refreshToken == current.refreshToken
+                      let latest = try? sessionStore.load()
                 else {
                     throw APIClientError.cancelled
+                }
+                if latest.refreshToken != current.refreshToken, !latest.refreshToken.isEmpty {
+                    return latest
                 }
 
                 var updated = latest
@@ -303,27 +422,62 @@ actor VicuSessionCoordinator {
                 return updated
             }
 
+            if httpResponse.statusCode == 409, abortedRotationRetries < 1 {
+                guard !Task.isCancelled, sessionGeneration == expectedGeneration else {
+                    throw APIClientError.cancelled
+                }
+                abortedRotationRetries += 1
+                try await VicuConnectTransport.sleepBeforeStaleConnectionRetry(
+                    attempt: abortedRotationRetries,
+                    delays: staleConnectionRetryDelays
+                )
+                continue
+            }
+
             let recovery = coordinator.handleErrorResponse(statusCode: httpResponse.statusCode, body: data)
             switch recovery {
-            case .retryWithFreshSignature where !didAttemptSignatureRecovery:
-                didAttemptSignatureRecovery = true
+            case .retryWithFreshSignature where signatureRecoveryAttempts < 2:
+                signatureRecoveryAttempts += 1
                 continue
             case .reauthenticate:
                 guard sessionGeneration == expectedGeneration else {
                     throw APIClientError.cancelled
                 }
+                if let latest = try? sessionStore.load(),
+                   !latest.refreshToken.isEmpty,
+                   latest.refreshToken != current.refreshToken {
+                    let remaining = latest.accessExpiresAt.timeIntervalSince(signer.clock.serverNow())
+                    if remaining >= 60 {
+                        return latest
+                    }
+                    current = latest
+                    continue
+                }
                 clearSessionAndDeviceKey(expectedGeneration: expectedGeneration, notifyInvalidation: true)
                 throw VicuServerError.unauthenticatedSession
-            case .retryWithFreshSignature, .retryLater:
+            case .retryWithFreshSignature, .retryLater, .fail:
                 throw VicuConnectTransport.makeConnectError(
                     statusCode: httpResponse.statusCode,
                     data: data,
                     retryAfterHeader: httpResponse.value(forHTTPHeaderField: "Retry-After")
                 )
-            default:
-                if httpResponse.statusCode == 401 {
+            case .none:
+                let envelope = VicuAuthErrorParser.parseConnectErrorEnvelope(data)
+                if httpResponse.statusCode == 401,
+                   envelope?.code == "unauthenticated",
+                   envelope?.errorInfo == nil {
                     guard sessionGeneration == expectedGeneration else {
                         throw APIClientError.cancelled
+                    }
+                    if let latest = try? sessionStore.load(),
+                       !latest.refreshToken.isEmpty,
+                       latest.refreshToken != current.refreshToken {
+                        let remaining = latest.accessExpiresAt.timeIntervalSince(signer.clock.serverNow())
+                        if remaining >= 60 {
+                            return latest
+                        }
+                        current = latest
+                        continue
                     }
                     clearSessionAndDeviceKey(expectedGeneration: expectedGeneration, notifyInvalidation: true)
                     throw VicuServerError.unauthenticatedSession
@@ -366,6 +520,15 @@ struct VicuConnectTransport: Sendable {
 
     static func isStaleConnection(_ error: URLError) -> Bool {
         error.code == .networkConnectionLost
+    }
+
+    static func isRetryableRefreshTransportError(_ error: URLError) -> Bool {
+        switch error.code {
+        case .networkConnectionLost, .timedOut:
+            true
+        default:
+            false
+        }
     }
 
     static func sleepBeforeStaleConnectionRetry(
@@ -419,7 +582,7 @@ struct VicuConnectTransport: Sendable {
     ) async throws -> Response {
         let errorCoordinator = VicuSigningErrorCoordinator(signer: signer)
         var didAttemptTokenRefreshAfter401 = false
-        var didAttemptSignatureRecovery = false
+        var signatureRecoveryAttempts = 0
         var staleConnectionRetries = 0
         let retriesStaleConnection = retryPolicy == .onStaleConnection
 
@@ -427,9 +590,7 @@ struct VicuConnectTransport: Sendable {
             guard !Task.isCancelled else {
                 throw APIClientError.cancelled
             }
-            let requestGeneration: UInt64? = auth == .requiredAppSession
-                ? await sessionCoordinator.currentGeneration()
-                : nil
+            var requestGeneration: UInt64?
             var urlRequest = URLRequest(
                 url: baseURL.appendingPathComponent(path),
                 cachePolicy: .reloadIgnoringLocalCacheData,
@@ -448,22 +609,31 @@ struct VicuConnectTransport: Sendable {
                 break
 
             case .optionalSession:
+                let generation = await sessionCoordinator.currentGeneration()
                 if let session = await sessionCoordinator.currentSession(),
                    session.accessExpiresAt > signer.clock.serverNow(),
                    let key = try? signer.keyStore.loadSigningKey() {
-                    urlRequest.setValue("Bearer \(session.accessToken)", forHTTPHeaderField: "Authorization")
-                    urlRequest = try signer.sign(urlRequest, using: key)
+                    var authenticatedRequest = urlRequest
+                    authenticatedRequest.setValue("Bearer \(session.accessToken)", forHTTPHeaderField: "Authorization")
+                    if let signed = try? signer.sign(authenticatedRequest, using: key) {
+                        urlRequest = signed
+                        requestGeneration = generation
+                        sessionCoordinator.signingKeyFailures.reset()
+                    }
                 }
 
             case .requiredAppSession:
+                let generation = await sessionCoordinator.currentGeneration()
+                requestGeneration = generation
                 let token = try await sessionCoordinator.validAccessToken(forceRefresh: false)
                 urlRequest.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
                 do {
                     urlRequest = try signer.sign(urlRequest)
+                    sessionCoordinator.signingKeyFailures.reset()
                 } catch {
-                    if Self.isPermanentSigningKeyLoss(error) {
+                    if await sessionCoordinator.signingFailureEndsSession(error) {
                         await sessionCoordinator.clearSessionAndDeviceKey(
-                            expectedGeneration: requestGeneration,
+                            expectedGeneration: generation,
                             notifyInvalidation: true
                         )
                         throw VicuServerError.unauthenticatedSession
@@ -516,11 +686,11 @@ struct VicuConnectTransport: Sendable {
 
             let recovery = errorCoordinator.handleErrorResponse(statusCode: httpResponse.statusCode, body: data)
             switch recovery {
-            case .retryWithFreshSignature where !didAttemptSignatureRecovery:
-                didAttemptSignatureRecovery = true
+            case .retryWithFreshSignature where signatureRecoveryAttempts < 2:
+                signatureRecoveryAttempts += 1
                 continue
 
-            case .reauthenticate:
+            case .reauthenticate where requestGeneration != nil:
                 await sessionCoordinator.clearSessionAndDeviceKey(
                     expectedGeneration: requestGeneration,
                     notifyInvalidation: true
@@ -596,7 +766,7 @@ struct VicuConnectTransport: Sendable {
     ) async throws {
         let errorCoordinator = VicuSigningErrorCoordinator(signer: signer)
         var didAttemptTokenRefresh = false
-        var didAttemptSignatureRecovery = false
+        var signatureRecoveryAttempts = 0
 
         while true {
             let requestGeneration = await sessionCoordinator.currentGeneration()
@@ -615,8 +785,9 @@ struct VicuConnectTransport: Sendable {
             urlRequest.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
             do {
                 urlRequest = try signer.sign(urlRequest)
+                sessionCoordinator.signingKeyFailures.reset()
             } catch {
-                if Self.isPermanentSigningKeyLoss(error) {
+                if await sessionCoordinator.signingFailureEndsSession(error) {
                     await sessionCoordinator.clearSessionAndDeviceKey(
                         expectedGeneration: requestGeneration,
                         notifyInvalidation: true
@@ -667,8 +838,8 @@ struct VicuConnectTransport: Sendable {
             guard let failure else { return }
             if !yieldedMessage {
                 switch errorCoordinator.handleErrorResponse(statusCode: failure.statusCode, body: failure.body) {
-                case .retryWithFreshSignature where !didAttemptSignatureRecovery:
-                    didAttemptSignatureRecovery = true
+                case .retryWithFreshSignature where signatureRecoveryAttempts < 2:
+                    signatureRecoveryAttempts += 1
                     continue
                 case .reauthenticate:
                     await sessionCoordinator.clearSessionAndDeviceKey(
@@ -704,11 +875,25 @@ struct VicuConnectTransport: Sendable {
         guard let wsURL = APIPaths.VicuServer.webSocketQuotesURL(from: baseURL) else {
             throw APIClientError.invalidURL
         }
+        let requestGeneration = await sessionCoordinator.currentGeneration()
         let token = try await sessionCoordinator.validAccessToken(forceRefresh: false)
         var request = URLRequest(url: wsURL)
         request.httpMethod = HTTPMethod.get.rawValue
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-        return try signer.sign(request)
+        do {
+            let signed = try signer.sign(request)
+            sessionCoordinator.signingKeyFailures.reset()
+            return signed
+        } catch {
+            if await sessionCoordinator.signingFailureEndsSession(error) {
+                await sessionCoordinator.clearSessionAndDeviceKey(
+                    expectedGeneration: requestGeneration,
+                    notifyInvalidation: true
+                )
+                throw VicuServerError.unauthenticatedSession
+            }
+            throw error
+        }
     }
 
     static func isPermanentSigningKeyLoss(_ error: Error) -> Bool {

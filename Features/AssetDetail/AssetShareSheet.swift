@@ -281,7 +281,7 @@ private struct AssetShareCard: View {
 
     private var priceBlock: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(AppFormatter.money(payload.currentPrice))
+            Text(AppFormatter.price(payload.currentPrice, category: .stock))
                 .font(.system(size: 74, weight: .black, design: .rounded))
                 .monospacedDigit()
                 .tracking(-1.5)
@@ -313,7 +313,7 @@ private struct AssetShareCard: View {
         HStack(spacing: 0) {
             ShareCardMetricColumn(
                 title: L10n.AssetShare.open(locale: locale),
-                value: AppFormatter.money(payload.open),
+                value: AppFormatter.price(payload.open, category: .stock),
                 style: style,
                 verticalPadding: 14,
                 horizontalPadding: 12
@@ -323,7 +323,7 @@ private struct AssetShareCard: View {
 
             ShareCardMetricColumn(
                 title: L10n.AssetShare.high(locale: locale),
-                value: AppFormatter.money(payload.high),
+                value: AppFormatter.price(payload.high, category: .stock),
                 style: style,
                 verticalPadding: 14,
                 horizontalPadding: 12
@@ -333,7 +333,7 @@ private struct AssetShareCard: View {
 
             ShareCardMetricColumn(
                 title: L10n.AssetShare.low(locale: locale),
-                value: AppFormatter.money(payload.low),
+                value: AppFormatter.price(payload.low, category: .stock),
                 style: style,
                 verticalPadding: 14,
                 horizontalPadding: 12

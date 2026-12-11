@@ -207,8 +207,7 @@ struct TradeOrderConfirmationSheet: View {
             ) {
                 let value: String
                 if let fraction = snapshot.takeProfitReturnFraction {
-                    let sign = fraction > 0 ? "+" : ""
-                    value = "\(takeProfitPrice) (\(sign)\(AppFormatter.percent(fraction, fractionLength: 2)))"
+                    value = "\(takeProfitPrice) (\(AppFormatter.signedPercent(fraction)))"
                 } else {
                     value = takeProfitPrice
                 }
@@ -225,8 +224,7 @@ struct TradeOrderConfirmationSheet: View {
             ) {
                 let value: String
                 if let fraction = snapshot.stopLossReturnFraction {
-                    let sign = fraction > 0 ? "+" : ""
-                    value = "\(stopLossPrice) (\(sign)\(AppFormatter.percent(fraction, fractionLength: 2)))"
+                    value = "\(stopLossPrice) (\(AppFormatter.signedPercent(fraction)))"
                 } else {
                     value = stopLossPrice
                 }
@@ -441,13 +439,7 @@ private enum TradeOrderConfirmationFormat {
     }
 
     static func price(_ value: Decimal?, currency: String) -> String {
-        guard let value else {
-            return AppFormatter.placeholder
-        }
-
-        let absValue = abs(NSDecimalNumber(decimal: value).doubleValue)
-        let fractionLength = absValue > 0 && absValue < 1 ? 4 : 2
-        return AppFormatter.money(value, currencyCode: currency, fractionLength: fractionLength)
+        AppFormatter.price(value, category: .stock, currencyCode: currency)
     }
 
     static func priceText(_ text: String, currency: String) -> String? {
@@ -460,8 +452,10 @@ private enum TradeOrderConfirmationFormat {
     }
 
     static func quantity(_ text: String) -> String? {
-        let normalized = NumberText.trimTrailingZeros(OrderDraft.normalizedSizeText(text))
-        return normalized.isEmpty ? nil : normalized
+        guard let value = NumberParser.decimal(from: OrderDraft.normalizedSizeText(text)), value > 0 else {
+            return nil
+        }
+        return quantityDecimal(value)
     }
 
     static func quantityDecimal(_ value: Decimal?) -> String? {
@@ -469,10 +463,10 @@ private enum TradeOrderConfirmationFormat {
             return nil
         }
 
-        var copy = value
-        var rounded = Decimal()
-        NSDecimalRound(&rounded, &copy, 6, .down)
-        let normalized = NumberText.trimTrailingZeros(NSDecimalNumber(decimal: rounded).stringValue)
+        let normalized = AppPrecision.plainDecimalString(
+            value,
+            scale: AppPrecision.current.shareQuantityDecimals
+        )
         return normalized.isEmpty ? nil : normalized
     }
 }

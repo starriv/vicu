@@ -11,13 +11,18 @@ enum OrderPricePrecision: Sendable {
     case option
     case crypto
 
-    func maxFractionDigits(for value: Decimal?) -> Int {
+    func maxFractionDigits(
+        for value: Decimal?,
+        brokerPrecision: BrokerPrecision = AppPrecision.current
+    ) -> Int {
         switch self {
         case .option:
-            return 2
+            return brokerPrecision.optionPriceDecimals
         case .equity:
-            if let value, value >= 1 { return 2 }
-            return 4
+            guard let value, value > 0 else {
+                return max(brokerPrecision.equityPriceDecimals, brokerPrecision.subDollarPriceDecimals)
+            }
+            return brokerPrecision.priceDecimals(for: value, category: .stock)
         case .crypto:
             if let value, value >= 1 { return 4 }
             return 9
@@ -35,51 +40,73 @@ enum OrderPricePrecision: Sendable {
         }
     }
 
-    var minimumPrice: Decimal {
+    func minimumPrice(brokerPrecision: BrokerPrecision = AppPrecision.current) -> Decimal {
         switch self {
         case .option:
-            Decimal(string: "0.01")!
+            return AppPrecision.step(forScale: brokerPrecision.optionPriceDecimals)
         case .equity:
-            Decimal(string: "0.0001")!
+            return AppPrecision.step(forScale: max(brokerPrecision.equityPriceDecimals, brokerPrecision.subDollarPriceDecimals))
         case .crypto:
-            Decimal(string: "0.000000001")!
+            return Decimal(string: "0.000000001")!
         }
     }
 
-    func tick(for base: Decimal) -> Decimal {
+    var minimumPrice: Decimal {
+        minimumPrice(brokerPrecision: AppPrecision.current)
+    }
+
+    func tick(
+        for base: Decimal,
+        brokerPrecision: BrokerPrecision = AppPrecision.current
+    ) -> Decimal {
         switch self {
         case .option:
-            return Decimal(string: "0.01")!
+            return AppPrecision.step(forScale: brokerPrecision.optionPriceDecimals)
         case .equity:
-            return base >= 1 ? Decimal(string: "0.01")! : Decimal(string: "0.0001")!
+            let scale = base >= 1 ? brokerPrecision.equityPriceDecimals : brokerPrecision.subDollarPriceDecimals
+            return AppPrecision.step(forScale: scale)
         case .crypto:
             var magnitude = Decimal(1)
-            while magnitude > base, magnitude > minimumPrice {
+            let minCrypto = minimumPrice(brokerPrecision: brokerPrecision)
+            while magnitude > base, magnitude > minCrypto {
                 magnitude /= 10
             }
             while magnitude * 10 <= base {
                 magnitude *= 10
             }
             let tick = magnitude / 10_000
-            let finest = Decimal(sign: .plus, exponent: -maxFractionDigits(for: base), significand: 1)
+            let finest = AppPrecision.step(forScale: maxFractionDigits(for: base, brokerPrecision: brokerPrecision))
             return max(tick, finest)
         }
     }
 
     func sanitize(_ value: String) -> String {
+        sanitize(value, brokerPrecision: AppPrecision.current)
+    }
+
+    func sanitize(
+        _ value: String,
+        brokerPrecision: BrokerPrecision
+    ) -> String {
         let normalized = value.replacingOccurrences(of: ",", with: ".")
         return TradeInputFormat.sanitize(
             normalized,
             maxIntegerDigits: maxIntegerDigits,
-            maxFractionDigits: maxFractionDigits(for: NumberParser.decimal(from: normalized))
+            maxFractionDigits: maxFractionDigits(
+                for: NumberParser.decimal(from: normalized),
+                brokerPrecision: brokerPrecision
+            )
         )
     }
 
-    func apiPriceText(_ value: Decimal) -> String {
-        var copy = value
-        var rounded = Decimal()
-        NSDecimalRound(&rounded, &copy, maxFractionDigits(for: value), .plain)
-        return NumberText.trimTrailingZeros(NSDecimalNumber(decimal: rounded).stringValue)
+    func apiPriceText(
+        _ value: Decimal,
+        brokerPrecision: BrokerPrecision = AppPrecision.current
+    ) -> String {
+        AppPrecision.plainDecimalString(
+            value,
+            scale: maxFractionDigits(for: value, brokerPrecision: brokerPrecision)
+        )
     }
 }
 
@@ -88,7 +115,8 @@ enum OrderPriceStepping {
         currentText: String,
         fallbackReference: Decimal?,
         steps: Int,
-        precision: OrderPricePrecision
+        precision: OrderPricePrecision,
+        brokerPrecision: BrokerPrecision = AppPrecision.current
     ) -> String? {
         guard steps != 0 else { return nil }
         let trimmed = NumberText.trimTrailingZeros(currentText)
@@ -97,9 +125,9 @@ enum OrderPriceStepping {
             return nil
         }
 
-        let tick = precision.tick(for: base)
-        let next = max(precision.minimumPrice, base + tick * Decimal(steps))
-        return precision.apiPriceText(next)
+        let tick = precision.tick(for: base, brokerPrecision: brokerPrecision)
+        let next = max(precision.minimumPrice(brokerPrecision: brokerPrecision), base + tick * Decimal(steps))
+        return precision.apiPriceText(next, brokerPrecision: brokerPrecision)
     }
 
     static func deltaFraction(priceText: String, referencePrice: Decimal?) -> Double? {
@@ -120,39 +148,53 @@ enum OrderPriceStepping {
     static func deltaDisplay(
         priceText: String,
         referencePrice: Decimal?,
-        locale: Locale
+        locale: Locale,
+        brokerPrecision: BrokerPrecision = AppPrecision.current
     ) -> (text: String, tint: Color)? {
-        guard let fraction = deltaFraction(priceText: priceText, referencePrice: referencePrice) else {
+        guard let referencePrice,
+              referencePrice > 0,
+              let price = NumberParser.decimal(from: NumberText.trimTrailingZeros(priceText)),
+              price > 0 else {
             return nil
         }
 
-        let isPositive = fraction > 0
-        let sign = isPositive ? "+" : ""
-        let percentText = "\(sign)\(AppFormatter.percent(fraction, fractionLength: 2))"
+        let truncated = AppPrecision.truncatePercentRatio(
+            (price - referencePrice) / referencePrice,
+            precision: brokerPrecision
+        )
+        guard truncated != 0 else {
+            return nil
+        }
+
+        let percentText = AppFormatter.signedPercent(truncated, precision: brokerPrecision)
         let label = L10n.Trade.limitVsMarket(percentText, locale: locale)
-        let tint: Color = isPositive ? AppTheme.ColorToken.positive : AppTheme.ColorToken.negative
+        let tint: Color = truncated > 0 ? AppTheme.ColorToken.positive : AppTheme.ColorToken.negative
         return (label, tint)
     }
 }
 
 enum OrderPriceFormatting {
-    static func stockPrice(_ value: Decimal?, currencyCode: String = "USD") -> String {
-        guard let value else {
-            return AppFormatter.placeholder
-        }
+    static func stockPrice(_ value: Decimal?) -> String {
+        AppFormatter.price(value, category: .stock)
+    }
 
-        let absValue = abs(NSDecimalNumber(decimal: value).doubleValue)
-        let fractionLength = absValue > 0 && absValue < 1 ? 4 : 2
-        return AppFormatter.money(value, currencyCode: currencyCode, fractionLength: fractionLength)
+    static func stockPrice(
+        _ value: Decimal?,
+        currencyCode: String,
+        precision: BrokerPrecision = AppPrecision.current
+    ) -> String {
+        AppFormatter.price(value, category: .stock, currencyCode: currencyCode, precision: precision)
     }
 
     static func optionPrice(_ value: Decimal?) -> String {
-        guard let value else {
-            return AppFormatter.placeholder
-        }
+        AppFormatter.price(value, category: .option)
+    }
 
-        let doubleValue = NSDecimalNumber(decimal: value).doubleValue
-        return AppFormatter.money(value, fractionLength: OptionValueText.moneyFractionLength(for: doubleValue))
+    static func optionPrice(
+        _ value: Decimal?,
+        precision: BrokerPrecision
+    ) -> String {
+        AppFormatter.price(value, category: .option, precision: precision)
     }
 }
 

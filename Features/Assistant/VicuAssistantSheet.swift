@@ -783,9 +783,9 @@ private struct AssistantBlockCard: View {
         case .amount(let amount):
             AppFormatter.money(amount)
         case .price(let price):
-            AppFormatter.money(price)
+            AppFormatter.price(price, category: .stock)
         case .unrealizedPL(let amount):
-            (amount < 0 ? "-" : "+") + AppFormatter.money(abs(amount))
+            AppFormatter.signedMoney(amount)
         }
     }
 

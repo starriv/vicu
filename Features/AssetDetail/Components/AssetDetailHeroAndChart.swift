@@ -236,6 +236,7 @@ private struct AssetPriceHeroSection: View {
         VStack(alignment: .leading, spacing: 4) {
             AppPriceText(
                 displayedPrice,
+                priceCategory: .stock,
                 font: .system(size: 48, weight: .medium, design: .rounded),
                 minimumScaleFactor: 0.72,
                 isAnimated: !isScrubbing,

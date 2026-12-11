@@ -138,12 +138,14 @@ enum OptionStrategyDisplay {
         return "\(right) \(strike) · \(shortExpiration(leg.input.expiration))"
     }
 
-    static func optionPrice(_ value: Decimal?) -> String {
+    static func optionPrice(
+        _ value: Decimal?,
+        precision: BrokerPrecision = AppPrecision.current
+    ) -> String {
         guard let value, !value.isNaN, value >= 0 else {
             return AppFormatter.placeholder
         }
-        let fractionLength = value >= 10 ? 2 : 3
-        return AppFormatter.money(value, fractionLength: fractionLength)
+        return AppFormatter.price(value, category: .option, precision: precision)
     }
 
     static func sideText(_ leg: OptionStrategyLeg, locale: Locale) -> String {
@@ -154,12 +156,18 @@ enum OptionStrategyDisplay {
         leg.isLong ? AppTheme.ColorToken.positive : AppTheme.ColorToken.negative
     }
 
-    static func signedShares(_ stock: OptionStrategyStockLeg) -> String {
-        "+\(NSDecimalNumber(decimal: stock.shares).stringValue)"
+    static func signedShares(
+        _ stock: OptionStrategyStockLeg,
+        precision: BrokerPrecision = AppPrecision.current
+    ) -> String {
+        "+\(AppFormatter.quantity(stock.shares, category: .stock, precision: precision))"
     }
 
-    static func signedQuantity(_ leg: OptionStrategyLeg) -> String {
-        let text = NSDecimalNumber(decimal: abs(leg.quantity)).stringValue
+    static func signedQuantity(
+        _ leg: OptionStrategyLeg,
+        precision: BrokerPrecision = AppPrecision.current
+    ) -> String {
+        let text = AppFormatter.quantity(abs(leg.quantity), category: .option, precision: precision)
         return leg.isLong ? "+\(text)" : "-\(text)"
     }
 
@@ -212,25 +220,34 @@ enum OptionStrategyDisplay {
     }
 
     private static func breakevenPrice(_ value: Decimal) -> String {
-        let fractionLength = abs(value) > 0 && abs(value) < 1 ? 4 : 2
-        return value.formatted(.number.precision(.fractionLength(fractionLength)).grouping(.never).locale(Locale(identifier: "en_US_POSIX")))
+        let precision = AppPrecision.current
+        let initialScale = precision.priceDecimals(for: value, category: .stock)
+        let truncated = AppPrecision.truncate(value, scale: initialScale)
+        let resolvedScale = precision.priceDecimals(for: truncated, category: .stock)
+        return truncated.formatted(
+            .number
+                .precision(.fractionLength(resolvedScale))
+                .grouping(.never)
+                .locale(Locale(identifier: "en_US_POSIX"))
+        )
     }
 
     static func signedMoney(_ value: Decimal?) -> String {
         guard let value, !value.isNaN else {
             return AppFormatter.placeholder
         }
-        if abs(value) < Decimal(string: "0.005")! {
+        let truncated = AppPrecision.truncateMoney(value)
+        if truncated == 0 {
             return AppFormatter.money(Decimal.zero)
         }
-        return value > 0 ? "+\(AppFormatter.money(value))" : AppFormatter.money(value)
+        return truncated > 0 ? "+\(AppFormatter.money(truncated))" : AppFormatter.money(truncated)
     }
 
     static func tint(for value: Decimal?) -> Color {
         guard let value, !value.isNaN else {
             return .secondary
         }
-        return value >= 0 ? AppTheme.ColorToken.positive : AppTheme.ColorToken.negative
+        return AppPrecision.truncateMoney(value) >= 0 ? AppTheme.ColorToken.positive : AppTheme.ColorToken.negative
     }
 
     static func double(_ value: Decimal) -> Double {
@@ -518,7 +535,7 @@ struct OptionStrategyCard: View {
             name: L10n.OptionStrategy.shares(locale: locale),
             expiration: nil,
             quantity: OptionStrategyDisplay.signedShares(stock),
-            price: AppFormatter.money(stock.input.price),
+            price: AppFormatter.price(stock.input.price, category: .stock),
             profitLoss: stock.unrealizedProfitLoss
         )
     }

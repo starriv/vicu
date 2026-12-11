@@ -254,7 +254,7 @@ private struct SearchTrendingRow: View, @MainActor Equatable {
     private var trailingMetric: some View {
         if let price = item.price {
             VStack(alignment: .trailing, spacing: 2) {
-                Text(AppFormatter.money(price))
+                Text(AppFormatter.price(price, category: .stock))
                     .font(.subheadline.weight(.semibold).monospacedDigit())
                     .foregroundStyle(.primary)
                     .lineLimit(1)

@@ -131,12 +131,12 @@ private struct AssetTodayStatsGrid: View, Equatable {
         Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 18) {
             GridRow {
                 AssetDenseMetric(title: "Volume", value: AssetDetailNumber.compact(volume))
-                AssetDenseMetric(title: "Open", value: AppFormatter.money(open))
-                AssetDenseMetric(title: "VWAP", value: AppFormatter.money(vwap))
+                AssetDenseMetric(title: "Open", value: AppFormatter.price(open, category: .stock))
+                AssetDenseMetric(title: "VWAP", value: AppFormatter.price(vwap, category: .stock))
             }
             GridRow {
-                AssetDenseMetric(title: "High", value: AppFormatter.money(high))
-                AssetDenseMetric(title: "Low", value: AppFormatter.money(low))
+                AssetDenseMetric(title: "High", value: AppFormatter.price(high, category: .stock))
+                AssetDenseMetric(title: "Low", value: AppFormatter.price(low, category: .stock))
                 AssetDenseMetric(title: "Trades", value: AssetDetailNumber.compact(trades))
             }
         }

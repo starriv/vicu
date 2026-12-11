@@ -628,7 +628,7 @@ private struct ThemeMemberRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 VStack(alignment: .trailing, spacing: 4) {
-                    Text(AppFormatter.money(member.quote?.price))
+                    Text(AppFormatter.price(member.quote?.price, category: .stock))
                         .font(AppTypography.rowValue)
                         .foregroundStyle(.primary)
                         .lineLimit(1)

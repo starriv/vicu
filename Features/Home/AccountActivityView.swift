@@ -210,7 +210,8 @@ private struct AccountActivityRowModel: Identifiable, Equatable {
             return netAmount
         }
 
-        if let quantity = numberText(activity.quantity), let perShareAmount = moneyText(activity.perShareAmount) {
+        if let quantity = numberText(activity.quantity, symbol: activity.symbol),
+           let perShareAmount = priceText(activity.perShareAmount, symbol: activity.symbol) {
             return "\(quantity) x \(perShareAmount)"
         }
 
@@ -221,9 +222,9 @@ private struct AccountActivityRowModel: Identifiable, Equatable {
 
     private static func fillSummaryText(activity: AlpacaAccountActivity) -> String {
         let side = normalized(activity.side)?.uppercased()
-        let quantity = numberText(activity.quantity)
+        let quantity = numberText(activity.quantity, symbol: activity.symbol)
         let symbol = normalized(activity.symbol)
-        let price = moneyText(activity.price)
+        let price = priceText(activity.price, symbol: activity.symbol)
 
         return [side, quantity, symbol]
             .compactMap { $0 }
@@ -240,9 +241,19 @@ private struct AccountActivityRowModel: Identifiable, Equatable {
         return normalizedValue.isEmpty ? nil : normalizedValue
     }
 
-    private static func numberText(_ value: String?) -> String? {
-        let text = AppFormatter.numberText(value)
+    private static func numberText(_ value: String?, symbol: String? = nil) -> String? {
+        let category = PositionAssetCategory(symbol: symbol ?? "")
+        let text = AppFormatter.quantity(value, category: category)
         return text == AppFormatter.placeholder ? nil : text
+    }
+
+    private static func priceText(_ value: String?, symbol: String? = nil) -> String? {
+        guard let decimal = NumberParser.decimal(from: value) else {
+            return nil
+        }
+
+        let category = PositionAssetCategory(symbol: symbol ?? "")
+        return AppFormatter.compactPrice(decimal, category: category)
     }
 
     private static func moneyText(_ value: String?) -> String? {

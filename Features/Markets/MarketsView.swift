@@ -816,7 +816,7 @@ struct MarketSymbolRow: View, Equatable {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 VStack(alignment: .trailing, spacing: 5) {
-                    Text(AppFormatter.money(item.price))
+                    Text(AppFormatter.price(item.price, category: .stock))
                         .font(AppTypography.rowValue)
                         .lineLimit(1)
                     Text(AppFormatter.signedPercent(item.percentChange))

@@ -40,7 +40,6 @@ struct VicuSigningErrorCoordinator: Sendable {
             return .retryWithFreshSignature(info)
 
         case .deviceBindingRequired, .sessionEnded:
-            try? signer.keyStore.clear()
             return .reauthenticate(info)
 
         case .signatureCheckUnavailable:

@@ -399,14 +399,7 @@ struct AssetChartTradeSelectionLine: View {
     }
 
     private static func formatQuantity(_ value: Double) -> String {
-        guard value.isFinite else {
-            return AppFormatter.placeholder
-        }
-        let rounded = value.rounded()
-        if abs(value - rounded) < 1e-6 {
-            return rounded.formatted(.number.precision(.fractionLength(0)).locale(Locale(identifier: "en_US")))
-        }
-        return value.formatted(.number.precision(.fractionLength(0...4)).locale(Locale(identifier: "en_US")))
+        AppFormatter.quantity(value, category: .stock)
     }
 }
 

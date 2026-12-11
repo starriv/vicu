@@ -107,15 +107,35 @@ struct OrderModificationDraft: Identifiable, Sendable {
     }
 
     var initialPriceText: String {
-        NumberText.trimTrailingZeros(field.currentValue(in: order) ?? "")
+        guard let raw = field.currentValue(in: order) else {
+            return ""
+        }
+        guard !isTrailingPercent, let decimal = NumberParser.decimal(from: raw) else {
+            return NumberText.trimTrailingZeros(raw)
+        }
+        return pricePrecision.apiPriceText(decimal)
     }
 
     var initialQuantityText: String {
-        NumberText.trimTrailingZeros(order.quantity ?? "")
+        guard let raw = order.quantity,
+              let decimal = NumberParser.decimal(from: raw) else {
+            return NumberText.trimTrailingZeros(order.quantity ?? "")
+        }
+        let scale = isCrypto
+            ? BrokerPrecision.cryptoQuantityDecimals
+            : (isOption ? 0 : AppPrecision.current.shareQuantityDecimals)
+        let truncated = AppPrecision.truncate(decimal, scale: scale)
+        if decimal > 0 && truncated == 0 {
+            return AppPrecision.plainDecimalString(decimal, scale: BrokerPrecision.maxShareQuantityDecimals)
+        }
+        return AppPrecision.plainDecimalString(truncated, scale: scale)
     }
 
     var filledQuantity: Decimal {
-        NumberParser.decimal(from: order.filledQuantity) ?? 0
+        guard let raw = NumberParser.decimal(from: order.filledQuantity), raw > 0 else {
+            return 0
+        }
+        return raw
     }
 
     var supportsQuantityEditing: Bool {
@@ -141,12 +161,16 @@ struct OrderModificationDraft: Identifiable, Sendable {
         initialTimeInForce != nil && !isOption && !isCrypto && order.extendedHours != true
     }
 
-    func maxQuantityFractionDigits(allowsFractionalShares: Bool, timeInForce: TimeInForce?) -> Int {
+    func maxQuantityFractionDigits(
+        allowsFractionalShares: Bool,
+        timeInForce: TimeInForce?,
+        precision: BrokerPrecision = AppPrecision.current
+    ) -> Int {
         if isOption {
             return 0
         }
         if isCrypto {
-            return 9
+            return BrokerPrecision.cryptoQuantityDecimals
         }
         if order.extendedHours == true
             || timeInForce == .gtc
@@ -154,7 +178,7 @@ struct OrderModificationDraft: Identifiable, Sendable {
             return 0
         }
         if allowsFractionalShares || (NumberParser.decimal(from: initialQuantityText)?.isFractional == true) {
-            return 6
+            return max(0, precision.shareQuantityDecimals)
         }
         return 0
     }
@@ -189,8 +213,10 @@ struct OrderModificationDraft: Identifiable, Sendable {
             if isOption && qty.isFractional {
                 return L10n.Orders.invalidQuantity(locale: locale)
             }
-            if filledQuantity > 0 && qty <= filledQuantity {
-                let filledText = NumberText.trimTrailingZeros(order.filledQuantity ?? "")
+            let quantityChanged = decimalChanged(from: initialQuantityText, to: quantityText)
+            if quantityChanged && filledQuantity > 0 && qty <= filledQuantity {
+                let category = PositionAssetCategory(symbol: order.symbol, assetClass: order.assetClass)
+                let filledText = AppFormatter.quantity(filledQuantity, category: category)
                 return L10n.Orders.quantityBelowFilled(filledText, locale: locale)
             }
             if !isCrypto && timeInForce == .gtc && qty.isFractional {
@@ -552,7 +578,8 @@ struct OrderModificationSheet: View {
             if draft.isTrailingPercent, let percent = OrderDisplay.percentTextIfPresent(rawPrice) {
                 parts.append(percent)
             } else {
-                parts.append(AppFormatter.money(rawPrice))
+                let category = PositionAssetCategory(symbol: order.symbol, assetClass: order.assetClass)
+                parts.append(AppFormatter.price(rawPrice, category: category))
             }
         }
         if draft.supportsQuantityEditing {

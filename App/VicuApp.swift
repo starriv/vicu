@@ -101,15 +101,21 @@ private struct RootView: View {
             app.handleDeepLink(url)
         }
         .onChange(of: scenePhase) { _, phase in
-            guard phase == .active else {
-                return
-            }
-
-            Task { @MainActor in
-                await app.liveActivities.sceneDidBecomeActive()
-                if app.activeAccountContext != nil {
-                    await app.refresh()
+            switch phase {
+            case .background:
+                app.services.vicuMarketStream.setSuspended(true)
+            case .active:
+                app.services.vicuMarketStream.setSuspended(false)
+                Task { @MainActor in
+                    await app.liveActivities.sceneDidBecomeActive()
+                    if app.activeAccountContext != nil {
+                        await app.refresh()
+                    }
                 }
+            case .inactive:
+                break
+            @unknown default:
+                break
             }
         }
         .environment(\.locale, app.appLanguage.locale)

@@ -93,7 +93,11 @@ struct PositionDetailView: View {
         } else if let position {
             PositionOverviewPanel(position: position, title: L10n.PositionDetail.overview)
 
-            ForEach(PositionDetailSectionModel.sections(for: position, locale: app.appLanguage.locale)) { section in
+            ForEach(PositionDetailSectionModel.sections(
+                for: position,
+                locale: app.appLanguage.locale,
+                precision: app.activeBrokerPrecision
+            )) { section in
                 PositionDetailSection(section: section)
             }
 
@@ -313,11 +317,15 @@ private struct PositionCloseConfirmationSheet: View {
         if let currentPrice = NumberParser.decimal(from: snapshot.position.currentPrice) {
             items.append(AppSheetInfoItem(
                 title: L10n.PositionDetail.currentPrice,
-                value: AppFormatter.money(currentPrice, currencyCode: snapshot.position.currencyCode)
+                value: AppFormatter.price(
+                    currentPrice,
+                    category: snapshot.position.assetCategory,
+                    currencyCode: snapshot.position.currencyCode
+                )
             ))
         }
 
-        if let unrealizedPL = NumberParser.double(from: snapshot.position.unrealizedPL) {
+        if let unrealizedPL = NumberParser.decimal(from: snapshot.position.unrealizedPL) {
             items.append(AppSheetInfoItem(
                 title: L10n.PositionDetail.unrealizedPL,
                 value: AppFormatter.signedMoney(unrealizedPL, currencyCode: snapshot.position.currencyCode),
@@ -404,6 +412,7 @@ private struct PositionCloseHeroHeader: View {
 
 struct PositionOverviewPanel: View {
     @Environment(\.locale) private var locale
+    @Environment(BrokerRuntime.self) private var brokerRuntime: BrokerRuntime?
 
     let position: Holding
     let title: LocalizedStringKey
@@ -419,20 +428,24 @@ struct PositionOverviewPanel: View {
         self.onShare = onShare
     }
 
-    private var totalPL: Double? {
-        NumberParser.double(from: position.unrealizedPL)
+    private var activePrecision: BrokerPrecision {
+        brokerRuntime?.precision ?? AppPrecision.current
     }
 
-    private var totalPLPercent: Double? {
-        NumberParser.double(from: position.unrealizedPLPC)
+    private var totalPL: Decimal? {
+        NumberParser.decimal(from: position.unrealizedPL)
     }
 
-    private var intradayPL: Double? {
-        NumberParser.double(from: position.unrealizedIntradayPL)
+    private var totalPLPercent: Decimal? {
+        NumberParser.decimal(from: position.unrealizedPLPC)
     }
 
-    private var intradayPLPercent: Double? {
-        NumberParser.double(from: position.unrealizedIntradayPLPC)
+    private var intradayPL: Decimal? {
+        NumberParser.decimal(from: position.unrealizedIntradayPL)
+    }
+
+    private var intradayPLPercent: Decimal? {
+        NumberParser.decimal(from: position.unrealizedIntradayPLPC)
     }
 
     private var totalTint: Color {
@@ -444,6 +457,7 @@ struct PositionOverviewPanel: View {
     }
 
     var body: some View {
+        let precision = activePrecision
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center, spacing: 12) {
                 Text(title)
@@ -467,7 +481,8 @@ struct PositionOverviewPanel: View {
                             position.quantity,
                             assetClass: position.assetClass,
                             symbol: position.symbol,
-                            locale: locale
+                            locale: locale,
+                            precision: precision
                         ))
                             .font(.title3.monospacedDigit().weight(.semibold))
                             .foregroundStyle(.primary)
@@ -498,7 +513,7 @@ struct PositionOverviewPanel: View {
                         title: L10n.PositionDetail.today,
                         value: intradayPL,
                         currencyCode: position.currencyCode,
-                        percent: AppFormatter.signedPercent(intradayPLPercent),
+                        percent: AppFormatter.signedPercent(intradayPLPercent, precision: precision),
                         tint: intradayTint
                     )
 
@@ -506,7 +521,7 @@ struct PositionOverviewPanel: View {
                         title: L10n.PositionDetail.unrealizedPL,
                         value: totalPL,
                         currencyCode: position.currencyCode,
-                        percent: AppFormatter.signedPercent(totalPLPercent),
+                        percent: AppFormatter.signedPercent(totalPLPercent, precision: precision),
                         tint: totalTint
                     )
                 }
@@ -517,11 +532,20 @@ struct PositionOverviewPanel: View {
                 HStack(spacing: 10) {
                     PositionMiniMetric(
                         title: L10n.PositionDetail.averageEntryPriceShort,
-                        value: AppFormatter.compactMoney(position.averageEntryPrice, currencyCode: position.currencyCode)
+                        value: AppFormatter.compactPrice(
+                            position.averageEntryPrice,
+                            category: position.assetCategory,
+                            currencyCode: position.currencyCode,
+                            precision: precision
+                        )
                     )
                     PositionMiniMetric(
                         title: L10n.PositionDetail.costBasisShort,
-                        value: AppFormatter.compactMoney(position.costBasis, currencyCode: position.currencyCode)
+                        value: AppFormatter.compactMoney(
+                            position.costBasis,
+                            currencyCode: position.currencyCode,
+                            precision: precision
+                        )
                     )
                     PositionMiniMetric(
                         title: L10n.PositionDetail.availableShort,
@@ -529,7 +553,8 @@ struct PositionOverviewPanel: View {
                             position.quantityAvailable,
                             assetClass: position.assetClass,
                             symbol: position.symbol,
-                            locale: locale
+                            locale: locale,
+                            precision: precision
                         )
                     )
                 }
@@ -641,7 +666,7 @@ private struct PositionDetailRow: View {
 
 private struct PositionChangeTile: View {
     let title: LocalizedStringKey
-    let value: Double?
+    let value: Decimal?
     let currencyCode: String
     let percent: String
     let tint: Color
@@ -701,7 +726,11 @@ private struct PositionDetailSectionModel: Identifiable {
     let title: LocalizedStringKey
     let rows: [PositionDetailRowModel]
 
-    static func sections(for position: Holding, locale: Locale) -> [PositionDetailSectionModel] {
+    static func sections(
+        for position: Holding,
+        locale: Locale,
+        precision: BrokerPrecision = AppPrecision.current
+    ) -> [PositionDetailSectionModel] {
         [
             PositionDetailSectionModel(id: "holdings", title: L10n.PositionDetail.holdings, rows: [
                 PositionDetailRowModel(
@@ -718,7 +747,8 @@ private struct PositionDetailSectionModel: Identifiable {
                         position.quantity,
                         assetClass: position.assetClass,
                         symbol: position.symbol,
-                        locale: locale
+                        locale: locale,
+                        precision: precision
                     ),
                     systemImage: "number"
                 ),
@@ -729,14 +759,19 @@ private struct PositionDetailSectionModel: Identifiable {
                         position.quantityAvailable,
                         assetClass: position.assetClass,
                         symbol: position.symbol,
-                        locale: locale
+                        locale: locale,
+                        precision: precision
                     ),
                     systemImage: "checkmark.circle"
                 ),
                 PositionDetailRowModel(
                     id: "marketValue",
                     title: L10n.PositionDetail.marketValue,
-                    value: AppFormatter.compactMoney(position.marketValue, currencyCode: position.currencyCode),
+                    value: AppFormatter.compactMoney(
+                        position.marketValue,
+                        currencyCode: position.currencyCode,
+                        precision: precision
+                    ),
                     systemImage: "briefcase"
                 )
             ]),
@@ -744,62 +779,89 @@ private struct PositionDetailSectionModel: Identifiable {
                 PositionDetailRowModel(
                     id: "unrealizedPL",
                     title: L10n.PositionDetail.unrealizedPL,
-                    value: PositionDisplay.signedCompactMoney(position.unrealizedPL, currencyCode: position.currencyCode),
+                    value: PositionDisplay.signedCompactMoney(
+                        position.unrealizedPL,
+                        currencyCode: position.currencyCode,
+                        precision: precision
+                    ),
                     systemImage: "chart.line.uptrend.xyaxis",
-                    valueTint: PositionDisplay.tint(for: position.unrealizedPL)
+                    valueTint: PositionDisplay.tint(for: position.unrealizedPL, precision: precision)
                 ),
                 PositionDetailRowModel(
                     id: "unrealizedPLPC",
                     title: L10n.PositionDetail.unrealizedPLPercent,
-                    value: PositionDisplay.signedPercent(position.unrealizedPLPC),
+                    value: PositionDisplay.signedPercent(position.unrealizedPLPC, precision: precision),
                     systemImage: "percent",
-                    valueTint: PositionDisplay.tint(for: position.unrealizedPLPC)
+                    valueTint: PositionDisplay.tint(for: position.unrealizedPLPC, as: .percentRatio, precision: precision)
                 ),
                 PositionDetailRowModel(
                     id: "unrealizedIntradayPL",
                     title: L10n.PositionDetail.intradayPL,
-                    value: PositionDisplay.signedCompactMoney(position.unrealizedIntradayPL, currencyCode: position.currencyCode),
+                    value: PositionDisplay.signedCompactMoney(
+                        position.unrealizedIntradayPL,
+                        currencyCode: position.currencyCode,
+                        precision: precision
+                    ),
                     systemImage: "sun.max",
-                    valueTint: PositionDisplay.tint(for: position.unrealizedIntradayPL)
+                    valueTint: PositionDisplay.tint(for: position.unrealizedIntradayPL, precision: precision)
                 ),
                 PositionDetailRowModel(
                     id: "unrealizedIntradayPLPC",
                     title: L10n.PositionDetail.intradayPLPercent,
-                    value: PositionDisplay.signedPercent(position.unrealizedIntradayPLPC),
+                    value: PositionDisplay.signedPercent(position.unrealizedIntradayPLPC, precision: precision),
                     systemImage: "clock.arrow.circlepath",
-                    valueTint: PositionDisplay.tint(for: position.unrealizedIntradayPLPC)
+                    valueTint: PositionDisplay.tint(for: position.unrealizedIntradayPLPC, as: .percentRatio, precision: precision)
                 ),
                 PositionDetailRowModel(
                     id: "changeToday",
                     title: L10n.PositionDetail.changeToday,
-                    value: PositionDisplay.signedPercent(position.changeToday),
+                    value: PositionDisplay.signedPercent(position.changeToday, precision: precision),
                     systemImage: "arrow.left.and.right",
-                    valueTint: PositionDisplay.tint(for: position.changeToday)
+                    valueTint: PositionDisplay.tint(for: position.changeToday, as: .percentRatio, precision: precision)
                 )
             ]),
             PositionDetailSectionModel(id: "pricing", title: L10n.PositionDetail.pricingCost, rows: [
                 PositionDetailRowModel(
                     id: "averageEntryPrice",
                     title: L10n.PositionDetail.averageEntryPrice,
-                    value: AppFormatter.compactMoney(position.averageEntryPrice, currencyCode: position.currencyCode),
+                    value: AppFormatter.compactPrice(
+                        position.averageEntryPrice,
+                        category: position.assetCategory,
+                        currencyCode: position.currencyCode,
+                        precision: precision
+                    ),
                     systemImage: "flag"
                 ),
                 PositionDetailRowModel(
                     id: "currentPrice",
                     title: L10n.PositionDetail.currentPrice,
-                    value: AppFormatter.compactMoney(position.currentPrice, currencyCode: position.currencyCode),
+                    value: AppFormatter.compactPrice(
+                        position.currentPrice,
+                        category: position.assetCategory,
+                        currencyCode: position.currencyCode,
+                        precision: precision
+                    ),
                     systemImage: "dollarsign.circle"
                 ),
                 PositionDetailRowModel(
                     id: "lastDayPrice",
                     title: L10n.PositionDetail.lastDayPrice,
-                    value: AppFormatter.compactMoney(position.lastDayPrice, currencyCode: position.currencyCode),
+                    value: AppFormatter.compactPrice(
+                        position.lastDayPrice,
+                        category: position.assetCategory,
+                        currencyCode: position.currencyCode,
+                        precision: precision
+                    ),
                     systemImage: "clock"
                 ),
                 PositionDetailRowModel(
                     id: "costBasis",
                     title: L10n.PositionDetail.costBasis,
-                    value: AppFormatter.compactMoney(position.costBasis, currencyCode: position.currencyCode),
+                    value: AppFormatter.compactMoney(
+                        position.costBasis,
+                        currencyCode: position.currencyCode,
+                        precision: precision
+                    ),
                     systemImage: "sum"
                 )
             ]),
@@ -904,50 +966,83 @@ enum PositionDisplay {
         _ value: String?,
         assetClass: String?,
         symbol: String?,
-        locale: Locale
+        locale: Locale,
+        precision: BrokerPrecision = AppPrecision.current
     ) -> String {
-        let quantity = AppFormatter.numberText(value)
+        let category = PositionAssetCategory(symbol: symbol ?? "", assetClass: assetClass)
+        let quantity = AppFormatter.quantity(value, category: category, precision: precision)
         guard quantity != AppFormatter.placeholder else {
             return AppFormatter.placeholder
         }
 
-        guard let unit = PositionQuantityUnit(assetClass: assetClass, symbol: symbol).text(for: value, locale: locale) else {
+        guard let unit = PositionQuantityUnit(assetClass: assetClass, symbol: symbol).text(for: quantity, locale: locale) else {
             return quantity
         }
 
         return "\(quantity) \(unit)"
     }
 
-    static func signedMoney(_ value: String?, currencyCode: String = "USD") -> String {
-        AppFormatter.signedMoney(NumberParser.double(from: value), currencyCode: currencyCode)
+    static func signedMoney(
+        _ value: String?,
+        currencyCode: String = "USD",
+        precision: BrokerPrecision = AppPrecision.current
+    ) -> String {
+        AppFormatter.signedMoney(value, currencyCode: currencyCode, precision: precision)
     }
 
-    static func signedCompactMoney(_ value: String?, currencyCode: String = "USD") -> String {
-        AppFormatter.signedCompactMoney(NumberParser.double(from: value), currencyCode: currencyCode)
+    static func signedCompactMoney(
+        _ value: String?,
+        currencyCode: String = "USD",
+        precision: BrokerPrecision = AppPrecision.current
+    ) -> String {
+        AppFormatter.signedCompactMoney(value, currencyCode: currencyCode, precision: precision)
     }
 
-    static func signedPercent(_ value: String?) -> String {
-        AppFormatter.signedPercent(NumberParser.double(from: value))
+    static func signedPercent(
+        _ value: String?,
+        precision: BrokerPrecision = AppPrecision.current
+    ) -> String {
+        AppFormatter.signedPercent(value, precision: precision)
     }
 
-    static func tint(for value: String?) -> Color {
-        tint(for: NumberParser.double(from: value))
+    enum SignedValueKind {
+        case money
+        case percentRatio
     }
 
-    static func tint(for value: Double?) -> Color {
-        guard let value else {
+    static func tint(
+        for value: String?,
+        as kind: SignedValueKind = .money,
+        precision: BrokerPrecision = AppPrecision.current
+    ) -> Color {
+        tint(for: NumberParser.decimal(from: value), as: kind, precision: precision)
+    }
+
+    static func tint(
+        for value: Double?,
+        as kind: SignedValueKind = .money,
+        precision: BrokerPrecision = AppPrecision.current
+    ) -> Color {
+        tint(for: AppPrecision.decimal(from: value), as: kind, precision: precision)
+    }
+
+    static func tint(
+        for value: Decimal?,
+        as kind: SignedValueKind = .money,
+        precision: BrokerPrecision = AppPrecision.current
+    ) -> Color {
+        guard let value, !value.isNaN else {
             return .secondary
         }
 
-        return value >= 0 ? AppTheme.ColorToken.positive : AppTheme.ColorToken.negative
-    }
-
-    static func tint(for value: Decimal?) -> Color {
-        guard let value else {
-            return .secondary
+        let displayed: Decimal
+        switch kind {
+        case .money:
+            displayed = AppPrecision.truncateMoney(value, precision: precision)
+        case .percentRatio:
+            displayed = AppPrecision.truncatePercentRatio(value, precision: precision)
         }
-
-        return value >= 0 ? AppTheme.ColorToken.positive : AppTheme.ColorToken.negative
+        return displayed >= 0 ? AppTheme.ColorToken.positive : AppTheme.ColorToken.negative
     }
 }
 

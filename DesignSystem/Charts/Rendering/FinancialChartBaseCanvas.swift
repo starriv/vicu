@@ -295,16 +295,7 @@ struct FinancialChartBaseCanvas: View, Equatable {
     }
 
     static func formatExtremaPrice(_ value: Double) -> String {
-        let absValue = abs(value)
-        let fractionLength: Int
-        if absValue > 0 && absValue < 0.1 {
-            fractionLength = 4
-        } else if absValue > 0 && absValue < 1.0 {
-            fractionLength = 3
-        } else {
-            fractionLength = 2
-        }
-        return AppFormatter.money(value, fractionLength: fractionLength)
+        AppFormatter.price(value, category: .stock)
     }
 
     private func drawVolumeBars(

@@ -162,7 +162,7 @@ private struct AssetInsightLevelLadder: View {
                             .foregroundStyle(isPrice ? .primary : .secondary)
                     }
 
-                    Text(AppFormatter.money(level.value))
+                    Text(AppFormatter.price(level.value, category: .stock))
                         .font(.subheadline.monospacedDigit().weight(isPrice ? .semibold : .regular))
                         .foregroundStyle(.primary)
                         .gridColumnAlignment(.trailing)

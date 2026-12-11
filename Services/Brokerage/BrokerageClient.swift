@@ -4,6 +4,7 @@ protocol BrokerageServicing: Sendable {
     func getPortfolio(context: ActiveAccountContext) async throws -> BrokeragePortfolio
     func getInstrument(symbol: String) async throws -> AlpacaAsset
     func getTradingCalendar(startDate: String?, endDate: String?) async throws -> BrokerMarketSchedule
+    func getBrokerPrecisions() async throws -> [BrokerProvider: BrokerPrecision]
 }
 
 extension BrokerageServicing {
@@ -13,6 +14,10 @@ extension BrokerageServicing {
 
     func getTradingCalendar(startDate: String?, endDate: String?) async throws -> BrokerMarketSchedule {
         throw APIClientError.emptyResponse
+    }
+
+    func getBrokerPrecisions() async throws -> [BrokerProvider: BrokerPrecision] {
+        [:]
     }
 }
 
@@ -82,5 +87,21 @@ struct VicuBrokerageClient: BrokerageServicing {
             calendar: response.calendar.map { $0.toAlpacaCalendarDay() },
             overnightCalendar: response.overnightCalendar.map { $0.toAlpacaCalendarDay() }
         )
+    }
+
+    func getBrokerPrecisions() async throws -> [BrokerProvider: BrokerPrecision] {
+        let response: GetBrokerPrecisionsResponseDTO = try await connect.post(
+            path: APIPaths.VicuServer.Brokerage.getBrokerPrecisions,
+            body: GetBrokerPrecisionsRequestDTO(),
+            auth: .requiredAppSession,
+            retryPolicy: .onStaleConnection
+        )
+        var out: [BrokerProvider: BrokerPrecision] = [:]
+        for item in response.precisions ?? [] {
+            if let (provider, precision) = item.toEntry() {
+                out[provider] = precision
+            }
+        }
+        return out
     }
 }
